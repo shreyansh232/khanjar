@@ -1,5 +1,6 @@
 // Entry point: builds the scene, wires world, characters, player and mission, runs the loop.
 import { Clock, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { createAudio } from './audio';
 import { loadCharacters } from './characters/factory';
 import { CollisionWorld } from './core/collision';
 import { Input } from './core/input';
@@ -30,6 +31,7 @@ async function main(): Promise<void> {
   const player = createPlayer(ctx, new Vector3(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]));
   const mission = createMission(ctx, player);
   const debug = exposeDebug({ player, mission, collision, camera });
+  debug.audio = createAudio({ player, mission, camera });
 
   const resize = (): void => {
     camera.aspect = window.innerWidth / window.innerHeight;

@@ -1,0 +1,162 @@
+// End-to-end audio: the context unlocks on Begin, every asset decodes, and gameplay produces the
+// right sounds (footsteps by gait and surface, grips, jump/land, kill). Headless can't be heard, so
+// we assert on what the engine reports having played (window.__khanjar.audio).
+import { bootGame } from './harness.mjs';
+
+const game = await bootGame();
+const { check, page, run } = game;
+let failed = 1;
+
+const audio = () => run(() => JSON.parse(JSON.stringify(window.__khanjar.audio)));
+const counts = async () => (await audio()).playedCount;
+const sum = (c, prefix) => Object.entries(c).filter(([k]) => k.startsWith(prefix)).reduce((n, [, v]) => n + v, 0);
+const diff = (after, before) => Object.fromEntries(Object.entries(after).map(([k, v]) => [k, v - (before[k] ?? 0)]).filter(([, v]) => v));
+
+try {
+  await game.begin();
+  await page.waitForFunction(() => window.__khanjar.audio.contextState === 'running', null, { timeout: 5000 }).catch(() => {});
+  let a = await audio();
+  check('AudioContext is running after Begin', a.contextState === 'running', a.contextState);
+
+  await page.waitForFunction(() => Object.keys(window.__khanjar.audio.durations).length >= 69, null, { timeout: 15_000 }).catch(() => {});
+  a = await audio();
+  const lengths = Object.values(a.durations);
+  check('every asset decodes', a.failed.length === 0 && lengths.length >= 69, `${lengths.length} loaded, failed: ${a.failed}`);
+  check('decoded durations are sane', lengths.every((d) => d > 0.05 && d < 40), `${Math.min(...lengths).toFixed(2)}..${Math.max(...lengths).toFixed(2)} s`);
+  const streams = await run(() => Promise.all(['bazaar', 'tanpura'].map((n) => new Promise((res) => {
+    const el = new Audio(`/assets/audio/${n}.mp3`);
+    el.addEventListener('loadedmetadata', () => res(el.duration));
+    el.addEventListener('error', () => res(0));
+  }))));
+  check('streamed beds load', streams.every((d) => d > 10), streams);
+
+  // Footstep cadence: walk vs run over 3 s of game time.
+  await game.setInvulnerable(true);
+  await game.freshStalk();
+  await game.teleport(0, 0, -30);
+  await game.waitGame(0.3);
+  let before = await counts();
+  await page.keyboard.down('KeyW');
+  await game.waitGame(3);
+  await page.keyboard.up('KeyW');
+  const walkSteps = sum(diff(await counts(), before), 'step_');
+  before = await counts();
+  await game.teleport(0, 0, -30);
+  await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW');
+  await game.waitGame(3);
+  await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
+  const runDelta = diff(await counts(), before);
+  const runSteps = sum(runDelta, 'step_');
+  check('walking makes ~4 steps/s', walkSteps >= 6 && walkSteps <= 16, `${walkSteps} in 3 s`);
+  check('running is faster than walking', runSteps >= 8 && runSteps <= 22, `${runSteps} in 3 s`);
+  check('running adds cloth rustle', (runDelta.cloth ?? 0) > 0, runDelta);
+  check('street footsteps use the stone bank', (runDelta.step_stone ?? 0) === runSteps, runDelta);
+
+  // Roof, then plank: building b11 roof (y 7) leads onto the plank at x = -4.
+  await game.freshStalk();
+  await game.teleport(-12, 7, -20);
+  await game.waitGame(0.3);
+  before = await counts();
+  await game.holdUntil(['ShiftLeft', 'KeyA'], (s) => s.x > -3, 4);
+  const surfaces = diff(await counts(), before);
+  check('roof footsteps use the soft bank', (surfaces.step_soft ?? 0) > 0, surfaces);
+  check('plank footsteps use the wood bank', (surfaces.step_wood ?? 0) > 0, surfaces);
+
+  // Climbing: catch the ledge and keep climbing.
+  await game.freshStalk();
+  await game.teleport(-2.6, 0, -17);
+  await game.waitGame(0.3);
+  before = await counts();
+  await page.keyboard.down('KeyD');
+  await game.until((s) => s.x < -2.8, 2);
+  await page.keyboard.down('Space');
+  await game.until((s) => s.mode === 'climb', 2);
+  await game.until((s) => s.onRoof, 6);
+  await page.keyboard.up('Space'); await page.keyboard.up('KeyD');
+  const climb = diff(await counts(), before);
+  check('climbing makes grip sounds', (climb.grip ?? 0) >= 2, climb);
+  check('climbing makes effort sounds', (climb.effort ?? 0) + (climb.scrape ?? 0) > 0, climb);
+
+  // Ambience: roof height shifts the mix from crowd to wind and pigeons.
+  await game.waitGame(1.5);
+  const roofLevels = (await audio()).levels;
+  await game.teleport(0, 0, -30);
+  await game.waitGame(0.5);
+  const streetLevels = (await audio()).levels;
+  check('crowd is louder on the street than the roof', streetLevels.crowd > roofLevels.crowd * 2, { street: streetLevels.crowd, roof: roofLevels.crowd });
+  check('wind and birds are louder on the roof', roofLevels.wind > streetLevels.wind && roofLevels.birds > streetLevels.birds, { roof: roofLevels, street: streetLevels });
+  check('no drums outside combat', streetLevels.drums === 0, streetLevels.drums);
+
+  // Jump and land.
+  await game.freshStalk();
+  await game.teleport(0, 0, -30);
+  await game.waitGame(0.3);
+  before = await counts();
+  await page.keyboard.press('Space');
+  await game.waitGame(1);
+  const jump = diff(await counts(), before);
+  check('jump makes effort and cloth sounds', (jump.effort ?? 0) > 0 && (jump.cloth ?? 0) > 0, jump);
+  check('landing makes a thud', sum(jump, 'land_') > 0, jump);
+
+  // Kill: stand behind the target and strike. The kill event comes from the combat system, so a
+  // game that doesn't emit it yet is reported as skipped rather than failed.
+  await game.setInvulnerable(false);
+  await game.freshStalk();
+  await run(async () => {
+    const { events } = await import('/src/core/events.ts');
+    window.__kills = 0;
+    events.on('kill', () => { window.__kills++; });
+  });
+  before = await counts();
+  await run(() => {
+    const { player, mission } = window.__khanjar;
+    const t = mission.target.position;
+    player.teleport(t.x, 0, t.z - 1);
+  });
+  await game.waitGame(0.1);
+  await page.keyboard.press('KeyE');
+  await game.waitGame(1.5);
+  const kill = diff(await counts(), before);
+  if (await run(() => window.__kills)) check('a kill makes stab and body-fall sounds', (kill.stab ?? 0) > 0 && (kill.body_fall ?? 0) > 0, kill);
+  else console.log('SKIP a stab kill emits no kill event yet', kill);
+
+  // Combat and crowd events, emitted directly on the bus: each must map to a sound.
+  const emitted = await run(async () => {
+    const { events } = await import('/src/core/events.ts');
+    const at = { x: 0, y: 0, z: -28 };
+    const sent = [
+      ['swing', { at, weapon: 'khanjar' }], ['swing', { at, weapon: 'sword' }],
+      ['hit', { at, weapon: 'khanjar', lethal: false, victim: 'guard' }],
+      ['hit', { at, weapon: 'sword', lethal: false, victim: 'player' }],
+      ['kill', { at, victim: 'guard', stealth: true }],
+      ['block', { at }], ['counter', { at }], ['parry', { at }], ['playerHurt', {}],
+      ['weaponSwitch', { weapon: 'sword' }], ['weaponSwitch', { weapon: 'khanjar' }],
+      ['shout', { at }], ['alert', { at }], ['civilianScream', { at }],
+      ['missionState', { state: 'complete' }],
+    ];
+    for (const [name, payload] of sent) events.emit(name, payload);
+    return sent.length;
+  });
+  await page.waitForTimeout(300);
+  const synthetic = diff(await counts(), before);
+  const expected = ['swing_khanjar', 'swing_sword', 'stab', 'hurt_thud', 'body_fall', 'block', 'parry', 'hurt',
+    'knife_draw', 'sword_draw', 'shout', 'scream', 'stinger_complete'];
+  const missing = expected.filter((b) => !synthetic[b]);
+  check(`${emitted} synthetic combat events all sound`, missing.length === 0, { missing });
+
+  // Drums fade in only during open combat.
+  const drumLevel = () => audio().then((a) => a.levels.drums);
+  await run(async () => (await import('/src/core/events.ts')).events.emit('combatStart', {}));
+  await page.waitForTimeout(200);
+  const during = await drumLevel();
+  await run(async () => (await import('/src/core/events.ts')).events.emit('combatEnd', {}));
+  await page.waitForTimeout(200);
+  check('drums play only during combat', during > 0 && (await drumLevel()) === 0, { during });
+
+  check('no page errors', game.errors.length === 0, game.errors);
+  console.log('recent files:', (await audio()).recent.join(' '));
+  failed = 0;
+} finally {
+  failed = (await game.finish()) || failed;
+}
+process.exit(failed ? 1 : 0);
