@@ -1,7 +1,7 @@
 import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Collider } from '../core/collision';
-import { CLIMB, isRoof, mantleTarget, pushesInto, readyToMantle, snapToFace, surfaceUnder, wallNormal } from './climb';
+import { isRoof, pushesInto, surfaceUnder, wallNormal } from './climb';
 
 // Building b11 from the layout: x ∈ [-14, -4], z ∈ [-26, -14], 7 m tall.
 const b11 = new Box3(new Vector3(-14, 0, -26), new Vector3(-4, 7, -14));
@@ -22,27 +22,6 @@ describe('pushesInto', () => {
     expect(pushesInto({ x: -1, z: 0 }, east)).toBe(true);
     expect(pushesInto({ x: -0.3, z: 0.95 }, east)).toBe(false);
     expect(pushesInto({ x: 1, z: 0 }, east)).toBe(false);
-  });
-});
-
-describe('snapToFace', () => {
-  it('holds the body one radius off the face and inside its span', () => {
-    const pos = new Vector3(-3.5, 3, -13);
-    snapToFace(b11, { x: 1, z: 0 }, pos, 0.3);
-    expect(pos.x).toBeCloseTo(-3.699, 3);
-    expect(pos.z).toBeCloseTo(-14.3);
-  });
-});
-
-describe('mantle', () => {
-  it('starts when the hands can reach the roof edge', () => {
-    expect(readyToMantle(7 - CLIMB.reach - 0.1, 7)).toBe(false);
-    expect(readyToMantle(7 - CLIMB.reach, 7)).toBe(true);
-  });
-
-  it('ends on the roof, inset from the edge', () => {
-    const to = mantleTarget(b11, { x: 1, z: 0 }, new Vector3(-3.7, 5.5, -20), 0.7);
-    expect(to).toEqual({ x: -4.4, y: 7, z: -20 });
   });
 });
 

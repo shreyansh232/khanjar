@@ -11,7 +11,10 @@ npm install
 npm run dev        # open the printed URL
 ```
 
-**Controls:** WASD move · Mouse look · Shift run · Space jump / climb · E strike · R restart
+**Controls:** WASD move · Mouse look · Shift run · Shift + Space free-run · Space jump / climb ·
+E strike (from above: drop attack) · C let go · R restart. Xbox / standard gamepads work too.
+
+Walls can only be climbed where there are handholds (timber posts with stone corbels).
 
 ## Develop
 

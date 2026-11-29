@@ -5,10 +5,11 @@ const ORNAMENT = '<div class="kh-rule"><span>&#10022;</span></div>';
 
 const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['WASD', 'Move'], ['Mouse', 'Look'], ['Shift', 'Run'],
-  ['Space', 'Jump · climb'], ['E', 'Strike'], ['R', 'Restart'],
+  ['Shift + Space', 'Free-run'], ['Space', 'Jump · climb'], ['E', 'Strike · drop attack'],
+  ['C', 'Let go'], ['R', 'Restart'],
 ];
 
-const PAD_HINT = 'Controller: left stick move · right stick look · RT run · A jump/climb · X strike · B drop · View restart';
+const PAD_HINT = 'Controller: left stick move · right stick look · RT run · RT + A free-run · A jump/climb · X strike · B let go · View restart';
 
 const TITLE_HTML = `
   <h1 class="kh-title">Khanjar</h1>

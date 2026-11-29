@@ -6,6 +6,7 @@ import { addAtmosphere } from '../render/atmosphere';
 import { addBackdrop } from './backdrop';
 import { Batcher } from './batch';
 import { addBuildings } from './buildings';
+import { addClimbRoutes } from './climbRouteMeshes';
 import { addGround } from './ground';
 import { createMaterials } from './materials';
 import { addRoofs } from './roofs';
@@ -23,6 +24,7 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
   const batch = new Batcher();
   addGround(batch);
   addBuildings(batch);
+  addClimbRoutes(batch);
   addRoofs(batch);
   addSafehouse(batch);
   addStalls(batch, collision);

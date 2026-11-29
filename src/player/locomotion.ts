@@ -2,7 +2,7 @@
 import type { AnimName, Gait, PlayerMode } from '../core/types';
 
 export const MOVE = {
-  walkSpeed: 1.7,
+  walkSpeed: 1.5,
   runSpeed: 5.8,
   /** Ground acceleration / braking, m/s². */
   accel: 16,
@@ -63,6 +63,12 @@ export function yawOf(x: number, z: number): number {
 export function gaitFor(moving: boolean, running: boolean): Gait {
   if (!moving) return 'idle';
   return running ? 'run' : 'walk';
+}
+
+/** Gait shown (and seen by guards) for an actual ground speed, so animation never lags the body. */
+export function gaitOfSpeed(speed: number): Gait {
+  if (speed < 0.25) return 'idle';
+  return speed < (MOVE.walkSpeed + MOVE.runSpeed) / 2 ? 'walk' : 'run';
 }
 
 export function speedFor(gait: Gait): number {

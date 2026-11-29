@@ -4,7 +4,8 @@ import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 
 import type { CollisionWorld } from './collision';
 import type { Input } from './input';
 
-export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'stab' | 'die';
+/** `climb` is one hand-over-hand hop (play once per hold); `hang` holds still on a wall; `roll` breaks a hard landing. */
+export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die';
 export type CharacterRole = 'player' | 'civilian' | 'guard' | 'target';
 
 export interface Character {
@@ -12,6 +13,8 @@ export interface Character {
   readonly root: Object3D;
   /** Crossfade to an animation. `once` plays it a single time and holds the last frame. */
   play(name: AnimName, opts?: { once?: boolean; fade?: number }): void;
+  /** Scales the walk/run cycle so the feet keep pace with this ground speed (m/s); no-op otherwise. */
+  matchSpeed(metersPerSecond: number): void;
   update(dt: number): void;
 }
 
@@ -35,10 +38,12 @@ export interface Player {
   readonly onRoof: boolean;
   /** Plays the stab and locks controls briefly; `onHit` fires at the blade contact frame. */
   performStab(onHit: () => void): void;
+  /** Leaps down onto someone below at `at` (their feet); `onHit` fires on landing. */
+  performLeapStrike(at: Vector3, onHit: () => void): void;
   /** Caught by guards: plays death, controls stop. */
   kill(): void;
-  /** Places the player (used by restart and e2e). */
-  teleport(x: number, y: number, z: number): void;
+  /** Places the player (used by restart and e2e); `yaw` also turns the player and camera to face it. */
+  teleport(x: number, y: number, z: number, yaw?: number): void;
   update(dt: number): void;
 }
 

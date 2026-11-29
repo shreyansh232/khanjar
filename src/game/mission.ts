@@ -10,9 +10,8 @@ import { GUARD_ROUTES, PLAYER_SPAWN, SAFEHOUSE } from '../world/layout';
 import { Hud } from '../ui/hud';
 import { Markers } from '../ui/markers';
 import { EndScreen, TitleScreen } from '../ui/screens';
-import {
-  canStrike, isLive, KILL_WITNESS_RANGE, nearestWithin, onSafehouseRoof, STRIKE_RANGE, transition, type MissionEvent,
-} from './rules';
+import { canStrike, isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEvent } from './rules';
+import { type Victim, victimBelow, victimInReach } from './victims';
 
 /** Mission plus read-only handles for the HUD and e2e tests. */
 export interface KhanjarMission extends Mission {
@@ -20,15 +19,8 @@ export interface KhanjarMission extends Mission {
   readonly guards: readonly GuardView[];
 }
 
-/** Half-angle of the arc in front of Arman that a strike prefers, radians. */
-const STRIKE_ARC = Math.PI / 3;
-
-/** Anyone the khanjar can reach. */
-interface Victim {
-  readonly position: Vector3;
-  readonly alive: boolean;
-  kill(): void;
-}
+/** Seconds an end screen shows before Space / Enter / A can restart. */
+const SCREEN_CONFIRM_DELAY = 1;
 
 const SAFEHOUSE_MARKER = new Vector3(SAFEHOUSE.x, SAFEHOUSE.y + 0.5, SAFEHOUSE.z);
 /** Height on the body a witness must see to notice the killing. */
@@ -51,8 +43,12 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   });
 
   /** Enter, or A / Menu on a controller, confirms the title and end pages. */
+  /** End screens ignore input briefly, so a mashed jump doesn't skip them. */
+  let screenTime = 0;
+
   function confirmPressed(): boolean {
-    return ctx.input.wasPressed('Enter') || ctx.input.wasPressed('Space');
+    const ready = state === 'title' || screenTime > SCREEN_CONFIRM_DELAY;
+    return ready && (ctx.input.wasPressed('Enter') || ctx.input.wasPressed('Space'));
   }
 
   function handleScreens(): void {
@@ -74,7 +70,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   }
 
   function restart(): void {
-    player.teleport(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]);
+    player.teleport(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1], 0);
     target.reset();
     for (const guard of guards) guard.reset();
     crowd.reset();
@@ -88,35 +84,40 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     return isBlended({ mode: player.mode, gait: player.gait, onRoof: player.onRoof, neighbours });
   }
 
-  /** The closest living person within reach, preferring whoever Arman is facing. */
-  function victimInReach(): Victim | null {
-    const living: Victim[] = [target, ...guards, ...crowd.living].filter((v) => v.alive);
-    const ahead = living.filter((v) => inFront(player, v.position));
-    for (const group of [ahead, living]) {
-      const i = nearestWithin(player.position, group.map((v) => v.position), STRIKE_RANGE);
-      if (i >= 0) return group[i];
-    }
-    return null;
+  function living(): Victim[] {
+    return [target, ...guards, ...crowd.living].filter((v) => v.alive);
   }
 
   function strikeReady(): boolean {
-    const victim = victimInReach();
-    return !striking && victim !== null && canStrike(state, player.position.distanceTo(victim.position));
+    if (striking || !isLive(state)) return false;
+    if (victimBelow(player, living(), ctx.collision)) return true;
+    const victim = player.mode === 'ground' ? victimInReach(player, living(), ctx.collision) : null;
+    return victim !== null && canStrike(state, player.position.distanceTo(victim.position));
   }
 
   /** E always swings the khanjar; it kills whoever stands closest within reach. */
+  /** E / X: leap onto someone below if possible, otherwise swing at whoever is in reach. */
   function tryStrike(): void {
-    if (striking || !isLive(state) || player.mode !== 'ground' || !ctx.input.wasPressed('KeyE')) return;
-    const victim = victimInReach();
+    if (striking || !isLive(state) || !ctx.input.wasPressed('KeyE')) return;
+    const below = victimBelow(player, living(), ctx.collision);
+    if (below) {
+      striking = true;
+      player.performLeapStrike(below.position.clone(), () => land(below));
+      return;
+    }
+    if (player.mode !== 'ground') return;
+    const victim = victimInReach(player, living(), ctx.collision);
     striking = true;
     if (victim) player.yaw = Math.atan2(victim.position.x - player.position.x, victim.position.z - player.position.z);
-    player.performStab(() => {
-      striking = false;
-      if (!victim?.alive || !isLive(state)) return;
-      victim.kill();
-      if (victim === target) dispatch('targetKilled');
-      raiseAlarmOver(victim.position);
-    });
+    player.performStab(() => land(victim));
+  }
+
+  function land(victim: Victim | null): void {
+    striking = false;
+    if (!victim?.alive || !isLive(state)) return;
+    victim.kill();
+    if (victim === target) dispatch('targetKilled');
+    raiseAlarmOver(victim.position);
   }
 
   /** Living guards close enough to see a body hunt the killer. */
@@ -160,6 +161,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     target,
     guards,
     update(dt: number) {
+      screenTime = state === 'complete' || state === 'failed' ? screenTime + dt : 0;
       handleScreens();
       blended = isLive(state) && playerBlended();
       if (updateActors(dt) && isLive(state)) {
@@ -177,9 +179,3 @@ function mostAlert(guards: readonly GuardView[]): number {
   return guards.reduce((max, g) => Math.max(max, g.detection), 0);
 }
 
-/** Within the strike arc ahead of the player's facing. */
-function inFront(player: Player, point: Vector3): boolean {
-  const heading = Math.atan2(point.x - player.position.x, point.z - player.position.z);
-  const diff = Math.atan2(Math.sin(heading - player.yaw), Math.cos(heading - player.yaw));
-  return Math.abs(diff) <= STRIKE_ARC;
-}

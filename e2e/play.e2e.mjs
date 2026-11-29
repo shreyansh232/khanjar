@@ -24,7 +24,7 @@ const player = () => run(() => {
   const p = window.__khanjar.player;
   return { x: p.position.x, y: p.position.y, z: p.position.z, mode: p.mode, gait: p.gait, onRoof: p.onRoof };
 });
-const teleport = (x, y, z) => run(([x, y, z]) => window.__khanjar.player.teleport(x, y, z), [x, y, z]);
+const teleport = (x, y, z) => run(([x, y, z]) => window.__khanjar.player.teleport(x, y, z, 0), [x, y, z]);
 /** Game seconds elapsed, summed from the dt the player sees (robust to slow frames). */
 const gameTime = () => run(() => window.__gameTime);
 async function waitGame(seconds) {
@@ -77,7 +77,7 @@ try {
   check('Shift runs faster', ran > walked * 2, `${ran.toFixed(2)} m`);
 
   // Climb the east face of building b11 (x = -4, roof 7 m).
-  await teleport(-2.5, 0, -20); await waitGame(0.3);
+  await teleport(-2.5, 0, -14.9); await waitGame(0.3);
   await page.keyboard.down('KeyD');
   await until((s) => s.x <= -3.6, 3);
   await page.keyboard.down('Space');
@@ -119,7 +119,8 @@ try {
 
   // Escape to the safehouse roof.
   await teleport(22, 7.2, 34);
-  check('safehouse roof completes the mission', await waitState('complete', 5000));
+  const reached = await waitState('complete', 5000);
+  check('safehouse roof completes the mission', reached, reached ? '' : { state: await missionState(), at: await player() });
   await page.waitForTimeout(700);
   check('complete screen shown', await page.locator('#restart').isVisible());
   await shot('06-complete.png');

@@ -2,7 +2,8 @@
 import { AnimationClip, Group, Object3D } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimName, Character, CharacterFactory, CharacterRole } from '../core/types';
-import { AnimatedCharacter } from './character';
+import { AnimatedCharacter, type NaturalSpeeds } from './character';
+import { measureGroundSpeed } from './stride';
 import { type Library, loadLibrary } from './library';
 import { scalePelvis } from './rig';
 import { buildTemplate } from './template';
@@ -12,6 +13,7 @@ export async function loadCharacters(): Promise<CharacterFactory> {
   const lib = await loadLibrary();
   const templates = new Map<string, Group>();
   const clipSets = new Map<string, Record<AnimName, AnimationClip>>();
+  const speeds = new Map<string, NaturalSpeeds>();
 
   const templateFor = (v: Variant): Group => {
     const key = variantKey(v);
@@ -29,8 +31,15 @@ export async function loadCharacters(): Promise<CharacterFactory> {
   return {
     create(role: CharacterRole, seed: number): Character {
       const variant = pickVariant(role, seed);
-      const root = cloneSkinned(templateFor(variant));
-      return new AnimatedCharacter(root, clipsFor(variant));
+      const template = templateFor(variant);
+      const clips = clipsFor(variant);
+      const key = variantKey(variant);
+      let natural = speeds.get(key);
+      if (!natural) {
+        natural = { walk: measureGroundSpeed(template, clips.walk), run: measureGroundSpeed(template, clips.run) };
+        speeds.set(key, natural);
+      }
+      return new AnimatedCharacter(cloneSkinned(template), clips, natural);
     },
   };
 }

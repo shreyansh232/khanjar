@@ -1,0 +1,83 @@
+// Shared helpers for e2e suites: boot the game, read/drive the player, measure game time, report.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { openGame, startServer } from './browser.mjs';
+
+export const SHOTS = join(import.meta.dirname, 'shots');
+
+export async function bootGame() {
+  mkdirSync(SHOTS, { recursive: true });
+  const server = await startServer({ watch: false });
+  const { browser, page, errors } = await openGame(server.url);
+  const results = [];
+  const run = (fn, arg) => page.evaluate(fn, arg);
+
+  const game = {
+    page,
+    errors,
+    run,
+    check(name, ok, info = '') {
+      results.push({ name, ok });
+      console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${typeof info === 'string' ? info : JSON.stringify(info)}`);
+    },
+    shot: (name) => page.screenshot({ path: join(SHOTS, name), timeout: 60_000 }),
+    missionState: () => run(() => window.__khanjar.mission.state),
+    waitState: (s, ms = 15_000) =>
+      page.waitForFunction((s) => window.__khanjar.mission.state === s, s, { timeout: ms }).then(() => true, () => false),
+    player: () => run(() => {
+      const p = window.__khanjar.player;
+      return { x: p.position.x, y: p.position.y, z: p.position.z, mode: p.mode, gait: p.gait, onRoof: p.onRoof };
+    }),
+    /** Places the player facing north (+Z) with the camera behind, so W = +Z and D = -X. */
+    teleport: (x, y, z) => run(([x, y, z]) => window.__khanjar.player.teleport(x, y, z, 0), [x, y, z]),
+    /** Starts the mission and counts game time from the dt the player sees. */
+    async begin() {
+      await page.click('#start');
+      await game.waitState('stalk');
+      await run(() => {
+        const p = window.__khanjar.player;
+        const update = p.update.bind(p);
+        window.__gameTime = 0;
+        p.update = (dt) => { window.__gameTime += dt; update(dt); };
+      });
+    },
+    gameTime: () => run(() => window.__gameTime),
+    async waitGame(seconds) {
+      const end = (await game.gameTime()) + seconds;
+      while ((await game.gameTime()) < end) await page.waitForTimeout(20);
+    },
+    /** Polls the player until `pred(state)` holds or `seconds` of game time pass; returns the last state. */
+    async until(pred, seconds = 6) {
+      const end = (await game.gameTime()) + seconds;
+      let s = await game.player();
+      while (!pred(s) && (await game.gameTime()) < end) { await page.waitForTimeout(20); s = await game.player(); }
+      return s;
+    },
+    /** Holds `keys` together until `pred` holds (or times out); returns the last state. */
+    async holdUntil(keys, pred, seconds = 6) {
+      for (const k of keys) await page.keyboard.down(k);
+      const s = await game.until(pred, seconds);
+      for (const k of [...keys].reverse()) await page.keyboard.up(k);
+      return s;
+    },
+    /** A guard may spot the player mid-check; restart so the next check starts in 'stalk'. */
+    async freshStalk() {
+      if ((await game.missionState()) === 'stalk') return;
+      await page.keyboard.press('KeyR');
+      await game.waitState('stalk', 5000);
+    },
+    /** Guards can't end movement checks early while this is on. */
+    setInvulnerable: (on) => run((on) => {
+      const p = window.__khanjar.player;
+      if (on) { window.__realKill = p.kill.bind(p); p.kill = () => undefined; } else p.kill = window.__realKill;
+    }, on),
+    async finish() {
+      await browser.close();
+      await server.close();
+      const failed = results.filter((r) => !r.ok).length;
+      console.log(`\n${results.length - failed}/${results.length} checks passed — screenshots in e2e/shots/`);
+      return failed;
+    },
+  };
+  return game;
+}

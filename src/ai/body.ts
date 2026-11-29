@@ -13,12 +13,16 @@ const TURN_RATE = 6;
 const ARRIVE_DISTANCE = 0.35;
 /** Height of the line used to decide if the way ahead is open. */
 const KNEE_HEIGHT = 1;
+/** How quickly the measured ground speed follows actual movement, 1/s. */
+const SPEED_SMOOTHING = 8;
 
 export class Body {
   readonly character: Character;
   facing = 0;
   private anim: AnimName | null = null;
   private living = true;
+  private readonly lastPosition = new Vector3();
+  private groundSpeed = 0;
 
   constructor(ctx: GameContext, role: 'civilian' | 'guard' | 'target', seed: number) {
     this.character = ctx.characters.create(role, seed);
@@ -55,11 +59,19 @@ export class Body {
     this.facing = facing;
     this.anim = null;
     this.living = true;
+    this.lastPosition.copy(this.position);
+    this.groundSpeed = 0;
   }
 
   /** Applies facing to the scene graph and advances the character's animation. */
   update(dt: number): void {
     this.character.root.rotation.y = this.facing;
+    if (dt > 0) {
+      const moved = Math.hypot(this.position.x - this.lastPosition.x, this.position.z - this.lastPosition.z);
+      this.groundSpeed += (moved / dt - this.groundSpeed) * Math.min(1, dt * SPEED_SMOOTHING);
+      this.character.matchSpeed(this.groundSpeed);
+    }
+    this.lastPosition.copy(this.position);
     this.character.update(dt);
   }
 

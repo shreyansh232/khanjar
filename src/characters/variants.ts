@@ -11,7 +11,10 @@ export type Weapon = 'spear' | 'khanjar';
 export type ClipName =
   | 'Idle_Loop' | 'Idle_Talking_Loop' | 'Idle_FoldArms_Loop' | 'Walk_Loop' | 'Walk_Formal_Loop'
   | 'Jog_Fwd_Loop' | 'Sprint_Loop' | 'Jump_Start' | 'Jump_Loop' | 'Death01' | 'Punch_Cross'
-  | 'Sword_Attack' | 'ClimbUp_1m_RM' | 'Melee_Hook';
+  | 'Sword_Attack' | 'ClimbUp_1m_RM' | 'Melee_Hook' | 'Melee_Hook_Rec' | 'Jump_Land' | 'Roll'
+  | 'Hit_Chest' | 'Hit_Head' | 'Hit_Knockback' | 'Sword_Idle' | 'Sword_Block' | 'Sword_Regular_A'
+  | 'Sword_Regular_B' | 'Sword_Regular_C' | 'Sword_Regular_Combo' | 'Punch_Jab' | 'Idle_Shield_Break'
+  | 'Crouch_Idle_Loop' | 'Crouch_Fwd_Loop' | 'NinjaJump_Start' | 'NinjaJump_Idle_Loop' | 'NinjaJump_Land';
 
 export interface Variant {
   readonly outfit: OutfitId;
@@ -37,7 +40,7 @@ const ALWAYS_HIDDEN = ['Hood', 'Bracer'];
 
 const BASE_CLIPS: Record<AnimName, ClipName> = {
   idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Sprint_Loop', jump: 'Jump_Start', fall: 'Jump_Loop',
-  climb: 'ClimbUp_1m_RM', stab: 'Punch_Cross', die: 'Death01',
+  climb: 'ClimbUp_1m_RM', hang: 'ClimbUp_1m_RM', roll: 'Roll', stab: 'Punch_Cross', die: 'Death01',
 };
 
 /** Small deterministic hash → [0, 1). */
