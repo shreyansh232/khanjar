@@ -1,0 +1,59 @@
+// Entry point: builds the scene, wires world, characters, player and mission, runs the loop.
+import { Clock, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { loadCharacters } from './characters/factory';
+import { CollisionWorld } from './core/collision';
+import { Input } from './core/input';
+import type { GameContext } from './core/types';
+import { exposeDebug } from './debug';
+import { createMission } from './game/mission';
+import { createPlayer } from './player/player';
+import { createRenderer } from './render/renderer';
+import { buildWorld } from './world/build';
+import { addLayoutColliders } from './world/colliders';
+import { PLAYER_SPAWN } from './world/layout';
+
+/** Caps a frame's step so a stalled tab doesn't tunnel the player through walls. */
+const MAX_DT = 1 / 20;
+
+async function main(): Promise<void> {
+  const canvas = document.querySelector<HTMLCanvasElement>('#game');
+  if (!canvas) throw new Error('#game canvas missing');
+
+  const view = createRenderer(canvas);
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(60, 1, 0.1, 400);
+  const collision = new CollisionWorld();
+  addLayoutColliders(collision);
+
+  const [characters] = await Promise.all([loadCharacters(), buildWorld(scene, collision)]);
+  const ctx: GameContext = { scene, camera, collision, input: new Input(canvas), characters };
+  const player = createPlayer(ctx, new Vector3(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]));
+  const mission = createMission(ctx, player);
+  exposeDebug({ player, mission, collision });
+
+  const resize = (): void => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    view.resize(window.innerWidth, window.innerHeight);
+  };
+  window.addEventListener('resize', resize);
+  resize();
+  canvas.addEventListener('click', () => {
+    if (mission.state !== 'title') ctx.input.lockPointer();
+  });
+
+  const clock = new Clock();
+  view.renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), MAX_DT);
+    if (mission.state !== 'title') player.update(dt);
+    mission.update(dt);
+    view.render(scene, camera);
+    ctx.input.endFrame();
+  });
+  document.body.dataset.ready = 'true';
+}
+
+main().catch((err: unknown) => {
+  console.error(err);
+  document.body.dataset.error = String(err);
+});
