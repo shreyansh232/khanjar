@@ -8,6 +8,9 @@ import type { Input } from './input';
 export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die';
 export type CharacterRole = 'player' | 'civilian' | 'guard' | 'target';
 
+/** World-space points for hands and feet to reach (climbing); missing limbs keep their animated pose. */
+export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', Vector3>>;
+
 export interface Character {
   /** Root to add to the scene. Feet at local y=0, facing local +Z. */
   readonly root: Object3D;
@@ -15,6 +18,8 @@ export interface Character {
   play(name: AnimName, opts?: { once?: boolean; fade?: number }): void;
   /** Scales the walk/run cycle so the feet keep pace with this ground speed (m/s); no-op otherwise. */
   matchSpeed(metersPerSecond: number): void;
+  /** Pins hands/feet to world points on top of the animation (null releases them). */
+  setLimbTargets(targets: LimbTargets | null): void;
   update(dt: number): void;
 }
 

@@ -1,28 +1,21 @@
-// Arman: third-person controller. Camera-relative movement, jumping, free-running
-// (hold run + jump: scramble up walls, vault low obstacles, leap off roof edges),
-// ledge grabs from the air, climbing, the stab and the leap strike.
+// Arman: third-person controller. Camera-relative movement with momentum (arcs and lean at speed),
+// jumping, free-running (hold run + jump: catch ledges, vault low obstacles, leap off roof edges),
+// hand-over-hand ledge climbing, the stab and the leap strike.
 import { Vector3 } from 'three';
-import type { Collider } from '../core/collision';
 import type { AnimName, Character, Gait, GameContext, Player, PlayerMode } from '../core/types';
 import { type Action, leapStrike, ROLL_IMPACT, roll, stab, vault } from './actions';
+import { PlayerBody, RADIUS } from './body';
 import { SpringArmCamera } from './camera';
-import { ClimbState } from './climbState';
-import { CLIMB, isRoof, pushesInto, surfaceUnder, wallNormal } from './climb';
-import { routeNear } from '../world/climbRoutes';
 import {
-  MOVE, type Vec2, approachVec, gaitFor, gaitOfSpeed, inputDirection, locomotionAnim, speedFor, turnToward, yawOf,
+  MOVE, type Vec2, gaitFor, gaitOfSpeed, inputDirection, locomotionAnim, speedFor, turnToward, wrapAngle, yawOf,
 } from './locomotion';
-import { edgeAhead, PARKOUR, vaultLanding, wallAhead } from './parkour';
+import { bankFor, travelDirection, turnRateAt } from './motion';
+import { edgeAhead, PARKOUR, vaultLanding } from './parkour';
+import { WallClimbing } from './wallClimbing';
 
-const RADIUS = 0.3;
-const HEIGHT = 1.75;
-/** Input pointing away from the wall beyond these cosines stops climbing / lets go. */
-const CLIMB_PUSH_IN = 0.3;
-const CLIMB_PULL_AWAY = 0.6;
-/** A jump pressed this long before touching a climb route still grabs it, s. */
-const GRAB_BUFFER = 0.35;
-/** How fast the camera swings behind a climber, rad/s. */
+/** How fast the camera swings behind a climber, rad/s; how fast the lean follows, 1/s. */
 const CLIMB_CAMERA_TURN = 3;
+const BANK_FOLLOW = 8;
 
 export function createPlayer(ctx: GameContext, spawn: Vector3): Player {
   return new PlayerController(ctx, spawn);
@@ -30,74 +23,65 @@ export function createPlayer(ctx: GameContext, spawn: Vector3): Player {
 
 class PlayerController implements Player {
   readonly character: Character;
-  readonly position: Vector3;
-  yaw = 0;
-  private currentMode: PlayerMode = 'ground';
-  private currentGait: Gait = 'idle';
-  private standingOnRoof = false;
-  private readonly velocity = new Vector3();
+  private readonly body: PlayerBody;
   private readonly camera: SpringArmCamera;
-  private readonly climb: ClimbState;
-  private lastWall: Collider | null = null;
-  private airTime = 0;
+  private readonly climbing: WallClimbing;
+  private currentGait: Gait = 'idle';
   private action: Action | null = null;
   private anim: AnimName = 'idle';
-  /** Seconds since jump was last pressed; a press just before reaching a wall still grabs it. */
-  private sinceJumpPress = Infinity;
+  private bank = 0;
 
   constructor(private readonly ctx: GameContext, spawn: Vector3) {
     this.character = ctx.characters.create('player', 0);
     ctx.scene.add(this.character.root);
-    this.position = spawn.clone();
-    this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, this.yaw);
+    this.body = new PlayerBody(spawn.clone(), ctx.collision);
+    this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, 0);
     this.camera.snap(this.position);
-    this.climb = new ClimbState(RADIUS);
+    this.climbing = new WallClimbing(ctx.collision, ctx.input);
     this.syncCharacter();
   }
 
-  get mode(): PlayerMode { return this.currentMode; }
+  get position(): Vector3 { return this.body.position; }
+  get yaw(): number { return this.body.yaw; }
+  set yaw(value: number) { this.body.yaw = value; }
+  get mode(): PlayerMode { return this.body.mode; }
   get gait(): Gait { return this.currentGait; }
-  get onRoof(): boolean { return this.standingOnRoof; }
+  get onRoof(): boolean { return this.body.onRoof; }
 
   performStab(onHit: () => void): void {
     this.startAction(stab(onHit));
   }
 
   performLeapStrike(at: Vector3, onHit: () => void): void {
-    const away = Math.hypot(at.x - this.position.x, at.z - this.position.z) || 1;
+    const p = this.position;
+    const away = Math.hypot(at.x - p.x, at.z - p.z) || 1;
     const short = Math.min(0.45, away);
-    const to = {
-      x: at.x - ((at.x - this.position.x) / away) * short,
-      y: at.y,
-      z: at.z - ((at.z - this.position.z) / away) * short,
-    };
-    this.yaw = yawOf(at.x - this.position.x, at.z - this.position.z);
-    this.startAction(leapStrike(this.position.clone(), to, onHit));
+    const to = { x: at.x - ((at.x - p.x) / away) * short, y: at.y, z: at.z - ((at.z - p.z) / away) * short };
+    this.body.yaw = yawOf(at.x - p.x, at.z - p.z);
+    this.startAction(leapStrike(p.clone(), to, onHit));
   }
 
   kill(): void {
-    if (this.currentMode === 'dead') return;
-    this.currentMode = 'dead';
-    this.climb.release();
+    if (this.body.mode === 'dead') return;
+    this.leaveWall();
+    this.body.mode = 'dead';
     this.action = null;
     this.currentGait = 'idle';
-    this.velocity.set(0, Math.min(this.velocity.y, 0), 0);
+    this.body.velocity.set(0, Math.min(this.body.velocity.y, 0), 0);
     this.setAnim('die', { once: true, fade: 0.15 });
   }
 
   teleport(x: number, y: number, z: number, yaw?: number): void {
     this.position.set(x, y, z);
     if (yaw !== undefined) {
-      this.yaw = yaw;
+      this.body.yaw = yaw;
       this.camera.yaw = yaw;
     }
-    this.velocity.set(0, 0, 0);
-    this.currentMode = 'ground';
+    this.leaveWall();
+    this.body.velocity.set(0, 0, 0);
+    this.body.place('ground');
     this.currentGait = 'idle';
-    this.climb.release();
     this.action = null;
-    this.lastWall = null;
-    this.standingOnRoof = isRoof(surfaceUnder(this.ctx.collision.colliders, this.position, RADIUS));
     this.camera.snap(this.position);
     this.setAnim('idle', { fade: 0 });
     this.syncCharacter();
@@ -105,22 +89,21 @@ class PlayerController implements Player {
 
   update(dt: number): void {
     const { input } = this.ctx;
-    if (this.currentMode !== 'dead') this.camera.look(input);
-    this.climb.tick(dt);
-    this.sinceJumpPress = input.wasPressed('Space') ? 0 : this.sinceJumpPress + dt;
-    if (this.currentMode === 'climb') {
-      // Swing the camera round behind the climber so it hangs off the wall, not along it.
-      this.camera.yaw = turnToward(this.camera.yaw, this.yaw, CLIMB_CAMERA_TURN * dt);
-      this.updateClimb(dt);
-    }
-    else if (this.currentMode === 'action') this.updateAction(dt);
-    else if (this.currentMode === 'dead') this.integrate(dt, { x: 0, z: 0 }, 0);
+    if (this.body.mode !== 'dead') this.camera.look(input);
+    this.climbing.tick(dt);
+    const yawBefore = this.body.yaw;
+    if (this.body.mode === 'climb') this.updateClimb(dt);
+    else if (this.body.mode === 'action') this.updateAction(dt);
+    else if (this.body.mode === 'dead') this.body.step(dt, { x: 0, z: 0 }, 0);
     else this.updateMove(dt);
 
-    if (this.currentMode === 'ground' || this.currentMode === 'air') {
-      this.setAnim(locomotionAnim(this.currentMode, this.currentGait, this.velocity.y, this.airTime));
+    if (this.body.mode === 'ground' || this.body.mode === 'air') {
+      this.setAnim(locomotionAnim(this.body.mode, this.currentGait, this.body.velocity.y, this.body.airTime));
     }
-    this.character.matchSpeed(Math.hypot(this.velocity.x, this.velocity.z));
+    const turning = dt > 0 ? wrapAngle(this.body.yaw - yawBefore) / dt : 0;
+    const lean = this.body.mode === 'ground' ? bankFor(turning, this.body.groundSpeed) : 0;
+    this.bank += (lean - this.bank) * Math.min(1, dt * BANK_FOLLOW);
+    this.character.matchSpeed(this.body.groundSpeed);
     this.syncCharacter();
     this.character.update(dt);
     this.camera.update(dt, this.position, this.currentGait === 'run');
@@ -133,53 +116,51 @@ class PlayerController implements Player {
     const moving = dir.x !== 0 || dir.z !== 0;
     const running = moving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight'));
     const freeRun = running && input.isDown('Space');
-    const wanted = gaitFor(moving, running);
-    if (moving) this.yaw = turnToward(this.yaw, yawOf(dir.x, dir.z), MOVE.turnRate * dt);
+    const body = this.body;
+    if (moving) body.yaw = turnToward(body.yaw, yawOf(dir.x, dir.z), turnRateAt(body.groundSpeed) * dt);
 
-    if (moving && this.tryGrab(dir, freeRun)) return;
-    const grounded = this.currentMode === 'ground';
+    if (moving && this.climbing.tryGrab(body, dir, freeRun)) return;
+    const grounded = body.mode === 'ground';
     if (grounded && running && this.tryVault(dir)) return;
-    if (grounded && freeRun && this.standingOnRoof && this.atEdge(dir)) this.leap(dir);
-    else if (input.wasPressed('Space') && this.airTime < MOVE.coyoteTime && this.velocity.y <= 0) this.jump();
+    if (grounded && freeRun && body.onRoof && this.atEdge(dir)) {
+      body.launch({ x: dir.x * PARKOUR.leapSpeed, z: dir.z * PARKOUR.leapSpeed }, PARKOUR.leapLift);
+    } else if (input.wasPressed('Space') && body.airTime < MOVE.coyoteTime && body.velocity.y <= 0) {
+      body.launch({ x: body.velocity.x, z: body.velocity.z }, MOVE.jumpSpeed);
+    }
 
-    // Partial stick tilt walks slower; the animation follows the resulting speed.
+    // Partial stick tilt walks slower; free-running is a touch faster than running.
     const tilt = Math.min(1, Math.hypot(forward, strafe));
-    const speed = speedFor(wanted) * (wanted === 'walk' ? Math.max(0.4, tilt) : 1);
-    const accel = this.currentMode === 'air' ? MOVE.airAccel : moving ? MOVE.accel : MOVE.brake;
-    this.integrate(dt, { x: dir.x * speed, z: dir.z * speed }, accel);
-    this.currentGait = gaitOfSpeed(Math.hypot(this.velocity.x, this.velocity.z));
+    const wanted = gaitFor(moving, running);
+    const speed = freeRun ? MOVE.freeRunSpeed : speedFor(wanted) * (wanted === 'walk' ? Math.max(0.4, tilt) : 1);
+    const travel = moving ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
+    const accel = body.mode === 'air' ? MOVE.airAccel : moving ? MOVE.accel : MOVE.brake;
+    const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
+    if (landing > ROLL_IMPACT) this.rollOut();
+    this.currentGait = gaitOfSpeed(body.groundSpeed);
   }
 
-  /**
-   * Grabs a climb route (only walls with handholds can be climbed): on contact when Space is
-   * pressed or held, automatically when airborne (a ledge grab), and a step early while
-   * free-running so the runner goes straight up.
-   */
-  private tryGrab(dir: Vec2, freeRun: boolean): boolean {
-    const { input, collision } = this.ctx;
-    const wall = this.lastWall?.climbable ? this.lastWall
-      : freeRun ? wallAhead(collision.colliders, this.position, dir, RADIUS) : null;
-    if (!wall?.tag || !this.climb.canGrab()) return false;
-    const normal = wallNormal(wall.box, this.position);
-    if (!pushesInto(dir, normal)) return false;
-    const route = routeNear(wall.tag, normal, this.position, CLIMB.grabReach);
-    if (!route) return false;
-    const airborne = this.currentMode === 'air';
-    const recentlyPressed = this.sinceJumpPress < GRAB_BUFFER;
-    if (!(recentlyPressed || input.isDown('Space') || airborne)) return false;
-    this.currentMode = 'climb';
+  private updateClimb(dt: number): void {
+    // Swing the camera round behind the climber so it hangs off the wall, not along it.
+    this.camera.yaw = turnToward(this.camera.yaw, this.body.yaw, CLIMB_CAMERA_TURN * dt);
+    const { forward, strafe } = this.ctx.input.moveAxes();
+    const frame = this.climbing.update(this.body, dt, inputDirection(this.camera.yaw, forward, strafe));
     this.currentGait = 'idle';
-    this.velocity.set(0, 0, 0);
-    this.yaw = yawOf(-normal.x, -normal.z);
-    this.climb.grab(route, this.position);
-    return true;
+    if (frame.restart) {
+      this.anim = frame.anim;
+      this.character.play(frame.anim, { once: true, fade: 0.1 });
+    } else {
+      this.setAnim(frame.anim, { fade: 0.15 });
+    }
+    this.character.setLimbTargets(this.body.mode === 'climb' ? frame.targets : null);
   }
 
   private tryVault(dir: Vec2): boolean {
-    const landing = vaultLanding(this.ctx.collision.colliders, this.position, dir, RADIUS);
+    const { collision } = this.ctx;
+    const landing = vaultLanding(collision.colliders, this.position, dir, RADIUS);
     if (!landing) return false;
-    const rise = this.ctx.collision.groundAt(this.position.x + dir.x * 0.9, this.position.z + dir.z * 0.9, this.position.y + 2) - this.position.y;
-    this.startAction(vault(this.position.clone(), landing, Math.max(0, rise)), true);
+    const p = this.position;
+    const rise = collision.groundAt(p.x + dir.x * 0.9, p.z + dir.z * 0.9, p.y + 2) - p.y;
+    this.startAction(vault(p.clone(), landing, Math.max(0, rise)), true);
     return true;
   }
 
@@ -188,62 +169,21 @@ class PlayerController implements Player {
     return edgeAhead((x, z, y) => collision.groundAt(x, z, y, RADIUS * 0.5), this.position, dir, RADIUS);
   }
 
-  private jump(): void {
-    this.velocity.y = MOVE.jumpSpeed;
-    this.currentMode = 'air';
-    this.airTime = MOVE.coyoteTime;
-  }
-
-  /** Free-run leap off a roof edge: longer and flatter than a standing jump. */
-  private leap(dir: Vec2): void {
-    this.velocity.set(dir.x * PARKOUR.leapSpeed, PARKOUR.leapLift, dir.z * PARKOUR.leapSpeed);
-    this.currentMode = 'air';
-    this.airTime = MOVE.coyoteTime;
-  }
-
-  /** On a wall, input is read relative to the wall: push in to climb, sideways to shimmy, away to drop. */
-  private updateClimb(dt: number): void {
-    const { input } = this.ctx;
-    const { forward, strafe } = input.moveAxes();
-    const dir = inputDirection(this.camera.yaw, forward, strafe);
-    const into = Math.sin(this.yaw) * dir.x + Math.cos(this.yaw) * dir.z;
-    const pullingAway = into < -CLIMB_PULL_AWAY;
-    if (input.wasPressed('KeyC') || pullingAway) {
-      // Pulling away with jump held kicks off the wall backwards; otherwise just let go.
-      const jumpOff = pullingAway && input.isDown('Space');
-      const away = this.climb.release(jumpOff);
-      this.currentMode = 'air';
-      this.airTime = MOVE.coyoteTime;
-      this.velocity.set(away.x, jumpOff ? MOVE.jumpSpeed * 0.75 : 0, away.z);
-      if (jumpOff) this.yaw = yawOf(away.x, away.z);
-      return;
-    }
-    // Any input that isn't pulling away climbs: the camera swings round while climbing, so the
-    // held direction keeps changing meaning — up the route is the only way to go.
-    const moving = dir.x !== 0 || dir.z !== 0;
-    const up = (moving && into > -CLIMB_PUSH_IN) || input.isDown('Space');
-    const fast = input.isDown('Space') && (input.isDown('ShiftLeft') || input.isDown('ShiftRight'));
-    const step = this.climb.update(dt, this.position, { up, fast });
-    if (step.restart) {
-      this.anim = step.anim;
-      this.character.play(step.anim, { once: true, fade: 0.06 });
-    } else {
-      this.setAnim(step.anim, { fade: 0.12 });
-    }
-    if (!step.finished) return;
-    this.currentMode = 'ground';
-    this.airTime = 0;
-    this.lastWall = null;
-    this.standingOnRoof = isRoof(surfaceUnder(this.ctx.collision.colliders, this.position, RADIUS));
+  /** A hard landing while moving turns into a forward roll. */
+  private rollOut(): void {
+    const speed = this.body.groundSpeed;
+    if (speed < 1) return;
+    const v = this.body.velocity;
+    this.startAction(roll({ x: v.x / speed, z: v.z / speed }, Math.min(speed, MOVE.runSpeed * 0.8)), true);
   }
 
   private startAction(action: Action, keepMomentum = false): void {
-    if (this.currentMode === 'dead' || this.currentMode === 'action') return;
-    this.climb.release();
-    this.currentMode = 'action';
+    if (this.body.mode === 'dead' || this.body.mode === 'action') return;
+    this.leaveWall();
+    this.body.mode = 'action';
     if (!keepMomentum) {
       this.currentGait = 'idle';
-      this.velocity.set(0, Math.min(this.velocity.y, 0), 0);
+      this.body.velocity.set(0, Math.min(this.body.velocity.y, 0), 0);
     }
     this.action = action;
   }
@@ -253,43 +193,15 @@ class PlayerController implements Player {
     if (!step) return;
     this.setAnim(step.anim, { once: true, fade: 0.08 });
     if (step.position) this.position.set(step.position.x, step.position.y, step.position.z);
-    else this.integrate(dt, step.drive ?? { x: 0, z: 0 }, step.drive ? MOVE.accel : MOVE.brake);
-    if (!step.done || this.currentMode !== 'action') return;
+    else this.body.step(dt, step.drive ?? { x: 0, z: 0 }, step.drive ? MOVE.accel : MOVE.brake);
+    if (!step.done || this.body.mode !== 'action') return;
     this.action = null;
-    this.velocity.y = 0;
-    const floor = this.ctx.collision.groundAt(this.position.x, this.position.z, this.position.y, RADIUS);
-    this.currentMode = this.position.y - floor > 0.05 ? 'air' : 'ground';
-    this.standingOnRoof = isRoof(surfaceUnder(this.ctx.collision.colliders, this.position, RADIUS));
+    this.body.settle();
   }
 
-  /** Steers horizontal velocity toward `target`, applies gravity and resolves collisions. */
-  private integrate(dt: number, target: Vec2, accel: number): void {
-    const v = this.velocity;
-    const h = approachVec(v.x, v.z, target.x, target.z, accel * dt);
-    v.x = h.x;
-    v.z = h.z;
-    v.y -= MOVE.gravity * dt;
-    const result = this.ctx.collision.move(this.position, v.clone().multiplyScalar(dt), RADIUS, HEIGHT);
-    this.lastWall = result.wall;
-    if (result.hitCeiling && v.y > 0) v.y = 0;
-    if (result.grounded) {
-      if (this.currentMode === 'air' && v.y < -ROLL_IMPACT) this.rollOnLanding();
-      v.y = 0;
-      this.airTime = 0;
-      if (this.currentMode === 'air') this.currentMode = 'ground';
-    } else {
-      this.airTime += dt;
-      if (this.currentMode === 'ground' && this.airTime > MOVE.coyoteTime) this.currentMode = 'air';
-    }
-    this.standingOnRoof = result.grounded && isRoof(surfaceUnder(this.ctx.collision.colliders, this.position, RADIUS));
-  }
-
-  /** A hard landing while moving turns into a forward roll. */
-  private rollOnLanding(): void {
-    const speed = Math.hypot(this.velocity.x, this.velocity.z);
-    if (speed < 1) return;
-    const dir = { x: this.velocity.x / speed, z: this.velocity.z / speed };
-    this.startAction(roll(dir, Math.min(speed, MOVE.runSpeed * 0.8)), true);
+  private leaveWall(): void {
+    this.climbing.release();
+    this.character.setLimbTargets(null);
   }
 
   private setAnim(name: AnimName, opts?: { once?: boolean; fade?: number }): void {
@@ -299,7 +211,8 @@ class PlayerController implements Player {
   }
 
   private syncCharacter(): void {
-    this.character.root.position.copy(this.position);
-    this.character.root.rotation.y = this.yaw;
+    const root = this.character.root;
+    root.position.copy(this.position);
+    root.rotation.set(0, this.body.yaw, this.bank);
   }
 }

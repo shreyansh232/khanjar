@@ -1,6 +1,8 @@
 // One animated character: a cloned rig plus an AnimationMixer with crossfading actions.
 import { AnimationAction, AnimationClip, AnimationMixer, LoopOnce, LoopRepeat, Object3D } from 'three';
-import type { AnimName, Character } from '../core/types';
+import { Vector3 } from 'three';
+import type { AnimName, Character, LimbTargets } from '../core/types';
+import { type Limb, solveTwoBone } from './ik';
 import { BLADE_IN_HAND, BLADE_IN_SASH } from './template';
 
 const DEFAULT_FADE = 0.2;
@@ -15,16 +17,18 @@ export interface NaturalSpeeds {
 }
 
 /**
- * Playback speed per animation. The stab is slowed so its blade lands ~0.3 s in; `hang` freezes
- * the climb-up clip on its first frame (hands on the hold); the roll is quickened to ~0.9 s.
+ * Playback speed per animation. The stab is slowed so its blade lands ~0.3 s in; `hang` is a slow
+ * breathing stance under the IK-placed arms and feet; the roll is quickened to ~0.9 s.
  */
-const TIME_SCALE: Partial<Record<AnimName, number>> = { stab: 0.9, climb: 1.3, hang: 0, roll: 1.6 };
+const TIME_SCALE: Partial<Record<AnimName, number>> = { stab: 0.9, climb: 1.3, hang: 0.5, roll: 1.6 };
 
 export class AnimatedCharacter implements Character {
   private readonly mixer: AnimationMixer;
   private readonly actions = new Map<AnimName, AnimationAction>();
   private current: AnimationAction | null = null;
   private currentName: AnimName = 'idle';
+  private targets: LimbTargets | null = null;
+  private readonly limbs: Partial<Record<keyof LimbTargets, Limb>>;
   private readonly bladeInHand: Object3D | undefined;
   private readonly bladeInSash: Object3D | undefined;
 
@@ -36,6 +40,7 @@ export class AnimatedCharacter implements Character {
     this.mixer = new AnimationMixer(root);
     this.bladeInHand = root.getObjectByName(BLADE_IN_HAND);
     this.bladeInSash = root.getObjectByName(BLADE_IN_SASH);
+    this.limbs = findLimbs(root);
     this.play('idle', { fade: 0 });
   }
 
@@ -64,8 +69,28 @@ export class AnimatedCharacter implements Character {
     this.current.timeScale = Math.min(MAX_STRIDE_SCALE, Math.max(MIN_STRIDE_SCALE, scale));
   }
 
+  setLimbTargets(targets: LimbTargets | null): void {
+    this.targets = targets;
+  }
+
   update(dt: number): void {
     this.mixer.update(dt);
+    if (this.targets) this.applyIK(this.targets);
+  }
+
+  /** Elbows bend back and down, knees toward the wall the character faces. */
+  private applyIK(targets: LimbTargets): void {
+    this.root.updateMatrixWorld(true);
+    const forward = FORWARD.set(0, 0, 1).applyQuaternion(this.root.quaternion);
+    for (const key of LIMB_KEYS) {
+      const target = targets[key];
+      const limb = this.limbs[key];
+      if (!target || !limb) continue;
+      limb.mid.getWorldPosition(POLE);
+      const arm = key === 'handL' || key === 'handR';
+      POLE.addScaledVector(forward, arm ? -0.4 : 0.5).y += arm ? -0.3 : 0.1;
+      solveTwoBone(limb, target, POLE);
+    }
   }
 
   private action(name: AnimName): AnimationAction {
@@ -82,4 +107,23 @@ export class AnimatedCharacter implements Character {
     if (this.bladeInHand) this.bladeInHand.visible = drawn;
     if (this.bladeInSash) this.bladeInSash.visible = !drawn;
   }
+}
+
+const FORWARD = new Vector3();
+const POLE = new Vector3();
+const LIMB_KEYS = ['handL', 'handR', 'footL', 'footR'] as const;
+const LIMB_BONES: Record<(typeof LIMB_KEYS)[number], [string, string, string]> = {
+  handL: ['upperarm_l', 'lowerarm_l', 'hand_l'],
+  handR: ['upperarm_r', 'lowerarm_r', 'hand_r'],
+  footL: ['thigh_l', 'calf_l', 'foot_l'],
+  footR: ['thigh_r', 'calf_r', 'foot_r'],
+};
+
+function findLimbs(root: Object3D): Partial<Record<keyof LimbTargets, Limb>> {
+  const limbs: Partial<Record<keyof LimbTargets, Limb>> = {};
+  for (const key of LIMB_KEYS) {
+    const [r, m, e] = LIMB_BONES[key].map((n) => root.getObjectByName(n));
+    if (r && m && e) limbs[key] = { root: r, mid: m, end: e };
+  }
+  return limbs;
 }

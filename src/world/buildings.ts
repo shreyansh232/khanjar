@@ -7,12 +7,12 @@ import {
   GROUND_STOREY, alleyWindow, chhajja, doorway, jaliWindow, jharokha, shopfront, type FacadePalette,
 } from './facade';
 import { FacePainter, buildingFaces } from './faces';
+import { CHHAJJA_DEPTH, SILL_Y, bayCentres, ledgeFace, type LedgeFace } from './ledges';
 import { BUILDINGS, type BuildingSpec } from './layout';
 import type { MaterialKey } from './materials';
 import { createRng, hashSeed, pick, range, type Rng } from './rand';
 import { UNIT_BOX, UNIT_GROUND } from './shapes';
 
-const BAY_WIDTH = 2.6;
 const PARAPET = { band: 0.2, thickness: 0.2, merlon: 0.12, spacing: 0.36 };
 
 const BODY_KEY: Record<BuildingSpec['style'], MaterialKey> = {
@@ -78,9 +78,9 @@ function addParapet(batch: Batcher, b: BuildingSpec, trim: Color): void {
 
 function decorateFace(p: FacePainter, palette: FacadePalette, rng: Rng): void {
   const { kind, width, building } = p.face;
-  const bays = Math.max(1, Math.floor((width - 0.6) / BAY_WIDTH));
+  const centres = bayCentres(width);
+  const bays = centres.length;
   const bayWidth = width / bays;
-  const centres = Array.from({ length: bays }, (_, i) => -width / 2 + bayWidth * (i + 0.5));
   const plinthTone = palette.trim.clone().multiplyScalar(0.78);
   const pilasterTone = palette.body.clone().multiplyScalar(1.1);
 
@@ -95,8 +95,26 @@ function decorateFace(p: FacePainter, palette: FacadePalette, rng: Rng): void {
     p.box(palette.bodyKey, -width / 2 + bayWidth * i, 0.38, 0, [0.22, building.h - 0.8, 0.05], pilasterTone);
   }
   addGroundStorey(p, centres, palette, rng);
-  chhajja(p, GROUND_STOREY, kind === 'street' ? 0.65 : 0.5, palette);
-  addUpperStorey(p, centres, palette, rng);
+  if (kind === 'outer') {
+    chhajja(p, GROUND_STOREY, 0.5, palette);
+    addUpperStorey(p, centres, palette, null);
+    return;
+  }
+  const ledges = ledgeFace(building, p.face.normal, width, kind);
+  chhajja(p, GROUND_STOREY, CHHAJJA_DEPTH[kind], palette);
+  addUpperStorey(p, centres, palette, ledges.balconyU);
+  addLedgeBands(p, ledges, palette);
+}
+
+/** Carved sill and lintel bands — the upper handholds a climber uses between sunshade and cornice. */
+function addLedgeBands(p: FacePainter, face: LedgeFace, palette: FacadePalette): void {
+  for (const row of face.rows) {
+    if (row.y <= GROUND_STOREY || row.y >= face.top - 0.2) continue;
+    const depth = row.y === SILL_Y ? 0.14 : 0.1;
+    for (const [from, to] of row.spans) {
+      p.box('sandstone', (from + to) / 2, row.y - 0.1, 0, [to - from + 0.5, 0.1, depth], palette.trim);
+    }
+  }
 }
 
 function addGroundStorey(p: FacePainter, centres: number[], palette: FacadePalette, rng: Rng): void {
@@ -108,13 +126,11 @@ function addGroundStorey(p: FacePainter, centres: number[], palette: FacadePalet
   for (const u of centres) shopfront(p, u, palette, rng);
 }
 
-function addUpperStorey(p: FacePainter, centres: number[], palette: FacadePalette, rng: Rng): void {
-  const windowY = GROUND_STOREY + 0.75;
-  const balconyAt = p.face.kind === 'street' ? Math.floor(rng() * centres.length) : -1;
-  centres.forEach((u, i) => {
-    if (i === balconyAt) jharokha(p, u, GROUND_STOREY + 0.55, palette);
-    else jaliWindow(p, u, windowY, palette);
-  });
+function addUpperStorey(p: FacePainter, centres: number[], palette: FacadePalette, balconyU: number | null): void {
+  for (const u of centres) {
+    if (u === balconyU) jharokha(p, u, GROUND_STOREY + 0.55, palette);
+    else jaliWindow(p, u, SILL_Y, palette);
+  }
 }
 
 function decorateAlley(p: FacePainter, centres: number[], palette: FacadePalette, rng: Rng): void {

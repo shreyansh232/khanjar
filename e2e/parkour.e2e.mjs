@@ -13,7 +13,7 @@ try {
 
   // Free-run (Shift + Space held) straight into a wall: scrambles up and mantles without stopping.
   await game.freshStalk();
-  await game.teleport(-1.5, 0, -14.9);
+  await game.teleport(-1.5, 0, -17);
   await game.waitGame(0.3);
   const t0 = await game.gameTime();
   const up = await game.holdUntil(['ShiftLeft', 'Space', 'KeyD'], (s) => s.onRoof, 5);
@@ -31,7 +31,7 @@ try {
 
   // Ledge grab: a jump into the wall catches it with no extra button, then pushing in climbs.
   await game.freshStalk();
-  await game.teleport(-2.2, 0, -14.9);
+  await game.teleport(-2.2, 0, -17);
   await game.waitGame(0.3);
   await page.keyboard.down('KeyD');
   await game.until((s) => s.x < -2.8, 2);
@@ -42,27 +42,28 @@ try {
   await page.keyboard.up('KeyD');
   check('pushing into the wall climbs to the roof', topped.onRoof, topped);
 
-  // A blank stretch of wall (between handhold routes) cannot be climbed.
+  // A plain alley wall (no sunshade, no bands) cannot be climbed: b11's west face at x = -14.
   await game.freshStalk();
-  await game.teleport(-2.5, 0, -20);
+  await game.teleport(-15, 0, -20);
   await game.waitGame(0.2);
   let grabbedBlank = false;
-  await page.keyboard.down('KeyD'); await page.keyboard.down('Space');
+  await page.keyboard.down('KeyA'); await page.keyboard.down('Space');
   const blankEnd = (await game.gameTime()) + 1.5;
   while ((await game.gameTime()) < blankEnd) {
     if ((await game.player()).mode === 'climb') grabbedBlank = true;
     await page.waitForTimeout(30);
   }
-  await page.keyboard.up('Space'); await page.keyboard.up('KeyD');
+  await page.keyboard.up('Space'); await page.keyboard.up('KeyA');
   check('a wall without handholds cannot be climbed', !grabbedBlank);
 
   // Pulling away from the wall lets go.
   await game.freshStalk();
-  await game.teleport(-3.2, 0, -14.9);
+  await game.teleport(-3.2, 0, -17);
   await game.holdUntil(['KeyD', 'Space'], (s) => s.mode === 'climb' && s.y > 1.5, 3);
+  await game.waitGame(1); // the camera settles behind the climber, so S points away from the wall
   const hanging = await game.player();
-  const dropped = await game.holdUntil(['KeyA'], (s) => s.mode !== 'climb', 2);
-  const nearWall = Math.abs(dropped.x - hanging.x) < 2.5 && Math.abs(dropped.z - hanging.z) < 1;
+  const dropped = await game.holdUntil(['KeyS'], (s) => s.mode !== 'climb', 4);
+  const nearWall = Math.abs(dropped.x - hanging.x) < 2.5 && Math.abs(dropped.z - hanging.z) < 1.5;
   check('pulling away lets go of the wall', hanging.mode === 'climb' && dropped.mode !== 'climb' && nearWall, { hanging, dropped });
 
   // Vault: running at a low prop (cart or pile of goods) hops over it.
@@ -99,7 +100,10 @@ try {
   }
 
   // Drop attack: from the roof edge above the street, E leaps down onto the target.
+  // Fresh restart: earlier sections alert guards, and an alarmed target runs for it.
   await game.setInvulnerable(false);
+  await page.keyboard.press('KeyR');
+  await game.waitState('stalk');
   const edge = await run(() => {
     const { player, mission } = window.__khanjar;
     const t = mission.target.position;
@@ -107,11 +111,11 @@ try {
     const row = rows.reduce((best, r) => (Math.abs((r[0] + r[1]) / 2 - t.z) < Math.abs((best[0] + best[1]) / 2 - t.z) ? r : best));
     const z = Math.min(row[1] - 0.5, Math.max(row[0] + 0.5, t.z));
     const x = t.x < 0 ? -4.4 : 4.4;
-    player.teleport(x, 7, z);
+    player.teleport(x, 9, z);
     return { x, z, target: { x: t.x, z: t.z } };
   });
-  await game.waitGame(0.1);
-  const ready = await page.locator('.kh-prompt').isVisible();
+  await game.waitGame(0.8); // land on the roof first
+  const ready = await page.waitForSelector('.kh-prompt:not(.kh-hidden)', { timeout: 2000 }).then(() => true, () => false);
   await page.keyboard.press('KeyE');
   const landed = await game.waitState('escape', 6000);
   await game.shot('p2-drop-attack.png');

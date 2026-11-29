@@ -31,34 +31,39 @@ function containsXZ(box: Box3, p: Vec2): boolean {
   return p.x > box.min.x && p.x < box.max.x && p.z > box.min.z && p.z < box.max.z;
 }
 
+/** True when the probe line `distance` ahead, across the body's width, enters `box`. */
+function bodyWidthHits(box: Box3, pos: Vec3, dir: Vec2, distance: number, radius: number): boolean {
+  const p = ahead(pos, dir, distance);
+  const side = { x: -dir.z * radius * 0.9, z: dir.x * radius * 0.9 };
+  return [p, { x: p.x + side.x, z: p.z + side.z }, { x: p.x - side.x, z: p.z - side.z }].some((q) => containsXZ(box, q));
+}
+
 /** The climbable wall directly ahead whose face rises above the feet, if any. */
 export function wallAhead(colliders: readonly Collider[], pos: Vec3, dir: Vec2, radius: number): Collider | null {
-  const probe = ahead(pos, dir, radius + PARKOUR.probe);
   for (const c of colliders) {
-    if (c.climbable && containsXZ(c.box, probe) && c.box.max.y > pos.y + PARKOUR.vaultMax) return c;
+    if (!c.climbable || c.box.max.y <= pos.y + PARKOUR.vaultMax) continue;
+    if (bodyWidthHits(c.box, pos, dir, radius + PARKOUR.probe, radius)) return c;
   }
   return null;
 }
 
 /**
- * Where a vault over the low obstacle ahead lands, or null: feet on the far side, or on top
- * when the obstacle is too long to clear (a cart taken lengthwise). Only non-climbable props
+ * Where a vault over the low obstacle ahead lands, or null: feet on the far side, or on top when
+ * it is too long to clear (a cart taken lengthwise) or backs onto a wall. Only non-climbable props
  * (stalls, carts, goods) are vaulted; buildings are climbed.
  */
 export function vaultLanding(colliders: readonly Collider[], pos: Vec3, dir: Vec2, radius: number): Vec3 | null {
-  const probe = ahead(pos, dir, radius + PARKOUR.probe);
   for (const c of colliders) {
-    if (c.climbable || !containsXZ(c.box, probe)) continue;
+    if (c.climbable || !bodyWidthHits(c.box, pos, dir, radius + PARKOUR.probe, radius)) continue;
     const rise = c.box.max.y - pos.y;
     if (rise < PARKOUR.vaultMin || rise > PARKOUR.vaultMax) continue;
     const depth = depthAlong(c.box, pos, dir);
-    if (depth > PARKOUR.vaultMaxDepth) {
-      const onTop = ahead(pos, dir, radius + PARKOUR.probe + 0.3);
-      return { x: onTop.x, y: c.box.max.y, z: onTop.z };
-    }
     const beyond = ahead(pos, dir, depth + radius * 2 + 0.25);
     const blocked = colliders.some((o) => o !== c && containsXZ(o.box, beyond) && o.box.max.y > pos.y + 0.3);
-    return blocked ? null : { x: beyond.x, y: pos.y, z: beyond.z };
+    if (depth <= PARKOUR.vaultMaxDepth && !blocked) return { x: beyond.x, y: pos.y, z: beyond.z };
+    // Too long to clear, or a wall right behind it (goods piled against a house): hop up onto it.
+    const onTop = ahead(pos, dir, Math.min(depth * 0.5, radius + PARKOUR.probe));
+    return { x: onTop.x, y: c.box.max.y, z: onTop.z };
   }
   return null;
 }

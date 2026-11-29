@@ -40,7 +40,7 @@ const ALWAYS_HIDDEN = ['Hood', 'Bracer'];
 
 const BASE_CLIPS: Record<AnimName, ClipName> = {
   idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Sprint_Loop', jump: 'Jump_Start', fall: 'Jump_Loop',
-  climb: 'ClimbUp_1m_RM', hang: 'ClimbUp_1m_RM', roll: 'Roll', stab: 'Punch_Cross', die: 'Death01',
+  climb: 'ClimbUp_1m_RM', hang: 'Idle_Loop', roll: 'Roll', stab: 'Punch_Cross', die: 'Death01',
 };
 
 /** Small deterministic hash → [0, 1). */
@@ -69,7 +69,7 @@ function playerVariant(): Variant {
     outfit: 'male_ranger', body: 'male_body', hair: 'hair_beard', cloth: 0x4d5468, skin: SKIN_TONES[1],
     headwear: 'turban', headwearColor: 0x2a2730, weapon: 'khanjar', talwar: false,
     hide: [...ALWAYS_HIDDEN, 'Pauldron'], height: 1.76,
-    clips: { ...BASE_CLIPS, stab: 'Melee_Hook' },
+    clips: { ...BASE_CLIPS, run: 'Jog_Fwd_Loop', stab: 'Melee_Hook' },
   };
 }
 

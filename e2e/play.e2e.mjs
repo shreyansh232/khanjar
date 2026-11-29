@@ -77,7 +77,7 @@ try {
   check('Shift runs faster', ran > walked * 2, `${ran.toFixed(2)} m`);
 
   // Climb the east face of building b11 (x = -4, roof 7 m).
-  await teleport(-2.5, 0, -14.9); await waitGame(0.3);
+  await teleport(-2.5, 0, -17); await waitGame(0.3);
   await page.keyboard.down('KeyD');
   await until((s) => s.x <= -3.6, 3);
   await page.keyboard.down('Space');

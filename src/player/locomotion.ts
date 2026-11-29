@@ -3,7 +3,9 @@ import type { AnimName, Gait, PlayerMode } from '../core/types';
 
 export const MOVE = {
   walkSpeed: 1.5,
-  runSpeed: 5.8,
+  runSpeed: 4.8,
+  /** Free-running (run + jump held) is a little faster than a plain run. */
+  freeRunSpeed: 5.6,
   /** Ground acceleration / braking, m/s². */
   accel: 16,
   brake: 20,
@@ -13,8 +15,12 @@ export const MOVE = {
   jumpSpeed: 8.6,
   /** Grace period after running off an edge during which Space still jumps. */
   coyoteTime: 0.12,
-  /** Max turn rate toward the movement direction, rad/s. */
+  /** Turn rate toward the movement direction, rad/s: sharp from a standstill, wide arcs at speed. */
   turnRate: 11,
+  runTurnRate: 5.5,
+  /** Lean into turns: radians of bank per (rad/s of turning × m/s of speed), and the cap. */
+  bankPerTurnSpeed: 0.018,
+  maxBank: 0.22,
 } as const;
 
 export interface Vec2 { x: number; z: number }

@@ -13,8 +13,9 @@ export interface FacadePalette {
   wood: Color;
 }
 
-/** Height of the ground storey; the chhajja and upper floor start here. */
-export const GROUND_STOREY = 3.3;
+import { GROUND_STOREY } from './ledges';
+
+export { GROUND_STOREY };
 
 const SHOP = { w: 1.9, spring: 1.75, border: 0.2, depth: 0.12 };
 const WINDOW = { w: 0.75, spring: 0.75, border: 0.12, depth: 0.08 };

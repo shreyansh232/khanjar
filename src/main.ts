@@ -29,7 +29,7 @@ async function main(): Promise<void> {
   const ctx: GameContext = { scene, camera, collision, input: new Input(canvas), characters };
   const player = createPlayer(ctx, new Vector3(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]));
   const mission = createMission(ctx, player);
-  exposeDebug({ player, mission, collision });
+  const debug = exposeDebug({ player, mission, collision, camera });
 
   const resize = (): void => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -44,10 +44,11 @@ async function main(): Promise<void> {
 
   const clock = new Clock();
   view.renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), MAX_DT);
+    const dt = Math.min(clock.getDelta(), MAX_DT) * (debug.timeScale ?? 1);
     ctx.input.poll(dt);
     if (mission.state !== 'title') player.update(dt);
     mission.update(dt);
+    debug.cameraOverride?.(camera);
     view.render(scene, camera);
     ctx.input.endFrame();
   });

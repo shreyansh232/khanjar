@@ -4,21 +4,13 @@ import type { Collider } from '../core/collision';
 import type { Vec2 } from './locomotion';
 
 export const CLIMB = {
-  /** One hold-to-hold pull-up, s (quicker while free-running). */
-  hopTime: 0.52,
-  fastHopTime: 0.36,
-  mantleTime: 0.45,
-  /** How far onto the roof the mantle carries the body. */
-  mantleInset: 0.7,
-  /** Push away from the wall when letting go / when jumping off it. */
+  /** Push away from the wall when letting go / when kicking off it. */
   dropSpeed: 2,
   jumpOffSpeed: 5.5,
   /** No re-grab for this long after letting go. */
   regrabDelay: 0.45,
   /** How directly the input must point into the wall to grab it (cosine). */
   grabAlignment: 0.5,
-  /** A route this close along the wall (from the body centre) can be grabbed, m. */
-  grabReach: 0.8,
 } as const;
 
 /** Outward normal of the box face the body at `pos` is pressed against (nearest face in XZ). */
