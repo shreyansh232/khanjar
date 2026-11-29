@@ -214,9 +214,9 @@ export class LedgeClimb {
       R: new Vector3(...xyz(facePoint(this.face, u + half, top, PARAPET_GRIP.out))),
     };
     for (const hand of HANDS) wrists[hand] = withinReach(wrists[hand], shoulderPoint(this.face, feet, hand));
-    const done = m.t >= 1;
-    const anim: AnimName = m.t < 0.55 ? 'hang' : 'idle';
-    return { ...this.output(feet, wrists, anim, done), targets: done ? null : this.targets(feet, wrists) };
+    const anim: AnimName = m.t < MANTLE_FREE.feet ? 'hang' : 'idle';
+    const step = this.output(feet, wrists, anim, m.t >= 1);
+    return { ...step, targets: mantleLimbs(step.targets, m.t) };
   }
 
   private output(feet: Vector3, wrists: Record<Hand, Vector3>, anim: AnimName, finished: boolean): LedgeStep {
@@ -242,6 +242,14 @@ export class LedgeClimb {
     const above = feet.clone().setY(feet.y + 1.7);
     return { L: above.clone().sub(side), R: above.add(side) };
   }
+}
+
+/** Once the body is over the parapet the soles, then the hands, stop being pinned and the stance settles on its own. */
+const MANTLE_FREE = { feet: 0.5, hands: 0.75 } as const;
+
+export function mantleLimbs(targets: LimbTargets | null, t: number): LimbTargets | null {
+  if (!targets || t >= MANTLE_FREE.hands) return null;
+  return t >= MANTLE_FREE.feet ? { handL: targets.handL, handR: targets.handR } : targets;
 }
 
 /** Scratch: the wall's outward normal while shaping hand paths. */

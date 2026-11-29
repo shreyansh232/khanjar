@@ -20,6 +20,15 @@ export const CAMERA = {
   armOutRate: 3,
 } as const;
 
+/** A wall the camera must stay in front of: a point on it, its outward normal, and the relief depth to clear. */
+export interface WallPlane { x: number; z: number; nx: number; nz: number; clearance: number }
+
+/** Pushes `position` out along the wall's normal until it is `clearance` in front of the wall plane. */
+export function keepInFront(position: Vector3, wall: WallPlane): void {
+  const shortfall = wall.clearance - ((position.x - wall.x) * wall.nx + (position.z - wall.z) * wall.nz);
+  if (shortfall > 0) position.x += wall.nx * shortfall, position.z += wall.nz * shortfall;
+}
+
 /** Exponential smoothing factor for a rate over a frame. */
 export function smoothing(rate: number, dt: number): number {
   return 1 - Math.exp(-rate * dt);
@@ -79,10 +88,12 @@ export class SpringArmCamera {
   }
 
   /** `lift` raises the focus above the usual chest height (climbing: look toward the next hold). */
-  update(dt: number, feet: Vector3, running: boolean, lift = 0): void {
+  update(dt: number, feet: Vector3, running: boolean, lift = 0, wall?: WallPlane): void {
     const target = TARGET.set(feet.x, feet.y + CAMERA.pivotHeight + lift, feet.z);
     this.pivot.lerp(target, smoothing(CAMERA.followRate, dt));
     this.place(running ? CAMERA.runDistance : CAMERA.distance, smoothing(CAMERA.armOutRate, dt));
+    // Facade balconies and panels stand proud of the wall and are not in the collision boxes.
+    if (wall) keepInFront(this.camera.position, wall);
   }
 
   private place(wanted: number, outBlend: number): void {

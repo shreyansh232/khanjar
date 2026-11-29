@@ -9,8 +9,9 @@ import { clampToRow } from '../world/ledgeRows';
 import { ledgeFaceOf, type LedgeFace, uOf } from '../world/ledges';
 import { type PlayerBody, RADIUS } from './body';
 import { CLIMB, pushesInto, wallNormal } from './climb';
+import type { WallPlane } from './camera';
 import { LEDGE, LedgeClimb } from './ledgeClimb';
-import type { Hand } from './ledgePose';
+import { type Hand, outAt } from './ledgePose';
 import { MOVE, type Vec2, yawOf } from './locomotion';
 import { wallAhead } from './parkour';
 
@@ -22,6 +23,8 @@ const JUMP_REACH = 1.75;
 const AIR_CATCH = 0.5;
 /** A ledge end this close to where the player meets the wall can still be caught (he is moved onto it), m. */
 const GRAB_SLACK = 0.5;
+/** Balconies (0.9 m deep with their roofs) and panels project this far from the wall plane, plus a margin. */
+const FACADE_RELIEF = 1.3;
 const PUSH_IN = 0.3;
 const PULL_AWAY = 0.6;
 
@@ -127,6 +130,8 @@ export class WallClimbing {
     if (step.finished) {
       this.climb = null;
       body.place('ground');
+      // Topping out with a key held rolls straight into a walk across the roof, not a stand-and-wait.
+      if (axes.forward !== 0 || axes.strafe !== 0) body.velocity.set(-normal.x * MOVE.walkSpeed, 0, -normal.z * MOVE.walkSpeed);
     }
     return { anim: step.anim, targets: step.targets };
   }
@@ -140,6 +145,13 @@ export class WallClimbing {
     body.launch({ x: n.x * push, z: n.z * push }, jumpOff ? MOVE.jumpSpeed * 0.75 : 0);
     if (jumpOff) body.yaw = yawOf(n.x, n.z);
     return { anim: jumpOff ? 'jump' : 'fall', targets: null };
+  }
+
+  /** The wall being climbed, for the camera to stay in front of; none once the climber is over the parapet. */
+  wallFor(feet: Vector3): WallPlane | null {
+    const face = this.climb?.face;
+    if (!face || outAt(face, feet) < 0) return null;
+    return { x: face.origin.x, z: face.origin.z, nx: face.normal.x, nz: face.normal.z, clearance: FACADE_RELIEF };
   }
 
   release(): void {

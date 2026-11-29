@@ -129,7 +129,8 @@ class PlayerController implements Player {
     this.character.matchSpeed(this.body.groundSpeed);
     this.syncCharacter();
     this.character.update(dt);
-    this.camera.update(dt, this.position, this.currentGait === 'run', this.body.mode === 'climb' ? CLIMB_CAMERA_LIFT : 0);
+    this.camera.update(dt, this.position, this.currentGait === 'run', this.body.mode === 'climb' ? CLIMB_CAMERA_LIFT : 0,
+      this.climbing.wallFor(this.position) ?? undefined);
   }
 
   private updateMove(dt: number): void {

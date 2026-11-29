@@ -1,6 +1,6 @@
 import { Box3, Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CAMERA, clampPitch, firstHitDistance, smoothing } from './camera';
+import { CAMERA, clampPitch, firstHitDistance, keepInFront, smoothing } from './camera';
 
 describe('camera helpers', () => {
   it('clamps pitch', () => {
@@ -25,5 +25,20 @@ describe('camera helpers', () => {
     const around = { box: new Box3(new Vector3(-1, 0, -1), new Vector3(1, 5, 1)), climbable: false };
     const ray = new Ray(new Vector3(0, 1.5, 0), new Vector3(0, 0, -1));
     expect(firstHitDistance(ray, [around], 10)).toBe(10);
+  });
+});
+
+describe('keepInFront', () => {
+  const wall = { x: 0, z: 0, nx: 1, nz: 0, clearance: 1.3 };
+  it('pushes a camera inside the facade relief out to the clearance', () => {
+    const p = new Vector3(0.4, 5, 2);
+    keepInFront(p, wall);
+    expect(p.x).toBeCloseTo(1.3);
+    expect(p.z).toBe(2);
+  });
+  it('leaves a camera already clear alone', () => {
+    const p = new Vector3(3, 5, 0);
+    keepInFront(p, wall);
+    expect(p.x).toBe(3);
   });
 });

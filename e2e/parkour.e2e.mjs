@@ -150,6 +150,25 @@ try {
   check('the balcony bay is climbable to the roof', await climbFrom(balcony, balcony.balconyU, 12), balcony.id);
   await run(() => { window.__khanjar.timeScale = 1; });
 
+  // The camera stays clear of the facade relief (balcony, panels) the whole way up the balcony bay, and
+  // topping out with the key held walks on across the roof instead of standing still.
+  await run((f) => {
+    window.__camClear = Infinity;
+    const { camera, player } = window.__khanjar;
+    const sample = () => {
+      const out = (camera.position.x - f.o.x) * f.n.x + (camera.position.z - f.o.z) * f.n.z;
+      const over = (player.position.x - f.o.x) * f.n.x + (player.position.z - f.o.z) * f.n.z < 0;
+      if (player.mode === 'climb' && !over) window.__camClear = Math.min(window.__camClear, out);
+      requestAnimationFrame(sample);
+    };
+    sample();
+  }, balcony);
+  await climbFrom(balcony, balcony.balconyU, 12);
+  const roofStart = await game.player();
+  const clear = await run(() => window.__camClear);
+  check('the camera stays in front of the balcony relief while climbing', clear >= 1.25, clear.toFixed(2));
+  check('topping out with the key held walks on across the roof', roofStart.gait === 'walk', roofStart);
+
   // A stall against a facade: scramble onto it, then leap for the sunshade and climb on to the roof.
   await game.freshStalk();
   await game.teleport(-1.6, 0, -24);
