@@ -127,6 +127,49 @@ try {
   await page.click('#restart');
   check('Restart resets the mission', await waitState('stalk') && await run(() => window.__khanjar.mission.target.alive));
 
+  // Striking anyone: a swing at empty air, then a guard from behind.
+  await teleport(0, 0, -38);
+  await advance(0.1);
+  await page.keyboard.press('KeyE');
+  await advance(0.1);
+  check('E swings at empty air', (await player()).mode === 'action');
+  await advance(1);
+  await run(() => {
+    const { player, mission } = window.__khanjar;
+    const g = mission.guards[2];
+    player.teleport(g.position.x - Math.sin(g.facing) * 0.9, 0, g.position.z - Math.cos(g.facing) * 0.9);
+    player.yaw = g.facing;
+  });
+  await advance(0.05);
+  await page.keyboard.press('KeyE');
+  await advance(1);
+  check('E kills a guard', !(await run(() => window.__khanjar.mission.guards[2].alive)));
+  await page.keyboard.press('KeyR');
+  await advance(0.1);
+  check('restart revives the guard', await run(() => window.__khanjar.mission.guards[2].alive));
+
+  // Xbox controller (Gamepad API stubbed): left stick walks, X strikes.
+  await run(() => {
+    const button = () => ({ pressed: false, value: 0 });
+    window.__pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, button) };
+    navigator.getGamepads = () => [window.__pad];
+  });
+  await teleport(0, 0, -36);
+  await advance(0.2);
+  await run(() => { window.__pad.axes[1] = -1; });
+  await waitGame(1.2);
+  await run(() => { window.__pad.axes[1] = 0; });
+  const stickMoved = await player();
+  check('left stick walks', Math.hypot(stickMoved.x, stickMoved.z + 36) > 1, stickMoved);
+  await run(() => { window.__pad.buttons[2] = { pressed: true, value: 1 }; });
+  await waitGame(0.15);
+  await run(() => { window.__pad.buttons[2] = { pressed: false, value: 0 }; });
+  check('X strikes', (await player()).mode === 'action');
+  await run(() => { navigator.getGamepads = () => []; });
+  await waitGame(1);
+  await page.keyboard.press('KeyR');
+  await advance(0.1);
+
   // Blending in a chatting group.
   await teleport(-3.5, 0, 13);
   await advance(0.6);

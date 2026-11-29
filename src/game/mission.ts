@@ -10,12 +10,24 @@ import { GUARD_ROUTES, PLAYER_SPAWN, SAFEHOUSE } from '../world/layout';
 import { Hud } from '../ui/hud';
 import { Markers } from '../ui/markers';
 import { EndScreen, TitleScreen } from '../ui/screens';
-import { canStrike, isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEvent } from './rules';
+import {
+  canStrike, isLive, KILL_WITNESS_RANGE, nearestWithin, onSafehouseRoof, STRIKE_RANGE, transition, type MissionEvent,
+} from './rules';
 
 /** Mission plus read-only handles for the HUD and e2e tests. */
 export interface KhanjarMission extends Mission {
   readonly target: TargetView;
   readonly guards: readonly GuardView[];
+}
+
+/** Half-angle of the arc in front of Arman that a strike prefers, radians. */
+const STRIKE_ARC = Math.PI / 3;
+
+/** Anyone the khanjar can reach. */
+interface Victim {
+  readonly position: Vector3;
+  readonly alive: boolean;
+  kill(): void;
 }
 
 const SAFEHOUSE_MARKER = new Vector3(SAFEHOUSE.x, SAFEHOUSE.y + 0.5, SAFEHOUSE.z);
@@ -33,10 +45,21 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   let blended = false;
   let striking = false;
 
-  new TitleScreen(() => {
+  const titleScreen = new TitleScreen(() => {
     ctx.input.lockPointer();
     dispatch('begin');
   });
+
+  /** Enter, or A / Menu on a controller, confirms the title and end pages. */
+  function confirmPressed(): boolean {
+    return ctx.input.wasPressed('Enter') || ctx.input.wasPressed('Space');
+  }
+
+  function handleScreens(): void {
+    if (state === 'title' && confirmPressed()) titleScreen.begin();
+    else if ((state === 'complete' || state === 'failed') && confirmPressed()) restart();
+    else if (state !== 'title' && ctx.input.wasPressed('KeyR')) restart();
+  }
 
   function dispatch(event: MissionEvent): void {
     const previous = state;
@@ -65,28 +88,42 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     return isBlended({ mode: player.mode, gait: player.gait, onRoof: player.onRoof, neighbours });
   }
 
-  function strikeInRange(): boolean {
-    return canStrike(state, target.alive, player.position.distanceTo(target.position));
+  /** The closest living person within reach, preferring whoever Arman is facing. */
+  function victimInReach(): Victim | null {
+    const living: Victim[] = [target, ...guards, ...crowd.living].filter((v) => v.alive);
+    const ahead = living.filter((v) => inFront(player, v.position));
+    for (const group of [ahead, living]) {
+      const i = nearestWithin(player.position, group.map((v) => v.position), STRIKE_RANGE);
+      if (i >= 0) return group[i];
+    }
+    return null;
   }
 
+  function strikeReady(): boolean {
+    const victim = victimInReach();
+    return !striking && victim !== null && canStrike(state, player.position.distanceTo(victim.position));
+  }
+
+  /** E always swings the khanjar; it kills whoever stands closest within reach. */
   function tryStrike(): void {
-    if (striking || !strikeInRange() || !ctx.input.wasPressed('KeyE')) return;
+    if (striking || !isLive(state) || player.mode !== 'ground' || !ctx.input.wasPressed('KeyE')) return;
+    const victim = victimInReach();
     striking = true;
-    player.yaw = Math.atan2(target.position.x - player.position.x, target.position.z - player.position.z);
+    if (victim) player.yaw = Math.atan2(victim.position.x - player.position.x, victim.position.z - player.position.z);
     player.performStab(() => {
       striking = false;
-      if (state !== 'stalk' || !target.alive) return;
-      target.kill();
-      dispatch('targetKilled');
-      raiseAlarmOverBody();
+      if (!victim?.alive || !isLive(state)) return;
+      victim.kill();
+      if (victim === target) dispatch('targetKilled');
+      raiseAlarmOver(victim.position);
     });
   }
 
-  /** Guards close enough to see the body hunt the killer. */
-  function raiseAlarmOverBody(): void {
+  /** Living guards close enough to see a body hunt the killer. */
+  function raiseAlarmOver(body: Vector3): void {
     for (const guard of guards) {
-      const near = guard.position.distanceTo(target.position) <= KILL_WITNESS_RANGE;
-      if (near && guard.canSee(target.position, BODY_HEIGHT)) guard.alert({ x: player.position.x, z: player.position.z });
+      if (!guard.alive || guard.position.distanceTo(body) > KILL_WITNESS_RANGE) continue;
+      if (guard.canSee(body, BODY_HEIGHT)) guard.alert({ x: player.position.x, z: player.position.z });
     }
   }
 
@@ -106,13 +143,13 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       detection: mostAlert(guards),
       hunted: guards.some((g) => g.state === 'alert'),
       blended,
-      strikeReady: strikeInRange() && !striking,
+      strikeReady: strikeReady(),
     });
     markers.update({
       camera: ctx.camera,
       target: state === 'stalk' ? target.position : null,
       safehouse: state === 'escape' ? SAFEHOUSE_MARKER : null,
-      guards: isLive(state) ? guards : [],
+      guards: isLive(state) ? guards.filter((g) => g.alive) : [],
     });
   }
 
@@ -123,7 +160,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     target,
     guards,
     update(dt: number) {
-      if (state !== 'title' && ctx.input.wasPressed('KeyR')) restart();
+      handleScreens();
       blended = isLive(state) && playerBlended();
       if (updateActors(dt) && isLive(state)) {
         player.kill();
@@ -138,4 +175,11 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
 
 function mostAlert(guards: readonly GuardView[]): number {
   return guards.reduce((max, g) => Math.max(max, g.detection), 0);
+}
+
+/** Within the strike arc ahead of the player's facing. */
+function inFront(player: Player, point: Vector3): boolean {
+  const heading = Math.atan2(point.x - player.position.x, point.z - player.position.z);
+  const diff = Math.atan2(Math.sin(heading - player.yaw), Math.cos(heading - player.yaw));
+  return Math.abs(diff) <= STRIKE_ARC;
 }

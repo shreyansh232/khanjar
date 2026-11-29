@@ -52,6 +52,7 @@ class Cluster {
   update(dt: number): void {
     const walking = this.advanceLeader(dt);
     for (const m of this.members) {
+      if (!m.body.alive) continue;
       const slot = this.slotOf(m);
       const next = stepToward(m.body.position, slot, (this.plan.speed + CATCH_UP_SPEED) * dt);
       m.body.position.x = next.x;
@@ -101,6 +102,7 @@ class Chatter {
 
   /** Drifts back to its spot after being jostled. */
   update(dt: number): void {
+    if (!this.body.alive) return;
     const next = stepToward(this.body.position, this.plan, 0.8 * dt);
     this.body.position.x = next.x;
     this.body.position.z = next.z;
@@ -120,16 +122,21 @@ export class Crowd {
     this.bodies = [...this.clusters.flatMap((c) => c.members.map((m) => m.body)), ...this.chatters.map((c) => c.body)];
   }
 
-  /** Feet positions of every civilian (live references). */
+  /** Feet positions of every living civilian (live references). */
   get positions(): readonly Vector3[] {
-    return this.bodies.map((b) => b.position);
+    return this.living.map((b) => b.position);
+  }
+
+  /** Civilians still standing — the ones the player can strike. */
+  get living(): readonly Body[] {
+    return this.bodies.filter((b) => b.alive);
   }
 
   /** `obstacles` (player, guards, target) push civilians aside without being pushed. */
   update(dt: number, obstacles: readonly P2[]): void {
     for (const cluster of this.clusters) cluster.update(dt);
     for (const chatter of this.chatters) chatter.update(dt);
-    separate(this.bodies.map((b) => b.position), obstacles, CROWD_TUNING.personalSpace);
+    separate(this.positions, obstacles, CROWD_TUNING.personalSpace);
     for (const body of this.bodies) body.update(dt);
   }
 

@@ -1,10 +1,18 @@
-// Keyboard + pointer-lock mouse state, sampled once per frame.
+// Keyboard, pointer-lock mouse and gamepad state, sampled once per frame.
+// Gamepad buttons arrive as the same codes as their keyboard equivalents (see gamepad.ts).
+import { readPad, type PadState } from './gamepad';
+
+/** Right-stick look speed, in mouse-pixel equivalents per second at full tilt. */
+const STICK_LOOK_SPEED = 900;
+
+const NO_PAD: PadState = { held: new Set(), move: { forward: 0, strafe: 0 }, look: { x: 0, y: 0 } };
 
 export class Input {
   private readonly down = new Set<string>();
   private readonly pressed = new Set<string>();
   private mouseX = 0;
   private mouseY = 0;
+  private pad: PadState = NO_PAD;
 
   constructor(private readonly target: HTMLElement) {
     window.addEventListener('keydown', (e) => {
@@ -20,9 +28,19 @@ export class Input {
     });
   }
 
+  /** Call at the start of every frame: samples the first connected gamepad. */
+  poll(dt: number): void {
+    const gamepad = navigator.getGamepads?.().find((g) => g?.connected) ?? null;
+    const previous = this.pad.held;
+    this.pad = gamepad ? readPad(gamepad.buttons, gamepad.axes) : NO_PAD;
+    for (const code of this.pad.held) if (!previous.has(code)) this.pressed.add(code);
+    this.mouseX += this.pad.look.x * STICK_LOOK_SPEED * dt;
+    this.mouseY += this.pad.look.y * STICK_LOOK_SPEED * dt;
+  }
+
   /** Held this frame. Codes are `KeyboardEvent.code` values such as 'KeyW', 'ShiftLeft', 'Space'. */
   isDown(code: string): boolean {
-    return this.down.has(code);
+    return this.down.has(code) || this.pad.held.has(code);
   }
 
   /** Went down since the previous frame. */
@@ -30,7 +48,15 @@ export class Input {
     return this.pressed.has(code);
   }
 
-  /** Mouse movement since the previous frame, in pixels. */
+  /** Movement intent from WASD and the left stick: +forward is ahead, +strafe is right; length ≤ 1. */
+  moveAxes(): { forward: number; strafe: number } {
+    const forward = Number(this.isDown('KeyW')) - Number(this.isDown('KeyS')) + this.pad.move.forward;
+    const strafe = Number(this.isDown('KeyD')) - Number(this.isDown('KeyA')) + this.pad.move.strafe;
+    const length = Math.hypot(forward, strafe);
+    return length > 1 ? { forward: forward / length, strafe: strafe / length } : { forward, strafe };
+  }
+
+  /** Mouse movement (plus right-stick look) since the previous frame, in pixels. */
   mouseDelta(): { x: number; y: number } {
     return { x: this.mouseX, y: this.mouseY };
   }

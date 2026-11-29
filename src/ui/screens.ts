@@ -8,6 +8,8 @@ const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['Space', 'Jump · climb'], ['E', 'Strike'], ['R', 'Restart'],
 ];
 
+const PAD_HINT = 'Controller: left stick move · right stick look · RT run · A jump/climb · X strike · B drop · View restart';
+
 const TITLE_HTML = `
   <h1 class="kh-title">Khanjar</h1>
   <p class="kh-sub">Agra, 1656</p>
@@ -16,6 +18,7 @@ const TITLE_HTML = `
   the marble contractor <em>Rai Mukund</em>, walks the bazaar today. Shadow him through the crowd,
   strike unseen, and vanish across the rooftops to the safehouse.</p>
   <div class="kh-controls">${CONTROLS.map(([k, a]) => `<div><span class="kh-key">${k}</span>${a}</div>`).join('')}</div>
+  <p class="kh-hint">${PAD_HINT}</p>
   <button class="kh-button" id="start" type="button">Begin</button>`;
 
 const ENDINGS = {
@@ -34,15 +37,18 @@ export type Ending = keyof typeof ENDINGS;
 export class TitleScreen {
   private readonly root = element('div', 'kh-screen');
 
-  constructor(onBegin: () => void) {
+  constructor(private readonly onBegin: () => void) {
     loadTheme();
     const folio = element('div', 'kh-folio', TITLE_HTML);
     this.root.append(folio);
-    folio.querySelector('#start')?.addEventListener('click', () => {
-      this.root.remove();
-      onBegin();
-    });
+    folio.querySelector('#start')?.addEventListener('click', () => this.begin());
     document.body.append(this.root);
+  }
+
+  /** Closes the title page and starts the contract (Begin button, Enter, or the pad's A / Menu). */
+  begin(): void {
+    this.root.remove();
+    this.onBegin();
   }
 }
 
@@ -58,7 +64,7 @@ export class EndScreen {
     button.id = 'restart';
     button.setAttribute('type', 'button');
     button.addEventListener('click', onRestart);
-    folio.append(this.heading, element('div', '', ORNAMENT), this.text, button, element('p', 'kh-hint', 'or press R'));
+    folio.append(this.heading, element('div', '', ORNAMENT), this.text, button, element('p', 'kh-hint', 'or press R · A on a controller'));
     this.root.append(folio);
     document.body.append(this.root);
   }

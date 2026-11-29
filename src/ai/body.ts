@@ -18,6 +18,7 @@ export class Body {
   readonly character: Character;
   facing = 0;
   private anim: AnimName | null = null;
+  private living = true;
 
   constructor(ctx: GameContext, role: 'civilian' | 'guard' | 'target', seed: number) {
     this.character = ctx.characters.create(role, seed);
@@ -26,6 +27,16 @@ export class Body {
 
   get position(): Vector3 {
     return this.character.root.position;
+  }
+
+  get alive(): boolean {
+    return this.living;
+  }
+
+  /** Struck down: plays the death once and stays where it fell until `place` revives it. */
+  kill(): void {
+    this.living = false;
+    this.animate('die', true);
   }
 
   /** Switches animation only when it changes, so clips are not restarted every frame. */
@@ -43,6 +54,7 @@ export class Body {
     this.position.set(x, 0, z);
     this.facing = facing;
     this.anim = null;
+    this.living = true;
   }
 
   /** Applies facing to the scene graph and advances the character's animation. */

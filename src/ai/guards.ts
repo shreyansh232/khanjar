@@ -21,6 +21,7 @@ export interface GuardView {
   readonly facing: number;
   readonly state: GuardState;
   readonly detection: number;
+  readonly alive: boolean;
 }
 
 export interface PlayerSighting {
@@ -46,6 +47,13 @@ export class Guard implements GuardView {
   get facing(): number { return this.body.facing; }
   get state(): GuardState { return this.brain.state; }
   get detection(): number { return this.brain.meter; }
+  get alive(): boolean { return this.body.alive; }
+
+  /** Struck down: stops watching and stays where he fell. */
+  kill(): void {
+    this.brain.reset();
+    this.body.kill();
+  }
 
   /** Sends the guard after `at` immediately. */
   alert(at: P2): void {
@@ -60,6 +68,10 @@ export class Guard implements GuardView {
 
   /** Runs one frame; returns true when this guard catches the player. */
   update(dt: number, sighting: PlayerSighting): boolean {
+    if (!this.body.alive) {
+      this.body.update(dt);
+      return false;
+    }
     const before = this.brain.state;
     const { intent, caught } = this.brain.step(dt, this.perceive(sighting));
     if (before === 'search' && this.brain.state === 'patrol') this.rejoinRoute();

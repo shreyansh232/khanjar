@@ -13,6 +13,8 @@ import {
 const RADIUS = 0.3;
 const HEIGHT = 1.75;
 const STAB = { hitAt: 0.3, duration: 0.8 } as const;
+/** Stick/key forward push that counts as "up" on a wall. */
+const PUSH_THRESHOLD = 0.3;
 
 interface Climb { wall: Collider; normal: Vec2; mantle: { from: Vector3; to: Vector3; t: number } | null }
 
@@ -102,8 +104,7 @@ class PlayerController implements Player {
 
   private updateMove(dt: number): void {
     const { input } = this.ctx;
-    const forward = Number(input.isDown('KeyW')) - Number(input.isDown('KeyS'));
-    const strafe = Number(input.isDown('KeyD')) - Number(input.isDown('KeyA'));
+    const { forward, strafe } = input.moveAxes();
     const dir = inputDirection(this.camera.yaw, forward, strafe);
     const moving = dir.x !== 0 || dir.z !== 0;
     const running = moving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight'));
@@ -131,7 +132,7 @@ class PlayerController implements Player {
     if (!pushesInto(dir, normal)) return false;
     const spaceHeld = input.isDown('Space');
     const wantsClimb = input.wasPressed('Space')
-      || (spaceHeld && (this.currentMode === 'air' || input.isDown('KeyW')));
+      || (spaceHeld && (this.currentMode === 'air' || input.moveAxes().forward > PUSH_THRESHOLD));
     if (!wantsClimb) return false;
     this.startClimb(wall, normal);
     return true;
@@ -153,8 +154,9 @@ class PlayerController implements Player {
     const { input } = this.ctx;
     if (input.wasPressed('KeyS') || input.wasPressed('KeyC')) return this.dropFromWall(climb.normal);
 
-    const up = input.isDown('KeyW') || input.isDown('Space') ? CLIMB.speed : 0;
-    const side = Number(input.isDown('KeyD')) - Number(input.isDown('KeyA'));
+    const axes = input.moveAxes();
+    const up = axes.forward > PUSH_THRESHOLD || input.isDown('Space') ? CLIMB.speed : 0;
+    const side = axes.strafe;
     const right = { x: -Math.cos(this.yaw), z: Math.sin(this.yaw) };
     this.position.y += up * dt;
     this.position.x += right.x * side * CLIMB.shimmySpeed * dt;

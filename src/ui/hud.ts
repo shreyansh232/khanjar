@@ -32,7 +32,7 @@ export class Hud {
   private readonly gazeLabel = element('div', 'kh-gaze-label');
   private readonly gazeFill = element('div', 'kh-gaze-fill');
   private readonly blended = element('div', 'kh-badge kh-hidden', 'Blended');
-  private readonly prompt = element('div', 'kh-prompt kh-hidden', '<span class="kh-key">E</span>Strike');
+  private readonly prompt = element('div', 'kh-prompt kh-hidden', '<span class="kh-key">E</span><span class="kh-key">X</span>Strike');
 
   constructor() {
     loadTheme();

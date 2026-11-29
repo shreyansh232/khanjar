@@ -45,6 +45,7 @@ async function main(): Promise<void> {
   const clock = new Clock();
   view.renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), MAX_DT);
+    ctx.input.poll(dt);
     if (mission.state !== 'title') player.update(dt);
     mission.update(dt);
     view.render(scene, camera);

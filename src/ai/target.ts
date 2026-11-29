@@ -31,7 +31,6 @@ export class Target implements TargetView {
   private readonly route = new RouteCursor(TARGET_ROUTE, 'loop');
   private pause = 0;
   private fleeGoal: P2 | null = null;
-  private living = true;
 
   constructor(private readonly ctx: GameContext) {
     this.body = new Body(ctx, 'target', 0);
@@ -39,17 +38,16 @@ export class Target implements TargetView {
   }
 
   get position(): Vector3 { return this.body.position; }
-  get alive(): boolean { return this.living; }
+  get alive(): boolean { return this.body.alive; }
   get fleeing(): boolean { return this.fleeGoal !== null; }
 
   /** Struck down: plays the death and stays where he fell. */
   kill(): void {
-    this.living = false;
-    this.body.animate('die', true);
+    this.body.kill();
   }
 
   update(dt: number, guards: readonly Guard[], player: Player): void {
-    if (this.living) {
+    if (this.body.alive) {
       if (!this.fleeGoal && this.seesChase(guards, player)) this.fleeGoal = farthestFrom(player.position);
       if (this.fleeGoal) this.flee(this.fleeGoal, dt);
       else this.stroll(dt);
@@ -58,7 +56,6 @@ export class Target implements TargetView {
   }
 
   reset(): void {
-    this.living = true;
     this.fleeGoal = null;
     this.pause = 0;
     this.route.reset();

@@ -26,8 +26,23 @@ export function isLive(state: MissionState): boolean {
   return state === 'stalk' || state === 'escape';
 }
 
-export function canStrike(state: MissionState, targetAlive: boolean, distance: number): boolean {
-  return state === 'stalk' && targetAlive && distance <= STRIKE_RANGE;
+/** A strike lands while the contract is live and someone stands within reach. */
+export function canStrike(state: MissionState, distance: number): boolean {
+  return isLive(state) && distance <= STRIKE_RANGE;
+}
+
+/** Index of the point nearest `from` on the ground plane within `range`, or -1. */
+export function nearestWithin(from: { x: number; z: number }, points: readonly { x: number; z: number }[], range: number): number {
+  let best = -1;
+  let bestDistance = range;
+  points.forEach((p, i) => {
+    const d = Math.hypot(p.x - from.x, p.z - from.z);
+    if (d <= bestDistance) {
+      best = i;
+      bestDistance = d;
+    }
+  });
+  return best;
 }
 
 export function onSafehouseRoof(pos: { x: number; y: number; z: number }): boolean {

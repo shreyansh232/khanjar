@@ -82,7 +82,7 @@ export function planChatters(seed: number): ChatterPlan[] {
  * Pushes civilians apart (and away from fixed obstacles such as guards and the player)
  * so no two are closer than `space`. Mutates `bodies`.
  */
-export function separate(bodies: P2[], obstacles: readonly P2[], space: number): void {
+export function separate(bodies: readonly P2[], obstacles: readonly P2[], space: number): void {
   for (let i = 0; i < bodies.length; i++) {
     for (let j = i + 1; j < bodies.length; j++) pushApart(bodies[i], bodies[j], space, 0.5);
     for (const obstacle of obstacles) pushApart(bodies[i], obstacle, space, 1);

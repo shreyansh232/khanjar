@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { deadzone, readPad, type PadButton } from './gamepad';
+
+const released: PadButton = { pressed: false, value: 0 };
+const pressed: PadButton = { pressed: true, value: 1 };
+
+function buttons(...down: number[]): PadButton[] {
+  return Array.from({ length: 17 }, (_, i) => (down.includes(i) ? pressed : released));
+}
+
+describe('readPad', () => {
+  it('maps Xbox buttons onto keyboard codes', () => {
+    const { held } = readPad(buttons(0, 2, 9), [0, 0, 0, 0]);
+    expect([...held].sort()).toEqual(['Enter', 'KeyE', 'Space']);
+  });
+
+  it('treats a half-pulled right trigger as run', () => {
+    const pad = buttons();
+    pad[7] = { pressed: false, value: 0.6 };
+    expect(readPad(pad, [0, 0, 0, 0]).held.has('ShiftLeft')).toBe(true);
+  });
+
+  it('reads stick up as forward and right as strafe', () => {
+    const { move } = readPad(buttons(), [1, -1, 0, 0]);
+    expect(move.forward).toBeGreaterThan(0.6);
+    expect(move.strafe).toBeGreaterThan(0.6);
+  });
+});
+
+describe('deadzone', () => {
+  it('ignores small drift and keeps full tilt at 1', () => {
+    expect(deadzone(0.1, 0.1)).toEqual([0, 0]);
+    expect(Math.hypot(...deadzone(0, 1))).toBeCloseTo(1);
+  });
+});
