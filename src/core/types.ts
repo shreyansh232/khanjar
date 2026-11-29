@@ -2,6 +2,7 @@
 // implements one of these; main.ts wires them together.
 import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import type { CollisionWorld } from './collision';
+import type { Surface } from './events';
 import type { Input } from './input';
 
 /** `climb` is one hand-over-hand hop (play once per hold); `hang` holds still on a wall; `roll` breaks a hard landing. */
@@ -41,6 +42,8 @@ export interface Player {
   readonly gait: Gait;
   /** True while standing on a building roof or plank. */
   readonly onRoof: boolean;
+  /** What the feet are on (for footstep sounds). */
+  readonly surface: Surface;
   /** Plays the stab and locks controls briefly; `onHit` fires at the blade contact frame. */
   performStab(onHit: () => void): void;
   /** Leaps down onto someone below at `at` (their feet); `onHit` fires on landing. */

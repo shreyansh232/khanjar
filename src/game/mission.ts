@@ -1,6 +1,7 @@
 // The V1 contract: stalk Rai Mukund through the bazaar, strike, escape to the safehouse.
 // Wires the crowd, target and guards to the mission rules and the overlay.
 import { Vector3 } from 'three';
+import { events } from '../core/events';
 import { Crowd } from '../ai/crowd';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
 import { Guard, type GuardView } from '../ai/guards';
@@ -61,6 +62,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     const previous = state;
     state = transition(state, event);
     if (state === previous) return;
+    events.emit('missionState', { state });
     if (state === 'complete' || state === 'failed') {
       document.exitPointerLock();
       endScreen.show(state);

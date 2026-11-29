@@ -2,6 +2,7 @@
 // jumping, free-running (hold run + jump: catch ledges, vault low obstacles, leap off roof edges),
 // hand-over-hand ledge climbing, the stab and the leap strike.
 import { Vector3 } from 'three';
+import { events, type Surface } from '../core/events';
 import type { AnimName, Character, Gait, GameContext, Player, PlayerMode } from '../core/types';
 import { type Action, leapStrike, ROLL_IMPACT, roll, stab, vault } from './actions';
 import { PlayerBody, RADIUS } from './body';
@@ -47,6 +48,7 @@ class PlayerController implements Player {
   get mode(): PlayerMode { return this.body.mode; }
   get gait(): Gait { return this.currentGait; }
   get onRoof(): boolean { return this.body.onRoof; }
+  get surface(): Surface { return this.body.surface; }
 
   performStab(onHit: () => void): void {
     this.startAction(stab(onHit));
@@ -124,8 +126,10 @@ class PlayerController implements Player {
     if (grounded && running && this.tryVault(dir)) return;
     if (grounded && freeRun && body.onRoof && this.atEdge(dir)) {
       body.launch({ x: dir.x * PARKOUR.leapSpeed, z: dir.z * PARKOUR.leapSpeed }, PARKOUR.leapLift);
+      events.emit('jump', { at: this.position.clone() });
     } else if (input.wasPressed('Space') && body.airTime < MOVE.coyoteTime && body.velocity.y <= 0) {
       body.launch({ x: body.velocity.x, z: body.velocity.z }, MOVE.jumpSpeed);
+      events.emit('jump', { at: this.position.clone() });
     }
 
     // Partial stick tilt walks slower; free-running is a touch faster than running.
@@ -135,6 +139,7 @@ class PlayerController implements Player {
     const travel = moving ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
     const accel = body.mode === 'air' ? MOVE.airAccel : moving ? MOVE.accel : MOVE.brake;
     const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
+    if (landing > 0) events.emit('land', { at: this.position.clone(), speed: landing, surface: body.surface });
     if (landing > ROLL_IMPACT) this.rollOut();
     this.currentGait = gaitOfSpeed(body.groundSpeed);
   }
@@ -161,6 +166,7 @@ class PlayerController implements Player {
     const p = this.position;
     const rise = collision.groundAt(p.x + dir.x * 0.9, p.z + dir.z * 0.9, p.y + 2) - p.y;
     this.startAction(vault(p.clone(), landing, Math.max(0, rise)), true);
+    events.emit('vault', { at: p.clone() });
     return true;
   }
 
@@ -175,6 +181,7 @@ class PlayerController implements Player {
     if (speed < 1) return;
     const v = this.body.velocity;
     this.startAction(roll({ x: v.x / speed, z: v.z / speed }, Math.min(speed, MOVE.runSpeed * 0.8)), true);
+    events.emit('roll', { at: this.position.clone() });
   }
 
   private startAction(action: Action, keepMomentum = false): void {

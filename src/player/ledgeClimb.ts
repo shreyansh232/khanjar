@@ -3,6 +3,7 @@
 // Shimmying works the same way sideways. The parapet at the top is mantled over onto the roof.
 // Outputs the body position, the grip/foot points for IK, and the base animation.
 import { Vector3 } from 'three';
+import { events } from '../core/events';
 import type { AnimName, LimbTargets } from '../core/types';
 import { facePoint, type LedgeFace, type LedgeRow, spanAt } from '../world/ledges';
 
@@ -28,7 +29,11 @@ export const LEDGE = {
 type Hand = 'L' | 'R';
 interface Grip { row: number; u: number }
 interface Pose { grips: Record<Hand, Grip>; bodyU: number; bodyRow: number }
-interface Move { kind: 'catch' | 'reach' | 'mantle'; from: Pose; to: Pose; lead: Hand; t: number; duration: number; start: Vector3 }
+interface Move {
+  kind: 'catch' | 'reach' | 'mantle'; from: Pose; to: Pose; lead: Hand; t: number; duration: number; start: Vector3;
+  /** Hands that have closed on their new grip during this move (for grip sounds). */
+  gripped: Set<Hand>;
+}
 
 export interface LedgeStep {
   position: Vector3;
@@ -48,7 +53,9 @@ export class LedgeClimb {
 
   constructor(readonly face: LedgeFace, row: number, u: number, from: Vector3) {
     this.pose = poseAt(row, u);
-    this.move = { kind: 'catch', from: this.pose, to: this.pose, lead: 'R', t: 0, duration: LEDGE.catchTime, start: from.clone() };
+    this.move = {
+      kind: 'catch', from: this.pose, to: this.pose, lead: 'R', t: 0, duration: LEDGE.catchTime, start: from.clone(), gripped: new Set(),
+    };
   }
 
   get yaw(): number {
@@ -101,7 +108,8 @@ export class LedgeClimb {
   private makeMove(kind: Move['kind'], to: Pose, duration: number): Move {
     const sideways = to.bodyRow === this.pose.bodyRow && kind === 'reach';
     const lead: Hand = sideways ? (to.bodyU > this.pose.bodyU ? 'R' : 'L') : (this.lead = this.lead === 'L' ? 'R' : 'L');
-    return { kind, from: this.pose, to, lead, t: 0, duration, start: this.bodyPoint(this.pose) };
+    if (kind === 'mantle') events.emit('mantle', { at: this.bodyPoint(this.pose) });
+    return { kind, from: this.pose, to, lead, t: 0, duration, start: this.bodyPoint(this.pose), gripped: new Set() };
   }
 
   private advance(dt: number): LedgeStep {
@@ -132,6 +140,10 @@ export class LedgeClimb {
       const b = this.gripPoint(m.to.grips[hand]);
       const lift = Math.sin(Math.PI * k) * 0.12;
       result[hand] = a.lerp(b, k).addScaledVector(normalOf(this.face), lift);
+      if (k >= 1 && !m.gripped.has(hand)) {
+        m.gripped.add(hand);
+        events.emit('grip', { at: result[hand].clone(), hand });
+      }
     }
     return result;
   }

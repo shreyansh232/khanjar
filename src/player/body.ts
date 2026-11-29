@@ -2,6 +2,7 @@
 // stepped through the collision world each frame.
 import { Vector3 } from 'three';
 import type { Collider, CollisionWorld } from '../core/collision';
+import type { Surface } from '../core/events';
 import type { PlayerMode } from '../core/types';
 import { isRoof, surfaceUnder } from './climb';
 import { MOVE, type Vec2, approachVec } from './locomotion';
@@ -73,6 +74,14 @@ export class PlayerBody {
     this.airTime = 0;
     this.lastWall = null;
     this.onRoof = this.standingOnRoof();
+  }
+
+  /** What the feet are on: street, a roof, a plank or a prop (stall, cart, goods). */
+  get surface(): Surface {
+    const under = surfaceUnder(this.collision.colliders, this.position, RADIUS);
+    if (!under) return 'street';
+    if (under.tag === 'plank') return 'plank';
+    return under.climbable ? 'roof' : 'prop';
   }
 
   private standingOnRoof(): boolean {
