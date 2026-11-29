@@ -2,16 +2,18 @@
 import type { MissionState } from '../core/types';
 import { SAFEHOUSE } from '../world/layout';
 
-export type MissionEvent = 'begin' | 'targetKilled' | 'reachedSafehouse' | 'caught' | 'restart';
+/** `died`: Arman fell in a fight (there is no arrest — he is always armed, so guards fight him). */
+export type MissionEvent = 'begin' | 'targetKilled' | 'reachedSafehouse' | 'died' | 'restart';
 
+/** Arm's reach for picking who a strike is aimed at, m. */
 export const STRIKE_RANGE = 1.8;
 /** Guards this close to the body, with a clear view of it, raise the alarm. */
 export const KILL_WITNESS_RANGE = 15;
 
 const TRANSITIONS: Partial<Record<MissionState, Partial<Record<MissionEvent, MissionState>>>> = {
   title: { begin: 'stalk' },
-  stalk: { targetKilled: 'escape', caught: 'failed', restart: 'stalk' },
-  escape: { reachedSafehouse: 'complete', caught: 'failed', restart: 'stalk' },
+  stalk: { targetKilled: 'escape', died: 'failed', restart: 'stalk' },
+  escape: { reachedSafehouse: 'complete', died: 'failed', restart: 'stalk' },
   complete: { restart: 'stalk' },
   failed: { restart: 'stalk' },
 };
@@ -24,11 +26,6 @@ export function transition(state: MissionState, event: MissionEvent): MissionSta
 /** Guards only hunt while the contract is live. */
 export function isLive(state: MissionState): boolean {
   return state === 'stalk' || state === 'escape';
-}
-
-/** A strike lands while the contract is live and someone stands within reach. */
-export function canStrike(state: MissionState, distance: number): boolean {
-  return isLive(state) && distance <= STRIKE_RANGE;
 }
 
 /** Index of the point nearest `from` on the ground plane within `range`, or -1. */

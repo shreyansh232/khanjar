@@ -15,13 +15,50 @@ export interface GameEvents {
   mantle: { at: Point };
   /** Mission flow. */
   missionState: { state: 'title' | 'stalk' | 'escape' | 'complete' | 'failed' };
-  /** Combat (the combat system extends this list). */
-  swing: { at: Point; weapon: Weapon };
-  hit: { at: Point; weapon: Weapon; lethal: boolean; victim: 'guard' | 'civilian' | 'target' | 'player' };
-  kill: { at: Point; victim: 'guard' | 'civilian' | 'target'; stealth: boolean };
-  alert: { at: Point };
+  // Combat. Enemy archetypes: 'regular' | 'brute' (heavy, can't be countered) | 'agile' (dodges).
+  /** A blade (or fist) starts moving. `combo` is the step of the player's chain (1–3); 0 for enemy blows. */
+  swing: { at: Point; weapon: Weapon; by: 'player' | 'guard'; combo: number };
+  /** An enemy starts a telegraphed attack; the blow lands `seconds` later. `at` is the attacker. */
+  windup: { at: Point; archetype: Archetype; seconds: number };
+  /** A blow connected. `remaining` is the victim's health left (0 when lethal). */
+  hit: {
+    at: Point; weapon: Weapon; lethal: boolean; victim: 'guard' | 'civilian' | 'target' | 'player';
+    damage: number; remaining: number;
+  };
+  /** Someone died. `stealth`: an unseen kill (unaware victim or drop attack). `streak`: kills in the current chain. */
+  kill: {
+    at: Point; victim: 'guard' | 'civilian' | 'target'; stealth: boolean; how: KillKind; weapon: Weapon; streak: number;
+  };
+  /** A guard raised his blade against the player's strike. */
+  block: { at: Point; by: 'guard'; archetype: Archetype };
+  /** The player's raised block turned an enemy blow aside (`broken`: a brute smashed through it anyway). */
+  parry: { at: Point; weapon: Weapon; broken: boolean };
+  /** The player caught a blow and turned it into a killing counter. */
+  counter: { at: Point; weapon: Weapon; archetype: Archetype };
+  /** The player's shove (kick / hilt strike) landed; `staggered` when it broke a guard open. */
+  guardBreak: { at: Point; archetype: Archetype; staggered: boolean };
+  /** A dodge: the player's evasive roll, or an agile guard sidestepping a strike. */
+  dodge: { at: Point; by: 'player' | 'guard' };
+  /** The player took damage; `health` left out of `max` (0: dead). */
+  playerHurt: { at: Point; damage: number; health: number; max: number };
+  /** The player drew the other blade (`drawn`: in hand now, false when only selected while sheathed). */
+  weaponSwitch: { at: Point; weapon: 'khanjar' | 'sword'; drawn: boolean };
+  /** Open fighting began (a guard closed in on the player) / ended. */
+  combatStart: { at: Point; enemies: number };
+  combatEnd: { at: Point; outcome: 'won' | 'escaped' | 'died' };
+  /** A guard spotted the player (`sight`), heard a shout, or found a body. `at` is the guard. */
+  alert: { at: Point; cause: 'sight' | 'shout' | 'body' };
+  /** An alerted guard calls out to others within earshot. `at` is the shouter. */
+  shout: { at: Point };
+  /** A hunting guard gave up the chase. `at` is the guard. */
+  lostTrail: { at: Point };
+  /** A civilian panicked at a fight or a body. Throttled: one per scare. */
+  civilianScream: { at: Point };
 }
 
+/** How a kill happened, for presentation (sound, camera). */
+export type KillKind = 'stealth' | 'drop' | 'strike' | 'counter' | 'finisher' | 'streak';
+export type Archetype = 'regular' | 'brute' | 'agile';
 export type Surface = 'street' | 'roof' | 'plank' | 'prop';
 export type Weapon = 'khanjar' | 'sword' | 'fists';
 type Listener<K extends keyof GameEvents> = (payload: GameEvents[K]) => void;

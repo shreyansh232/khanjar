@@ -42,10 +42,14 @@ const advance = (seconds) => run((seconds) => {
   const { player, mission } = window.__khanjar;
   for (let t = 0; t < seconds; t += 1 / 30) { player.update(1 / 30); mission.update(1 / 30); }
 }, seconds);
-/** Guards can't end the movement checks early while this is on. */
+/** Guards can't end the movement checks early while this is on: the player can't die and guards ignore him. */
 const setInvulnerable = (on) => run((on) => {
-  const p = window.__khanjar.player;
+  const { player: p, mission } = window.__khanjar;
   if (on) { window.__realKill = p.kill.bind(p); p.kill = () => undefined; } else p.kill = window.__realKill;
+  for (const g of mission.guards) {
+    g.__update ??= g.update.bind(g);
+    g.update = on ? (dt, sighting) => g.__update(dt, { ...sighting, watching: false }) : g.__update;
+  }
 }, on);
 
 try {
@@ -198,13 +202,20 @@ try {
   check('guard becomes alerted', await alerted());
   await page.waitForTimeout(300);
   await shot('08-hunted.png');
-  await advance(6);
-  check('caught by a guard fails the mission', await waitState('failed', 10_000));
+  // No arrest any more: the guard closes in and fights (dying in a fight is covered by combat.e2e.mjs).
+  await advance(3);
+  const engaged = await run(() => {
+    const { mission } = window.__khanjar;
+    return { fight: mission.combat.inFight, guard: mission.guards[0].engaged, state: mission.state };
+  });
+  check('an alerted guard closes in and fights instead of arresting', engaged.fight && engaged.guard && engaged.state === 'stalk',
+    engaged);
   await page.waitForTimeout(700);
-  await shot('09-caught.png');
+  await shot('09-fight.png');
 
   await page.keyboard.press('KeyR');
-  check('R restarts', await waitState('stalk', 5000));
+  await waitGame(0.2);
+  check('R restarts and ends the fight', await waitState('stalk', 5000) && !(await run(() => window.__khanjar.mission.combat.inFight)));
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('suite ran to the end', false, String(err));

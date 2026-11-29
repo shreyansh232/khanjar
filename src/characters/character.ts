@@ -1,5 +1,5 @@
 // One animated character: a cloned rig plus an AnimationMixer with crossfading actions.
-import { AnimationAction, AnimationClip, AnimationMixer, LoopOnce, LoopRepeat, Object3D } from 'three';
+import { AnimationAction, AnimationClip, AnimationMixer, AnimationUtils, LoopOnce, LoopRepeat, Object3D } from 'three';
 import { Vector3 } from 'three';
 import type { AnimName, Character, LimbTargets } from '../core/types';
 import { type Limb, solveTwoBone } from './ik';
@@ -18,9 +18,16 @@ export interface NaturalSpeeds {
 
 /**
  * Playback speed per animation. The stab is slowed so its blade lands ~0.3 s in; `hang` is a slow
- * breathing stance under the IK-placed arms and feet; the roll is quickened to ~0.9 s.
+ * breathing stance under the IK-placed arms and feet; the roll is quickened to ~0.9 s. Melee timings
+ * here are matched by combat/tuning.ts (blade contact frames): the heavy blow is slowed into a readable
+ * wind-up, the long third cut and the dodge roll are quickened.
  */
-const TIME_SCALE: Partial<Record<AnimName, number>> = { stab: 0.9, climb: 1.3, hang: 0.5, roll: 1.6 };
+const TIME_SCALE: Partial<Record<AnimName, number>> = {
+  stab: 0.9, climb: 1.3, hang: 0.5, roll: 1.6, slash3: 2, heavy: 0.5, finisher: 1.3, jab: 1.3, cross: 1.2,
+  shove: 1.2, stagger: 0.75, dodge: 2.2,
+};
+/** Clips cut short (seconds of clip) so that playing them once holds their key pose: the raised block. */
+const CLIP_END: Partial<Record<AnimName, number>> = { block: 0.4 };
 
 export class AnimatedCharacter implements Character {
   private readonly mixer: AnimationMixer;
@@ -96,7 +103,7 @@ export class AnimatedCharacter implements Character {
   private action(name: AnimName): AnimationAction {
     let action = this.actions.get(name);
     if (!action) {
-      action = this.mixer.clipAction(this.clips[name]);
+      action = this.mixer.clipAction(trimmed(this.clips[name], CLIP_END[name]));
       action.timeScale = TIME_SCALE[name] ?? 1;
       this.actions.set(name, action);
     }
@@ -107,6 +114,13 @@ export class AnimatedCharacter implements Character {
     if (this.bladeInHand) this.bladeInHand.visible = drawn;
     if (this.bladeInSash) this.bladeInSash.visible = !drawn;
   }
+}
+
+/** `clip` ending at `end` seconds (the whole clip when `end` is undefined). */
+function trimmed(clip: AnimationClip, end: number | undefined): AnimationClip {
+  if (end === undefined) return clip;
+  const fps = 30;
+  return AnimationUtils.subclip(clip, `${clip.name}_to${end}`, 0, Math.round(end * fps), fps);
 }
 
 const FORWARD = new Vector3();

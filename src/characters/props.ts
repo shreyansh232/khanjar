@@ -1,4 +1,4 @@
-// Procedural costume props: turbans, helmet, spear, khanjar, talwar. Geometry and materials are shared.
+// Procedural costume props: turbans, helmet, spear, khanjar, talwar (sheathed and drawn). Geometry and materials are shared.
 // Every prop is built in its own frame: +Y is "up" for headwear and "along the blade/shaft" for weapons,
 // and the origin is where it meets the body (crown of the head, or the grip).
 import {
@@ -107,12 +107,30 @@ export function khanjarProp(): Group {
   return g;
 }
 
+/** Name of the hilt inside a sheathed talwar, hidden while the blade is drawn. */
+export const SHEATHED_HILT = 'hilt';
+
 /** A talwar in its scabbard, hilt at the origin, scabbard along +Y. */
 export function sheathedTalwarProp(): Group {
   const g = new Group();
   g.add(part(curvedBlade('scabbard', 0.78, 0.05), material(0x3a1d14, 0, 0.6), 0.06, [1, 1, 3]));
-  g.add(part(shared('hilt', () => new CylinderGeometry(0.014, 0.016, 0.11, 8)), material(GOLD, 0.7, 0.35), 0));
-  g.add(part(shared('guard', () => new CylinderGeometry(0.008, 0.008, 0.12, 6).rotateZ(Math.PI / 2)),
+  const hilt = new Group();
+  hilt.name = SHEATHED_HILT;
+  hilt.add(part(shared('hilt', () => new CylinderGeometry(0.014, 0.016, 0.11, 8)), material(GOLD, 0.7, 0.35), 0));
+  hilt.add(part(shared('guard', () => new CylinderGeometry(0.008, 0.008, 0.12, 6).rotateZ(Math.PI / 2)),
     material(GOLD, 0.7, 0.35), 0.055));
+  g.add(hilt);
+  return g;
+}
+
+/** A drawn talwar: grip at the origin, blade of `length` along +Y curving toward +X, hilt and pommel below. */
+export function drawnTalwarProp(length: number): Group {
+  const g = new Group();
+  const gold = material(GOLD, 0.7, 0.35);
+  g.add(part(curvedBlade(`talwar${length}`, length, 0.038), material(0xc9ced4, 0.9, 0.22), 0.05));
+  g.add(part(shared('hilt', () => new CylinderGeometry(0.014, 0.016, 0.11, 8)), gold, 0));
+  g.add(part(shared('guard', () => new CylinderGeometry(0.008, 0.008, 0.12, 6).rotateZ(Math.PI / 2)), gold, 0.055));
+  g.add(part(shared('pommel', () => new SphereGeometry(0.03, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), gold, -0.06,
+    [1, -0.6, 1]));
   return g;
 }

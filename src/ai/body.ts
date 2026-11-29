@@ -2,7 +2,7 @@
 // de-duplicated animation changes, and collision-aware street movement.
 import { Vector3 } from 'three';
 import type { CollisionWorld } from '../core/collision';
-import type { AnimName, Character, GameContext } from '../core/types';
+import type { AnimName, Character, CharacterRole, GameContext } from '../core/types';
 import { distanceXZ, headingTo, turnToward, type P2 } from './geometry';
 import { detourWaypoint } from './navigation';
 import { stepToward } from './path';
@@ -24,7 +24,7 @@ export class Body {
   private readonly lastPosition = new Vector3();
   private groundSpeed = 0;
 
-  constructor(ctx: GameContext, role: 'civilian' | 'guard' | 'target', seed: number) {
+  constructor(ctx: GameContext, role: Exclude<CharacterRole, 'player'>, seed: number) {
     this.character = ctx.characters.create(role, seed);
     ctx.scene.add(this.character.root);
   }
@@ -37,17 +37,22 @@ export class Body {
     return this.living;
   }
 
-  /** Struck down: plays the death once and stays where it fell until `place` revives it. */
-  kill(): void {
+  /** Struck down: plays the death (or `fall`, e.g. thrown back) once and stays down until `place` revives it. */
+  kill(fall: AnimName = 'die'): void {
     this.living = false;
-    this.animate('die', true);
+    this.animate(fall, true, true);
   }
 
-  /** Switches animation only when it changes, so clips are not restarted every frame. */
-  animate(name: AnimName, once = false): void {
-    if (this.anim === name) return;
+  /** Switches animation only when it changes (or `restart` asks), so clips are not restarted every frame. */
+  animate(name: AnimName, once = false, restart = false): void {
+    if (this.anim === name && !restart) return;
     this.anim = name;
     this.character.play(name, { once, fade: 0.25 });
+  }
+
+  /** Moves by (dx, dz) through the collision world, e.g. knocked back by a blow. */
+  push(collision: CollisionWorld, dx: number, dz: number): void {
+    collision.move(this.position, new Vector3(dx, -0.02, dz), BODY_RADIUS, BODY_HEIGHT);
   }
 
   turnTo(heading: number, dt: number): void {

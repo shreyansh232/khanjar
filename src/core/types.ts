@@ -6,8 +6,17 @@ import type { Surface } from './events';
 import type { Input } from './input';
 
 /** `climb` is one hand-over-hand hop (play once per hold); `hang` holds still on a wall; `roll` breaks a hard landing. */
-export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die';
-export type CharacterRole = 'player' | 'civilian' | 'guard' | 'target';
+export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die'
+  | CombatAnim;
+/**
+ * Melee. `guard` is the fighting stance; `slash1..3` the talwar chain and `stab`, `jab`, `cross` the khanjar
+ * chain; `heavy` a slow telegraphed blow; `counter` and `finisher` are killing moves; `shove` breaks a guard;
+ * `stagger` is a broken guard; `dodge` a quick evasive roll.
+ */
+export type CombatAnim = 'guard' | 'block' | 'slash1' | 'slash2' | 'slash3' | 'jab' | 'cross' | 'heavy' | 'counter'
+  | 'finisher' | 'shove' | 'hitChest' | 'hitHead' | 'knockback' | 'stagger' | 'dodge';
+/** `brute` and `agile` are guard archetypes with their own look and fighting style. */
+export type CharacterRole = 'player' | 'civilian' | 'guard' | 'brute' | 'agile' | 'target';
 
 /** World-space points for hands and feet to reach (climbing); missing limbs keep their animated pose. */
 export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', Vector3>>;
@@ -30,6 +39,29 @@ export interface CharacterFactory {
 }
 
 export type PlayerMode = 'ground' | 'air' | 'climb' | 'action' | 'dead';
+
+export interface Stance {
+  /** Ground point to face while standing (the locked enemy), or null. */
+  face: { x: number; z: number } | null;
+}
+
+/** One frame of a scripted player move. */
+export interface ActionStep {
+  /** Where the body should be now, or null to move under physics (standing moves, rolls). */
+  position: { x: number; y: number; z: number } | null;
+  /** Horizontal velocity to hold while under physics; standing still when absent. */
+  drive?: { x: number; z: number };
+  /** Facing to hold this frame (strikes turn onto their target). */
+  face?: number;
+  anim: AnimName;
+  /** True once the move is over and normal control resumes. */
+  done: boolean;
+}
+
+/** A timed move that takes control of the player's body until it reports `done`. */
+export interface PlayerAction {
+  update(dt: number): ActionStep;
+}
 export type Gait = 'idle' | 'walk' | 'run';
 
 export interface Player {
@@ -44,8 +76,13 @@ export interface Player {
   readonly onRoof: boolean;
   /** What the feet are on (for footstep sounds). */
   readonly surface: Surface;
-  /** Plays the stab and locks controls briefly; `onHit` fires at the blade contact frame. */
-  performStab(onHit: () => void): void;
+  /** In a fight: idles in the fighting stance facing `face`, walks at most, and leaves Space to the dodge. */
+  stance: Stance | null;
+  /**
+   * Hands the body to a scripted move (strike, block, dodge, flinch). Refused while dead or climbing, and while
+   * another move runs unless `interrupt` is set. Returns true when the move started.
+   */
+  perform(action: PlayerAction, interrupt?: boolean): boolean;
   /** Leaps down onto someone below at `at` (their feet); `onHit` fires on landing. */
   performLeapStrike(at: Vector3, onHit: () => void): void;
   /** Caught by guards: plays death, controls stop. */

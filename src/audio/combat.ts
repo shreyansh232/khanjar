@@ -22,6 +22,9 @@ export function listenCombat(engine: AudioEngine): void {
   onGameEvent('playerHurt', () => engine.play('hurt', { gain: 0.8 }));
   onGameEvent('weaponSwitch', ({ weapon = 'fists' }) => engine.play(drawFor(weapon), { gain: 0.6 }));
   onGameEvent('shout', ({ at }) => engine.play('shout', { at }));
-  onGameEvent('alert', ({ at }) => engine.play('shout', { at, gain: 0.9 }));
+  // A guard who spots the player also shouts (played above); finding a body is a sharp gasp instead.
+  onGameEvent('alert', ({ at, cause }) => {
+    if (cause === 'body') engine.play('gasp', { at });
+  });
   onGameEvent('civilianScream', ({ at }) => engine.play('scream', { at }));
 }

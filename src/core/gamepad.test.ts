@@ -14,6 +14,13 @@ describe('readPad', () => {
     expect([...held].sort()).toEqual(['Enter', 'KeyE', 'Space']);
   });
 
+  it('maps the fight buttons: Y / D-pad up switch, LB blocks, B breaks guard', () => {
+    expect([...readPad(buttons(3), [0, 0, 0, 0]).held]).toEqual(['KeyQ']);
+    expect([...readPad(buttons(12), [0, 0, 0, 0]).held]).toEqual(['KeyQ']);
+    expect([...readPad(buttons(4), [0, 0, 0, 0]).held]).toEqual(['KeyF']);
+    expect([...readPad(buttons(1), [0, 0, 0, 0]).held].sort()).toEqual(['KeyC', 'KeyG']);
+  });
+
   it('treats a half-pulled right trigger as run', () => {
     const pad = buttons();
     pad[7] = { pressed: false, value: 0.6 };

@@ -21,6 +21,16 @@ export class Input {
     });
     window.addEventListener('keyup', (e) => this.down.delete(e.code));
     window.addEventListener('blur', () => this.down.clear());
+    // Mouse buttons arrive as codes 'Mouse0' (left) / 'Mouse2' (right), only while the pointer is captured,
+    // so the click that captures it doesn't also count.
+    window.addEventListener('mousedown', (e) => {
+      if (document.pointerLockElement !== this.target) return;
+      const code = `Mouse${e.button}`;
+      if (!this.down.has(code)) this.pressed.add(code);
+      this.down.add(code);
+    });
+    window.addEventListener('mouseup', (e) => this.down.delete(`Mouse${e.button}`));
+    target.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== this.target) return;
       this.mouseX += e.movementX;
@@ -38,7 +48,7 @@ export class Input {
     this.mouseY += this.pad.look.y * STICK_LOOK_SPEED * dt;
   }
 
-  /** Held this frame. Codes are `KeyboardEvent.code` values such as 'KeyW', 'ShiftLeft', 'Space'. */
+  /** Held this frame. Codes are `KeyboardEvent.code` values such as 'KeyW', 'ShiftLeft', 'Space', or 'Mouse0'. */
   isDown(code: string): boolean {
     return this.down.has(code) || this.pad.held.has(code);
   }

@@ -27,6 +27,10 @@ export interface Variant {
   readonly weapon: Weapon | null;
   /** Carries a sheathed talwar at the left hip. */
   readonly talwar: boolean;
+  /** Blade length of the talwar this character fights with, m (0: never draws one). */
+  readonly swordLength: number;
+  /** Width/depth multiplier on top of the height scale (1 = the model's own build). */
+  readonly girth: number;
   /** Outfit pieces removed (hoods and bracers are not part of this world's look). */
   readonly hide: readonly string[];
   readonly height: number;
@@ -41,6 +45,10 @@ const ALWAYS_HIDDEN = ['Hood', 'Bracer'];
 const BASE_CLIPS: Record<AnimName, ClipName> = {
   idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Sprint_Loop', jump: 'Jump_Start', fall: 'Jump_Loop',
   climb: 'ClimbUp_1m_RM', hang: 'Idle_Loop', roll: 'Roll', stab: 'Punch_Cross', die: 'Death01',
+  guard: 'Sword_Idle', block: 'Sword_Block', slash1: 'Sword_Regular_A', slash2: 'Sword_Regular_B',
+  slash3: 'Sword_Regular_C', jab: 'Punch_Jab', cross: 'Punch_Cross', heavy: 'Sword_Attack',
+  counter: 'Sword_Regular_Combo', finisher: 'Sword_Regular_C', shove: 'Punch_Cross', hitChest: 'Hit_Chest',
+  hitHead: 'Hit_Head', knockback: 'Hit_Knockback', stagger: 'Idle_Shield_Break', dodge: 'Roll',
 };
 
 /** Small deterministic hash → [0, 1). */
@@ -59,6 +67,8 @@ export function pickVariant(role: CharacterRole, seed: number): Variant {
   switch (role) {
     case 'player': return playerVariant();
     case 'guard': return guardVariant(seed);
+    case 'brute': return bruteVariant(seed);
+    case 'agile': return agileVariant(seed);
     case 'target': return targetVariant();
     case 'civilian': return civilianVariant(seed);
   }
@@ -67,7 +77,7 @@ export function pickVariant(role: CharacterRole, seed: number): Variant {
 function playerVariant(): Variant {
   return {
     outfit: 'male_ranger', body: 'male_body', hair: 'hair_beard', cloth: 0x4d5468, skin: SKIN_TONES[1],
-    headwear: 'turban', headwearColor: 0x2a2730, weapon: 'khanjar', talwar: false,
+    headwear: 'turban', headwearColor: 0x2a2730, weapon: 'khanjar', talwar: true, swordLength: 0.78, girth: 1,
     hide: [...ALWAYS_HIDDEN, 'Pauldron'], height: 1.76,
     clips: { ...BASE_CLIPS, run: 'Jog_Fwd_Loop', stab: 'Melee_Hook' },
   };
@@ -79,15 +89,32 @@ function guardVariant(seed: number): Variant {
     outfit: 'male_ranger', body: 'male_body', hair: 'hair_beard',
     cloth: ochre ? 0xc08a2e : 0xa8352a, skin: pick(SKIN_TONES, seed, 2),
     headwear: rand(seed, 3) < 0.5 ? 'helmet' : 'turban', headwearColor: ochre ? 0x8c2a22 : 0xd9a23a,
-    weapon: 'spear', talwar: true, hide: ALWAYS_HIDDEN, height: 1.8,
+    weapon: 'spear', talwar: true, swordLength: 0.74, girth: 1, hide: ALWAYS_HIDDEN, height: 1.8,
     clips: { ...BASE_CLIPS, run: 'Jog_Fwd_Loop', stab: 'Sword_Attack' },
+  };
+}
+
+/** The heavy: taller and broader, iron helmet, deep maroon quilted coat, a long blade; slow overhead blows. */
+function bruteVariant(seed: number): Variant {
+  return {
+    ...guardVariant(seed), cloth: 0x5e1f1a, headwear: 'helmet', headwearColor: 0x5e1f1a,
+    swordLength: 0.95, girth: 1.18, height: 1.95,
+  };
+}
+
+/** The quick one: lighter build, indigo coat and turban, short blade; fast cuts and sidesteps. */
+function agileVariant(seed: number): Variant {
+  const base = guardVariant(seed);
+  return {
+    ...base, cloth: 0x2f4f7a, headwear: 'turban', headwearColor: 0xd9a23a,
+    swordLength: 0.62, girth: 0.94, height: 1.74, clips: { ...base.clips, heavy: 'Sword_Regular_B' },
   };
 }
 
 function targetVariant(): Variant {
   return {
     outfit: 'male_peasant', body: 'male_body', hair: 'hair_beard', cloth: 0xf6f1e4, skin: SKIN_TONES[3],
-    headwear: 'grand_turban', headwearColor: 0xd8ac3a, weapon: null, talwar: true,
+    headwear: 'grand_turban', headwearColor: 0xd8ac3a, weapon: null, talwar: true, swordLength: 0, girth: 1,
     hide: ALWAYS_HIDDEN, height: 1.78,
     clips: { ...BASE_CLIPS, walk: 'Walk_Formal_Loop', idle: 'Idle_FoldArms_Loop', run: 'Jog_Fwd_Loop' },
   };
@@ -103,13 +130,13 @@ function civilianVariant(seed: number): Variant {
     hair: female ? 'hair_long' : pick(['hair_beard', 'hair_parted'] as const, seed, 8),
     cloth, skin: pick(SKIN_TONES, seed, 9),
     headwear: covered ? 'pagri' : null, headwearColor: pick(CIVILIAN_CLOTH.filter((c) => c !== cloth), seed, 10),
-    weapon: null, talwar: false, hide: ALWAYS_HIDDEN, height: female ? 1.64 : 1.7 + 0.04 * Math.floor(rand(seed, 11) * 3),
+    weapon: null, talwar: false, swordLength: 0, girth: 1, hide: ALWAYS_HIDDEN, height: female ? 1.64 : 1.7 + 0.04 * Math.floor(rand(seed, 11) * 3),
     clips: { ...BASE_CLIPS, idle, run: 'Jog_Fwd_Loop' },
   };
 }
 
 /** Stable cache key — characters sharing a key share geometry and materials. */
 export function variantKey(v: Variant): string {
-  return [v.outfit, v.hair, v.cloth, v.skin, v.headwear, v.headwearColor, v.weapon, v.talwar, v.hide.join('+'), v.height]
-    .join('|');
+  return [v.outfit, v.hair, v.cloth, v.skin, v.headwear, v.headwearColor, v.weapon, v.talwar, v.swordLength, v.girth,
+    v.hide.join('+'), v.height].join('|');
 }

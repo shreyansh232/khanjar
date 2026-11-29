@@ -8,6 +8,8 @@ export interface Payload {
   victim?: string;
   lethal?: boolean;
   stealth?: boolean;
+  /** Why a guard was alerted: sight, shout or body. */
+  cause?: string;
 }
 
 interface LooseBus { on(name: string, listener: (payload: Payload) => void): () => void }

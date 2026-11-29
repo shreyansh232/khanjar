@@ -1,19 +1,27 @@
-// Guards: patrol their route, look for the player, chase, catch and search.
+// Guards: patrol their route, look for the player, chase and search. Once close to a hunted player
+// they are "engaged" and the combat system steers them through the Combatant controls below.
 import { Vector3 } from 'three';
-import type { GameContext, Player } from '../core/types';
+import { Armory } from '../combat/armory';
+import type { Combatant } from '../combat/combatant';
+import { EnemyFighter } from '../combat/fighter';
+import type { Archetype } from '../combat/tuning';
+import type { AnimName, GameContext, Player } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Body } from './body';
 import { detectionRate, inViewCone } from './detection';
-import type { P2 } from './geometry';
-import { GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
+import { headingTo, type P2 } from './geometry';
+import { type BrainChange, GUARD_TUNING, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
 import { RouteCursor } from './path';
 
 const WALK_SPEED = 1.4;
 const SEARCH_SPEED = 2.2;
-const CHASE_SPEED = 4.6;
 const EYE_HEIGHT = 1.6;
 const PLAYER_CHEST = 1.2;
 const LOOK_AROUND_RATE = 1.4;
+/** A hunting guard engages within this distance (and about the same height), and breaks off beyond `DISENGAGE`. */
+const ENGAGE = 8;
+const DISENGAGE = 12;
+const ENGAGE_HEIGHT = 1.2;
 
 /** Read-only snapshot for the HUD and e2e tests. */
 export interface GuardView {
@@ -22,6 +30,9 @@ export interface GuardView {
   readonly state: GuardState;
   readonly detection: number;
   readonly alive: boolean;
+  readonly archetype: Archetype;
+  readonly engaged: boolean;
+  readonly fighter: EnemyFighter;
 }
 
 export interface PlayerSighting {
@@ -31,14 +42,24 @@ export interface PlayerSighting {
   watching: boolean;
 }
 
-export class Guard implements GuardView {
+export class Guard implements GuardView, Combatant {
+  readonly fighter: EnemyFighter;
   private readonly body: Body;
+  private readonly armory: Armory;
   private readonly brain = new GuardBrain();
   private readonly route: RouteCursor;
   private lookTime = 0;
+  private fighting = false;
+  /** What the brain noticed this frame ('spotted' → shout, 'lostTrail'). */
+  change: BrainChange = null;
 
-  constructor(private readonly ctx: GameContext, private readonly points: readonly Vec2[], seed: number) {
-    this.body = new Body(ctx, 'guard', seed);
+  constructor(
+    private readonly ctx: GameContext, private readonly points: readonly Vec2[], readonly id: number,
+    readonly archetype: Archetype,
+  ) {
+    this.body = new Body(ctx, archetype === 'regular' ? 'guard' : archetype, 20 + id);
+    this.armory = new Armory(this.body.character.root);
+    this.fighter = new EnemyFighter(archetype);
     this.route = new RouteCursor(points, 'pingpong');
     this.reset();
   }
@@ -48,16 +69,24 @@ export class Guard implements GuardView {
   get state(): GuardState { return this.brain.state; }
   get detection(): number { return this.brain.meter; }
   get alive(): boolean { return this.body.alive; }
+  get aware(): boolean { return this.brain.state === 'alert'; }
+  get engaged(): boolean { return this.fighting && this.body.alive; }
 
-  /** Struck down: stops watching and stays where he fell. */
-  kill(): void {
+  kill(fall: AnimName = 'die'): void {
     this.brain.reset();
-    this.body.kill();
+    this.fighter.kill();
+    this.fighting = false;
+    this.body.kill(fall);
   }
 
-  /** Sends the guard after `at` immediately. */
+  /** Sends the guard after `at` immediately (a shout, a body). */
   alert(at: P2): void {
     this.brain.alert(at);
+  }
+
+  provoke(at: P2): void {
+    this.brain.alert(at);
+    this.fighting = true;
   }
 
   /** True if the guard has a clear line from its eyes to `point` (feet position). */
@@ -66,40 +95,79 @@ export class Guard implements GuardView {
     return this.ctx.collision.lineOfSight(eye, point.clone().setY(point.y + height));
   }
 
-  /** Runs one frame; returns true when this guard catches the player. */
-  update(dt: number, sighting: PlayerSighting): boolean {
+  /** Runs one frame of perception and patrol/chase; engaged guards are moved by the combat system. */
+  update(dt: number, sighting: PlayerSighting): void {
+    this.change = null;
     if (!this.body.alive) {
       this.body.update(dt);
-      return false;
+      return;
     }
     const before = this.brain.state;
-    const { intent, caught } = this.brain.step(dt, this.perceive(sighting));
+    const { intent, change } = this.brain.step(dt, this.perceive(sighting));
+    this.change = change;
     if (before === 'search' && this.brain.state === 'patrol') this.rejoinRoute();
-    this.act(intent, dt);
+    this.fighting = this.shouldFight(sighting);
+    if (!this.fighting) this.act(intent, dt);
+    this.armory.show(this.brain.state === 'alert' || this.brain.state === 'search' ? 'talwar' : 'spear');
     this.body.update(dt);
-    return caught && sighting.watching;
   }
 
   reset(): void {
     this.brain.reset();
+    this.fighter.reset();
     this.route.reset();
+    this.fighting = false;
     const [x, z] = this.points[0];
     const [nx, nz] = this.points[1];
     this.body.place(x, z, Math.atan2(nx - x, nz - z));
     this.route.next();
+    this.armory.show('spear');
+    this.setShown(true);
+  }
+
+  moveToward(goal: P2, speed: number, dt: number): boolean {
+    return this.body.navigate(this.ctx.collision, goal, speed, dt);
+  }
+
+  faceToward(point: P2, dt: number): void {
+    this.body.turnTo(headingTo(this.position, point), dt);
+  }
+
+  animate(name: AnimName, opts: { once?: boolean; restart?: boolean } = {}): void {
+    this.body.animate(name, opts.once ?? false, opts.restart ?? false);
+  }
+
+  push(dx: number, dz: number): void {
+    this.body.push(this.ctx.collision, dx, dz);
+  }
+
+  setShown(shown: boolean): void {
+    this.body.character.root.visible = shown;
+  }
+
+  swordHand(): Vector3 {
+    const hand = this.body.character.root.getObjectByName('hand_r');
+    return hand ? hand.getWorldPosition(new Vector3()) : this.position.clone().setY(this.position.y + 1.2);
+  }
+
+  /** Hunting, the player within reach on the same level: fight. Hysteresis keeps a fight from flickering. */
+  private shouldFight({ player, watching }: PlayerSighting): boolean {
+    if (!watching || player.mode === 'dead' || this.brain.state !== 'alert') return false;
+    if (Math.abs(player.position.y - this.position.y) > ENGAGE_HEIGHT) return false;
+    const distance = Math.hypot(player.position.x - this.position.x, player.position.z - this.position.z);
+    return distance <= (this.fighting ? DISENGAGE : ENGAGE);
   }
 
   private perceive({ player, blended, watching }: PlayerSighting): Perception {
     const playerPos = { x: player.position.x, z: player.position.z };
     const eye = this.position.clone().setY(this.position.y + EYE_HEIGHT);
     const chest = player.position.clone().setY(player.position.y + PLAYER_CHEST);
-    const playerDistance = this.position.distanceTo(player.position);
     const visible = watching && inViewCone(this.position, this.facing, playerPos)
       && this.ctx.collision.lineOfSight(eye, chest);
     const rate = visible
       ? detectionRate({ distance: eye.distanceTo(chest), gait: player.gait, mode: player.mode, onRoof: player.onRoof, blended })
       : 0;
-    return { rate, playerPos, playerDistance };
+    return { rate, playerPos };
   }
 
   private act(intent: GuardIntent, dt: number): void {
@@ -113,8 +181,8 @@ export class Guard implements GuardView {
         this.body.turnTo(Math.atan2(intent.at.x - this.position.x, intent.at.z - this.position.z), dt);
         break;
       case 'chase': {
-        const arrived = this.body.navigate(collision, intent.at, CHASE_SPEED, dt);
-        this.body.animate(arrived ? 'idle' : 'run');
+        const arrived = this.body.navigate(collision, intent.at, GUARD_TUNING.chaseSpeed, dt);
+        this.body.animate(arrived ? 'guard' : 'run');
         break;
       }
       case 'search':

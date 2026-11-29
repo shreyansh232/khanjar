@@ -1,17 +1,11 @@
-// Who the khanjar can reach: someone in front at arm's length, or someone below
-// to leap down onto from a roof or mid-air.
-import { Vector3 } from 'three';
+// Who a blade can reach: someone in front at arm's length, or someone below to leap down onto
+// from a roof or mid-air.
+import type { Vector3 } from 'three';
 import type { CollisionWorld } from '../core/collision';
 import type { Player } from '../core/types';
+import { nearestWithin, STRIKE_RANGE } from '../game/rules';
 import { LEAP } from '../player/actions';
-import { nearestWithin, STRIKE_RANGE } from './rules';
-
-/** Anyone the khanjar can reach. */
-export interface Victim {
-  readonly position: Vector3;
-  readonly alive: boolean;
-  kill(): void;
-}
+import type { Victim } from './arena';
 
 /** Half-angle of the arc in front of Arman that a strike prefers, radians. */
 const STRIKE_ARC = Math.PI / 3;

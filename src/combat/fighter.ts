@@ -1,0 +1,159 @@
+// Pure melee state of one enemy: health, the telegraphed attack (wind-up → blow → recovery),
+// blocking and dodging the player's strikes, flinching, and a broken guard. Movement is the caller's job.
+import { ARCHETYPES, type Archetype, type ArchetypeStats, ENEMY, MOVES, type PlayerWeapon } from './tuning';
+
+export type FighterState =
+  | 'ready' | 'windup' | 'recover' | 'recoil' | 'block' | 'dodge' | 'hurt' | 'stagger' | 'seized' | 'dead';
+
+export interface IncomingStrike {
+  weapon: PlayerWeapon;
+  damage: number;
+  /** Counters, finishers, chain kills and stealth kills can't be defended against. */
+  certain?: boolean;
+}
+
+export type StrikeResult = 'blocked' | 'dodged' | 'hit' | 'killed';
+export type ShoveResult = 'staggered' | 'shoved' | 'shrugged';
+
+/** States in which the fighter can still raise a block or sidestep. */
+const CAN_DEFEND: ReadonlySet<FighterState> = new Set(['ready', 'block']);
+
+export class EnemyFighter {
+  state: FighterState = 'ready';
+  health: number;
+  private timer = 0;
+  private sinceBlocked = Infinity;
+
+  constructor(readonly archetype: Archetype, private readonly rand: () => number = Math.random) {
+    this.health = this.stats.health;
+  }
+
+  get stats(): ArchetypeStats {
+    return ARCHETYPES[this.archetype];
+  }
+
+  get alive(): boolean {
+    return this.state !== 'dead';
+  }
+
+  /** Mid-attack: winding up, recovering from the blow, or knocked back by a block. Holds the attack turn. */
+  get attacking(): boolean {
+    return this.state === 'windup' || this.state === 'recover' || this.state === 'recoil';
+  }
+
+  /** Seconds until the blow lands while winding up; Infinity otherwise. */
+  get windupLeft(): number {
+    return this.state === 'windup' ? this.timer : Infinity;
+  }
+
+  /** A counter pressed now would catch this blow (about to land, or just turned aside by a block). */
+  get counterable(): boolean {
+    if (!this.stats.counterable) return false;
+    if (this.state === 'windup') return this.timer <= MOVES.counter.lead;
+    return this.state === 'recoil' && this.sinceBlocked <= MOVES.counter.grace;
+  }
+
+  /** Low enough that `damage` finishes him, and not defending. */
+  finishable(damage: number): boolean {
+    return this.alive && this.state !== 'block' && this.state !== 'dodge' && this.health <= this.scaled(damage);
+  }
+
+  reset(): void {
+    this.state = 'ready';
+    this.health = this.stats.health;
+    this.timer = 0;
+    this.sinceBlocked = Infinity;
+  }
+
+  /** Starts the telegraphed wind-up (only from 'ready'). */
+  beginAttack(): boolean {
+    if (this.state !== 'ready') return false;
+    this.enter('windup', this.stats.windup);
+    return true;
+  }
+
+  /** Advances timers; returns 'impact' on the frame the blow lands. */
+  step(dt: number): 'impact' | null {
+    this.sinceBlocked += dt;
+    if (this.state === 'ready' || this.state === 'seized' || this.state === 'dead') return null;
+    this.timer -= dt;
+    if (this.timer > 0) return null;
+    if (this.state === 'windup') {
+      this.enter('recover', this.stats.recover);
+      return 'impact';
+    }
+    this.state = 'ready';
+    return null;
+  }
+
+  /** The player turned the blow aside: knocked back and briefly open to a counter. */
+  blocked(): void {
+    this.enter('recoil', ENEMY.recoil);
+    this.sinceBlocked = 0;
+  }
+
+  receive(strike: IncomingStrike): StrikeResult {
+    if (!this.alive) return 'killed';
+    if (strike.certain) return this.die();
+    if (CAN_DEFEND.has(this.state)) {
+      const defence = this.defend(strike.weapon);
+      if (defence) return defence;
+    }
+    this.health -= this.scaled(strike.damage);
+    if (this.health <= 0) return this.die();
+    const keepsSwinging = this.stats.steady && this.state === 'windup';
+    if (!keepsSwinging && this.state !== 'stagger') this.enter('hurt', ENEMY.hurt);
+    return 'hit';
+  }
+
+  /** The guard break: smashes a raised block (or a brute's stance, even mid-swing) open; otherwise a push. */
+  shove(): ShoveResult {
+    if (!this.alive || this.state === 'seized') return 'shrugged';
+    const bruteOpening = this.stats.steady && (this.state === 'ready' || this.state === 'windup');
+    if (this.state === 'block' || bruteOpening) {
+      this.enter('stagger', this.stats.stagger);
+      return 'staggered';
+    }
+    if (this.stats.steady) return 'shrugged';
+    this.enter('hurt', ENEMY.hurt);
+    return 'shoved';
+  }
+
+  /** Caught in a counter or finisher: frozen until the killing blow lands. */
+  seize(): void {
+    if (this.alive) this.state = 'seized';
+  }
+
+  kill(): void {
+    this.die();
+  }
+
+  private defend(weapon: PlayerWeapon): StrikeResult | null {
+    if (this.state === 'block') return 'blocked';
+    const roll = this.rand();
+    if (roll < this.stats.dodge) {
+      this.enter('dodge', ENEMY.dodge);
+      return 'dodged';
+    }
+    if (roll < this.stats.dodge + this.stats.block[weapon]) {
+      this.enter('block', ENEMY.blockHold);
+      return 'blocked';
+    }
+    return null;
+  }
+
+  private scaled(damage: number): number {
+    return this.state === 'stagger' ? damage * ENEMY.staggerDamage : damage;
+  }
+
+  private die(): StrikeResult {
+    this.state = 'dead';
+    this.health = 0;
+    return 'killed';
+  }
+
+  private enter(state: FighterState, seconds: number): void {
+    this.state = state;
+    this.timer = seconds;
+  }
+}

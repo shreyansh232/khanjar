@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { EnemyFighter } from './fighter';
+import { ARCHETYPES, ENEMY, MOVES } from './tuning';
+
+/** Rolls that never defend (1) or always pick the first defence (0). */
+const never = (): number => 0.999;
+const always = (): number => 0;
+
+function stepFor(f: EnemyFighter, seconds: number, dt = 0.01): number {
+  let impacts = 0;
+  for (let t = 0; t < seconds - 1e-9; t += dt) if (f.step(dt) === 'impact') impacts++;
+  return impacts;
+}
+
+describe('EnemyFighter attack', () => {
+  it('winds up, lands one blow, recovers and is ready again', () => {
+    const f = new EnemyFighter('regular', never);
+    expect(f.beginAttack()).toBe(true);
+    expect(f.attacking).toBe(true);
+    expect(stepFor(f, ARCHETYPES.regular.windup - 0.05)).toBe(0);
+    expect(stepFor(f, 0.1)).toBe(1);
+    stepFor(f, ARCHETYPES.regular.recover + 0.05);
+    expect(f.state).toBe('ready');
+    expect(f.attacking).toBe(false);
+  });
+
+  it('is counterable only in the last moments of the wind-up', () => {
+    const f = new EnemyFighter('regular', never);
+    f.beginAttack();
+    expect(f.counterable).toBe(false);
+    stepFor(f, ARCHETYPES.regular.windup - MOVES.counter.lead + 0.02);
+    expect(f.counterable).toBe(true);
+  });
+
+  it('stays counterable briefly after a blocked blow', () => {
+    const f = new EnemyFighter('regular', never);
+    f.beginAttack();
+    stepFor(f, ARCHETYPES.regular.windup + 0.01);
+    f.blocked();
+    expect(f.counterable).toBe(true);
+    stepFor(f, MOVES.counter.grace + 0.02);
+    expect(f.counterable).toBe(false);
+  });
+
+  it('a brute can never be countered', () => {
+    const f = new EnemyFighter('brute', never);
+    f.beginAttack();
+    stepFor(f, ARCHETYPES.brute.windup - 0.05);
+    expect(f.counterable).toBe(false);
+  });
+});
+
+describe('EnemyFighter defence', () => {
+  it('needs more than one plain hit to kill a regular guard', () => {
+    const f = new EnemyFighter('regular', never);
+    expect(f.receive({ weapon: 'sword', damage: 30 })).toBe('hit');
+    expect(f.state).toBe('hurt');
+    stepFor(f, ENEMY.hurt + 0.01);
+    f.receive({ weapon: 'sword', damage: 30 });
+    stepFor(f, ENEMY.hurt + 0.01);
+    f.receive({ weapon: 'sword', damage: 30 });
+    stepFor(f, ENEMY.hurt + 0.01);
+    expect(f.receive({ weapon: 'sword', damage: 30 })).toBe('killed');
+    expect(f.alive).toBe(false);
+  });
+
+  it('blocks when the roll says so, and keeps blocking while the block is held', () => {
+    const f = new EnemyFighter('regular', always);
+    expect(f.receive({ weapon: 'sword', damage: 30 })).toBe('blocked');
+    expect(f.receive({ weapon: 'sword', damage: 30 })).toBe('blocked');
+    expect(f.health).toBe(ARCHETYPES.regular.health);
+  });
+
+  it('the agile fighter sidesteps', () => {
+    const f = new EnemyFighter('agile', always);
+    expect(f.receive({ weapon: 'sword', damage: 30 })).toBe('dodged');
+  });
+
+  it('cannot defend while winding up, and a hit interrupts a regular wind-up', () => {
+    const f = new EnemyFighter('regular', always);
+    f.beginAttack();
+    expect(f.receive({ weapon: 'khanjar', damage: 18 })).toBe('hit');
+    expect(f.attacking).toBe(false);
+  });
+
+  it('a brute keeps swinging through hits', () => {
+    const f = new EnemyFighter('brute', always);
+    f.beginAttack();
+    f.receive({ weapon: 'sword', damage: 30 });
+    expect(f.state).toBe('windup');
+  });
+
+  it('certain strikes kill outright', () => {
+    const f = new EnemyFighter('brute', always);
+    expect(f.receive({ weapon: 'khanjar', damage: 1, certain: true })).toBe('killed');
+  });
+});
+
+describe('EnemyFighter guard break', () => {
+  it('a shove staggers a blocking guard, who then takes extra damage', () => {
+    const f = new EnemyFighter('regular', always);
+    f.receive({ weapon: 'sword', damage: 30 });
+    expect(f.shove()).toBe('staggered');
+    f.receive({ weapon: 'sword', damage: 30 });
+    expect(f.health).toBe(ARCHETYPES.regular.health - 30 * ENEMY.staggerDamage);
+    expect(f.state).toBe('stagger');
+  });
+
+  it('opens a brute even mid-swing', () => {
+    const f = new EnemyFighter('brute', never);
+    f.beginAttack();
+    expect(f.shove()).toBe('staggered');
+    expect(f.attacking).toBe(false);
+  });
+
+  it('only pushes an open regular guard', () => {
+    expect(new EnemyFighter('regular', never).shove()).toBe('shoved');
+  });
+
+  it('finishable when one more blow kills and he is not defending', () => {
+    const f = new EnemyFighter('regular', never);
+    f.health = 20;
+    expect(f.finishable(30)).toBe(true);
+    expect(f.finishable(10)).toBe(false);
+  });
+});

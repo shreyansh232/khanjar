@@ -5,11 +5,13 @@ const ORNAMENT = '<div class="kh-rule"><span>&#10022;</span></div>';
 
 const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['WASD', 'Move'], ['Mouse', 'Look'], ['Shift', 'Run'],
-  ['Shift + Space', 'Free-run'], ['Space', 'Jump · climb'], ['E', 'Strike · drop attack'],
-  ['C', 'Let go'], ['R', 'Restart'],
+  ['Shift + Space', 'Free-run'], ['Space', 'Jump · climb · dodge'], ['E / LMB', 'Strike'],
+  ['F / RMB', 'Block'], ['F + E', 'Counter'], ['G', 'Break a guard'],
+  ['Q', 'Khanjar ↔ talwar'], ['C', 'Let go'], ['R', 'Restart'],
 ];
 
-const PAD_HINT = 'Controller: left stick move · right stick look · RT run · RT + A free-run · A jump/climb · X strike · B let go · View restart';
+const PAD_HINT = 'Controller: left stick move · right stick look · RT run · A jump/climb/dodge · X strike · LB block · '
+  + 'B break guard · Y switch blade · View restart';
 
 const TITLE_HTML = `
   <h1 class="kh-title">Khanjar</h1>
@@ -28,8 +30,8 @@ const ENDINGS = {
     text: 'Rai Mukund will lay no more marble. One name is struck from the list — the others will hear of it by nightfall.',
   },
   failed: {
-    title: 'Caught',
-    text: 'The kotwal’s men drag you from the bazaar. Your father’s killers sleep soundly tonight.',
+    title: 'Fallen',
+    text: 'The kotwal’s men cut you down in the dust of the bazaar. Your father’s killers sleep soundly tonight.',
   },
 } as const;
 

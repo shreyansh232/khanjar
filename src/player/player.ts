@@ -1,10 +1,15 @@
 // Arman: third-person controller. Camera-relative movement with momentum (arcs and lean at speed),
 // jumping, free-running (hold run + jump: catch ledges, vault low obstacles, leap off roof edges),
-// hand-over-hand ledge climbing, the stab and the leap strike.
+// hand-over-hand ledge climbing, the leap strike, and scripted moves (strikes, blocks, dodges) handed in
+// by the combat system, which also sets the fighting stance.
 import { Vector3 } from 'three';
 import { events, type Surface } from '../core/events';
-import type { AnimName, Character, Gait, GameContext, Player, PlayerMode } from '../core/types';
-import { type Action, leapStrike, ROLL_IMPACT, roll, stab, vault } from './actions';
+import type {
+  AnimName, Character, Gait, GameContext, Player, PlayerAction, PlayerMode, Stance,
+} from '../core/types';
+import { timeWarp } from '../combat/timeWarp';
+import { PLAYER } from '../combat/tuning';
+import { leapStrike, ROLL_IMPACT, roll, vault } from './actions';
 import { PlayerBody, RADIUS } from './body';
 import { SpringArmCamera } from './camera';
 import {
@@ -16,6 +21,8 @@ import { WallClimbing } from './wallClimbing';
 
 /** How fast the camera swings behind a climber, rad/s; how fast the lean follows, 1/s. */
 const CLIMB_CAMERA_TURN = 3;
+/** Scripted moves reach their drive speed almost at once (a lunge must cover ground before the blade lands). */
+const ACTION_ACCEL = 60;
 const BANK_FOLLOW = 8;
 
 export function createPlayer(ctx: GameContext, spawn: Vector3): Player {
@@ -28,8 +35,10 @@ class PlayerController implements Player {
   private readonly camera: SpringArmCamera;
   private readonly climbing: WallClimbing;
   private currentGait: Gait = 'idle';
-  private action: Action | null = null;
-  private anim: AnimName = 'idle';
+  private action: PlayerAction | null = null;
+  /** Last animation started; null forces the next one to play from the start. */
+  private anim: AnimName | null = 'idle';
+  stance: Stance | null = null;
   private bank = 0;
 
   constructor(private readonly ctx: GameContext, spawn: Vector3) {
@@ -50,8 +59,12 @@ class PlayerController implements Player {
   get onRoof(): boolean { return this.body.onRoof; }
   get surface(): Surface { return this.body.surface; }
 
-  performStab(onHit: () => void): void {
-    this.startAction(stab(onHit));
+  perform(action: PlayerAction, interrupt = false): boolean {
+    if (this.body.mode === 'dead' || this.body.mode === 'climb') return false;
+    if (this.body.mode === 'action' && !interrupt) return false;
+    if (this.body.mode === 'action') this.body.mode = 'ground';
+    this.startAction(action);
+    return this.action === action;
   }
 
   performLeapStrike(at: Vector3, onHit: () => void): void {
@@ -89,7 +102,8 @@ class PlayerController implements Player {
     this.syncCharacter();
   }
 
-  update(dt: number): void {
+  update(realDt: number): void {
+    const dt = realDt * timeWarp.factor;
     const { input } = this.ctx;
     if (this.body.mode !== 'dead') this.camera.look(input);
     this.climbing.tick(dt);
@@ -100,7 +114,8 @@ class PlayerController implements Player {
     else this.updateMove(dt);
 
     if (this.body.mode === 'ground' || this.body.mode === 'air') {
-      this.setAnim(locomotionAnim(this.body.mode, this.currentGait, this.body.velocity.y, this.body.airTime));
+      const anim = locomotionAnim(this.body.mode, this.currentGait, this.body.velocity.y, this.body.airTime);
+      this.setAnim(anim === 'idle' && this.stance ? 'guard' : anim);
     }
     const turning = dt > 0 ? wrapAngle(this.body.yaw - yawBefore) / dt : 0;
     const lean = this.body.mode === 'ground' ? bankFor(turning, this.body.groundSpeed) : 0;
@@ -118,8 +133,10 @@ class PlayerController implements Player {
     const moving = dir.x !== 0 || dir.z !== 0;
     const running = moving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight'));
     const freeRun = running && input.isDown('Space');
+    const fighting = this.stance !== null && !running;
     const body = this.body;
     if (moving) body.yaw = turnToward(body.yaw, yawOf(dir.x, dir.z), turnRateAt(body.groundSpeed) * dt);
+    else if (fighting) this.faceStanceTarget(dt);
 
     if (moving && this.climbing.tryGrab(body, dir, freeRun)) return;
     const grounded = body.mode === 'ground';
@@ -127,7 +144,7 @@ class PlayerController implements Player {
     if (grounded && freeRun && body.onRoof && this.atEdge(dir)) {
       body.launch({ x: dir.x * PARKOUR.leapSpeed, z: dir.z * PARKOUR.leapSpeed }, PARKOUR.leapLift);
       events.emit('jump', { at: this.position.clone() });
-    } else if (input.wasPressed('Space') && body.airTime < MOVE.coyoteTime && body.velocity.y <= 0) {
+    } else if (!fighting && input.wasPressed('Space') && body.airTime < MOVE.coyoteTime && body.velocity.y <= 0) {
       body.launch({ x: body.velocity.x, z: body.velocity.z }, MOVE.jumpSpeed);
       events.emit('jump', { at: this.position.clone() });
     }
@@ -135,13 +152,22 @@ class PlayerController implements Player {
     // Partial stick tilt walks slower; free-running is a touch faster than running.
     const tilt = Math.min(1, Math.hypot(forward, strafe));
     const wanted = gaitFor(moving, running);
-    const speed = freeRun ? MOVE.freeRunSpeed : speedFor(wanted) * (wanted === 'walk' ? Math.max(0.4, tilt) : 1);
+    const speed = fighting ? PLAYER.stanceSpeed * tilt
+      : freeRun ? MOVE.freeRunSpeed : speedFor(wanted) * (wanted === 'walk' ? Math.max(0.4, tilt) : 1);
     const travel = moving ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
     const accel = body.mode === 'air' ? MOVE.airAccel : moving ? MOVE.accel : MOVE.brake;
     const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
     if (landing > 0) events.emit('land', { at: this.position.clone(), speed: landing, surface: body.surface });
     if (landing > ROLL_IMPACT) this.rollOut();
     this.currentGait = gaitOfSpeed(body.groundSpeed);
+  }
+
+  /** Standing in a fight: turn to face the locked enemy. */
+  private faceStanceTarget(dt: number): void {
+    const face = this.stance?.face;
+    if (!face) return;
+    const p = this.position;
+    this.body.yaw = turnToward(this.body.yaw, yawOf(face.x - p.x, face.z - p.z), MOVE.turnRate * dt);
   }
 
   private updateClimb(dt: number): void {
@@ -184,7 +210,7 @@ class PlayerController implements Player {
     events.emit('roll', { at: this.position.clone() });
   }
 
-  private startAction(action: Action, keepMomentum = false): void {
+  private startAction(action: PlayerAction, keepMomentum = false): void {
     if (this.body.mode === 'dead' || this.body.mode === 'action') return;
     this.leaveWall();
     this.body.mode = 'action';
@@ -193,14 +219,16 @@ class PlayerController implements Player {
       this.body.velocity.set(0, Math.min(this.body.velocity.y, 0), 0);
     }
     this.action = action;
+    this.anim = null;
   }
 
   private updateAction(dt: number): void {
     const step = this.action?.update(dt);
     if (!step) return;
     this.setAnim(step.anim, { once: true, fade: 0.08 });
+    if (step.face !== undefined) this.body.yaw = step.face;
     if (step.position) this.position.set(step.position.x, step.position.y, step.position.z);
-    else this.body.step(dt, step.drive ?? { x: 0, z: 0 }, step.drive ? MOVE.accel : MOVE.brake);
+    else this.body.step(dt, step.drive ?? { x: 0, z: 0 }, step.drive ? ACTION_ACCEL : MOVE.brake);
     if (!step.done || this.body.mode !== 'action') return;
     this.action = null;
     this.body.settle();

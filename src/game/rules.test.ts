@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAFEHOUSE } from '../world/layout';
-import { canStrike, isLive, nearestWithin, onSafehouseRoof, transition } from './rules';
+import { isLive, nearestWithin, onSafehouseRoof, transition } from './rules';
 
 describe('transition', () => {
   it('walks the full contract', () => {
@@ -10,9 +10,9 @@ describe('transition', () => {
     expect(s).toBe('escape');
     expect(transition(s, 'reachedSafehouse')).toBe('complete');
   });
-  it('fails when caught during stalk or escape', () => {
-    expect(transition('stalk', 'caught')).toBe('failed');
-    expect(transition('escape', 'caught')).toBe('failed');
+  it('fails when Arman dies during stalk or escape', () => {
+    expect(transition('stalk', 'died')).toBe('failed');
+    expect(transition('escape', 'died')).toBe('failed');
   });
   it('restarts into stalk from anywhere but the title', () => {
     for (const s of ['stalk', 'escape', 'complete', 'failed'] as const) expect(transition(s, 'restart')).toBe('stalk');
@@ -20,20 +20,13 @@ describe('transition', () => {
   });
   it('ignores events that do not apply', () => {
     expect(transition('stalk', 'reachedSafehouse')).toBe('stalk');
-    expect(transition('complete', 'caught')).toBe('complete');
+    expect(transition('complete', 'died')).toBe('complete');
   });
 });
 
 describe('rules', () => {
   it('is live only while stalking or escaping', () => {
     expect([isLive('title'), isLive('stalk'), isLive('escape'), isLive('failed')]).toEqual([false, true, true, false]);
-  });
-  it('allows a strike only in range on a living target during stalk', () => {
-    expect(canStrike('stalk', 1.5)).toBe(true);
-    expect(canStrike('escape', 1)).toBe(true);
-    expect(canStrike('stalk', 2.5)).toBe(false);
-    expect(canStrike('title', 1)).toBe(false);
-    expect(canStrike('failed', 1)).toBe(false);
   });
   it('detects the safehouse roof but not the street below', () => {
     expect(onSafehouseRoof({ x: SAFEHOUSE.x + 1, y: SAFEHOUSE.y, z: SAFEHOUSE.z })).toBe(true);

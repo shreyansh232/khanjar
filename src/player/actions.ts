@@ -1,9 +1,8 @@
-// Timed, scripted moves that take control of the body: the stab, the vault,
-// and the leap strike (dropping onto someone from above).
-import type { AnimName } from '../core/types';
+// Timed, scripted moves that take control of the body: the landing roll, the vault, and the leap
+// strike (dropping onto someone from above). Melee moves live in combatMoves.ts.
+import type { AnimName, PlayerAction } from '../core/types';
 import { arcPoint, PARKOUR, type Vec3 } from './parkour';
 
-export const STAB = { hitAt: 0.3, duration: 0.8 } as const;
 /** Landing roll length, s; falls faster than ROLL_IMPACT (m/s) while moving end in a roll. */
 export const ROLL_TIME = 0.75;
 export const ROLL_IMPACT = 12;
@@ -19,38 +18,8 @@ export const LEAP = {
   recover: 0.45,
 } as const;
 
-interface Step {
-  /** Where the body should be now, or null to move under physics (standing moves, rolls). */
-  position: Vec3 | null;
-  /** Horizontal velocity to hold while under physics; standing still when absent. */
-  drive?: { x: number; z: number };
-  anim: AnimName;
-  /** True once the move is over and normal control resumes. */
-  done: boolean;
-}
-
-export interface Action {
-  update(dt: number): Step;
-}
-
-/** A standing stab; `onHit` fires when the blade lands. */
-export function stab(onHit: () => void): Action {
-  let time = 0;
-  let pending: (() => void) | null = onHit;
-  return {
-    update(dt) {
-      time += dt;
-      if (pending && time >= STAB.hitAt) {
-        pending();
-        pending = null;
-      }
-      return { position: null, anim: 'stab', done: time >= STAB.duration };
-    },
-  };
-}
-
 /** Rolls out of a hard landing, keeping the run's momentum. */
-export function roll(dir: { x: number; z: number }, speed: number): Action {
+export function roll(dir: { x: number; z: number }, speed: number): PlayerAction {
   let time = 0;
   return {
     update(dt) {
@@ -61,7 +30,7 @@ export function roll(dir: { x: number; z: number }, speed: number): Action {
 }
 
 /** A quick hop over a low obstacle. */
-export function vault(from: Vec3, to: Vec3, rise: number): Action {
+export function vault(from: Vec3, to: Vec3, rise: number): PlayerAction {
   let t = 0;
   return {
     update(dt) {
@@ -72,7 +41,7 @@ export function vault(from: Vec3, to: Vec3, rise: number): Action {
 }
 
 /** Drops onto a victim below: falls along an arc, stabs on landing, then recovers. */
-export function leapStrike(from: Vec3, to: Vec3, onHit: () => void): Action {
+export function leapStrike(from: Vec3, to: Vec3, onHit: () => void): PlayerAction {
   const duration = Math.min(0.85, Math.max(0.4, 0.3 + (from.y - to.y) * 0.06));
   let time = 0;
   let pending: (() => void) | null = onHit;

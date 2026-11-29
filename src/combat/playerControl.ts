@@ -1,0 +1,253 @@
+// Turns the player's buttons into melee moves: the attack chain (with stealth kills, finishers and
+// chain kills), the drop attack, block and counter-kill, the guard-breaking shove, the dodge, and
+// switching blades. Outcomes are resolved by Blows.
+import { Vector3 } from 'three';
+import { events } from '../core/events';
+import type { AnimName, GameContext } from '../core/types';
+import { block, dodge, strike } from '../player/combatMoves';
+import { inputDirection } from '../player/locomotion';
+import { type Arena, chest, feet, type Victim } from './arena';
+import type { Blows, PlayerStrike } from './blows';
+import type { Combatant } from './combatant';
+import { victimBelow, victimInReach } from './reach';
+import { CHAIN, MOVES, PLAYER, STREAK, type PlayerWeapon } from './tuning';
+
+const CHAIN_ANIMS: Record<PlayerWeapon, readonly AnimName[]> = {
+  sword: ['slash1', 'slash2', 'slash3'],
+  khanjar: ['stab', 'jab', 'cross'],
+};
+/** Counters reach a little farther than a strike: the attacker is already stepping in. */
+const COUNTER_REACH = 3;
+const KILL_DAMAGE = 1000;
+/** An attack pressed during another move (shove, finisher, flinch) is kept this long and fires when it ends, s. */
+const ATTACK_BUFFER = 0.45;
+/** Lunges stop at this share of the blade's reach from the target, so the cut visibly lands. */
+const STRIKE_STANDOFF = 0.5;
+
+export class PlayerControl {
+  /** A strike move of ours is playing (the khanjar shows in hand). */
+  striking = false;
+  private sinceDodge = Infinity;
+  private queuedAttack = 0;
+  private readonly look = new Vector3();
+
+  constructor(
+    private readonly ctx: GameContext, private readonly arena: Arena, private readonly blows: Blows,
+    private readonly victims: () => Victim[],
+  ) {}
+
+  /** Yaw the player is pushing toward (stick / WASD relative to the camera), or null without input. */
+  aim(): number | null {
+    const { forward, strafe } = this.ctx.input.moveAxes();
+    if (Math.hypot(forward, strafe) < 0.2) return null;
+    this.ctx.camera.getWorldDirection(this.look);
+    const dir = inputDirection(Math.atan2(this.look.x, this.look.z), forward, strafe);
+    return Math.atan2(dir.x, dir.z);
+  }
+
+  update(dt: number, inFight: boolean): void {
+    const { player } = this.arena;
+    this.sinceDodge += dt;
+    const { invulnerableFrom, invulnerableTo } = MOVES.dodge;
+    this.arena.invulnerable = this.sinceDodge >= invulnerableFrom && this.sinceDodge <= invulnerableTo;
+    if (player.mode !== 'action') {
+      this.striking = false;
+      this.arena.blocking = false;
+    }
+    if (player.mode === 'dead') return;
+    const buffered = this.arena.chain.tick(dt, this.durations());
+    if (buffered) this.chainStep(buffered, this.pickTarget(inFight));
+    this.queuedAttack = Math.max(0, this.queuedAttack - dt);
+    if (this.queuedAttack > 0 && player.mode === 'ground') {
+      this.queuedAttack = 0;
+      this.attack(inFight);
+    }
+    this.readButtons(inFight);
+  }
+
+  private readButtons(inFight: boolean): void {
+    const { input } = this.ctx;
+    if (input.wasPressed('KeyQ')) this.switchBlade(inFight);
+    const attack = input.wasPressed('KeyE') || input.wasPressed('Mouse0');
+    const blockHeld = input.isDown('KeyF') || input.isDown('Mouse2');
+    if (attack && this.arena.blocking) this.counter();
+    else if (attack) this.attack(inFight);
+    else if (input.wasPressed('KeyG')) this.shove();
+    else if (inFight && input.wasPressed('Space') && this.arena.player.gait !== 'run') this.dodge();
+    else if (blockHeld && !this.arena.blocking && this.arena.player.mode === 'ground') this.raiseBlock();
+  }
+
+  /** Q / Y / D-pad up: the other blade. */
+  private switchBlade(inFight: boolean): void {
+    this.arena.weapon = this.arena.weapon === 'sword' ? 'khanjar' : 'sword';
+    const drawn = this.arena.weapon === 'sword' || inFight;
+    events.emit('weaponSwitch', { at: feet(this.arena.player.position), weapon: this.arena.weapon, drawn });
+  }
+
+  private attack(inFight: boolean): void {
+    const { player, chain } = this.arena;
+    if (this.tryDropAttack()) return;
+    if (chain.attacking) {
+      chain.press(this.durations());
+      return;
+    }
+    if (player.mode === 'action') this.queuedAttack = ATTACK_BUFFER;
+    if (player.mode !== 'ground') return;
+    const target = this.pickTarget(inFight);
+    const foe = target && this.arena.isCombatant(target) ? target : null;
+    if (foe && this.canChainKill(foe)) this.killingMove(foe, 'streak');
+    else if (foe?.aware && foe.fighter.finishable(this.nextDamage())) this.killingMove(foe, 'finisher');
+    else this.chainStep(chain.press(this.durations()), target);
+  }
+
+  /** E from a roof or mid-air over someone: leap down onto them. */
+  private tryDropAttack(): boolean {
+    const { player } = this.arena;
+    if (!(player.onRoof || player.mode === 'air')) return false;
+    const below = victimBelow(player, this.victims(), this.ctx.collision);
+    if (!below) return false;
+    this.emitSwing(1);
+    player.performLeapStrike(below.position.clone(), () => this.land(below, this.certain('drop'), Infinity));
+    this.striking = true;
+    return true;
+  }
+
+  private chainStep(step: number, target: Victim | null): void {
+    if (!step) return;
+    const weapon = this.arena.weapon;
+    const move = CHAIN[weapon][step - 1];
+    const hit: PlayerStrike = { weapon, damage: move.damage, how: 'strike', certain: false };
+    this.strikeAt(target, CHAIN_ANIMS[weapon][step - 1], move.hitAt, move.duration, move.lunge,
+      () => this.land(target, hit, PLAYER.reach[weapon] + 0.4));
+    this.emitSwing(step);
+  }
+
+  /** Finisher on a weakened enemy, or a chain kill during a streak: certain and cinematic. */
+  private killingMove(foe: Combatant, how: 'finisher' | 'streak'): void {
+    foe.fighter.seize();
+    this.arena.chain.break();
+    const streak = how === 'streak';
+    const anim: AnimName = streak ? (this.arena.weapon === 'sword' ? 'slash2' : 'stab') : 'finisher';
+    const hitAt = streak ? STREAK.dash : MOVES.finisher.hitAt;
+    const duration = streak ? STREAK.dash + 0.35 : MOVES.finisher.duration;
+    this.strikeAt(foe, anim, hitAt, duration, streak ? 30 : 8, () => this.land(foe, this.certain(how), Infinity));
+    this.emitSwing(1);
+  }
+
+  /** Attack while blocking, as a blow is about to land (or was just turned aside): a killing counter. */
+  private counter(): void {
+    const foe = this.arena.fighters
+      .filter((f) => f.fighter.counterable && this.arena.distanceTo(f.position) <= COUNTER_REACH)
+      .sort((a, b) => a.fighter.windupLeft - b.fighter.windupLeft)[0];
+    if (!foe) return;
+    foe.fighter.seize();
+    this.arena.blocking = false;
+    events.emit('counter', { at: chest(foe.position), weapon: this.arena.weapon, archetype: foe.archetype });
+    const { hitAt, duration } = MOVES.counter;
+    this.strikeAt(foe, 'counter', hitAt, duration, 6, () => this.land(foe, this.certain('counter'), Infinity));
+  }
+
+  /** G / B: shove or hilt-strike the locked enemy, breaking a raised guard. */
+  private shove(): void {
+    const { player } = this.arena;
+    if (player.mode !== 'ground') return;
+    const foe = this.nearestFoe(PLAYER.lungeRange);
+    const { hitAt, duration, reach } = MOVES.shove;
+    this.strikeAt(foe, 'shove', hitAt, duration, 8, () => {
+      if (foe?.alive && this.arena.distanceTo(foe.position) <= reach + 0.4) this.shoveLands(foe);
+    });
+    this.arena.chain.break();
+  }
+
+  private shoveLands(foe: Combatant): void {
+    const p = this.arena.player.position;
+    foe.provoke({ x: p.x, z: p.z });
+    const result = foe.fighter.shove();
+    if (result === 'shrugged') return;
+    const staggered = result === 'staggered';
+    events.emit('guardBreak', { at: chest(foe.position), archetype: foe.archetype, staggered });
+    foe.animate(staggered ? 'stagger' : 'hitChest', { once: true, restart: true });
+    this.arena.knock(foe, this.arena.yawTo(foe.position), staggered ? 2 : 3, 0.25);
+    this.arena.effects.addShake(0.05);
+  }
+
+  private dodge(): void {
+    const { player } = this.arena;
+    if (this.striking || (player.mode !== 'ground' && !this.arena.blocking)) return;
+    const lock = this.arena.lock;
+    const away = lock ? this.arena.yawTo(lock.position) + Math.PI : player.yaw + Math.PI;
+    const { speed, duration } = MOVES.dodge;
+    if (!player.perform(dodge(this.aim() ?? away, speed, duration), true)) return;
+    this.arena.blocking = false;
+    this.arena.chain.break();
+    this.sinceDodge = 0;
+    events.emit('dodge', { at: feet(player.position), by: 'player' });
+  }
+
+  private raiseBlock(): void {
+    const { input } = this.ctx;
+    const held = (): boolean => {
+      const down = input.isDown('KeyF') || input.isDown('Mouse2');
+      if (!down) this.arena.blocking = false;
+      return down;
+    };
+    const face = (): number | undefined => (this.arena.lock ? this.arena.yawTo(this.arena.lock.position) : undefined);
+    if (this.arena.player.perform(block(held, face))) this.arena.blocking = true;
+  }
+
+  /** Starts a strike move toward `target` (lunging to close the gap) or straight ahead. */
+  private strikeAt(target: Victim | null, anim: AnimName, hitAt: number, duration: number, maxLunge: number,
+    onHit: () => void): void {
+    const { player } = this.arena;
+    const yaw = player.yaw;
+    const reach = PLAYER.reach[this.arena.weapon] * STRIKE_STANDOFF;
+    const gap = target ? Math.max(0, this.arena.distanceTo(target.position) - reach) : 0;
+    const face = (): number => (target ? this.arena.yawTo(target.position) : yaw);
+    if (player.perform(strike({ anim, hitAt, duration, face, lunge: Math.min(maxLunge, gap / hitAt), onHit }), true)) {
+      this.striking = true;
+    }
+  }
+
+  /** The blade arrives: resolves on the target if still within `reach`, else it cuts air. */
+  private land(target: Victim | null, hit: PlayerStrike, reach: number): void {
+    if (!target?.alive || this.arena.distanceTo(target.position) > reach) return;
+    this.blows.playerStrike(target, hit);
+  }
+
+  private pickTarget(inFight: boolean): Victim | null {
+    const lock = this.arena.lock;
+    if (inFight && lock?.alive && this.arena.distanceTo(lock.position) <= PLAYER.lungeRange) return lock;
+    return victimInReach(this.arena.player, this.victims(), this.ctx.collision);
+  }
+
+  private nearestFoe(range: number): Combatant | null {
+    const lock = this.arena.lock;
+    if (lock?.alive && this.arena.distanceTo(lock.position) <= range) return lock;
+    const near = this.arena.fighters.filter((f) => this.arena.distanceTo(f.position) <= range);
+    return near.sort((a, b) => this.arena.distanceTo(a.position) - this.arena.distanceTo(b.position))[0] ?? null;
+  }
+
+  /** During a streak: anyone close and in front, except a brute still standing firm. */
+  private canChainKill(foe: Combatant): boolean {
+    const brace = foe.fighter.stats.steady && foe.fighter.state !== 'stagger';
+    const p = this.arena.player.position;
+    return !brace && this.arena.streak.canChain(p, this.aim() ?? this.arena.yawTo(foe.position), foe.position);
+  }
+
+  private certain(how: PlayerStrike['how']): PlayerStrike {
+    return { weapon: this.arena.weapon, damage: KILL_DAMAGE, how, certain: true };
+  }
+
+  private nextDamage(): number {
+    const steps = CHAIN[this.arena.weapon];
+    return steps[this.arena.chain.peek(this.durations()) - 1].damage;
+  }
+
+  private durations(): number[] {
+    return CHAIN[this.arena.weapon].map((s) => s.duration);
+  }
+
+  private emitSwing(combo: number): void {
+    events.emit('swing', { at: chest(this.arena.player.position), weapon: this.arena.weapon, by: 'player', combo });
+  }
+}

@@ -49,3 +49,23 @@ describe('pickVariant', () => {
     expect(keys.size).toBeLessThanOrEqual(35);
   });
 });
+
+describe('guard archetypes', () => {
+  it('builds the brute bigger and the agile guard lighter, both with a talwar to draw', () => {
+    const guard = pickVariant('guard', 3);
+    const brute = pickVariant('brute', 3);
+    const agile = pickVariant('agile', 3);
+    expect(brute.height).toBeGreaterThan(guard.height);
+    expect(brute.girth).toBeGreaterThan(1);
+    expect(agile.girth).toBeLessThan(1);
+    for (const v of [guard, brute, agile]) expect(v.swordLength).toBeGreaterThan(0);
+    expect(new Set([guard.cloth, brute.cloth, agile.cloth]).size).toBe(3);
+  });
+
+  it('maps every melee animation for fighters', () => {
+    for (const role of ['player', 'guard', 'brute', 'agile'] as const) {
+      const v = pickVariant(role, 1);
+      for (const a of ['guard', 'block', 'heavy', 'counter', 'stagger', 'dodge', 'slash1'] as const) expect(v.clips[a]).toBeTruthy();
+    }
+  });
+});

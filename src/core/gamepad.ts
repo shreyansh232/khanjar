@@ -3,9 +3,13 @@
 
 /** Standard Gamepad API button indices (https://w3c.github.io/gamepad/#remapping). */
 const BUTTON_CODES: ReadonlyArray<readonly [button: number, code: string]> = [
-  [0, 'Space'], // A — jump / climb
-  [1, 'KeyC'], // B — drop from a wall
+  [0, 'Space'], // A — jump / climb; dodge in a fight
+  [1, 'KeyC'], // B — drop from a wall…
+  [1, 'KeyG'], // …and the guard break in a fight
   [2, 'KeyE'], // X — strike
+  [3, 'KeyQ'], // Y — switch blade
+  [12, 'KeyQ'], // D-pad up — switch blade
+  [4, 'KeyF'], // LB — block (hold)
   [5, 'ShiftLeft'], // RB — run
   [7, 'ShiftLeft'], // RT — run
   [8, 'KeyR'], // View — restart

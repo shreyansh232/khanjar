@@ -66,11 +66,18 @@ export async function bootGame() {
       await page.keyboard.press('KeyR');
       await game.waitState('stalk', 5000);
     },
-    /** Guards can't end movement checks early while this is on. */
-    setInvulnerable: (on) => run((on) => {
-      const p = window.__khanjar.player;
-      if (on) { window.__realKill = p.kill.bind(p); p.kill = () => undefined; } else p.kill = window.__realKill;
-    }, on),
+    /**
+     * Guards can't end movement checks early while this is on: the player can't die and (unless `blind` is
+     * false, e.g. to film a fight) guards ignore him.
+     */
+    setInvulnerable: (on, { blind = on } = {}) => run(({ on, blind }) => {
+      const { player: p, mission } = window.__khanjar;
+      if (on) { window.__realKill ??= p.kill.bind(p); p.kill = () => undefined; } else p.kill = window.__realKill;
+      for (const g of mission.guards) {
+        g.__update ??= g.update.bind(g);
+        g.update = blind ? (dt, sighting) => g.__update(dt, { ...sighting, watching: false }) : g.__update;
+      }
+    }, { on, blind }),
     async finish() {
       await browser.close();
       await server.close();
