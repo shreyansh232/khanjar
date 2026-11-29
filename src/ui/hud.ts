@@ -45,6 +45,8 @@ export class Hud {
   private readonly blade = element('div', 'kh-blade');
   private lastHealth = Infinity;
   private hurtTimer = 0;
+  /** What each DOM write last set; the HUD touches the DOM only when a value changes. */
+  private readonly shown = new Map<string, string | boolean>();
 
   constructor() {
     loadTheme();
@@ -60,28 +62,42 @@ export class Hud {
     document.body.append(this.root);
   }
 
+  /** True when `value` differs from what `key` last showed (and remembers it). */
+  private changed(key: string, value: string | boolean): boolean {
+    if (this.shown.get(key) === value) return false;
+    this.shown.set(key, value);
+    return true;
+  }
+
   update(m: HudModel): void {
     const objective = OBJECTIVES[m.state];
-    this.root.classList.toggle('kh-hidden', !objective);
+    if (this.changed('visible', !!objective)) this.root.classList.toggle('kh-hidden', !objective);
     if (!objective) return;
-    this.objective.textContent = objective;
+    if (this.changed('objective', objective)) this.objective.textContent = objective;
     const level = gazeLevel(m.detection, m.hunted);
-    this.gaze.dataset.level = level;
-    this.gazeLabel.textContent = GAZE_LABELS[level];
-    this.gazeFill.style.width = `${Math.round(m.detection * 100)}%`;
-    this.blended.classList.toggle('kh-hidden', !m.blended);
-    this.prompt.classList.toggle('kh-hidden', !m.strikeReady);
+    if (this.changed('gaze', level)) {
+      this.gaze.dataset.level = level;
+      this.gazeLabel.textContent = GAZE_LABELS[level];
+    }
+    const width = `${Math.round(m.detection * 100)}%`;
+    if (this.changed('width', width)) this.gazeFill.style.width = width;
+    if (this.changed('blended', m.blended)) this.blended.classList.toggle('kh-hidden', !m.blended);
+    if (this.changed('prompt', m.strikeReady)) this.prompt.classList.toggle('kh-hidden', !m.strikeReady);
     this.updateVigour(m.combat);
   }
 
   private updateVigour(c: CombatView): void {
     const share = Math.max(0, c.health / c.maxHealth);
-    this.vigourFill.style.width = `${(share * 100).toFixed(1)}%`;
-    this.vigour.dataset.low = String(share < 0.3);
-    this.vigour.dataset.fight = String(c.inFight);
+    const fill = `${(share * 100).toFixed(1)}%`;
+    if (this.changed('fill', fill)) this.vigourFill.style.width = fill;
+    const low = String(share < 0.3);
+    if (this.changed('low', low)) this.vigour.dataset.low = low;
+    const fight = String(c.inFight);
+    if (this.changed('fight', fight)) this.vigour.dataset.fight = fight;
     if (c.health < this.lastHealth - 0.5) this.flashHurt();
     this.lastHealth = c.health;
-    this.blade.innerHTML = `<span class="kh-key">Q</span>${BLADE_NAMES[c.weapon]}`;
+    const blade = BLADE_NAMES[c.weapon];
+    if (this.changed('blade', blade)) this.blade.innerHTML = `<span class="kh-key">Q</span>${blade}`;
   }
 
   private flashHurt(): void {

@@ -26,6 +26,8 @@ export interface AudioDebug {
   levels: Record<string, number>;
   /** The last few file stems played, newest last. */
   recent: string[];
+  /** One-shot sounds playing right now (leak probe: must fall back to zero). */
+  readonly voices: number;
 }
 
 const SFX_URL = `${import.meta.env.BASE_URL}assets/audio/sfx/`;
@@ -42,6 +44,7 @@ export class AudioEngine {
 
   constructor(private readonly listener: () => Listener) {
     const state = (): string => this.ctx?.state ?? 'none';
+    const voices = (): Map<BankName, number> => this.voices;
     this.debug = {
       playedCount: {},
       get contextState() { return state(); },
@@ -49,6 +52,7 @@ export class AudioEngine {
       failed: [],
       levels: {},
       recent: [],
+      get voices() { return [...voices().values()].reduce((n, v) => n + v, 0); },
     };
   }
 
@@ -120,7 +124,12 @@ export class AudioEngine {
     source.connect(gain).connect(panner).connect(buses.sfx);
 
     this.voices.set(bank, (this.voices.get(bank) ?? 0) + 1);
-    source.onended = () => this.voices.set(bank, (this.voices.get(bank) ?? 1) - 1);
+    source.onended = () => {
+      this.voices.set(bank, (this.voices.get(bank) ?? 1) - 1);
+      source.disconnect();
+      gain.disconnect();
+      panner.disconnect();
+    };
     source.start(ctx.currentTime + (opts.delay ?? 0));
     this.record(bank, file);
   }

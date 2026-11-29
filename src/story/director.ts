@@ -1,0 +1,140 @@
+// Plays one scene at a time: walks the playhead through its shots, moves the camera, cues the staged
+// cast, shows subtitles and cards, fades, and lets the player skip. Announces start and end on the bus.
+import { events, type CutsceneId } from '../core/events';
+import type { GameContext } from '../core/types';
+import { ClearSet } from './clearSet';
+import { placeCamera } from './framing';
+import { followAngle, sampleCamera, turnBy, type Vec3 } from './keyframes';
+import type { CutsceneOverlay } from './overlay';
+import type { Stage } from './stage';
+import { advance, blackness, lineAt, SkipHold, type Playhead } from './timeline';
+import type { Scene, Shot } from './types';
+
+/** How quickly a riding camera swings round after the man it follows turns, 1/s. */
+const YAW_FOLLOW_RATE = 1.6;
+const NO_OFFSET: Vec3 = [0, 0, 0];
+
+/** Held to skip (Menu and A on a controller arrive as Enter and Space); Esc skips at once. */
+const HOLD_TO_SKIP = ['Enter', 'Space', 'NumpadEnter'] as const;
+
+export class Director {
+  private scene: Scene | null = null;
+  private shots: (Shot | undefined)[] = [];
+  private head: Playhead = { shot: 0, local: 0 };
+  private entered = -1;
+  private gameplayFov = 60;
+  private readonly skip = new SkipHold();
+  private readonly set = new ClearSet();
+  /** The smoothed facing a riding camera follows. */
+  private yaw = 0;
+  /** A hold only counts once the buttons have been let go since the scene began (Begin, a free-run). */
+  private armed = false;
+
+  constructor(private readonly ctx: GameContext, private readonly stage: Stage, private readonly overlay: CutsceneOverlay) {}
+
+  get playing(): CutsceneId | null {
+    return this.scene?.id ?? null;
+  }
+
+  /** Index of the shot on screen, -1 when nothing plays. */
+  get shot(): number {
+    return this.scene ? this.head.shot : -1;
+  }
+
+  /** How fast the world runs under the current shot (1 when nothing plays). */
+  get worldSpeed(): number {
+    return this.scene ? this.build(this.head.shot).worldSpeed ?? 1 : 1;
+  }
+
+  play(scene: Scene): void {
+    if (this.scene) this.end(true);
+    this.scene = scene;
+    this.shots = [];
+    this.head = { shot: 0, local: 0 };
+    this.entered = -1;
+    this.gameplayFov = this.ctx.camera.fov;
+    this.skip.reset();
+    this.armed = false;
+    this.overlay.open();
+    if (scene.clearSet) this.set.open(this.ctx.scene, scene.clearSet.keep);
+    events.emit('cutsceneStart', { scene: scene.id });
+    this.show(0);
+  }
+
+  update(dt: number): void {
+    const scene = this.scene;
+    if (!scene) return;
+    const { input } = this.ctx;
+    const holding = HOLD_TO_SKIP.some((code) => input.isDown(code));
+    if (!holding) this.armed = true;
+    if (input.wasPressed('Escape') || this.skip.update(dt, holding && this.armed)) {
+      this.end(true);
+      return;
+    }
+    const next = advance(this.head, dt, scene.shots.length, (i) => this.build(i).duration);
+    if (!next) {
+      this.end(false);
+      return;
+    }
+    this.head = next;
+    this.show(dt);
+  }
+
+  /** Ends the scene now (played out or skipped) and hands the world back. */
+  end(skipped: boolean): void {
+    const scene = this.scene;
+    if (!scene) return;
+    this.scene = null;
+    this.stage.clear();
+    this.set.close();
+    this.overlay.close();
+    this.ctx.camera.fov = this.gameplayFov;
+    this.ctx.camera.updateProjectionMatrix();
+    scene.finish?.();
+    events.emit('cutsceneEnd', { scene: scene.id, skipped });
+  }
+
+  private build(index: number): Shot {
+    const built = this.shots[index];
+    if (built) return built;
+    const source = this.scene!.shots[index];
+    const shot = typeof source === 'function' ? source() : source;
+    this.shots[index] = shot;
+    return shot;
+  }
+
+  /** Renders the playhead: enters a new shot when it changed, then camera, cast and overlay. */
+  private show(dt: number): void {
+    const { shot: index, local } = this.head;
+    const shot = this.build(index);
+    if (index !== this.entered) {
+      this.entered = index;
+      this.stage.enter(shot.cast ?? [], shot.clearCast ?? false);
+      this.overlay.setGrade(shot.grade);
+      this.overlay.showCard(shot.card ?? null);
+      this.yaw = shot.anchorYaw?.() ?? 0;
+    }
+    const clearing = this.scene?.clearSet;
+    if (clearing) this.set.update(clearing.around(), clearing.radius);
+    this.stage.update(dt * (shot.worldSpeed ?? 1), local);
+    this.frame(shot, local, dt);
+    this.overlay.showLine(lineAt(shot.lines ?? [], local));
+    this.overlay.setBlack(blackness(local, shot.duration, shot.fadeIn, shot.fadeOut));
+    if (shot.release && local >= shot.duration - shot.release) this.overlay.releaseBars();
+    this.overlay.showSkip(this.skip.hintVisible, this.skip.progress);
+  }
+
+  private frame(shot: Shot, local: number, dt: number): void {
+    const pose = sampleCamera(shot.camera, local, shot.ease);
+    const anchor = shot.anchor?.() ?? NO_OFFSET;
+    if (shot.anchorYaw) this.yaw = followAngle(this.yaw, shot.anchorYaw(), YAW_FOLLOW_RATE, dt);
+    const turn = shot.anchorYaw ? this.yaw : 0;
+    const pos = add(turnBy(pose.pos, turn), anchor);
+    const look = add(turnBy(pose.look, turn), anchor);
+    placeCamera(this.ctx.camera, this.ctx.collision.colliders, pos, look, pose.fov, shot.keepClear);
+  }
+}
+
+function add(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}

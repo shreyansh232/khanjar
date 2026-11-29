@@ -16,11 +16,14 @@ import {
   MOVE, type Vec2, gaitFor, gaitOfSpeed, inputDirection, locomotionAnim, speedFor, turnToward, wrapAngle, yawOf,
 } from './locomotion';
 import { bankFor, travelDirection, turnRateAt } from './motion';
-import { edgeAhead, PARKOUR, vaultLanding } from './parkour';
+import { edgeAhead, mountLanding, PARKOUR, vaultLanding } from './parkour';
 import { WallClimbing } from './wallClimbing';
 
-/** How fast the camera swings behind a climber, rad/s; how fast the lean follows, 1/s. */
+/** How fast the camera swings behind a climber, rad/s, once the mouse has been idle for CLIMB_LOOK_IDLE s. */
 const CLIMB_CAMERA_TURN = 3;
+const CLIMB_LOOK_IDLE = 1;
+/** The camera looks this far above the climber's chest, toward the next hold. */
+const CLIMB_CAMERA_LIFT = 0.6;
 /** Scripted moves reach their drive speed almost at once (a lunge must cover ground before the blade lands). */
 const ACTION_ACCEL = 60;
 const BANK_FOLLOW = 8;
@@ -47,7 +50,7 @@ class PlayerController implements Player {
     this.body = new PlayerBody(spawn.clone(), ctx.collision);
     this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, 0);
     this.camera.snap(this.position);
-    this.climbing = new WallClimbing(ctx.collision, ctx.input);
+    this.climbing = new WallClimbing(ctx.collision, ctx.input, this.character.root);
     this.syncCharacter();
   }
 
@@ -67,13 +70,16 @@ class PlayerController implements Player {
     return this.action === action;
   }
 
-  performLeapStrike(at: Vector3, onHit: () => void): void {
+  /** False (and no move) when the body is busy: a drop attack must not swing or turn mid-action. */
+  performLeapStrike(at: Vector3, onHit: () => void): boolean {
+    if (this.body.mode === 'dead' || this.body.mode === 'action') return false;
     const p = this.position;
     const away = Math.hypot(at.x - p.x, at.z - p.z) || 1;
     const short = Math.min(0.45, away);
     const to = { x: at.x - ((at.x - p.x) / away) * short, y: at.y, z: at.z - ((at.z - p.z) / away) * short };
     this.body.yaw = yawOf(at.x - p.x, at.z - p.z);
     this.startAction(leapStrike(p.clone(), to, onHit));
+    return true;
   }
 
   kill(): void {
@@ -105,7 +111,7 @@ class PlayerController implements Player {
   update(realDt: number): void {
     const dt = realDt * timeWarp.factor;
     const { input } = this.ctx;
-    if (this.body.mode !== 'dead') this.camera.look(input);
+    if (this.body.mode !== 'dead') this.camera.look(input, dt);
     this.climbing.tick(dt);
     const yawBefore = this.body.yaw;
     if (this.body.mode === 'climb') this.updateClimb(dt);
@@ -123,7 +129,7 @@ class PlayerController implements Player {
     this.character.matchSpeed(this.body.groundSpeed);
     this.syncCharacter();
     this.character.update(dt);
-    this.camera.update(dt, this.position, this.currentGait === 'run');
+    this.camera.update(dt, this.position, this.currentGait === 'run', this.body.mode === 'climb' ? CLIMB_CAMERA_LIFT : 0);
   }
 
   private updateMove(dt: number): void {
@@ -138,9 +144,11 @@ class PlayerController implements Player {
     if (moving) body.yaw = turnToward(body.yaw, yawOf(dir.x, dir.z), turnRateAt(body.groundSpeed) * dt);
     else if (fighting) this.faceStanceTarget(dt);
 
-    if (moving && this.climbing.tryGrab(body, dir, freeRun)) return;
+    // Mid-fight a dodge toward a facade must not latch onto it (an escape exploit): free-running still can.
+    if (moving && (!fighting || freeRun) && this.climbing.tryGrab(body, dir, freeRun, { forward, strafe })) return;
     const grounded = body.mode === 'ground';
     if (grounded && running && this.tryVault(dir)) return;
+    if (grounded && (running || input.wasPressed('Space')) && this.tryMount(dir)) return;
     if (grounded && freeRun && body.onRoof && this.atEdge(dir)) {
       body.launch({ x: dir.x * PARKOUR.leapSpeed, z: dir.z * PARKOUR.leapSpeed }, PARKOUR.leapLift);
       events.emit('jump', { at: this.position.clone() });
@@ -171,17 +179,15 @@ class PlayerController implements Player {
   }
 
   private updateClimb(dt: number): void {
-    // Swing the camera round behind the climber so it hangs off the wall, not along it.
-    this.camera.yaw = turnToward(this.camera.yaw, this.body.yaw, CLIMB_CAMERA_TURN * dt);
-    const { forward, strafe } = this.ctx.input.moveAxes();
-    const frame = this.climbing.update(this.body, dt, inputDirection(this.camera.yaw, forward, strafe));
-    this.currentGait = 'idle';
-    if (frame.restart) {
-      this.anim = frame.anim;
-      this.character.play(frame.anim, { once: true, fade: 0.1 });
-    } else {
-      this.setAnim(frame.anim, { fade: 0.15 });
+    // Swing the camera round behind the climber so it hangs off the wall, not along it — unless the
+    // player is steering it.
+    if (this.camera.sinceLook > CLIMB_LOOK_IDLE) {
+      this.camera.yaw = turnToward(this.camera.yaw, this.body.yaw, CLIMB_CAMERA_TURN * dt);
     }
+    const axes = this.ctx.input.moveAxes();
+    const frame = this.climbing.update(this.body, dt, inputDirection(this.camera.yaw, axes.forward, axes.strafe), axes);
+    this.currentGait = 'idle';
+    this.setAnim(frame.anim, { fade: 0.15 });
     this.character.setLimbTargets(this.body.mode === 'climb' ? frame.targets : null);
   }
 
@@ -193,6 +199,15 @@ class PlayerController implements Player {
     const rise = collision.groundAt(p.x + dir.x * 0.9, p.z + dir.z * 0.9, p.y + 2) - p.y;
     this.startAction(vault(p.clone(), landing, Math.max(0, rise)), true);
     events.emit('vault', { at: p.clone() });
+    return true;
+  }
+
+  /** Scrambles up onto a tall prop (a stall against a facade), from where the wall's ledges can be caught. */
+  private tryMount(dir: Vec2): boolean {
+    const top = mountLanding(this.ctx.collision.colliders, this.position, dir, RADIUS);
+    if (!top) return false;
+    this.startAction(vault(this.position.clone(), top, 0.4, PARKOUR.mountTime), true);
+    events.emit('jump', { at: this.position.clone() });
     return true;
   }
 

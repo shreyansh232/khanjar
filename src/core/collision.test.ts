@@ -50,4 +50,12 @@ describe('CollisionWorld', () => {
     expect(world.lineOfSight(new Vector3(0, 1, 0), new Vector3(0, 1, 9))).toBe(true);
     expect(world.lineOfSight(new Vector3(0, 8, 0), new Vector3(6, 8, 0))).toBe(true);
   });
+
+  it('pushes an overlapping body out the nearest face, not through the box along its move', () => {
+    const world = new CollisionWorld();
+    world.add(new Box3(new Vector3(-0.5, 0, -3), new Vector3(0.5, 3, 3))); // thin wall, long in z
+    const pos = new Vector3(0.2, 0, 0); // overlapping the +x half of the wall
+    world.move(pos, new Vector3(0.05, 0, 0), R, H); // nudged toward the far (-x) face
+    expect(pos.x).toBeGreaterThan(0.5); // still leaves by +x, the nearest face
+  });
 });

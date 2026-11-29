@@ -1,12 +1,16 @@
 // Getting onto ledges and climbing them: catch a ledge when jumping at a climbable facade
 // (or automatically when free-running into one), then read input relative to the wall.
+import { Object3D, Vector3 } from 'three';
 import type { CollisionWorld } from '../core/collision';
+import { events } from '../core/events';
 import type { Input } from '../core/input';
 import type { LimbTargets, AnimName } from '../core/types';
-import { ledgeFaceOf, type LedgeFace, spanAt, uOf } from '../world/ledges';
+import { clampToRow } from '../world/ledgeRows';
+import { ledgeFaceOf, type LedgeFace, uOf } from '../world/ledges';
 import { type PlayerBody, RADIUS } from './body';
 import { CLIMB, pushesInto, wallNormal } from './climb';
 import { LEDGE, LedgeClimb } from './ledgeClimb';
+import type { Hand } from './ledgePose';
 import { MOVE, type Vec2, yawOf } from './locomotion';
 import { wallAhead } from './parkour';
 
@@ -16,26 +20,42 @@ const GRAB_BUFFER = 0.35;
 const JUMP_REACH = 1.75;
 /** While airborne, a ledge this close to the hands is caught. */
 const AIR_CATCH = 0.5;
+/** A ledge end this close to where the player meets the wall can still be caught (he is moved onto it), m. */
+const GRAB_SLACK = 0.5;
 const PUSH_IN = 0.3;
 const PULL_AWAY = 0.6;
 
 export interface ClimbFrame {
   anim: AnimName;
-  restart: boolean;
   targets: LimbTargets | null;
 }
+
+/** The wrists as animated right now (where a catch's reach starts). */
+function wristsOf(root: Object3D): Record<Hand, Vector3> {
+  root.updateMatrixWorld(true);
+  const wrist = (name: string): Vector3 => root.getObjectByName(name)!.getWorldPosition(new Vector3());
+  return { L: wrist('hand_l'), R: wrist('hand_r') };
+}
+
+/** Input axes (forward, strafe) as held. */
+export interface Axes { forward: number; strafe: number }
 
 export class WallClimbing {
   private climb: LedgeClimb | null = null;
   private sinceJumpPress = Infinity;
   private regrab = 0;
   /**
-   * The direction held when the ledge was caught keeps meaning "up" until released: the camera
-   * swings round behind the climber, which would otherwise turn a held key into a shimmy.
+   * The keys held when the ledge was caught keep meaning "up" while they stay exactly as held: the
+   * camera swings round behind the climber, which would otherwise turn them into a shimmy. Any change
+   * of keys (a new one pressed, one let go) reads relative to the wall again.
    */
-  private heldFromGrab = false;
+  private grabAxes: Axes | null = null;
 
-  constructor(private readonly collision: CollisionWorld, private readonly input: Input) {}
+  constructor(
+    private readonly collision: CollisionWorld,
+    private readonly input: Input,
+    private readonly root: Object3D,
+  ) {}
 
   /** Call every frame, before anything else reads the climb. */
   tick(dt: number): void {
@@ -44,7 +64,7 @@ export class WallClimbing {
   }
 
   /** Catches a ledge on the facade ahead, if the player is jumping at it (or free-running into it). */
-  tryGrab(body: PlayerBody, dir: Vec2, freeRun: boolean): boolean {
+  tryGrab(body: PlayerBody, dir: Vec2, freeRun: boolean, axes: Axes): boolean {
     if (this.regrab > 0) return false;
     // Touching the facade, or within arm's reach of it while jumping / airborne / free-running.
     const reaching = freeRun || body.mode === 'air' || this.sinceJumpPress < GRAB_BUFFER;
@@ -56,11 +76,10 @@ export class WallClimbing {
     if (!face || !pushesInto(dir, normal)) return false;
     const row = this.rowToCatch(face, body, freeRun);
     if (row < 0) return false;
-    const span = face.rows[row].spans[spanAt(face.rows[row], uOf(face, body.position))];
-    const half = LEDGE.handSpacing / 2;
-    const u = Math.min(span[1] - half, Math.max(span[0] + half, uOf(face, body.position)));
-    this.climb = new LedgeClimb(face, row, u, body.position);
-    this.heldFromGrab = true;
+    const u = clampToRow(face.rows[row], uOf(face, body.position))!;
+    this.climb = new LedgeClimb(face, row, u, body.position, wristsOf(this.root));
+    this.grabAxes = { ...axes };
+    if (body.mode === 'ground') events.emit('jump', { at: body.position.clone() });
     body.mode = 'climb';
     body.velocity.set(0, 0, 0);
     body.yaw = this.climb.yaw;
@@ -71,7 +90,10 @@ export class WallClimbing {
   private rowToCatch(face: LedgeFace, body: PlayerBody, freeRun: boolean): number {
     const hands = body.position.y + LEDGE.standingReach;
     const u = uOf(face, body.position);
-    const usable = (i: number) => spanAt(face.rows[i], u) >= 0;
+    const usable = (i: number) => {
+      const nearest = clampToRow(face.rows[i], u);
+      return nearest !== null && Math.abs(nearest - u) <= GRAB_SLACK;
+    };
     if (body.mode === 'air') {
       return face.rows.findIndex((r, i) => Math.abs(r.y - hands) <= AIR_CATCH && usable(i));
     }
@@ -84,14 +106,13 @@ export class WallClimbing {
    * One frame on the ledges. `dir` is the camera-relative input direction: into the wall climbs,
    * sideways shimmies, away climbs down (or lets go at the bottom); away + jump kicks off the wall.
    */
-  update(body: PlayerBody, dt: number, dir: Vec2): ClimbFrame {
+  update(body: PlayerBody, dt: number, dir: Vec2, axes: Axes): ClimbFrame {
     const climb = this.climb;
-    if (!climb) return { anim: 'fall', restart: false, targets: null };
+    if (!climb) return { anim: 'fall', targets: null };
     const { normal, along } = climb.face;
-    const moving = dir.x !== 0 || dir.z !== 0;
-    if (!moving) this.heldFromGrab = false;
-    const into = this.heldFromGrab ? 1 : -(dir.x * normal.x + dir.z * normal.z);
-    const side = this.heldFromGrab ? 0 : dir.x * along.x + dir.z * along.z;
+    if (this.grabAxes && (axes.forward !== this.grabAxes.forward || axes.strafe !== this.grabAxes.strafe)) this.grabAxes = null;
+    const into = this.grabAxes ? 1 : -(dir.x * normal.x + dir.z * normal.z);
+    const side = this.grabAxes ? 0 : dir.x * along.x + dir.z * along.z;
     const jumpHeld = this.input.isDown('Space');
     if (this.input.wasPressed('KeyC') || (into < -PULL_AWAY && jumpHeld)) return this.letGo(body, into < -PULL_AWAY && jumpHeld);
     const step = climb.update(dt, {
@@ -107,7 +128,7 @@ export class WallClimbing {
       this.climb = null;
       body.place('ground');
     }
-    return { anim: step.anim, restart: step.restart, targets: step.targets };
+    return { anim: step.anim, targets: step.targets };
   }
 
   /** Lets go of the wall; `jumpOff` kicks away from it backwards. */
@@ -118,7 +139,7 @@ export class WallClimbing {
     this.regrab = CLIMB.regrabDelay;
     body.launch({ x: n.x * push, z: n.z * push }, jumpOff ? MOVE.jumpSpeed * 0.75 : 0);
     if (jumpOff) body.yaw = yawOf(n.x, n.z);
-    return { anim: jumpOff ? 'jump' : 'fall', restart: false, targets: null };
+    return { anim: jumpOff ? 'jump' : 'fall', targets: null };
   }
 
   release(): void {

@@ -20,6 +20,9 @@ export interface MoveResult {
 export const STEP_HEIGHT = 0.45;
 
 const EPS = 1e-4;
+const SIGHT_DIR = new Vector3();
+const SIGHT_HIT = new Vector3();
+const SIGHT_RAY = new Ray();
 
 export class CollisionWorld {
   readonly colliders: Collider[] = [];
@@ -69,16 +72,15 @@ export class CollisionWorld {
     return result;
   }
 
-  /** True when nothing blocks the straight segment from `a` to `b`. */
+  /** True when nothing blocks the straight segment from `a` to `b`. Allocation-free: called many times a frame. */
   lineOfSight(a: Vector3, b: Vector3): boolean {
-    const dir = new Vector3().subVectors(b, a);
-    const dist = dir.length();
+    const dist = SIGHT_DIR.subVectors(b, a).length();
     if (dist < EPS) return true;
-    const ray = new Ray(a, dir.divideScalar(dist));
-    const hit = new Vector3();
+    SIGHT_RAY.origin.copy(a);
+    SIGHT_RAY.direction.copy(SIGHT_DIR).divideScalar(dist);
     for (const { box } of this.colliders) {
       if (box.containsPoint(a) || box.containsPoint(b)) continue;
-      if (ray.intersectBox(box, hit) && hit.distanceTo(a) < dist) return false;
+      if (SIGHT_RAY.intersectBox(box, SIGHT_HIT) && SIGHT_HIT.distanceTo(a) < dist) return false;
     }
     return true;
   }
@@ -93,7 +95,7 @@ export class CollisionWorld {
       if (!overlapsXZ(box, pos.x, pos.z, radius)) continue;
       const bodyBottom = pos.y + STEP_HEIGHT;
       if (box.max.y <= bodyBottom || box.min.y >= pos.y + height) continue;
-      pos[axis] = amount > 0 ? box.min[axis] - radius - EPS : box.max[axis] + radius + EPS;
+      pushOut(pos, box, radius);
       result.wall = collider;
     }
     // Step up onto low boxes we walked into.
@@ -113,4 +115,16 @@ export class CollisionWorld {
 
 function overlapsXZ(box: Box3, x: number, z: number, r: number): boolean {
   return x + r > box.min.x && x - r < box.max.x && z + r > box.min.z && z - r < box.max.z;
+}
+
+/** Moves a body that overlaps `box` out through the face it is least deep past (an x or z face). */
+function pushOut(pos: Vector3, box: Box3, radius: number): void {
+  const depths = [
+    pos.x + radius - box.min.x, box.max.x - (pos.x - radius), pos.z + radius - box.min.z, box.max.z - (pos.z - radius),
+  ];
+  const face = depths.indexOf(Math.min(...depths));
+  if (face === 0) pos.x = box.min.x - radius - EPS;
+  else if (face === 1) pos.x = box.max.x + radius + EPS;
+  else if (face === 2) pos.z = box.min.z - radius - EPS;
+  else pos.z = box.max.z + radius + EPS;
 }

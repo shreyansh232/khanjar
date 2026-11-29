@@ -95,7 +95,9 @@ function pushApart(a: P2, b: P2, space: number, shareA: number): void {
   const dz = a.z - b.z;
   const dist = Math.hypot(dx, dz);
   if (dist >= space) return;
-  const [nx, nz] = dist > 1e-6 ? [dx / dist, dz / dist] : [1, 0];
+  const close = dist > 1e-6;
+  const nx = close ? dx / dist : 1;
+  const nz = close ? dz / dist : 0;
   const overlap = space - dist;
   a.x += nx * overlap * shareA;
   a.z += nz * overlap * shareA;

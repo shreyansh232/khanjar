@@ -54,8 +54,13 @@ export interface GameEvents {
   lostTrail: { at: Point };
   /** A civilian panicked at a fight or a body. Throttled: one per scare. */
   civilianScream: { at: Point };
+  // Story. Play is frozen between start and end (audio can duck under the scene).
+  cutsceneStart: { scene: CutsceneId };
+  cutsceneEnd: { scene: CutsceneId; skipped: boolean };
 }
 
+/** The in-engine scenes: the opening, meeting the mark, his last words, and the report at the safehouse. */
+export type CutsceneId = 'prologue' | 'target' | 'kill' | 'ending';
 /** How a kill happened, for presentation (sound, camera). */
 export type KillKind = 'stealth' | 'drop' | 'strike' | 'counter' | 'finisher' | 'streak';
 export type Archetype = 'regular' | 'brute' | 'agile';

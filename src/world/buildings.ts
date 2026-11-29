@@ -7,6 +7,7 @@ import {
   GROUND_STOREY, alleyWindow, chhajja, doorway, jaliWindow, jharokha, shopfront, type FacadePalette,
 } from './facade';
 import { FacePainter, buildingFaces } from './faces';
+import { BAND_DEPTH } from './ledgeRows';
 import { CHHAJJA_DEPTH, SILL_Y, bayCentres, ledgeFace, type LedgeFace } from './ledges';
 import { BUILDINGS, type BuildingSpec } from './layout';
 import type { MaterialKey } from './materials';
@@ -106,13 +107,12 @@ function decorateFace(p: FacePainter, palette: FacadePalette, rng: Rng): void {
   addLedgeBands(p, ledges, palette);
 }
 
-/** Carved sill and lintel bands — the upper handholds a climber uses between sunshade and cornice. */
+/** String courses: the handholds between the sunshade and the cornice, drawn exactly as long as they can be gripped. */
 function addLedgeBands(p: FacePainter, face: LedgeFace, palette: FacadePalette): void {
   for (const row of face.rows) {
-    if (row.y <= GROUND_STOREY || row.y >= face.top - 0.2) continue;
-    const depth = row.y === SILL_Y ? 0.14 : 0.1;
+    if (row.shelf || row.y >= face.top - 0.2) continue;
     for (const [from, to] of row.spans) {
-      p.box('sandstone', (from + to) / 2, row.y - 0.1, 0, [to - from + 0.5, 0.1, depth], palette.trim);
+      p.box('sandstone', (from + to) / 2, row.y - 0.1, 0, [to - from, 0.1, BAND_DEPTH], palette.trim);
     }
   }
 }

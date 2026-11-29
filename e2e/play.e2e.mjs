@@ -14,7 +14,8 @@ const check = (name, ok, info = '') => {
 };
 
 const server = await startServer({ watch: false });
-const { browser, page, errors } = await openGame(server.url);
+// Cutscenes have their own suite (story.e2e.mjs); this one plays straight through.
+const { browser, page, errors } = await openGame(`${server.url}?nocutscenes`);
 const run = (fn, arg) => page.evaluate(fn, arg);
 const shot = (name) => page.screenshot({ path: join(SHOTS, name), timeout: 60_000 });
 const missionState = () => run(() => window.__khanjar.mission.state);
@@ -115,7 +116,9 @@ try {
     player.teleport(t.x, 0, t.z - 1);
   });
   await advance(0.05);
-  check('strike prompt in range', await page.locator('.kh-prompt').isVisible());
+  // The prompt refreshes at 10 Hz, so wait for it rather than reading one instant.
+  const promptShown = await page.waitForSelector('.kh-prompt:not(.kh-hidden)', { timeout: 1500 }).then(() => true, () => false);
+  check('strike prompt in range', promptShown);
   await page.keyboard.press('KeyE');
   check('E kills the target', await waitState('escape', 5000) && !(await run(() => window.__khanjar.mission.target.alive)));
   await page.waitForTimeout(600);
@@ -153,7 +156,9 @@ try {
   await advance(0.1);
   check('restart revives the guard', await run(() => window.__khanjar.mission.guards[2].alive));
 
-  // Xbox controller (Gamepad API stubbed): left stick walks, X strikes.
+  // Xbox controller (Gamepad API stubbed): left stick walks, X strikes. Guards ignore the player here:
+  // this checks input, and a guard engaging him would put him in fighting stance.
+  await setInvulnerable(true);
   await run(() => {
     const button = () => ({ pressed: false, value: 0 });
     window.__pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, button) };
@@ -161,16 +166,20 @@ try {
   });
   await teleport(0, 0, -36);
   await advance(0.2);
+  // Measure from where he actually stands: a key press still pending from the restart above can
+  // replay inside advance() (it skips the frame boundary that clears presses) and move him to spawn.
+  const stickStart = await player();
   await run(() => { window.__pad.axes[1] = -1; });
   await waitGame(1.2);
   await run(() => { window.__pad.axes[1] = 0; });
   const stickMoved = await player();
-  check('left stick walks', Math.hypot(stickMoved.x, stickMoved.z + 36) > 1, stickMoved);
+  check('left stick walks', Math.hypot(stickMoved.x - stickStart.x, stickMoved.z - stickStart.z) > 1, stickMoved);
   await run(() => { window.__pad.buttons[2] = { pressed: true, value: 1 }; });
   await waitGame(0.15);
   await run(() => { window.__pad.buttons[2] = { pressed: false, value: 0 }; });
   check('X strikes', (await player()).mode === 'action');
   await run(() => { navigator.getGamepads = () => []; });
+  await setInvulnerable(false);
   await waitGame(1);
   await page.keyboard.press('KeyR');
   await advance(0.1);

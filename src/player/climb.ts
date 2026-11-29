@@ -5,7 +5,7 @@ import type { Vec2 } from './locomotion';
 
 export const CLIMB = {
   /** Push away from the wall when letting go / when kicking off it. */
-  dropSpeed: 2,
+  dropSpeed: 0.8,
   jumpOffSpeed: 5.5,
   /** No re-grab for this long after letting go. */
   regrabDelay: 0.45,
@@ -41,7 +41,8 @@ export function surfaceUnder(colliders: readonly Collider[], pos: Vector3, radiu
     if (Math.abs(box.max.y - pos.y) > 0.02) continue;
     if (pos.x + radius <= box.min.x || pos.x - radius >= box.max.x) continue;
     if (pos.z + radius <= box.min.z || pos.z - radius >= box.max.z) continue;
-    if (!best || box.max.y > best.box.max.y) best = c;
+    // A plank lies level with the roofs it spans: when both are underfoot it is the plank he steps on.
+    if (!best || box.max.y > best.box.max.y || (box.max.y === best.box.max.y && c.tag === 'plank')) best = c;
   }
   return best;
 }

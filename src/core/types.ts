@@ -7,7 +7,9 @@ import type { Input } from './input';
 
 /** `climb` is one hand-over-hand hop (play once per hold); `hang` holds still on a wall; `roll` breaks a hard landing. */
 export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die'
-  | CombatAnim;
+  | CombatAnim | StoryAnim;
+/** Cutscene poses: `kneel` crouches low beside someone, `talk` gestures while speaking. */
+export type StoryAnim = 'kneel' | 'talk';
 /**
  * Melee. `guard` is the fighting stance; `slash1..3` the talwar chain and `stab`, `jab`, `cross` the khanjar
  * chain; `heavy` a slow telegraphed blow; `counter` and `finisher` are killing moves; `shove` breaks a guard;
@@ -83,8 +85,8 @@ export interface Player {
    * another move runs unless `interrupt` is set. Returns true when the move started.
    */
   perform(action: PlayerAction, interrupt?: boolean): boolean;
-  /** Leaps down onto someone below at `at` (their feet); `onHit` fires on landing. */
-  performLeapStrike(at: Vector3, onHit: () => void): void;
+  /** Leaps down onto someone below at `at` (their feet); `onHit` fires on landing. False if busy or dead. */
+  performLeapStrike(at: Vector3, onHit: () => void): boolean;
   /** Caught by guards: plays death, controls stop. */
   kill(): void;
   /** Places the player (used by restart and e2e); `yaw` also turns the player and camera to face it. */

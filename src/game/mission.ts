@@ -25,6 +25,11 @@ export interface KhanjarMission extends Mission {
   readonly combat: CombatView;
   /** Civilians currently running from a scare. */
   readonly fleeing: number;
+  /**
+   * Cutscene time: the crowd, patrols and the mark keep moving at `dt`, but nobody watches the player and no
+   * rule fires; guards stay blind for a moment after the scene too.
+   */
+  ambient(dt: number): void;
 }
 
 /** Who patrols where: the three routes, plus an agile guard walking the main street the other way. */
@@ -37,6 +42,8 @@ const ROSTER: readonly { route: number; archetype: Archetype; reversed?: boolean
 
 /** Seconds an end screen shows before Space / Enter / A can restart. */
 const SCREEN_CONFIRM_DELAY = 1;
+/** Seconds guards stay blind after a cutscene, so play never resumes into a sighting. */
+const WATCH_GRACE = 1.5;
 const SAFEHOUSE_MARKER = new Vector3(SAFEHOUSE.x, SAFEHOUSE.y + 0.5, SAFEHOUSE.z);
 
 export function createMission(ctx: GameContext, player: Player): KhanjarMission {
@@ -63,6 +70,8 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   let blended = false;
   /** End screens ignore input briefly, so a mashed jump doesn't skip them. */
   let screenTime = 0;
+  /** Seconds left before guards may notice the player again (after a cutscene). */
+  let blindTime = 0;
 
   const titleScreen = new TitleScreen(() => {
     ctx.input.lockPointer();
@@ -109,10 +118,9 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     return isBlended({ mode: player.mode, gait: player.gait, onRoof: player.onRoof, neighbours });
   }
 
-  function updateActors(dt: number): void {
+  function updateActors(dt: number, watching: boolean): void {
     const obstacles = [player.position, target.position, ...guards.map((g) => g.position)];
     crowd.update(dt, obstacles);
-    const watching = isLive(state);
     for (const guard of guards) guard.update(dt, { player, blended, watching });
     alarms.afterGuards();
     target.update(dt, guards, player);
@@ -148,13 +156,18 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       screenTime = state === 'complete' || state === 'failed' ? screenTime + realDt : 0;
       handleScreens();
       blended = isLive(state) && playerBlended();
-      updateActors(dt);
+      blindTime = Math.max(0, blindTime - realDt);
+      updateActors(dt, isLive(state) && blindTime === 0);
       combat.update(dt, isLive(state));
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');
       updateOverlay();
       timeWarp.tick(realDt);
+    },
+    ambient(dt: number) {
+      blindTime = WATCH_GRACE;
+      updateActors(dt, false);
     },
   };
 }

@@ -25,6 +25,14 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
+## In flight (2026-11-30) — uncommitted work in the tree; check `git status` first
+- **Bug list:** `docs/BUGS.md` (A = climbing, B = combat/AI/audio/perf), consolidated from three playtests.
+- **Story + cutscenes** (Opus agent): `src/story/*`, hooks in `game/mission.ts`, `main.ts`, `ui/screens.ts`, `DESIGN.md`,
+  `e2e/story.e2e.mjs`. Prologue, target intro, kill scene, ending; `?nocutscenes` flag.
+- **Climbing fixer** (Sonnet): section A — `src/player/*`, `src/world/*`, `characters/{ik,character}.ts`, parkour e2e.
+- **Combat fixer** (Sonnet): section B — `src/combat/*`, `src/ai/*`, `src/audio/*`, `core/collision.ts`, `ui/hud.ts`.
+If the session ended mid-way: run all checks, review each area's diff, finish the open boxes in `docs/BUGS.md`, commit.
+
 ## Known gaps / next
 - No strafe, sidestep or kick clips (dodge = roll, guard break uses a punch); player hit flinch is subtle.
 - Guards can't follow onto roofs; no NPC footsteps; footsteps are distance-based, not foot-contact.

@@ -99,11 +99,97 @@ try {
     check(`running vaults the ${lane.tag}`, vaulted && after.z > lane.far, after);
   }
 
+  // Hands on the ledge: hanging from the sunshade, each hand's knuckles lie on its top edge (within 4 cm).
+  await game.freshStalk();
+  await game.teleport(-3.0, 0, -18);
+  await game.holdUntil(['KeyD', 'Space'], (s) => s.mode === 'climb', 3);
+  await game.waitGame(1.2);
+  const hands = await run(async () => {
+    const { LEDGE_FACES } = await import('/src/world/ledges.ts');
+    const face = LEDGE_FACES.find((f) => f.buildingId === 'b11' && f.normal.x === 1);
+    const root = window.__khanjar.player.character.root;
+    root.updateMatrixWorld(true);
+    const row = face.rows[0];
+    return ['l', 'r'].map((side) => {
+      const p = root.getObjectByName(`middle_01_${side}`).getWorldPosition(root.position.clone());
+      const out = (p.x - face.origin.x) * face.normal.x + (p.z - face.origin.z) * face.normal.z;
+      return { above: p.y - row.y, onSlab: out < row.out + 0.02 && out > 0 };
+    });
+  });
+  check('both hands lie on the sunshade edge (< 4 cm of the grip height)',
+    hands.every((h) => Math.abs(h.above) < 0.04 && h.onSlab), hands);
+  await game.run(() => window.__khanjar.player.teleport(-3.0, 0, -18, 0));
+
+  // Every climbable facade leads to the roof; the balcony face and stall-fronted facade are climbable too.
+  await game.setInvulnerable(true);
+  const faces = await run(async () => {
+    const { LEDGE_FACES } = await import('/src/world/ledges.ts');
+    return LEDGE_FACES.map((f) => ({
+      id: f.buildingId, n: f.normal, o: f.origin, a: f.along, w: f.width, balconyU: f.balconyU, top: f.top,
+    }));
+  });
+  /** Stands `dist` m off the wall at `u`, facing it, and holds free-run up until on the roof (or `seconds` pass). */
+  const climbFrom = async (f, u, seconds = 9, dist = 1.2) => {
+    await game.freshStalk();
+    await run(([f, u, dist]) => window.__khanjar.player.teleport(
+      f.o.x + f.a.x * u + f.n.x * dist, 0, f.o.z + f.a.z * u + f.n.z * dist, Math.atan2(-f.n.x, -f.n.z)), [f, u, dist]);
+    await game.waitGame(0.25);
+    const s = await game.holdUntil(['ShiftLeft', 'Space', 'KeyW'], (p) => p.onRoof, seconds);
+    return s.onRoof && Math.abs(s.y - f.top) < 0.05;
+  };
+  await run(() => { window.__khanjar.timeScale = 2; });
+  const stuck = [];
+  for (const f of faces) {
+    const candidates = [f.balconyU ?? 0, f.w / 4, -f.w / 4];
+    let ok = false;
+    for (const u of candidates) if (!ok) ok = await climbFrom(f, u);
+    if (!ok) stuck.push(`${f.id} (${f.n.x},${f.n.z})`);
+  }
+  check(`all ${faces.length} climbable facades reach the roof`, stuck.length === 0, stuck.join(', '));
+  const balcony = faces.find((f) => f.balconyU !== null && f.top >= 7);
+  check('the balcony bay is climbable to the roof', await climbFrom(balcony, balcony.balconyU, 12), balcony.id);
+  await run(() => { window.__khanjar.timeScale = 1; });
+
+  // A stall against a facade: scramble onto it, then leap for the sunshade and climb on to the roof.
+  await game.freshStalk();
+  await game.teleport(-1.6, 0, -24);
+  await run(() => window.__khanjar.player.teleport(-2.3, 0, -24, -Math.PI / 2));
+  await game.waitGame(0.3);
+  await page.keyboard.down('KeyW');
+  await page.keyboard.press('Space');
+  const onStall = await game.until((s) => s.y > 2.2 && s.mode === 'ground', 3);
+  await page.keyboard.press('Space');
+  const stallRoof = await game.until((s) => s.onRoof, 10);
+  await page.keyboard.up('KeyW');
+  check('a stall can be scrambled onto', Math.abs(onStall.y - 2.3) < 0.05, onStall);
+  check('from the stall the facade climbs to the roof', stallRoof.onRoof && Math.abs(stallRoof.y - 7) < 0.05, stallRoof);
+
+  // A dodge toward a facade in a fight must not latch onto the wall (an escape exploit).
+  await game.freshStalk();
+  await run(() => {
+    const p = window.__khanjar.player;
+    p.teleport(-3.2, 0, -17.5, -Math.PI / 2);
+    window.__plainUpdate = p.update;
+    const update = p.update.bind(p);
+    p.update = (dt) => { p.stance = { face: null }; update(dt); }; // combat would set this during a fight
+  });
+  await game.waitGame(0.3);
+  await page.keyboard.down('KeyW');
+  await page.keyboard.press('Space');
+  let grabbedInFight = false;
+  const fightEnd = (await game.gameTime()) + 1.5;
+  while ((await game.gameTime()) < fightEnd) {
+    if ((await game.player()).mode === 'climb') grabbedInFight = true;
+    await page.waitForTimeout(30);
+  }
+  await page.keyboard.up('KeyW');
+  await run(() => { window.__khanjar.player.update = window.__plainUpdate; window.__khanjar.player.stance = null; });
+  check('a dodge toward a facade mid-fight does not grab it', !grabbedInFight);
+
   // Drop attack: from the roof edge above the street, E leaps down onto the target.
   // Fresh restart: earlier sections alert guards, and an alarmed target runs for it.
   await game.setInvulnerable(false);
-  await page.keyboard.press('KeyR');
-  await game.waitState('stalk');
+  await game.restart();
   const edge = await run(() => {
     const { player, mission } = window.__khanjar;
     const t = mission.target.position;

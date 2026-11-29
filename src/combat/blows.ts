@@ -6,6 +6,7 @@ import { flinch } from '../player/combatMoves';
 import { type Arena, chest, feet, toVector, type Victim } from './arena';
 import type { Combatant } from './combatant';
 import type { StrikeResult } from './fighter';
+import { wantsSlowMo } from './rules';
 import { offAim } from './targeting';
 import { timeWarp } from './timeWarp';
 import { ENEMY, FEEL, MOVES, type PlayerWeapon } from './tuning';
@@ -80,7 +81,7 @@ export class Blows {
     } else {
       victim.kill();
     }
-    this.arena.streak.onKill();
+    if (combatant) this.arena.streak.onKill();
     const victimKind = this.hooks.kindOf(victim);
     events.emit('hit', { at, weapon, lethal: true, victim: victimKind, damage: 0, remaining: 0 });
     events.emit('kill', {
@@ -92,8 +93,9 @@ export class Blows {
     effects.pool(victim.position);
     effects.addShake(FEEL.shakeKill);
     timeWarp.hitStop(FEEL.hitStop * 1.4);
-    const lastStanding = combatant !== null && !this.arena.fighters.some((f) => f !== combatant && f.alive);
-    if (how === 'counter' || how === 'finisher' || lastStanding) timeWarp.slowMo();
+    const inFight = combatant !== null && this.arena.fighters.includes(combatant);
+    const othersStanding = this.arena.fighters.some((f) => f !== combatant && f.alive);
+    if (wantsSlowMo(how, inFight, othersStanding)) timeWarp.slowMo();
     this.hooks.onKill(victim);
   }
 

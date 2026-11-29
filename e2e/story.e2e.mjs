@@ -1,0 +1,116 @@
+// End-to-end: the cutscenes. The prologue plays after Begin with play frozen and can be skipped; meeting
+// the mark plays once; Rai Mukund's last words follow the kill; the ledger scene plays on the safehouse
+// roof before the complete screen. Run with `node e2e/story.e2e.mjs`.
+import { bootGame } from './harness.mjs';
+
+const game = await bootGame({ cutscenes: true });
+const { page, run, check, shot } = game;
+
+const story = () => run(() => {
+  const { story: s, mission, player } = window.__khanjar;
+  return {
+    playing: s.playing, shot: s.shot, seen: [...s.seen], state: mission.state,
+    detection: mission.detection, x: player.position.x, z: player.position.z, mode: player.mode,
+  };
+});
+const waitPlaying = (name, ms = 10_000) =>
+  page.waitForFunction((n) => window.__khanjar.story.playing === n, name, { timeout: ms }).then(() => true, () => false);
+const overlay = () => run(() => ({
+  letterbox: document.querySelector('.kh-cine')?.dataset.active === 'true',
+  hudHidden: document.body.dataset.cutscene === 'true',
+  subtitle: !document.querySelector('.kh-subtitle')?.classList.contains('kh-hidden'),
+  speaker: document.querySelector('.kh-speaker')?.textContent ?? '',
+}));
+/** Holds a key for `ms` of real time. */
+async function hold(key, ms) {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(ms);
+  await page.keyboard.up(key);
+}
+
+try {
+  // Prologue: plays straight after Begin, letterboxed, with the HUD hidden and play frozen.
+  await game.begin();
+  check('prologue plays after Begin', await waitPlaying('prologue', 5000), await story());
+  await page.waitForTimeout(2200);
+  const opening = await overlay();
+  check('letterbox up, HUD hidden, subtitle shown', opening.letterbox && opening.hudHidden && opening.subtitle, opening);
+  await shot('s01-prologue.png');
+  const before = await story();
+  await hold('KeyW', 800);
+  const after = await story();
+  check('play is frozen during a scene', Math.hypot(after.x - before.x, after.z - before.z) < 0.01 && after.detection === 0,
+    { before, after });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  check('a tap does not skip', (await story()).playing === 'prologue');
+  await hold('Enter', 1000);
+  const skipped = await story();
+  check('holding Enter skips the prologue', skipped.playing === null && skipped.state === 'stalk', skipped);
+  await page.waitForTimeout(1200);
+  const resumed = await overlay();
+  check('HUD back and letterbox gone after the scene', !resumed.letterbox && !resumed.hudHidden, resumed);
+  check('guards do not see the player right after a scene', (await story()).detection === 0);
+
+  // Meeting the mark: plays once, the first time he is near.
+  await game.setInvulnerable(true);
+  const toMark = () => run(() => {
+    const { player, mission } = window.__khanjar;
+    const t = mission.target.position;
+    player.teleport(t.x + 0.6, 0, t.z - 4, 0);
+  });
+  await toMark();
+  check('target intro plays when near the mark', await waitPlaying('target', 3000), await story());
+  await page.waitForTimeout(1500);
+  check('target intro is subtitled by Rai Mukund', (await overlay()).speaker === 'Rai Mukund');
+  await shot('s02-target-intro.png');
+  check('target intro ends on its own',
+    await page.waitForFunction(() => window.__khanjar.story.playing === null, null, { timeout: 15_000 }).then(() => true, () => false));
+  await toMark();
+  await page.waitForTimeout(800);
+  const again = await story();
+  check('target intro plays only once', again.playing === null && again.seen.filter((s) => s === 'target').length === 1, again);
+
+  // Last words: the strike, then the kill scene while the contract turns to escape.
+  await run(() => {
+    const { player, mission } = window.__khanjar;
+    const t = mission.target.position;
+    player.teleport(t.x, 0, t.z - 1, 0);
+  });
+  await page.waitForTimeout(150);
+  await page.keyboard.press('KeyE');
+  check('kill scene plays after the strike', await waitPlaying('kill', 5000), await story());
+  check('the contract is in escape during the kill scene', (await story()).state === 'escape');
+  await page.waitForFunction(() => window.__khanjar.story.shot >= 1, null, { timeout: 5000 }).catch(() => undefined);
+  await page.waitForTimeout(1200);
+  await shot('s03-kill-scene.png');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const escaped = await story();
+  check('Esc skips the kill scene back into escape', escaped.playing === null && escaped.state === 'escape'
+    && escaped.mode !== 'dead', escaped);
+
+  // The ledger: on the safehouse roof, before the complete screen.
+  await game.teleport(22, 7.2, 34);
+  check('ending plays on the safehouse roof', await waitPlaying('ending', 5000), await story());
+  check('ending plays before complete', (await story()).state === 'escape');
+  check('complete screen hidden during the ending', !(await page.locator('#restart').isVisible()));
+  await page.waitForTimeout(2000);
+  await shot('s04-ending.png');
+  check('complete after the ending plays out',
+    await game.waitState('complete', 25_000), await story());
+  await page.waitForTimeout(800);
+  check('complete screen shown', await page.locator('#restart').isVisible());
+  await shot('s05-complete.png');
+
+  // A restart replays neither the prologue nor the intro.
+  await page.click('#restart');
+  await game.waitState('stalk', 5000);
+  await page.waitForTimeout(500);
+  check('restart does not replay the prologue', (await story()).playing === null);
+  check('no page errors', game.errors.length === 0, game.errors.slice(0, 3).join(' | '));
+} catch (err) {
+  check('suite ran to the end', false, String(err));
+} finally {
+  process.exit((await game.finish()) ? 1 : 0);
+}

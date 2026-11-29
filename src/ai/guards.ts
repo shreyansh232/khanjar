@@ -42,6 +42,10 @@ export interface PlayerSighting {
   watching: boolean;
 }
 
+/** Scratch points for the per-frame sight checks (each use finishes before the next begins). */
+const EYE = new Vector3();
+const TARGET_POINT = new Vector3();
+
 export class Guard implements GuardView, Combatant {
   readonly fighter: EnemyFighter;
   private readonly body: Body;
@@ -91,8 +95,9 @@ export class Guard implements GuardView, Combatant {
 
   /** True if the guard has a clear line from its eyes to `point` (feet position). */
   canSee(point: Vector3, height: number): boolean {
-    const eye = this.position.clone().setY(this.position.y + EYE_HEIGHT);
-    return this.ctx.collision.lineOfSight(eye, point.clone().setY(point.y + height));
+    EYE.copy(this.position).y += EYE_HEIGHT;
+    TARGET_POINT.copy(point).y += height;
+    return this.ctx.collision.lineOfSight(EYE, TARGET_POINT);
   }
 
   /** Runs one frame of perception and patrol/chase; engaged guards are moved by the combat system. */
@@ -160,8 +165,10 @@ export class Guard implements GuardView, Combatant {
 
   private perceive({ player, blended, watching }: PlayerSighting): Perception {
     const playerPos = { x: player.position.x, z: player.position.z };
-    const eye = this.position.clone().setY(this.position.y + EYE_HEIGHT);
-    const chest = player.position.clone().setY(player.position.y + PLAYER_CHEST);
+    const eye = EYE.copy(this.position);
+    eye.y += EYE_HEIGHT;
+    const chest = TARGET_POINT.copy(player.position);
+    chest.y += PLAYER_CHEST;
     const visible = watching && inViewCone(this.position, this.facing, playerPos)
       && this.ctx.collision.lineOfSight(eye, chest);
     const rate = visible

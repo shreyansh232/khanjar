@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "node e2e/play.e2e.mjs && node e2e/parkour.e2e.mjs && node e2e/combat.e2e.mjs && node e2e/audio.e2e.mjs"
+    "test:e2e": "node e2e/play.e2e.mjs && node e2e/parkour.e2e.mjs && node e2e/combat.e2e.mjs && node e2e/audio.e2e.mjs && node e2e/story.e2e.mjs"
   },
   "repository": {
     "type": "git",

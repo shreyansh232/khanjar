@@ -1,0 +1,127 @@
+// The story layer: decides when a cutscene plays (after Begin, on first sight of the mark, after the kill,
+// on reaching the safehouse), freezes play while it runs and keeps the bazaar alive behind it.
+// `?nocutscenes` in the URL turns every scene off.
+import { Vector3 } from 'three';
+import { timeWarp } from '../combat/timeWarp';
+import { events, type CutsceneId } from '../core/events';
+import type { GameContext, Player } from '../core/types';
+import type { KhanjarMission } from '../game/mission';
+import { onSafehouseRoof } from '../game/rules';
+import { PLAYER_SPAWN } from '../world/layout';
+import { Director } from './director';
+import { currentView } from './framing';
+import { CutsceneOverlay } from './overlay';
+import { ending } from './scripts/ending';
+import { killScene } from './scripts/killScene';
+import { prologue } from './scripts/prologue';
+import type { StoryRefs } from './scripts/refs';
+import { targetIntro } from './scripts/targetIntro';
+import { Stage } from './stage';
+import type { Scene } from './types';
+
+/** The mark is "met" when this close, or in front of the camera with a clear line within `SIGHT_RANGE`. */
+const NEAR_RANGE = 7;
+const SIGHT_RANGE = 16;
+/** Cosine of the half-angle of the camera's view that counts as "in view". */
+const IN_VIEW_COS = Math.cos((28 * Math.PI) / 180);
+const EYE = 1.6;
+
+export interface StoryView {
+  /** The scene playing now, or null during play. */
+  readonly playing: CutsceneId | null;
+  /** Index of the shot on screen, -1 during play. */
+  readonly shot: number;
+  /** Every scene that has played (or been skipped) since the page loaded, in order. */
+  readonly seen: readonly CutsceneId[];
+}
+
+export interface Story extends StoryView {
+  /** Runs a frame of story; returns true while a scene owns the frame (skip player and mission updates). */
+  update(dt: number): boolean;
+}
+
+export function createStory(ctx: GameContext, player: Player, mission: KhanjarMission): Story {
+  const enabled = !new URLSearchParams(window.location.search).has('nocutscenes');
+  const director = new Director(ctx, new Stage(ctx, player), new CutsceneOverlay());
+  const seen: CutsceneId[] = [];
+  /** Scenes that play once per attempt; cleared when the contract restarts. */
+  let thisRun = new Set<CutsceneId>();
+  let queued: CutsceneId | null = null;
+
+  events.on('missionState', ({ state }) => {
+    if (state !== 'stalk') return;
+    thisRun = new Set();
+    if (!seen.includes('prologue')) queued = 'prologue';
+  });
+  events.on('kill', ({ victim }) => {
+    if (victim === 'target') queued = 'kill';
+  });
+
+  function due(): CutsceneId | null {
+    if (queued) return queued;
+    if (!seen.includes('target') && mission.state === 'stalk' && markInView()) return 'target';
+    if (!thisRun.has('ending') && mission.state === 'escape' && onSafehouseRoof(player.position)) return 'ending';
+    return null;
+  }
+
+  /** First proper look at Rai Mukund: calm street, near him or facing him with nothing between. */
+  function markInView(): boolean {
+    const { target, guards, combat } = mission;
+    if (!target.alive || target.fleeing || combat.inFight || player.mode !== 'ground') return false;
+    if (guards.some((g) => g.state === 'alert')) return false;
+    const to = target.position.clone().sub(player.position);
+    const distance = Math.hypot(to.x, to.z);
+    if (distance > SIGHT_RANGE) return false;
+    const eye = player.position.clone().setY(player.position.y + EYE);
+    if (!ctx.collision.lineOfSight(eye, target.position.clone().setY(target.position.y + EYE))) return false;
+    if (distance <= NEAR_RANGE) return true;
+    const look = ctx.camera.getWorldDirection(new Vector3()).setY(0).normalize();
+    return look.dot(to.setY(0).normalize()) >= IN_VIEW_COS;
+  }
+
+  function refs(): StoryRefs {
+    const { x, y, z } = player.position;
+    const yaw = player.yaw;
+    return {
+      player, target: mission.target, followView: currentView(ctx.camera),
+      restorePlayer: () => player.teleport(x, y, z, yaw),
+    };
+  }
+
+  function sceneFor(id: CutsceneId): Scene {
+    switch (id) {
+      case 'prologue':
+        player.teleport(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1], 0);
+        return prologue(refs());
+      case 'target': return targetIntro(refs());
+      case 'kill': return killScene(refs());
+      case 'ending': return ending(refs());
+    }
+  }
+
+  function start(id: CutsceneId): void {
+    queued = null;
+    seen.push(id);
+    thisRun.add(id);
+    timeWarp.reset();
+    director.play(sceneFor(id));
+  }
+
+  return {
+    get playing() { return director.playing; },
+    get shot() { return director.shot; },
+    seen,
+    update(dt: number): boolean {
+      if (!enabled) return false;
+      if (!director.playing) {
+        const id = due();
+        if (id) start(id);
+      }
+      if (!director.playing) return false;
+      const speed = director.worldSpeed;
+      director.update(dt);
+      mission.ambient(dt * speed);
+      return true;
+    },
+  };
+}

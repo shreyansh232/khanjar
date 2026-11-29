@@ -18,7 +18,7 @@ import { GROUND_STOREY } from './ledges';
 export { GROUND_STOREY };
 
 const SHOP = { w: 1.9, spring: 1.75, border: 0.2, depth: 0.12 };
-const WINDOW = { w: 0.75, spring: 0.75, border: 0.12, depth: 0.08 };
+const WINDOW = { w: 0.75, spring: 0.65, border: 0.12, depth: 0.08 };
 const BALCONY_ROOF = new CylinderGeometry(0.5, 0.5, 1, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
 const SHOP_FRAME = pishtaq(SHOP.w, SHOP.spring, SHOP.border, SHOP.depth);
 const SHOP_OPENING = archPanel(SHOP.w, SHOP.spring);

@@ -29,12 +29,12 @@ export function roll(dir: { x: number; z: number }, speed: number): PlayerAction
   };
 }
 
-/** A quick hop over a low obstacle. */
-export function vault(from: Vec3, to: Vec3, rise: number): PlayerAction {
+/** A quick hop over a low obstacle (or, taking `time`, a scramble up onto a tall one). */
+export function vault(from: Vec3, to: Vec3, rise: number, time: number = PARKOUR.vaultTime): PlayerAction {
   let t = 0;
   return {
     update(dt) {
-      t = Math.min(1, t + dt / PARKOUR.vaultTime);
+      t = Math.min(1, t + dt / time);
       return { position: arcPoint(from, to, t, rise + 0.25), anim: 'jump', done: t >= 1 };
     },
   };

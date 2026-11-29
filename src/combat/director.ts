@@ -16,6 +16,8 @@ import type { PlayerWeapon } from './tuning';
 
 /** Bodies closer than this to the camera (ground plane) are hidden so they don't fill the screen, m. */
 const CAMERA_CLEARANCE = 0.9;
+/** The strike prompt is re-evaluated this often (line-of-sight checks against every victim), s. */
+const PROMPT_INTERVAL = 0.1;
 
 /** Read-only snapshot for the HUD and e2e tests. */
 export interface CombatView {
@@ -43,6 +45,8 @@ export class Combat implements CombatView {
   private readonly playerControl: PlayerControl;
   private readonly enemyControl: EnemyControl;
   private fighting = false;
+  private promptIn = 0;
+  private promptReady = false;
 
   constructor(private readonly ctx: GameContext, private readonly player: Player, private readonly setup: CombatSetup) {
     this.effects = new Effects(ctx.scene);
@@ -77,6 +81,12 @@ export class Combat implements CombatView {
     this.effects.lock(lock?.position ?? null, lock?.fighter.state === 'windup');
     this.effects.update(dt, this.ctx.camera);
     this.hideNearCamera();
+    this.promptIn -= dt;
+    if (!live) this.promptReady = false;
+    else if (this.promptIn <= 0) {
+      this.promptIn = PROMPT_INTERVAL;
+      this.promptReady = this.someoneInReach();
+    }
   }
 
   /** Enemies circling behind the player can stand where the camera is; hide whoever it is inside. */
@@ -89,8 +99,12 @@ export class Combat implements CombatView {
     }
   }
 
-  /** The strike prompt: someone in reach (or below) outside a fight. */
+  /** The strike prompt: someone in reach (or below) outside a fight (refreshed ~10 times a second). */
   strikeReady(): boolean {
+    return this.promptReady;
+  }
+
+  private someoneInReach(): boolean {
     if (this.fighting || this.player.mode === 'dead') return false;
     const living = this.setup.victims();
     if (victimBelow(this.player, living, this.ctx.collision)) return true;
@@ -98,6 +112,7 @@ export class Combat implements CombatView {
   }
 
   reset(): void {
+    if (this.fighting) events.emit('combatEnd', { at: feet(this.player.position), outcome: 'escaped' });
     this.arena.reset();
     this.enemyControl.reset();
     this.effects.clear();

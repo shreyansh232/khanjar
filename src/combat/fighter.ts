@@ -1,6 +1,8 @@
 // Pure melee state of one enemy: health, the telegraphed attack (wind-up → blow → recovery),
 // blocking and dodging the player's strikes, flinching, and a broken guard. Movement is the caller's job.
-import { ARCHETYPES, type Archetype, type ArchetypeStats, ENEMY, MOVES, type PlayerWeapon } from './tuning';
+import {
+  ARCHETYPES, type Archetype, type ArchetypeStats, ENEMY, KHANJAR_EXECUTE_SHARE, MOVES, type PlayerWeapon,
+} from './tuning';
 
 export type FighterState =
   | 'ready' | 'windup' | 'recover' | 'recoil' | 'block' | 'dodge' | 'hurt' | 'stagger' | 'seized' | 'dead';
@@ -53,9 +55,15 @@ export class EnemyFighter {
     return this.state === 'recoil' && this.sinceBlocked <= MOVES.counter.grace;
   }
 
-  /** Low enough that `damage` finishes him, and not defending. */
-  finishable(damage: number): boolean {
-    return this.alive && this.state !== 'block' && this.state !== 'dodge' && this.health <= this.scaled(damage);
+  /**
+   * Not defending, and either low enough that `damage` finishes him or (khanjar only) open to an execution:
+   * staggered, or an ordinary fighter below the execute share of his health.
+   */
+  finishable(damage: number, weapon: PlayerWeapon = 'sword'): boolean {
+    if (!this.alive || this.state === 'block' || this.state === 'dodge') return false;
+    if (this.health <= this.scaled(damage)) return true;
+    if (weapon !== 'khanjar') return false;
+    return this.state === 'stagger' || (!this.stats.steady && this.health <= this.stats.health * KHANJAR_EXECUTE_SHARE);
   }
 
   reset(): void {

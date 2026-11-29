@@ -1,0 +1,66 @@
+# Bug list — consolidated from playtests of build acea522 (2026-11-30)
+
+Sources: Sonnet climbing playtest, Haiku combat playtest, Opus code/runtime bug hunt.
+Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status: [ ] open · [x] fixed.
+
+## A. Climbing (owner: climbing fixer) — the user's top priority
+- [x] A1 **Some facades can't reach the roof.** Rows are fixed (3.3 / 4.0 / 5.4 / h−0.12); faces ≥ 7.07 m have a
+  lintel→cornice gap > maxReach 1.55 (b02 lane face: 1.98 m) — climb silently stops. Generate rows from facade height
+  (extra string courses ≤ 1.4 m apart) and draw them; unit test: every LEDGE_FACE reachable to the top.
+- [x] A2 (auto-shimmy round the balcony, not holds on it) **Dead end under balconies** (~¼ of each street facade): up is ignored, no feedback; jharokha has no holds.
+  Add holds on the balcony (base ≈3.99, rail ≈4.61, roof edge ≈5.37) or auto-shimmy to a reachable spot.
+- [x] A3 **Stalls against facades block climbing** (2.3 m, can't vault, wall probe can't see past). Stall scramble:
+  mount stall top (or climb its frame) then catch the chhajja.
+- [x] A4 (parapet: mantle arcs over it, no collider) **Body passes through the chhajja and the parapet.** Body out = current row out + 0.3 only; on the sill the
+  slab cuts the waist; 0→1 move lerps through it; mantle drags legs through parapet. Keep clear of deeper ledges below
+  (arc out) or perch feet on the chhajja; mantle as a vault arc; thin parapet collider.
+- [x] A5 **Hands never reach the ledge** (wrists 17–20 cm short; IK clamps). Derive hang/bodyOut from the rig
+  (≈1.72 / 0.22); aim wrist at grip − 0.06·up − 0.04·normal, palm down, fingers curled over the edge.
+- [x] A6 **Up/down can put a hand in a balcony gap** (only body centre checked). Clamp into [span+half, span−half].
+- [x] A7 **Ground catch levitates** (walk/run clip, no jump arc, 5–13 m/s spikes, no jump event). Jump arc, then ramp
+  hand IK in over the last 40 %, small impact dip, smooth turn to the wall.
+- [x] A8 **Mantle too fast/abrupt** (≈0.4 s, head-down dive clip, pops into stride). Pull-up + settle ≈0.8 s.
+- [x] A9 **Climb cadence slow and stop-start** (0.75 s/row, dead stop each row). Chain reaches continuously while up
+  is held (start next reach before the last settles); alternate feet on lower ledges.
+- [x] A10 **Holding the grab key blocks shimmy** (heldFromGrab boolean). Latch the world direction held at grab; new
+  sideways input shimmies.
+- [x] A11 **Feet IK pops** between deep/shallow rows (reads start row). Blend foot targets between rows; feet touch the
+  wall on row 0 too.
+- [x] A12 **Shimmy stops up to 0.45 m short of span ends** (fixed step). Take the remaining distance.
+- [x] A13 **Camera forced behind climber every frame** (fights mouse look). Auto-swing only after ~1 s without look input;
+  frame the next hold, not just brick.
+- [x] A14 **In a fight, a dodge toward a facade grabs the wall** (escape exploit). Skip tryGrab while fighting unless
+  free-run is held.
+- [x] A15 **Drop attack pressed mid-action**: phantom swing + yaw snap. performLeapStrike returns success.
+- [x] A16 Visible ledge ends run 0.25–0.4 m past grabbable spans near corners/balconies — align drawn bands with spans.
+- [x] A17 (hang-drop, small push; no lowering anim) Climb down from row 0 is a plain 1.35 m drop — hang-drop with a small landing.
+- [ ] A18 (feature) drop-to-hang from roof edges; corner wrap; climb-leap (up/side/back).
+
+## B. Combat / AI / audio (owner: combat fixer)
+- [x] B1 **Late dodge (last ~0.1 s) ignored or doesn't avoid the blow** (playerControl.ts:176 mode/striking gate; i-frame
+  flag set before input is read). Read input first; allow dodge to cancel strike recovery; i-frames from the press frame.
+- [x] B2 **Khanjar too slow in open fights** (16 presses / 11 s for a regular; blocked ~50 %). Faster chain, lower block
+  chance vs khanjar, khanjar finishers/quick kills on staggered or low-health enemies.
+- [x] B3 **Restart mid-fight leaves combat drums on** (director.reset never emits combatEnd).
+- [x] B4 **Every lone stealth kill triggers slow-mo** (empty fighter list ⇒ "last one standing"). Require victim in fight.
+- [x] B5 **Kill streak armed by civilian/target kills.** Only combatant kills.
+- [x] B6 **Target flees once then stands at the flee point forever** (ai/target.ts fleeGoal never cleared).
+- [x] B7 **Collision push-out throws overlapping bodies through** (core/collision.ts resolves by move direction). Push
+  out along least-overlap axis.
+- [x] B8 **No dodge sound; no wind-up sound cue.** Add roll/whoosh on `dodge`, a short tell on `windup`.
+- [x] B9 **"Fallen" end card low contrast** over a busy scene.
+- [x] B10 Perf (camera/LedgeClimb allocations live in src/player: left to the climbing owner): ~4 MB/s garbage (lineOfSight allocs Ray/Vector3 per call; strike-ready checks every victim every frame;
+  camera/collision/LedgeClimb allocations); HUD rewrites innerHTML every frame; 750 draw calls (48 chars × skinned
+  parts × shadow pass) — limit shadow casting to nearby characters.
+- [ ] B11 Guards can't follow onto roofs (known gap; design later).
+- [x] B12 **"Game starts lagging after a while"** (user report). `node e2e/tools/soak.mjs` (4 min: street, fights, restarts,
+  climb) shows retained heap, scene objects, event listeners, GPU resources, DOM and audio voices flat: no retained
+  leak found. The cause is garbage churn (≈42 MB/s) causing GC hitches, plus draw-call load; both addressed under B10.
+
+## C. Found in lead review (open)
+- [ ] C1 Mantle: for ~0.3 s after topping out the body stands leaning back before walking (pose/settle blend).
+- [ ] C2 Camera can enter a balcony panel at the end of a catch from a goods pile.
+- [ ] C3 Rai Mukund's grand turban is a flat ring — reads as a halo when he lies down (kill scene).
+- [ ] C4 Remaining frame cost is characters: ~48 skinned characters × 8–12 meshes, all animated every frame
+  (draw calls 240 street / 520 in fights; three.js internals ≈ 30 MB/s garbage). Animation LOD for distant
+  characters and merged skinned meshes per character.

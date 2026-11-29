@@ -21,10 +21,11 @@
 .kh-screen {
   position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; pointer-events: auto;
   background:
-    radial-gradient(ellipse at center, rgba(18, 12, 8, 0.55) 0%, rgba(18, 12, 8, 0.92) 75%),
+    radial-gradient(ellipse at center, rgba(18, 12, 8, 0.72) 0%, rgba(18, 12, 8, 0.94) 75%),
     repeating-linear-gradient(45deg, rgba(195, 154, 69, 0.05) 0 2px, transparent 2px 14px);
   font-family: var(--serif); color: var(--ink);
-  animation: kh-fade 0.6s ease-out;
+  backdrop-filter: blur(5px) saturate(0.55);
+  animation: kh-fade 0.25s ease-out; /* short: the card must be readable at once over a busy scene */
 }
 .kh-folio {
   position: relative; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
@@ -68,7 +69,7 @@
 .kh-button:active { transform: translateY(2px); box-shadow: 0 2px 0 #5a1a0c; }
 .kh-hint { margin: 14px 0 0; font-size: 15px; font-style: italic; color: var(--ink-soft); }
 .kh-end-title { font-family: var(--caps); font-weight: 700; font-size: clamp(38px, 6vw, 58px); letter-spacing: 0.1em; margin: 0; }
-.kh-end-title.kh-failed { color: var(--vermilion); }
+.kh-end-title.kh-failed { color: #8f2410; text-shadow: 0 1px 0 rgba(255, 250, 235, 0.6); }
 .kh-end-text { font-size: 20px; line-height: 1.45; margin: 0 auto 26px; max-width: 440px; }
 
 /* ---------- HUD ---------- */

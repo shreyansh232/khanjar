@@ -49,6 +49,7 @@ const BASE_CLIPS: Record<AnimName, ClipName> = {
   slash3: 'Sword_Regular_C', jab: 'Punch_Jab', cross: 'Punch_Cross', heavy: 'Sword_Attack',
   counter: 'Sword_Regular_Combo', finisher: 'Sword_Regular_C', shove: 'Punch_Cross', hitChest: 'Hit_Chest',
   hitHead: 'Hit_Head', knockback: 'Hit_Knockback', stagger: 'Idle_Shield_Break', dodge: 'Roll',
+  kneel: 'Crouch_Idle_Loop', talk: 'Idle_Talking_Loop',
 };
 
 /** Small deterministic hash → [0, 1). */

@@ -1,0 +1,62 @@
+/* Cutscenes: letterbox bars, a manuscript subtitle panel, name cards, the flashback grade and skip ring.
+   Colours and type come from ui/styles.css. */
+body[data-cutscene] .kh-hud, body[data-cutscene] .kh-markers { display: none !important; }
+body[data-grade='memory'] #game { filter: sepia(0.6) saturate(0.75) brightness(1) contrast(1.06); }
+
+.kh-cine { position: fixed; inset: 0; z-index: 15; pointer-events: none; font-family: var(--serif); overflow: hidden; }
+.kh-cine::after {
+  content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.8s;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(18, 12, 8, 0.6) 100%);
+}
+.kh-cine[data-active='true']::after { opacity: 1; }
+body[data-grade='memory'] .kh-cine::after { background: radial-gradient(ellipse at center, transparent 35%, rgba(30, 18, 8, 0.8) 100%); }
+
+.kh-bar { position: absolute; left: 0; right: 0; height: 11vh; z-index: 1; background: var(--umber); transition: transform 0.9s ease-in-out; }
+.kh-bar-top { top: 0; transform: translateY(-101%); border-bottom: 1px solid rgba(195, 154, 69, 0.7); }
+.kh-bar-bottom { bottom: 0; transform: translateY(101%); border-top: 1px solid rgba(195, 154, 69, 0.7); }
+.kh-cine[data-active='true'] .kh-bar { transform: none; }
+
+.kh-cine-black { position: absolute; inset: 0; z-index: 3; background: #000; opacity: 0; }
+
+/* Subtitles: a strip of burnished paper with a gilt edge, the speaker in vermilion small caps. */
+.kh-subtitle {
+  position: absolute; z-index: 2; left: 50%; bottom: calc(11vh + 18px); transform: translateX(-50%);
+  width: min(760px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 26px 13px; text-align: center;
+  background: linear-gradient(rgba(242, 230, 201, 0.95), rgba(227, 207, 159, 0.95));
+  border-top: 2px solid var(--gold); border-bottom: 2px solid var(--gold);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45); color: var(--ink);
+}
+.kh-subtitle.kh-enter { animation: kh-line-in 0.22s ease-out; }
+.kh-speaker { display: block; margin-bottom: 1px; font-family: var(--caps); font-size: 14px; letter-spacing: 0.24em; color: var(--vermilion); }
+.kh-line { margin: 0; font-size: clamp(18px, 2.3vw, 23px); line-height: 1.3; font-weight: 600; }
+
+/* Name and place cards: gilt small caps over a thin rule. */
+.kh-card {
+  position: absolute; z-index: 2; left: 0; right: 0; top: calc(11vh + 6vh); text-align: center;
+  color: var(--gold-bright); text-shadow: 0 2px 0 var(--ink), 0 0 24px rgba(0, 0, 0, 0.85);
+  animation: kh-fade 1.1s ease-out;
+}
+.kh-card-title { font-family: var(--caps); font-weight: 700; font-size: clamp(30px, 5vw, 58px); letter-spacing: 0.2em; }
+.kh-card .kh-rule { margin: 6px auto; width: min(360px, 60vw); }
+.kh-card-sub { font-style: italic; font-size: clamp(17px, 2vw, 22px); color: var(--paper); letter-spacing: 0.04em; }
+
+.kh-skip {
+  position: absolute; z-index: 4; right: 22px; bottom: calc(11vh + 18px); display: flex; align-items: center; gap: 8px;
+  padding: 5px 12px; font-family: var(--caps); font-size: 14px; letter-spacing: 0.16em; color: var(--paper);
+  background: rgba(18, 12, 8, 0.75); border: 1px solid var(--gold);
+}
+.kh-skip-ring {
+  width: 16px; height: 16px; border-radius: 50%;
+  background: conic-gradient(var(--gold-bright) calc(var(--skip, 0) * 360deg), rgba(242, 230, 201, 0.25) 0);
+  -webkit-mask: radial-gradient(circle, transparent 4px, #000 5px); mask: radial-gradient(circle, transparent 4px, #000 5px);
+}
+
+@keyframes kh-line-in { from { opacity: 0.4; transform: translate(-50%, 5px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (max-width: 640px) {
+  .kh-subtitle { padding: 8px 14px 10px; }
+  .kh-skip { right: 12px; bottom: calc(11vh + 96px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kh-bar, .kh-subtitle.kh-enter, .kh-card, .kh-cine::after { animation: none !important; transition: none !important; }
+}

@@ -17,21 +17,23 @@ const TITLE_HTML = `
   <h1 class="kh-title">Khanjar</h1>
   <p class="kh-sub">Agra, 1656</p>
   ${ORNAMENT}
-  <p class="kh-premise">Your father was murdered by men who smile at court. The first of them,
-  the marble contractor <em>Rai Mukund</em>, walks the bazaar today. Shadow him through the crowd,
-  strike unseen, and vanish across the rooftops to the safehouse.</p>
+  <p class="kh-premise">Shah Jahan is old, and four sons wait for his throne. Three months ago your father, the
+  subahdar of Agra, was cut down outside the durbar — and the kotwal blamed a Rajput feud. The Qasid have given you
+  the first true name: <em>Rai Mukund</em>, the marble contractor whose carts never come back empty. Shadow him
+  through the Kinari Bazaar, strike unseen, and vanish over the rooftops to the pigeon loft.</p>
   <div class="kh-controls">${CONTROLS.map(([k, a]) => `<div><span class="kh-key">${k}</span>${a}</div>`).join('')}</div>
   <p class="kh-hint">${PAD_HINT}</p>
   <button class="kh-button" id="start" type="button">Begin</button>`;
 
 const ENDINGS = {
   complete: {
-    title: 'Contract Complete',
-    text: 'Rai Mukund will lay no more marble. One name is struck from the list — the others will hear of it by nightfall.',
+    title: 'The First Name',
+    text: 'Rai Mukund’s ledger is in the Qasid’s hands: saltpetre in marble carts, grain held off the markets, '
+      + 'eleven lakh lent to a prince. And on every page, until the month he died, your father’s seal.',
   },
   failed: {
     title: 'Fallen',
-    text: 'The kotwal’s men cut you down in the dust of the bazaar. Your father’s killers sleep soundly tonight.',
+    text: 'The kotwal’s men leave you in the dust of the Kinari Bazaar. By morning someone will write that a Rajput did it.',
   },
 } as const;
 

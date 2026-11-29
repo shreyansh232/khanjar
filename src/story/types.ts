@@ -1,0 +1,93 @@
+// The vocabulary scene scripts are written in: shots, subtitles, cards and staged actors.
+import type { Object3D } from 'three';
+import type { Grip } from '../combat/armory';
+import type { CutsceneId } from '../core/events';
+import type { AnimName, CharacterRole } from '../core/types';
+import type { CameraKey, Ease, Vec3 } from './keyframes';
+import type { Line } from './timeline';
+
+export type Vec2 = readonly [x: number, z: number];
+
+/** An animation started `t` seconds into the shot. */
+export interface AnimCue {
+  readonly t: number;
+  readonly anim: AnimName;
+  readonly once?: boolean;
+}
+
+/**
+ * One actor's part in a shot. The first cue for an `id` in a scene must give a `role` (and seed); later
+ * cues move or re-animate the same person. The id `arman` borrows the player's own character.
+ */
+export interface ActorCue {
+  readonly id: string;
+  readonly role?: CharacterRole;
+  readonly seed?: number;
+  /** Placed here (feet, y = 0 unless `y` is given) when the shot starts. */
+  readonly at?: Vec2;
+  readonly y?: number;
+  /** Facing angle around Y; 0 faces +Z (north), π/2 faces +X (west). */
+  readonly facing?: number;
+  /** Walks in a straight line from `at` to here, starting `walkFrom` seconds in and taking `walkTime`. */
+  readonly walkTo?: Vec2;
+  readonly walkFrom?: number;
+  readonly walkTime?: number;
+  readonly anims?: readonly AnimCue[];
+  /** Starts the shot already at the end of this one-shot animation (a body that has fallen). */
+  readonly held?: AnimName;
+  /** What is in the right hand (default: nothing drawn). */
+  readonly grip?: Grip;
+}
+
+/** A name card in the manuscript style: a title, with a smaller line under it. */
+export interface Card {
+  readonly title: string;
+  readonly subtitle?: string;
+}
+
+/** `memory` washes the frame sepia for the flashback. */
+export type Grade = 'memory';
+
+export interface Shot {
+  readonly duration: number;
+  /** Camera keys; with `anchor` their positions are offsets from that live point. */
+  readonly camera: readonly CameraKey[];
+  readonly ease?: Ease;
+  /** A point the camera rides along with, read every frame (e.g. a walking man). */
+  readonly anchor?: () => Vec3;
+  /** With an anchor: the camera keys are in its turning frame (+Z ahead), following this facing smoothly. */
+  readonly anchorYaw?: () => number;
+  /** Pulls the camera in front of any wall between it and what it looks at (for live, moving framing). */
+  readonly keepClear?: boolean;
+  readonly lines?: readonly Line[];
+  readonly card?: Card;
+  readonly grade?: Grade;
+  /** Removes the staged actors of earlier shots before this shot's cast arrives. */
+  readonly clearCast?: boolean;
+  readonly cast?: readonly ActorCue[];
+  /** How fast the world (crowd, patrols, the mark, staged actors) moves: 1 normal, 0.3 slow motion. */
+  readonly worldSpeed?: number;
+  /** Seconds fading up from black at the start / down to black at the end. */
+  readonly fadeIn?: number;
+  readonly fadeOut?: number;
+  /** Letterbox bars slide away during the last `release` seconds (handing over to play). */
+  readonly release?: number;
+}
+
+/** A shot, or a function that builds it when it starts (for framing that depends on where things fell). */
+export type ShotSource = Shot | (() => Shot);
+
+/** Keeps passers-by out of a close scene: anyone but `keep` within `radius` of `around` is hidden. */
+export interface SetClearing {
+  readonly around: () => Vec3;
+  readonly radius: number;
+  readonly keep: readonly Object3D[];
+}
+
+export interface Scene {
+  readonly id: CutsceneId;
+  readonly shots: readonly ShotSource[];
+  readonly clearSet?: SetClearing;
+  /** Runs when the scene ends, played out or skipped: hand the world back to play. */
+  readonly finish?: () => void;
+}

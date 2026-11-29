@@ -9,6 +9,7 @@ import { inputDirection } from '../player/locomotion';
 import { type Arena, chest, feet, type Victim } from './arena';
 import type { Blows, PlayerStrike } from './blows';
 import type { Combatant } from './combatant';
+import { canDodge, dodgeProtects } from './rules';
 import { victimBelow, victimInReach } from './reach';
 import { CHAIN, MOVES, PLAYER, STREAK, type PlayerWeapon } from './tuning';
 
@@ -27,6 +28,9 @@ const STRIKE_STANDOFF = 0.5;
 export class PlayerControl {
   /** A strike move of ours is playing (the khanjar shows in hand). */
   striking = false;
+  /** A started strike can't be abandoned until its blade lands (a counter or finisher holds his victim). */
+  private committed = false;
+  private bladeLanded = false;
   private sinceDodge = Infinity;
   private queuedAttack = 0;
   private readonly look = new Vector3();
@@ -48,13 +52,14 @@ export class PlayerControl {
   update(dt: number, inFight: boolean): void {
     const { player } = this.arena;
     this.sinceDodge += dt;
-    const { invulnerableFrom, invulnerableTo } = MOVES.dodge;
-    this.arena.invulnerable = this.sinceDodge >= invulnerableFrom && this.sinceDodge <= invulnerableTo;
     if (player.mode !== 'action') {
       this.striking = false;
       this.arena.blocking = false;
     }
-    if (player.mode === 'dead') return;
+    if (player.mode === 'dead') {
+      this.arena.invulnerable = false;
+      return;
+    }
     const buffered = this.arena.chain.tick(dt, this.durations());
     if (buffered) this.chainStep(buffered, this.pickTarget(inFight));
     this.queuedAttack = Math.max(0, this.queuedAttack - dt);
@@ -63,6 +68,8 @@ export class PlayerControl {
       this.attack(inFight);
     }
     this.readButtons(inFight);
+    // After the buttons, so a dodge pressed this frame protects against a blow landing this frame.
+    this.arena.invulnerable = dodgeProtects(this.sinceDodge);
   }
 
   private readButtons(inFight: boolean): void {
@@ -70,10 +77,11 @@ export class PlayerControl {
     if (input.wasPressed('KeyQ')) this.switchBlade(inFight);
     const attack = input.wasPressed('KeyE') || input.wasPressed('Mouse0');
     const blockHeld = input.isDown('KeyF') || input.isDown('Mouse2');
+    const dodgePressed = inFight && input.wasPressed('Space') && this.arena.player.gait !== 'run';
+    if (dodgePressed && this.dodge()) return;
     if (attack && this.arena.blocking) this.counter();
     else if (attack) this.attack(inFight);
     else if (input.wasPressed('KeyG')) this.shove();
-    else if (inFight && input.wasPressed('Space') && this.arena.player.gait !== 'run') this.dodge();
     else if (blockHeld && !this.arena.blocking && this.arena.player.mode === 'ground') this.raiseBlock();
   }
 
@@ -96,7 +104,7 @@ export class PlayerControl {
     const target = this.pickTarget(inFight);
     const foe = target && this.arena.isCombatant(target) ? target : null;
     if (foe && this.canChainKill(foe)) this.killingMove(foe, 'streak');
-    else if (foe?.aware && foe.fighter.finishable(this.nextDamage())) this.killingMove(foe, 'finisher');
+    else if (foe?.aware && foe.fighter.finishable(this.nextDamage(), this.arena.weapon)) this.killingMove(foe, 'finisher');
     else this.chainStep(chain.press(this.durations()), target);
   }
 
@@ -106,9 +114,12 @@ export class PlayerControl {
     if (!(player.onRoof || player.mode === 'air')) return false;
     const below = victimBelow(player, this.victims(), this.ctx.collision);
     if (!below) return false;
+    const leapt = player.performLeapStrike(below.position.clone(), () => this.land(below, this.certain('drop'), Infinity));
+    if (!leapt) return false;
     this.emitSwing(1);
-    player.performLeapStrike(below.position.clone(), () => this.land(below, this.certain('drop'), Infinity));
     this.striking = true;
+    this.committed = true;
+    this.bladeLanded = false;
     return true;
   }
 
@@ -127,10 +138,12 @@ export class PlayerControl {
     foe.fighter.seize();
     this.arena.chain.break();
     const streak = how === 'streak';
-    const anim: AnimName = streak ? (this.arena.weapon === 'sword' ? 'slash2' : 'stab') : 'finisher';
-    const hitAt = streak ? STREAK.dash : MOVES.finisher.hitAt;
-    const duration = streak ? STREAK.dash + 0.35 : MOVES.finisher.duration;
-    this.strikeAt(foe, anim, hitAt, duration, streak ? 30 : 8, () => this.land(foe, this.certain(how), Infinity));
+    const quick = this.arena.weapon === 'khanjar';
+    const anim: AnimName = streak || quick ? (this.arena.weapon === 'sword' ? 'slash2' : 'stab') : 'finisher';
+    const move = quick ? MOVES.quickKill : MOVES.finisher;
+    const hitAt = streak ? STREAK.dash : move.hitAt;
+    const duration = streak ? STREAK.dash + 0.35 : move.duration;
+    this.strikeAt(foe, anim, hitAt, duration, streak ? 30 : 8, () => this.land(foe, this.certain(how), Infinity), true);
     this.emitSwing(1);
   }
 
@@ -144,7 +157,7 @@ export class PlayerControl {
     this.arena.blocking = false;
     events.emit('counter', { at: chest(foe.position), weapon: this.arena.weapon, archetype: foe.archetype });
     const { hitAt, duration } = MOVES.counter;
-    this.strikeAt(foe, 'counter', hitAt, duration, 6, () => this.land(foe, this.certain('counter'), Infinity));
+    this.strikeAt(foe, 'counter', hitAt, duration, 6, () => this.land(foe, this.certain('counter'), Infinity), true);
   }
 
   /** G / B: shove or hilt-strike the locked enemy, breaking a raised guard. */
@@ -171,17 +184,24 @@ export class PlayerControl {
     this.arena.effects.addShake(0.05);
   }
 
-  private dodge(): void {
+  /** Rolls away; true when it started. Cancels a strike's recovery (or a plain swing that hasn't landed yet). */
+  private dodge(): boolean {
     const { player } = this.arena;
-    if (this.striking || (player.mode !== 'ground' && !this.arena.blocking)) return;
+    const { blocking } = this.arena;
+    if (!canDodge({ mode: player.mode, blocking, striking: this.striking, committed: this.committed, bladeLanded: this.bladeLanded })) {
+      return false;
+    }
     const lock = this.arena.lock;
     const away = lock ? this.arena.yawTo(lock.position) + Math.PI : player.yaw + Math.PI;
     const { speed, duration } = MOVES.dodge;
-    if (!player.perform(dodge(this.aim() ?? away, speed, duration), true)) return;
+    if (!player.perform(dodge(this.aim() ?? away, speed, duration), true)) return false;
+    this.striking = false;
+    this.queuedAttack = 0;
     this.arena.blocking = false;
     this.arena.chain.break();
     this.sinceDodge = 0;
     events.emit('dodge', { at: feet(player.position), by: 'player' });
+    return true;
   }
 
   private raiseBlock(): void {
@@ -197,14 +217,20 @@ export class PlayerControl {
 
   /** Starts a strike move toward `target` (lunging to close the gap) or straight ahead. */
   private strikeAt(target: Victim | null, anim: AnimName, hitAt: number, duration: number, maxLunge: number,
-    onHit: () => void): void {
+    onHit: () => void, committed = false): void {
     const { player } = this.arena;
     const yaw = player.yaw;
     const reach = PLAYER.reach[this.arena.weapon] * STRIKE_STANDOFF;
     const gap = target ? Math.max(0, this.arena.distanceTo(target.position) - reach) : 0;
     const face = (): number => (target ? this.arena.yawTo(target.position) : yaw);
-    if (player.perform(strike({ anim, hitAt, duration, face, lunge: Math.min(maxLunge, gap / hitAt), onHit }), true)) {
+    const landed = (): void => {
+      this.bladeLanded = true;
+      onHit();
+    };
+    if (player.perform(strike({ anim, hitAt, duration, face, lunge: Math.min(maxLunge, gap / hitAt), onHit: landed }), true)) {
       this.striking = true;
+      this.committed = committed;
+      this.bladeLanded = false;
     }
   }
 

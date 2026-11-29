@@ -1,5 +1,8 @@
 // Scenarios for the filmstrip tool. Teleports face north (W = +Z, D = -X).
+import { CLIMB_SCENARIOS } from './climbScenarios.mjs';
+
 export const SCENARIOS = {
+  ...CLIMB_SCENARIOS,
   walk: { setup: (g) => g.teleport(0, 0, -36), keys: ['KeyW'] },
   run: { setup: (g) => g.teleport(0, 0, -36), keys: ['ShiftLeft', 'KeyW'] },
   stop: {
@@ -19,7 +22,7 @@ export const SCENARIOS = {
 
 /** One clip on the player with the talwar (or khanjar) in hand: `node e2e/tools/filmstrip.mjs clip-slash1 18 0.1`. */
 const CLIPS = ['guard', 'block', 'slash1', 'slash2', 'slash3', 'stab', 'jab', 'cross', 'heavy', 'counter', 'finisher',
-  'shove', 'hitChest', 'hitHead', 'knockback', 'stagger', 'dodge', 'die'];
+  'shove', 'hitChest', 'hitHead', 'knockback', 'stagger', 'dodge', 'die', 'hang', 'climb', 'jump', 'fall'];
 for (const anim of CLIPS) {
   SCENARIOS[`clip-${anim}`] = {
     setup: async (g) => {

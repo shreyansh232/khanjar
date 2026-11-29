@@ -124,3 +124,31 @@ describe('EnemyFighter guard break', () => {
     expect(f.finishable(10)).toBe(false);
   });
 });
+
+describe('EnemyFighter khanjar execution', () => {
+  it('a khanjar finishes a staggered or badly hurt regular, a talwar only by raw damage', () => {
+    const f = new EnemyFighter('regular', never);
+    expect(f.finishable(22, 'khanjar')).toBe(false);
+    f.health = 30;
+    expect(f.finishable(22, 'khanjar')).toBe(true);
+    expect(f.finishable(22, 'sword')).toBe(false);
+    f.reset();
+    f.state = 'stagger';
+    expect(f.finishable(22, 'khanjar')).toBe(true);
+  });
+
+  it('a brute is executed only when staggered', () => {
+    const f = new EnemyFighter('brute', never);
+    f.health = 40;
+    expect(f.finishable(20, 'khanjar')).toBe(false);
+    f.state = 'stagger';
+    expect(f.finishable(20, 'khanjar')).toBe(true);
+  });
+
+  it('never executes a defending fighter', () => {
+    const f = new EnemyFighter('regular', never);
+    f.health = 10;
+    f.state = 'block';
+    expect(f.finishable(22, 'khanjar')).toBe(false);
+  });
+});

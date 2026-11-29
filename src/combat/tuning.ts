@@ -35,11 +35,18 @@ export const CHAIN: Readonly<Record<PlayerWeapon, readonly StrikeStep[]>> = {
     { hitAt: 0.3, duration: 0.7, damage: 45, lunge: 6 },
   ],
   khanjar: [
-    { hitAt: 0.24, duration: 0.42, damage: 18, lunge: 6 },
-    { hitAt: 0.16, duration: 0.36, damage: 18, lunge: 6 },
-    { hitAt: 0.18, duration: 0.42, damage: 26, lunge: 6 },
+    { hitAt: 0.16, duration: 0.34, damage: 22, lunge: 6 },
+    { hitAt: 0.12, duration: 0.3, damage: 22, lunge: 6 },
+    { hitAt: 0.14, duration: 0.38, damage: 34, lunge: 6 },
   ],
 };
+
+/**
+ * The khanjar is the close, deadly blade: its chain of three lands in ~1 s, and it executes any enemy
+ * who is staggered or below this share of his health. The talwar keeps the longer reach and harder
+ * hits, but stays a slower, more deliberate weapon.
+ */
+export const KHANJAR_EXECUTE_SHARE = 0.35;
 
 export const COMBO = {
   /** A press this close to the end of a step is queued for the next one. */
@@ -53,6 +60,8 @@ export const MOVES = {
   counter: { lead: 0.45, grace: 0.15, duration: 1.05, hitAt: 0.42 },
   /** Finishing a weakened enemy: a slower, certain killing cut. */
   finisher: { duration: 1.0, hitAt: 0.45 },
+  /** The khanjar's execution of a staggered or badly hurt enemy: a quick, certain stab. */
+  quickKill: { duration: 0.55, hitAt: 0.18 },
   /** The guard-breaking shove (kick / hilt strike). */
   shove: { duration: 0.55, hitAt: 0.22, reach: 1.9 },
   /** The evasive roll; blows pass through between `invulnerableFrom` and `invulnerableTo`. */
@@ -100,15 +109,15 @@ export interface ArchetypeStats {
 
 export const ARCHETYPES: Readonly<Record<Archetype, ArchetypeStats>> = {
   regular: {
-    health: 100, windup: 0.75, swingImpact: 0.7, damage: 15, block: { sword: 0.3, khanjar: 0.5 }, dodge: 0,
+    health: 100, windup: 0.75, swingImpact: 0.7, damage: 15, block: { sword: 0.3, khanjar: 0.2 }, dodge: 0,
     counterable: true, breaksBlock: false, steady: false, recover: 0.6, stagger: 1.4, approachSpeed: 2.6,
   },
   agile: {
-    health: 70, windup: 0.45, swingImpact: 0.34, damage: 10, block: { sword: 0.1, khanjar: 0.2 }, dodge: 0.45,
+    health: 70, windup: 0.45, swingImpact: 0.34, damage: 10, block: { sword: 0.1, khanjar: 0.1 }, dodge: 0.45,
     counterable: true, breaksBlock: false, steady: false, recover: 0.4, stagger: 1.1, approachSpeed: 3.4,
   },
   brute: {
-    health: 180, windup: 1.05, swingImpact: 0.7, damage: 30, block: { sword: 0.65, khanjar: 0.9 }, dodge: 0,
+    health: 180, windup: 1.05, swingImpact: 0.7, damage: 30, block: { sword: 0.65, khanjar: 0.6 }, dodge: 0,
     counterable: false, breaksBlock: true, steady: true, recover: 0.9, stagger: 1.7, approachSpeed: 2.2,
   },
 };

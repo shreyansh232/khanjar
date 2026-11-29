@@ -1,9 +1,9 @@
 // Who a blade can reach: someone in front at arm's length, or someone below to leap down onto
 // from a roof or mid-air.
-import type { Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { CollisionWorld } from '../core/collision';
 import type { Player } from '../core/types';
-import { nearestWithin, STRIKE_RANGE } from '../game/rules';
+import { STRIKE_RANGE } from '../game/rules';
 import { LEAP } from '../player/actions';
 import type { Victim } from './arena';
 
@@ -15,23 +15,40 @@ const CHEST = 1.2;
 /** Bodies more than this far apart vertically are out of arm's reach (a plank above the street), m. */
 const MAX_REACH_HEIGHT = 1;
 
+/** Scratch points: these run every frame. */
+const EYE = new Vector3();
+const CHEST_POINT = new Vector3();
+
 /** The closest living person within arm's reach (same level, no wall between), preferring whoever Arman is facing. */
 export function victimInReach(player: Player, living: readonly Victim[], collision: CollisionWorld): Victim | null {
-  const eye = player.position.clone().setY(player.position.y + CHEST);
-  const reachable = living.filter((v) => Math.abs(v.position.y - player.position.y) <= MAX_REACH_HEIGHT
-    && collision.lineOfSight(eye, v.position.clone().setY(v.position.y + CHEST)));
-  const ahead = reachable.filter((v) => inFront(player, v.position));
-  for (const group of [ahead, reachable]) {
-    const i = nearestWithin(player.position, group.map((v) => v.position), STRIKE_RANGE);
-    if (i >= 0) return group[i];
+  const me = player.position;
+  EYE.copy(me).y += CHEST;
+  let ahead: Victim | null = null;
+  let aheadDistance: number = STRIKE_RANGE;
+  let anyone: Victim | null = null;
+  let anyDistance: number = STRIKE_RANGE;
+  for (const v of living) {
+    const distance = Math.hypot(v.position.x - me.x, v.position.z - me.z);
+    if (distance > STRIKE_RANGE || Math.abs(v.position.y - me.y) > MAX_REACH_HEIGHT) continue;
+    CHEST_POINT.copy(v.position).y += CHEST;
+    if (!collision.lineOfSight(EYE, CHEST_POINT)) continue;
+    if (distance <= anyDistance) {
+      anyone = v;
+      anyDistance = distance;
+    }
+    if (distance <= aheadDistance && inFront(player, v.position)) {
+      ahead = v;
+      aheadDistance = distance;
+    }
   }
-  return null;
+  return ahead ?? anyone;
 }
 
 /** Someone below a player who is up on a roof or in the air, close and visible enough to leap onto. */
 export function victimBelow(player: Player, living: readonly Victim[], collision: CollisionWorld): Victim | null {
   if (!(player.onRoof || player.mode === 'air')) return null;
-  const eye = player.position.clone().setY(player.position.y + CHEST);
+  const eye = EYE.copy(player.position);
+  eye.y += CHEST;
   let best: Victim | null = null;
   let bestDistance: number = LEAP.reach;
   for (const v of living) {
@@ -39,7 +56,7 @@ export function victimBelow(player: Player, living: readonly Victim[], collision
     if (drop < LEAP.minDrop || drop > LEAP.maxDrop) continue;
     const distance = Math.hypot(v.position.x - player.position.x, v.position.z - player.position.z);
     if (distance > bestDistance) continue;
-    if (!collision.lineOfSight(eye, v.position.clone().setY(v.position.y + CHEST))) continue;
+    if (!collision.lineOfSight(eye, CHEST_POINT.copy(v.position).setY(v.position.y + CHEST))) continue;
     best = v;
     bestDistance = distance;
   }

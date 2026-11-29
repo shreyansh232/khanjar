@@ -5,10 +5,11 @@ import { openGame, startServer } from './browser.mjs';
 
 export const SHOTS = join(import.meta.dirname, 'shots');
 
-export async function bootGame() {
+/** Cutscenes are off (`?nocutscenes`) unless a suite asks for them, so play checks start in play. */
+export async function bootGame({ cutscenes = false } = {}) {
   mkdirSync(SHOTS, { recursive: true });
   const server = await startServer({ watch: false });
-  const { browser, page, errors } = await openGame(server.url);
+  const { browser, page, errors } = await openGame(cutscenes ? server.url : `${server.url}?nocutscenes`);
   const results = [];
   const run = (fn, arg) => page.evaluate(fn, arg);
 
@@ -59,6 +60,12 @@ export async function bootGame() {
       const s = await game.until(pred, seconds);
       for (const k of [...keys].reverse()) await page.keyboard.up(k);
       return s;
+    },
+    /** Presses R and waits until the restart has run (the state may already read 'stalk' before it). */
+    async restart() {
+      await page.keyboard.press('KeyR');
+      await game.waitState('stalk');
+      await game.waitGame(0.2);
     },
     /** A guard may spot the player mid-check; restart so the next check starts in 'stalk'. */
     async freshStalk() {

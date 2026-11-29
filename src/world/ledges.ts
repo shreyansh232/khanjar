@@ -1,31 +1,20 @@
 // Climbable ledges, taken from the architecture itself: the chhajja (stone sunshade) over the
-// shops, a sill band under the upper windows, a lintel band above them, and the cornice under
-// the parapet. Only street and lane facades have them; plain alley and outer walls can't be
-// climbed. The facade visuals (buildings.ts) and the climber both read this module.
+// shops, then string courses up to the cornice under the parapet (rows come from ledgeRows.ts,
+// generated from the facade height). Only street and lane facades have them; plain alley and outer
+// walls can't be climbed. The facade visuals (buildings.ts) and the climber both read this module.
 import { buildingFaces } from './faces';
 import { BUILDINGS, type BuildingSpec } from './layout';
+import { GROUND_STOREY, buildRows, type LedgeRow } from './ledgeRows';
 
-/** Height of the ground storey; the chhajja and upper floor start here. */
-export const GROUND_STOREY = 3.3;
+export { BALCONY_HALF_WIDTH, GROUND_STOREY, LINTEL_Y, type LedgeRow } from './ledgeRows';
+
 export const BAY_WIDTH = 2.6;
-export const SILL_Y = GROUND_STOREY + 0.7;
-export const LINTEL_Y = GROUND_STOREY + 2.1;
+/** Window sills sit this far above the chhajja; the lintel course just above the windows is the first row. */
+export const SILL_Y = GROUND_STOREY + 0.5;
 /** Chhajja depth on climbable faces (kept shallow so a climber passes close to it). */
 export const CHHAJJA_DEPTH = { street: 0.45, lane: 0.4 } as const;
 /** Ledges stop this far short of the building corners. */
-const CORNER_MARGIN = 0.35;
-/** The jharokha balcony spans this far either side of its bay centre (and its gap in the bands). */
-export const BALCONY_HALF_WIDTH = 1.05;
-const BALCONY_SPAN = { bottom: GROUND_STOREY + 0.05, top: GROUND_STOREY + 2.4 };
-
-export interface LedgeRow {
-  /** Height of the grip (the top edge of the ledge). */
-  readonly y: number;
-  /** How far the grip sits out from the wall plane. */
-  readonly out: number;
-  /** Runs of the row along the wall (u, metres from the wall centre); gaps at balconies. */
-  readonly spans: ReadonlyArray<readonly [from: number, to: number]>;
-}
+const CORNER_MARGIN = 0.1;
 
 export interface LedgeFace {
   readonly buildingId: string;
@@ -63,22 +52,10 @@ export function ledgeFace(
   const centres = bayCentres(width);
   const balconyU = kind === 'street' ? centres[balconyBay(b.id, normal.x, normal.z, centres.length)] : null;
   const full: [number, number] = [-width / 2 + CORNER_MARGIN, width / 2 - CORNER_MARGIN];
-  const cornice = b.h - 0.12;
-  const rows: LedgeRow[] = [{ y: GROUND_STOREY, out: CHHAJJA_DEPTH[kind], spans: [full] }];
-  for (const y of [SILL_Y, LINTEL_Y]) {
-    if (y < cornice - 0.3) rows.push({ y, out: 0.1, spans: spansAround(full, y, balconyU) });
-  }
-  rows.push({ y: cornice, out: 0.1, spans: [full] });
+  const rows = buildRows({ top: b.h, shelfDepth: CHHAJJA_DEPTH[kind], full, balconyU });
   return {
     buildingId: b.id, origin, normal, along: { x: normal.z, z: -normal.x }, width, kind, top: b.h, rows, balconyU,
   };
-}
-
-function spansAround(full: [number, number], y: number, balconyU: number | null): Array<[number, number]> {
-  if (balconyU === null || y < BALCONY_SPAN.bottom || y > BALCONY_SPAN.top) return [full];
-  const gapFrom = balconyU - BALCONY_HALF_WIDTH;
-  const gapTo = balconyU + BALCONY_HALF_WIDTH;
-  return [[full[0], gapFrom], [gapTo, full[1]]].filter(([a, c]) => c - a > 0.5) as Array<[number, number]>;
 }
 
 /** Index of the span of `row` containing `u`, or -1. */

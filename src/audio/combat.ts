@@ -19,6 +19,12 @@ export function listenCombat(engine: AudioEngine): void {
   });
   onGameEvent('block', ({ at }) => { engine.play('block', { at }); engine.play('clang', { at }); });
   for (const name of ['counter', 'parry']) onGameEvent(name, ({ at }) => engine.play('parry', { at }));
+  // A roll or sidestep: a low whoosh and a rustle of cloth. A guard's wind-up is a rising blade scrape, the tell.
+  onGameEvent('dodge', ({ at }) => {
+    engine.play('swing_sword', { at, rate: 0.6, gain: 0.7 });
+    engine.play('cloth', { at, gain: 1.4 });
+  });
+  onGameEvent('windup', ({ at }) => engine.play('sword_draw', { at, rate: 1.25, gain: 0.8 }));
   onGameEvent('playerHurt', () => engine.play('hurt', { gain: 0.8 }));
   onGameEvent('weaponSwitch', ({ weapon = 'fists' }) => engine.play(drawFor(weapon), { gain: 0.6 }));
   onGameEvent('shout', ({ at }) => engine.play('shout', { at }));

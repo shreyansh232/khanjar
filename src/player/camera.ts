@@ -29,16 +29,22 @@ export function clampPitch(pitch: number): number {
   return Math.min(CAMERA.maxPitch, Math.max(CAMERA.minPitch, pitch));
 }
 
+const HIT = new Vector3();
+const TARGET = new Vector3();
+const FORWARD = new Vector3();
+const RIGHT = new Vector3();
+const ORIGIN = new Vector3();
+const BACK = new Vector3();
+
 /**
  * Distance along `ray` to the first box it enters within `maxDistance`, ignoring boxes the
  * ray starts inside of. Returns `maxDistance` when nothing is hit.
  */
 export function firstHitDistance(ray: Ray, colliders: readonly Collider[], maxDistance: number): number {
   let nearest = maxDistance;
-  const hit = new Vector3();
   for (const { box } of colliders) {
     if (box.containsPoint(ray.origin)) continue;
-    if (ray.intersectBox(box, hit)) nearest = Math.min(nearest, hit.distanceTo(ray.origin));
+    if (ray.intersectBox(box, HIT)) nearest = Math.min(nearest, HIT.distanceTo(ray.origin));
   }
   return nearest;
 }
@@ -54,9 +60,13 @@ export class SpringArmCamera {
     this.yaw = yaw;
   }
 
+  /** Seconds since the mouse last moved the camera. */
+  sinceLook = Infinity;
+
   /** Applies this frame's mouse movement to the orbit angles. */
-  look(input: Input): void {
+  look(input: Input, dt: number): void {
     const { x, y } = input.mouseDelta();
+    this.sinceLook = x !== 0 || y !== 0 ? 0 : this.sinceLook + dt;
     this.yaw -= x * CAMERA.sensitivity;
     this.pitch = clampPitch(this.pitch + y * CAMERA.sensitivity);
   }
@@ -68,20 +78,21 @@ export class SpringArmCamera {
     this.place(CAMERA.distance, 1);
   }
 
-  update(dt: number, feet: Vector3, running: boolean): void {
-    const target = new Vector3(feet.x, feet.y + CAMERA.pivotHeight, feet.z);
+  /** `lift` raises the focus above the usual chest height (climbing: look toward the next hold). */
+  update(dt: number, feet: Vector3, running: boolean, lift = 0): void {
+    const target = TARGET.set(feet.x, feet.y + CAMERA.pivotHeight + lift, feet.z);
     this.pivot.lerp(target, smoothing(CAMERA.followRate, dt));
     this.place(running ? CAMERA.runDistance : CAMERA.distance, smoothing(CAMERA.armOutRate, dt));
   }
 
   private place(wanted: number, outBlend: number): void {
-    const forward = new Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    const right = new Vector3(-forward.z, 0, forward.x);
+    const forward = FORWARD.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    const right = RIGHT.set(-forward.z, 0, forward.x);
     this.ray.set(this.pivot, right);
     const shoulder = Math.max(0, firstHitDistance(this.ray, this.colliders, CAMERA.shoulder + CAMERA.wallPadding)
       - CAMERA.wallPadding);
-    const origin = this.pivot.clone().addScaledVector(right, shoulder);
-    const back = forward.clone().multiplyScalar(-Math.cos(this.pitch)).setY(Math.sin(this.pitch));
+    const origin = ORIGIN.copy(this.pivot).addScaledVector(right, shoulder);
+    const back = BACK.copy(forward).multiplyScalar(-Math.cos(this.pitch)).setY(Math.sin(this.pitch));
     this.ray.set(origin, back);
     const free = firstHitDistance(this.ray, this.colliders, wanted + CAMERA.wallPadding) - CAMERA.wallPadding;
     const allowed = Math.max(CAMERA.minDistance, Math.min(wanted, free));

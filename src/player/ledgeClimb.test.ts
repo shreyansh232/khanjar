@@ -1,48 +1,108 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ledgeFaceOf } from '../world/ledges';
-import { LedgeClimb, type LedgeStep } from './ledgeClimb';
+import { bodyIntervals } from '../world/ledgeRows';
+import { LEDGE_FACES, ledgeFaceOf, uOf } from '../world/ledges';
+import { type ClimbInput, LedgeClimb, type LedgeStep } from './ledgeClimb';
 
 const face = ledgeFaceOf('b11', { x: 1, z: 0 })!;
-const still = { up: false, down: false, side: 0, fast: false };
+const still: ClimbInput = { up: false, down: false, side: 0, fast: false };
+const at = (row: number, u: number) => new Vector3(-3.7, face.rows[row].feet, -20 - u);
 
-function run(climb: LedgeClimb, input: typeof still, seconds: number): LedgeStep | 'drop' {
+function run(climb: LedgeClimb, input: ClimbInput, seconds: number): LedgeStep | 'drop' {
   let last: LedgeStep | 'drop' = climb.update(0, input);
   for (let t = 0; t < seconds && last !== 'drop' && !last.finished; t += 1 / 60) last = climb.update(1 / 60, input);
   return last;
 }
 
+/** Seconds to climb a face from the bottom to the roof holding up, or Infinity. */
+function timeToRoof(f: typeof face, u: number): number {
+  const climb = new LedgeClimb(f, 0, u, new Vector3(f.origin.x, f.rows[0].feet, f.origin.z).addScaledVector(
+    new Vector3(f.along.x, 0, f.along.z), u).addScaledVector(new Vector3(f.normal.x, 0, f.normal.z), 0.7));
+  let t = 0;
+  for (let last: LedgeStep | 'drop' = climb.update(0, still); t < 20; t += 1 / 60) {
+    last = climb.update(1 / 60, { ...still, up: true });
+    if (last !== 'drop' && last.finished) return t;
+  }
+  return Infinity;
+}
+
 describe('LedgeClimb', () => {
-  it('hangs from the caught ledge with both hands on it', () => {
-    const climb = new LedgeClimb(face, 0, 0, new Vector3(-3.7, 1, 0));
+  it('hangs from the caught ledge with both wrists just under it', () => {
+    const climb = new LedgeClimb(face, 0, 0, at(0, 0));
     const step = run(climb, still, 1) as LedgeStep;
     expect(step.anim).toBe('hang');
-    expect(step.targets?.handL?.y).toBeCloseTo(face.rows[0].y);
-    expect(step.targets?.handR?.y).toBeCloseTo(face.rows[0].y);
+    expect(step.targets?.handL?.y).toBeCloseTo(face.rows[0].y - 0.05);
+    expect(step.targets?.handR?.y).toBeCloseTo(face.rows[0].y - 0.05);
   });
 
   it('reaches up one hand at a time', () => {
-    const climb = new LedgeClimb(face, 1, 0, new Vector3(-3.7, 2, 0));
+    const climb = new LedgeClimb(face, 1, 0, at(1, 0));
     run(climb, still, 1);
     climb.update(0.01, { ...still, up: true });
-    const mid = climb.update(0.3, { ...still, up: true }) as LedgeStep;
-    const [l, r] = [mid.targets!.handL!.y, mid.targets!.handR!.y];
-    expect(Math.abs(l - r)).toBeGreaterThan(0.3);
+    const mid = climb.update(0.2, { ...still, up: true }) as LedgeStep;
+    expect(Math.abs(mid.targets!.handL!.y - mid.targets!.handR!.y)).toBeGreaterThan(0.15);
   });
 
-  it('climbs all the way and mantles onto the roof', () => {
-    const climb = new LedgeClimb(face, 0, 0, new Vector3(-3.7, 1, 0));
-    const end = run(climb, { ...still, up: true }, 12) as LedgeStep;
+  it('climbs all the way and mantles over the parapet onto the roof', () => {
+    const climb = new LedgeClimb(face, 0, 0, at(0, 0));
+    const steps: LedgeStep[] = [];
+    let last: LedgeStep | 'drop' = climb.update(0, { ...still, up: true });
+    for (let t = 0; t < 14 && last !== 'drop' && !last.finished; t += 1 / 60) {
+      last = climb.update(1 / 60, { ...still, up: true });
+      if (last !== 'drop') steps.push(last);
+    }
+    const end = steps.at(-1)!;
     expect(end.finished).toBe(true);
     expect(end.position.y).toBeCloseTo(7);
     expect(end.position.x).toBeLessThan(-4);
+    // Going over the wall plane the soles are above the parapet and its merlons (7.32 m).
+    const crossing = steps.filter((s) => s.position.x < -3.95 && s.position.x > -4.25);
+    expect(crossing.length).toBeGreaterThan(0);
+    expect(Math.min(...crossing.map((s) => s.position.y))).toBeGreaterThan(7.32);
   });
 
-  it('shimmies sideways along a ledge and lets go from the lowest one', () => {
-    const climb = new LedgeClimb(face, 0, 0, new Vector3(-3.7, 1, 0));
+  it('climbs the whole facade fast and without stopping', () => {
+    const climb = new LedgeClimb(face, 0, 0, at(0, 0));
+    let last: LedgeStep | 'drop' = climb.update(0, still);
+    const heights: number[] = [];
+    for (let t = 0; t < 8 && last !== 'drop' && !last.finished; t += 1 / 60) {
+      last = climb.update(1 / 60, { ...still, up: true });
+      if (last !== 'drop') heights.push(last.position.y);
+    }
+    expect(heights.length / 60).toBeLessThan(5);
+    // No pause: the body never sits still for more than a quarter second until the roof.
+    let stalled = 0;
+    let worst = 0;
+    for (let i = 1; i < heights.length - 1; i++) {
+      stalled = Math.abs(heights[i] - heights[i - 1]) < 1e-4 ? stalled + 1 : 0;
+      worst = Math.max(worst, stalled);
+    }
+    expect(worst / 60).toBeLessThan(0.25);
+  });
+
+  it('shimmies to the very end of the span and no further', () => {
+    const climb = new LedgeClimb(face, 0, 0, at(0, 0));
     run(climb, still, 1);
-    const moved = run(climb, { ...still, side: 1 }, 1.2) as LedgeStep;
-    expect(Math.abs(moved.position.z - -20)).toBeGreaterThan(0.4);
+    const end = run(climb, { ...still, side: 1 }, 8) as LedgeStep;
+    const [, limit] = bodyIntervals(face.rows[0])[0];
+    expect(uOf(face, end.position)).toBeCloseTo(limit, 1);
+  });
+
+  it('lets go from the lowest ledge', () => {
+    const climb = new LedgeClimb(face, 0, 0, at(0, 0));
+    run(climb, still, 1);
     expect(run(climb, { ...still, down: true }, 1)).toBe('drop');
+  });
+
+  it('skirts a balcony on its own instead of stopping under it', () => {
+    const balcony = LEDGE_FACES.find((f) => f.balconyU !== null)!;
+    expect(timeToRoof(balcony, balcony.balconyU!)).toBeLessThan(8);
+  });
+
+  it('climbs every facade to the roof from its start of the sunshade', () => {
+    for (const f of LEDGE_FACES) {
+      const [start] = bodyIntervals(f.rows[0])[0];
+      expect(timeToRoof(f, start + 0.3), `${f.buildingId} ${f.normal.x},${f.normal.z}`).toBeLessThan(10);
+    }
   });
 });

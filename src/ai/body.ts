@@ -15,6 +15,10 @@ const ARRIVE_DISTANCE = 0.35;
 const KNEE_HEIGHT = 1;
 /** How quickly the measured ground speed follows actual movement, 1/s. */
 const SPEED_SMOOTHING = 8;
+/** Scratch vectors for per-frame movement and sight checks. */
+const STEP = new Vector3();
+const FROM = new Vector3();
+const TO = new Vector3();
 
 export class Body {
   readonly character: Character;
@@ -52,7 +56,7 @@ export class Body {
 
   /** Moves by (dx, dz) through the collision world, e.g. knocked back by a blow. */
   push(collision: CollisionWorld, dx: number, dz: number): void {
-    collision.move(this.position, new Vector3(dx, -0.02, dz), BODY_RADIUS, BODY_HEIGHT);
+    collision.move(this.position, STEP.set(dx, -0.02, dz), BODY_RADIUS, BODY_HEIGHT);
   }
 
   turnTo(heading: number, dt: number): void {
@@ -94,14 +98,13 @@ export class Body {
     if (distanceXZ(this.position, goal) <= ARRIVE_DISTANCE) return true;
     const waypoint = this.canWalkStraight(collision, goal) ? goal : detourWaypoint(this.position, goal);
     const next = stepToward(this.position, waypoint, speed * dt);
-    const delta = new Vector3(next.x - this.position.x, -0.5 * dt, next.z - this.position.z);
+    const delta = STEP.set(next.x - this.position.x, -0.5 * dt, next.z - this.position.z);
     this.turnTo(headingTo(this.position, waypoint), dt);
     collision.move(this.position, delta, BODY_RADIUS, BODY_HEIGHT);
     return distanceXZ(this.position, goal) <= ARRIVE_DISTANCE;
   }
 
   private canWalkStraight(collision: CollisionWorld, goal: P2): boolean {
-    const from = new Vector3(this.position.x, KNEE_HEIGHT, this.position.z);
-    return collision.lineOfSight(from, new Vector3(goal.x, KNEE_HEIGHT, goal.z));
+    return collision.lineOfSight(FROM.set(this.position.x, KNEE_HEIGHT, this.position.z), TO.set(goal.x, KNEE_HEIGHT, goal.z));
   }
 }

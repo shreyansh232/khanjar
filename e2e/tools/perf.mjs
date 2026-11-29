@@ -1,0 +1,45 @@
+// Frame-time and garbage probe: node e2e/tools/perf.mjs [seconds=5] [fight]
+// Samples rAF deltas (p50/p95/max) and the JS heap's allocation rate (sum of heap growth between samples,
+// so collections don't hide garbage) while the player stands in the busy bazaar, optionally in a fight.
+import { bootGame } from '../harness.mjs';
+
+const seconds = Number(process.argv[2] ?? 5);
+const fight = process.argv[3] === 'fight';
+const game = await bootGame();
+await game.begin();
+await game.setInvulnerable(true, { blind: !fight });
+await game.teleport(0, 0, fight ? -32 : -8);
+if (fight) {
+  await game.run(() => {
+    const [a, b] = window.__khanjar.mission.guards;
+    for (const [g, x] of [[a, 0], [b, 2]]) { g.position.set(x, 0, -29.5); g.provoke({ x: 0, z: -32 }); }
+  });
+}
+await game.waitGame(1);
+const cdp = await game.page.context().newCDPSession(game.page);
+await cdp.send('Runtime.enable');
+const frames = [];
+let allocated = 0;
+let last = (await cdp.send('Runtime.getHeapUsage')).usedSize;
+const end = Date.now() + seconds * 1000;
+await game.run(() => {
+  window.__dts = [];
+  let t = performance.now();
+  const tick = (now) => { window.__dts.push(now - t); t = now; requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+});
+while (Date.now() < end) {
+  await game.page.waitForTimeout(50);
+  const used = (await cdp.send('Runtime.getHeapUsage')).usedSize;
+  allocated += Math.max(0, used - last);
+  last = used;
+}
+frames.push(...(await game.run(() => window.__dts)));
+frames.sort((x, y) => x - y);
+const at = (q) => frames[Math.min(frames.length - 1, Math.floor(frames.length * q))];
+const draw = await game.run(() => window.__khanjar.renderer?.info?.render?.calls ?? null);
+console.log(JSON.stringify({
+  scenario: fight ? 'fight' : 'street', frames: frames.length, p50: +at(0.5).toFixed(1), p95: +at(0.95).toFixed(1),
+  max: +frames[frames.length - 1].toFixed(1), allocMBps: +(allocated / 1e6 / seconds).toFixed(2), draw,
+}));
+await game.finish();

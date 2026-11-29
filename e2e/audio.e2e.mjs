@@ -144,6 +144,17 @@ try {
   const missing = expected.filter((b) => !synthetic[b]);
   check(`${emitted} synthetic combat events all sound`, missing.length === 0, { missing });
 
+  // A dodge whooshes and a guard's wind-up gives a cue.
+  before = await counts();
+  await run(async () => (await import('/src/core/events.ts')).events.emit('dodge', { at: { x: 0, y: 0, z: -28 }, by: 'player' }));
+  await page.waitForTimeout(150);
+  const dodgeSound = diff(await counts(), before);
+  check('a dodge plays a whoosh and cloth', (dodgeSound.swing_sword ?? 0) > 0 && (dodgeSound.cloth ?? 0) > 0, dodgeSound);
+  before = await counts();
+  await run(async () => (await import('/src/core/events.ts')).events.emit('windup', { at: { x: 0, y: 0, z: -28 }, archetype: 'regular', seconds: 0.75 }));
+  await page.waitForTimeout(150);
+  check('a wind-up plays a cue', (diff(await counts(), before).sword_draw ?? 0) > 0, diff(await counts(), before));
+
   // Drums fade in only during open combat.
   const drumLevel = () => audio().then((a) => a.levels.drums);
   await run(async () => (await import('/src/core/events.ts')).events.emit('combatStart', {}));
@@ -152,6 +163,22 @@ try {
   await run(async () => (await import('/src/core/events.ts')).events.emit('combatEnd', {}));
   await page.waitForTimeout(200);
   check('drums play only during combat', during > 0 && (await drumLevel()) === 0, { during });
+
+  // Restarting mid-fight silences the drums (the director ends the fight it was in).
+  await game.freshStalk();
+  await game.teleport(0, 0, -32);
+  await run(() => {
+    const g = window.__khanjar.mission.guards[0];
+    g.position.set(0, 0, -29.8);
+    g.provoke({ x: 0, z: -32 });
+  });
+  await page.waitForFunction(() => window.__khanjar.mission.combat.inFight, null, { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  const fighting = await drumLevel();
+  await page.keyboard.press('KeyR');
+  await game.waitState('stalk', 5000);
+  await page.waitForTimeout(300);
+  check('restart mid-fight turns the drums off', fighting > 0 && (await drumLevel()) === 0, { fighting });
 
   check('no page errors', game.errors.length === 0, game.errors);
   console.log('recent files:', (await audio()).recent.join(' '));

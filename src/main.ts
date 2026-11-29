@@ -9,6 +9,7 @@ import { exposeDebug } from './debug';
 import { createMission } from './game/mission';
 import { createPlayer } from './player/player';
 import { createRenderer } from './render/renderer';
+import { createStory } from './story';
 import { buildWorld } from './world/build';
 import { addLayoutColliders } from './world/colliders';
 import { PLAYER_SPAWN } from './world/layout';
@@ -32,6 +33,8 @@ async function main(): Promise<void> {
   const mission = createMission(ctx, player);
   const debug = exposeDebug({ player, mission, collision, camera });
   debug.audio = createAudio({ player, mission, camera });
+  debug.renderer = view.renderer;
+  const story = (debug.story = createStory(ctx, player, mission));
 
   const resize = (): void => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -48,8 +51,10 @@ async function main(): Promise<void> {
   view.renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), MAX_DT) * (debug.timeScale ?? 1);
     ctx.input.poll(dt);
-    if (mission.state !== 'title') player.update(dt);
-    mission.update(dt);
+    if (!story.update(dt)) {
+      if (mission.state !== 'title') player.update(dt);
+      mission.update(dt);
+    }
     debug.cameraOverride?.(camera);
     view.render(scene, camera);
     ctx.input.endFrame();

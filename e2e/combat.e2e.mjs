@@ -16,6 +16,13 @@ async function fresh() {
     const { events } = await import('/src/core/events.ts');
     window.__ev ??= [];
     window.__ev.length = 0;
+    const { timeWarp } = await import('/src/combat/timeWarp.ts');
+    if (!window.__slowHooked) {
+      window.__slowHooked = true;
+      const slowMo = timeWarp.slowMo.bind(timeWarp);
+      timeWarp.slowMo = (...a) => { window.__slowCalls++; slowMo(...a); };
+    }
+    window.__slowCalls = 0;
     if (window.__logging) return;
     window.__logging = true;
     const names = ['swing', 'windup', 'hit', 'kill', 'block', 'parry', 'counter', 'guardBreak', 'dodge', 'playerHurt',
@@ -103,6 +110,7 @@ try {
   const stealthKill = (await events('kill'))[0];
   check('khanjar from behind kills an unaware guard in one strike', !(await guard(0)).alive && stealthKill?.stealth === true,
     stealthKill);
+  check('a lone stealth kill does not trigger slow-motion', (await run(() => window.__slowCalls)) === 0);
 
   // Open fight: a plain talwar cut wounds but doesn't kill.
   await fresh();
@@ -146,6 +154,7 @@ try {
   const countered = (await events('kill')).find((k) => k.how === 'counter');
   check('counter in the window kills a regular guard', due && !(await guard(0)).alive && countered && (await combat()).health === 100,
     { due, guard: await guard(0), kills: await events('kill') });
+  check('a counter triggers slow-motion', (await run(() => window.__slowCalls)) >= 1);
   await game.shot('c04-counter.png');
 
   // The brute: a counter attempt fails and his blow smashes through the block; a shove opens him.
@@ -170,14 +179,59 @@ try {
     staggered && opened.health < bruteHealth && (await events('guardBreak'))[0]?.staggered === true, { staggered, opened });
   await game.shot('c05-brute-broken.png');
 
-  // Dodge: rolling as the blow lands avoids it.
+  // Dodge timing sweep: pressing from 0.3 s down to the last 0.01 s before the blow lands always avoids it.
+  const sweep = [];
+  for (const lead of [0.3, 0.15, 0.1, 0.05, 0.02, 0.01]) {
+    await fresh();
+    await faceOff(0, { gap: 2.6 });
+    await run(() => { window.__khanjar.timeScale = 0.1; });
+    const due = await untilBlowDue(0, lead);
+    await page.keyboard.press('Space');
+    await game.waitGame(0.12);
+    await run(() => { window.__khanjar.timeScale = 1; });
+    await game.waitGame(0.6);
+    sweep.push({ lead, due, health: (await combat()).health, dodged: (await events('dodge')).length });
+  }
+  // The hardest case: the press and the blow are processed in the same frame.
   await fresh();
   await faceOff(0, { gap: 2.6 });
-  await untilBlowDue(0, 0.15);
+  await untilBlowDue(0, 0.3);
+  await run(() => {
+    window.__khanjar.mission.guards[0].fighter.timer = 0.002;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+  });
+  await game.waitGame(0.1);
+  await page.keyboard.up('Space');
+  await game.waitGame(0.6);
+  sweep.push({ lead: 'same frame', health: (await combat()).health, dodged: (await events('dodge')).length });
+  check('dodging avoids the blow however late (0.3 s .. same frame as impact)',
+    sweep.every((r) => r.health === 100 && r.dodged === 1), sweep);
+
+  // A dodge also cancels the recovery of a strike just thrown.
+  await fresh();
+  await faceOff(0, { gap: 2.6, passive: true });
+  await page.keyboard.press('KeyE');
+  await game.waitGame(0.3);
   await page.keyboard.press('Space');
-  await game.waitGame(0.8);
-  check('dodging the blow avoids the damage', (await combat()).health === 100 && (await events('dodge')).length > 0,
-    await combat());
+  await game.waitGame(0.1);
+  check('a dodge cancels a swing in progress', (await events('dodge')).length === 1, await events('dodge'));
+
+  // The khanjar is a quick, deadly blade: a regular falls to mashed attacks within ~4 s of an open fight.
+  const times = [];
+  for (let trial = 0; trial < 5; trial++) {
+    await fresh();
+    await faceOff(0, { gap: 2.2 });
+    await run(() => { window.__khanjar.mission.guards[0].fighter.rand = Math.random; });
+    await page.keyboard.press('KeyQ');
+    const t0 = await game.gameTime();
+    for (let i = 0; i < 40 && (await guard(0)).alive; i++) {
+      await page.keyboard.press('KeyE');
+      await game.waitGame(0.22);
+    }
+    times.push(+((await game.gameTime()) - t0).toFixed(2));
+  }
+  times.sort((x, y) => x - y);
+  check('khanjar kills a regular in an open fight within ~4 s (median of 5)', times[2] <= 4, { times });
 
   // Kill streak: right after a kill, the next attack on a healthy, blocking guard nearby kills outright.
   await fresh();

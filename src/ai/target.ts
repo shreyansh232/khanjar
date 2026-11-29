@@ -1,10 +1,11 @@
 // Rai Mukund, the mark: strolls his loop through the bazaar, pausing at stalls,
 // and bolts for the edge of the block if he sees a chase.
 import { Vector3 } from 'three';
-import type { GameContext, Player } from '../core/types';
-import { TARGET_ROUTE, type Vec2 } from '../world/layout';
+import type { Character, GameContext, Player } from '../core/types';
+import { TARGET_ROUTE } from '../world/layout';
 import { Body } from './body';
-import { distanceXZ, p2, type P2 } from './geometry';
+import { Flight } from './flee';
+import { distanceXZ, type P2 } from './geometry';
 import type { Guard } from './guards';
 import { RouteCursor } from './path';
 
@@ -16,21 +17,26 @@ const PAUSE_AT = new Set([1, 3, 6]);
 /** How far he notices a chase. */
 const ALARM_RANGE = 15;
 const EYE_HEIGHT = 1.6;
-/** Street ends he runs to, picking the one farthest from the player. */
-const FLEE_POINTS: readonly Vec2[] = [[0, 39], [0, -39], [-28, 0], [28, 0]];
 
 /** Read-only snapshot for the HUD and e2e tests. */
 export interface TargetView {
   readonly position: Vector3;
   readonly alive: boolean;
   readonly fleeing: boolean;
+  /** His body in the scene, for cutscene framing (read only). */
+  readonly character: Character;
 }
 
 export class Target implements TargetView {
   private readonly body: Body;
   private readonly route = new RouteCursor(TARGET_ROUTE, 'loop');
   private pause = 0;
-  private fleeGoal: P2 | null = null;
+  private readonly eye = new Vector3();
+  private readonly look = new Vector3();
+  private readonly flight = new Flight();
+  private fleeArrived = false;
+  /** Calmed down away from his route: walks back along the streets before strolling again. */
+  private returning = false;
 
   constructor(private readonly ctx: GameContext) {
     this.body = new Body(ctx, 'target', 0);
@@ -39,7 +45,8 @@ export class Target implements TargetView {
 
   get position(): Vector3 { return this.body.position; }
   get alive(): boolean { return this.body.alive; }
-  get fleeing(): boolean { return this.fleeGoal !== null; }
+  get fleeing(): boolean { return this.flight.goal !== null; }
+  get character(): Character { return this.body.character; }
 
   /** Struck down: plays the death and stays where he fell. */
   kill(): void {
@@ -48,15 +55,20 @@ export class Target implements TargetView {
 
   update(dt: number, guards: readonly Guard[], player: Player): void {
     if (this.body.alive) {
-      if (!this.fleeGoal && this.seesChase(guards, player)) this.fleeGoal = farthestFrom(player.position);
-      if (this.fleeGoal) this.flee(this.fleeGoal, dt);
+      const wasFleeing = this.flight.goal !== null;
+      this.flight.update(dt, this.fleeArrived, this.seesChase(guards, player), player.position);
+      const goal = this.flight.goal;
+      if (goal) this.flee(goal, dt);
+      else if (wasFleeing || this.returning) this.returnToRoute(dt);
       else this.stroll(dt);
     }
     this.body.update(dt);
   }
 
   reset(): void {
-    this.fleeGoal = null;
+    this.flight.reset();
+    this.fleeArrived = false;
+    this.returning = false;
     this.pause = 0;
     this.route.reset();
     const [x, z] = TARGET_ROUTE[0];
@@ -77,25 +89,26 @@ export class Target implements TargetView {
   }
 
   private flee(goal: P2, dt: number): void {
-    const arrived = this.body.navigate(this.ctx.collision, goal, FLEE_SPEED, dt);
-    this.body.animate(arrived ? 'idle' : 'run');
+    this.fleeArrived = this.body.navigate(this.ctx.collision, goal, FLEE_SPEED, dt);
+    this.body.animate(this.fleeArrived ? 'idle' : 'run');
+  }
+
+  private returnToRoute(dt: number): void {
+    this.fleeArrived = false;
+    this.body.animate('walk');
+    this.returning = !this.body.navigate(this.ctx.collision, this.route.point, STROLL_SPEED, dt);
   }
 
   /** An alerted guard, or the player being hunted, in plain view nearby. */
   private seesChase(guards: readonly Guard[], player: Player): boolean {
-    const hunting = guards.filter((g) => g.state === 'alert');
-    if (hunting.length === 0) return false;
-    return hunting.some((g) => this.canSee(g.position)) || this.canSee(player.position);
+    if (!guards.some((g) => g.state === 'alert')) return false;
+    return guards.some((g) => g.state === 'alert' && this.canSee(g.position)) || this.canSee(player.position);
   }
 
   private canSee(point: Vector3): boolean {
     if (distanceXZ(this.position, point) > ALARM_RANGE) return false;
-    const eye = this.position.clone().setY(this.position.y + EYE_HEIGHT);
-    return this.ctx.collision.lineOfSight(eye, point.clone().setY(point.y + EYE_HEIGHT));
+    this.eye.copy(this.position).y += EYE_HEIGHT;
+    this.look.copy(point).y += EYE_HEIGHT;
+    return this.ctx.collision.lineOfSight(this.eye, this.look);
   }
-}
-
-function farthestFrom(pos: Vector3): P2 {
-  const points = FLEE_POINTS.map(p2);
-  return points.reduce((best, p) => (distanceXZ(p, pos) > distanceXZ(best, pos) ? p : best));
 }

@@ -7,6 +7,9 @@ import type { PlayerMode } from '../core/types';
 import { isRoof, surfaceUnder } from './climb';
 import { MOVE, type Vec2, approachVec } from './locomotion';
 
+/** Scratch: this frame's displacement (the collision world only reads it). */
+const STEP = new Vector3();
+
 export const RADIUS = 0.3;
 export const HEIGHT = 1.75;
 
@@ -35,7 +38,7 @@ export class PlayerBody {
     v.x = h.x;
     v.z = h.z;
     v.y -= MOVE.gravity * dt;
-    const result = this.collision.move(this.position, v.clone().multiplyScalar(dt), RADIUS, HEIGHT);
+    const result = this.collision.move(this.position, STEP.copy(v).multiplyScalar(dt), RADIUS, HEIGHT);
     this.lastWall = result.wall;
     if (result.hitCeiling && v.y > 0) v.y = 0;
     let landing = 0;
