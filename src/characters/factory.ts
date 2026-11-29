@@ -1,19 +1,60 @@
-// PLACEHOLDER (characters agent replaces): coloured capsules with no animation.
-import { CapsuleGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
-import type { Character, CharacterFactory, CharacterRole } from '../core/types';
-
-const ROLE_COLOURS: Record<CharacterRole, number> = {
-  player: 0xf2efe6, civilian: 0x8a6a4a, guard: 0x7a2020, target: 0xd4af37,
-};
+// Character factory: Quaternius humans (CC0) dressed per role, sharing geometry, materials and clips.
+import { AnimationClip, Group, Object3D } from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import type { AnimName, Character, CharacterFactory, CharacterRole } from '../core/types';
+import { AnimatedCharacter } from './character';
+import { type Library, loadLibrary } from './library';
+import { scalePelvis } from './rig';
+import { buildTemplate } from './template';
+import { type ClipName, type OutfitId, type Variant, pickVariant, variantKey } from './variants';
 
 export async function loadCharacters(): Promise<CharacterFactory> {
+  const lib = await loadLibrary();
+  const templates = new Map<string, Group>();
+  const clipSets = new Map<string, Record<AnimName, AnimationClip>>();
+
+  const templateFor = (v: Variant): Group => {
+    const key = variantKey(v);
+    let t = templates.get(key);
+    if (!t) templates.set(key, (t = buildTemplate(lib, v, clipsFor(v))));
+    return t;
+  };
+  const clipsFor = (v: Variant): Record<AnimName, AnimationClip> => {
+    const key = `${v.outfit}|${Object.values(v.clips).join(',')}`;
+    let set = clipSets.get(key);
+    if (!set) clipSets.set(key, (set = fittedClips(lib, v)));
+    return set;
+  };
+
   return {
-    create(role: CharacterRole): Character {
-      const root = new Group();
-      const body = new Mesh(new CapsuleGeometry(0.3, 1.2), new MeshStandardMaterial({ color: ROLE_COLOURS[role] }));
-      body.position.y = 0.9;
-      root.add(body);
-      return { root, play: () => undefined, update: () => undefined };
+    create(role: CharacterRole, seed: number): Character {
+      const variant = pickVariant(role, seed);
+      const root = cloneSkinned(templateFor(variant));
+      return new AnimatedCharacter(root, clipsFor(variant));
     },
   };
+}
+
+const pelvisRatios = new Map<OutfitId, number>();
+
+/** Clips with the hip-height track scaled to this outfit's leg length, so feet stay on the ground. */
+function fittedClips(lib: Library, v: Variant): Record<AnimName, AnimationClip> {
+  let ratio = pelvisRatios.get(v.outfit);
+  if (ratio === undefined) {
+    ratio = pelvisHeight(lib.models[v.outfit]) / pelvisHeight(lib.animRig);
+    pelvisRatios.set(v.outfit, ratio);
+  }
+  const out = {} as Record<AnimName, AnimationClip>;
+  for (const [anim, clipName] of Object.entries(v.clips) as [AnimName, ClipName][]) {
+    const clip = lib.clips.get(clipName);
+    if (!clip) throw new Error(`animation clip ${clipName} missing`);
+    out[anim] = scalePelvis(clip, ratio);
+  }
+  return out;
+}
+
+function pelvisHeight(rig: Object3D): number {
+  const pelvis = rig.getObjectByName('pelvis');
+  if (!pelvis) throw new Error('rig has no pelvis');
+  return pelvis.position.length();
 }

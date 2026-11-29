@@ -1,0 +1,112 @@
+// Pure description of how each role looks and moves. The factory turns a Variant into a mesh.
+import type { AnimName, CharacterRole } from '../core/types';
+
+export type OutfitId = 'male_peasant' | 'male_ranger' | 'female_peasant';
+export type BodyId = 'male_body' | 'female_body';
+export type HairId = 'hair_beard' | 'hair_parted' | 'hair_long';
+export type Headwear = 'turban' | 'pagri' | 'grand_turban' | 'helmet';
+export type Weapon = 'spear' | 'khanjar';
+
+/** Clip names inside animations.glb. */
+export type ClipName =
+  | 'Idle_Loop' | 'Idle_Talking_Loop' | 'Idle_FoldArms_Loop' | 'Walk_Loop' | 'Walk_Formal_Loop'
+  | 'Jog_Fwd_Loop' | 'Sprint_Loop' | 'Jump_Start' | 'Jump_Loop' | 'Death01' | 'Punch_Cross'
+  | 'Sword_Attack' | 'ClimbUp_1m_RM' | 'Melee_Hook';
+
+export interface Variant {
+  readonly outfit: OutfitId;
+  readonly body: BodyId;
+  readonly hair: HairId | null;
+  readonly cloth: number;
+  readonly skin: number;
+  readonly headwear: Headwear | null;
+  readonly headwearColor: number;
+  readonly weapon: Weapon | null;
+  /** Carries a sheathed talwar at the left hip. */
+  readonly talwar: boolean;
+  /** Outfit pieces removed (hoods and bracers are not part of this world's look). */
+  readonly hide: readonly string[];
+  readonly height: number;
+  readonly clips: Readonly<Record<AnimName, ClipName>>;
+}
+
+/** Saffron, indigo, madder red, off-white, turmeric, plus a muted green and a dusty rose. */
+export const CIVILIAN_CLOTH = [0xe8892b, 0x34448a, 0xa3302a, 0xe9e2d0, 0xd9a52c, 0x5f7a4a, 0xc0767a] as const;
+const SKIN_TONES = [0xffffff, 0xe6cbb4, 0xcfae95, 0xf2dccb] as const;
+const ALWAYS_HIDDEN = ['Hood', 'Bracer'];
+
+const BASE_CLIPS: Record<AnimName, ClipName> = {
+  idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Sprint_Loop', jump: 'Jump_Start', fall: 'Jump_Loop',
+  climb: 'ClimbUp_1m_RM', stab: 'Punch_Cross', die: 'Death01',
+};
+
+/** Small deterministic hash → [0, 1). */
+export function rand(seed: number, salt: number): number {
+  let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(salt + 1, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+function pick<T>(list: readonly T[], seed: number, salt: number): T {
+  return list[Math.floor(rand(seed, salt) * list.length)];
+}
+
+export function pickVariant(role: CharacterRole, seed: number): Variant {
+  switch (role) {
+    case 'player': return playerVariant();
+    case 'guard': return guardVariant(seed);
+    case 'target': return targetVariant();
+    case 'civilian': return civilianVariant(seed);
+  }
+}
+
+function playerVariant(): Variant {
+  return {
+    outfit: 'male_ranger', body: 'male_body', hair: 'hair_beard', cloth: 0x4d5468, skin: SKIN_TONES[1],
+    headwear: 'turban', headwearColor: 0x2a2730, weapon: 'khanjar', talwar: false,
+    hide: [...ALWAYS_HIDDEN, 'Pauldron'], height: 1.76,
+    clips: { ...BASE_CLIPS, stab: 'Melee_Hook' },
+  };
+}
+
+function guardVariant(seed: number): Variant {
+  const ochre = rand(seed, 1) < 0.4;
+  return {
+    outfit: 'male_ranger', body: 'male_body', hair: 'hair_beard',
+    cloth: ochre ? 0xc08a2e : 0xa8352a, skin: pick(SKIN_TONES, seed, 2),
+    headwear: rand(seed, 3) < 0.5 ? 'helmet' : 'turban', headwearColor: ochre ? 0x8c2a22 : 0xd9a23a,
+    weapon: 'spear', talwar: true, hide: ALWAYS_HIDDEN, height: 1.8,
+    clips: { ...BASE_CLIPS, run: 'Jog_Fwd_Loop', stab: 'Sword_Attack' },
+  };
+}
+
+function targetVariant(): Variant {
+  return {
+    outfit: 'male_peasant', body: 'male_body', hair: 'hair_beard', cloth: 0xf6f1e4, skin: SKIN_TONES[3],
+    headwear: 'grand_turban', headwearColor: 0xd8ac3a, weapon: null, talwar: true,
+    hide: ALWAYS_HIDDEN, height: 1.78,
+    clips: { ...BASE_CLIPS, walk: 'Walk_Formal_Loop', idle: 'Idle_FoldArms_Loop', run: 'Jog_Fwd_Loop' },
+  };
+}
+
+function civilianVariant(seed: number): Variant {
+  const female = rand(seed, 4) < 0.35;
+  const cloth = pick(CIVILIAN_CLOTH, seed, 5);
+  const idle = pick(['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop'] as const, seed, 6);
+  const covered = !female && rand(seed, 7) < 0.7;
+  return {
+    outfit: female ? 'female_peasant' : 'male_peasant', body: female ? 'female_body' : 'male_body',
+    hair: female ? 'hair_long' : pick(['hair_beard', 'hair_parted'] as const, seed, 8),
+    cloth, skin: pick(SKIN_TONES, seed, 9),
+    headwear: covered ? 'pagri' : null, headwearColor: pick(CIVILIAN_CLOTH.filter((c) => c !== cloth), seed, 10),
+    weapon: null, talwar: false, hide: ALWAYS_HIDDEN, height: female ? 1.64 : 1.7 + 0.04 * Math.floor(rand(seed, 11) * 3),
+    clips: { ...BASE_CLIPS, idle, run: 'Jog_Fwd_Loop' },
+  };
+}
+
+/** Stable cache key — characters sharing a key share geometry and materials. */
+export function variantKey(v: Variant): string {
+  return [v.outfit, v.hair, v.cloth, v.skin, v.headwear, v.headwearColor, v.weapon, v.talwar, v.hide.join('+'), v.height]
+    .join('|');
+}

@@ -1,4 +1,5 @@
 // Shared Playwright helpers: start a Vite server and open the game in headless Chromium with WebGL.
+// Set SOFTWARE_GL=1 to force SwiftShader.
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -16,18 +17,27 @@ function findChromium() {
   throw new Error(`No Chromium build in ${cache}; run: npx playwright install chromium`);
 }
 
-export async function startServer() {
-  const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
+/** `watch: false` stops other people's edits from reloading the page mid-test. */
+export async function startServer({ watch = true } = {}) {
+  const server = await createServer({
+    server: { port: 0, hmr: watch, watch: watch ? {} : null },
+    logLevel: 'error',
+  });
   await server.listen();
   const { port } = server.httpServer.address();
   return { url: `http://localhost:${port}/`, close: () => server.close() };
 }
 
+/** Real GPU via Metal on macOS (fast, true-to-life); software WebGL elsewhere (e.g. CI). */
+const GPU_ARGS = process.platform === 'darwin' && !process.env.SOFTWARE_GL
+  ? ['--use-angle=metal', '--ignore-gpu-blocklist']
+  : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+
 /** Opens the game page and waits until main.ts has finished loading assets. */
 export async function openGame(url, { width = 1280, height = 720 } = {}) {
   const browser = await chromium.launch({
     executablePath: findChromium(),
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    args: GPU_ARGS,
   });
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];

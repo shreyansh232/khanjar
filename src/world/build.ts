@@ -1,29 +1,39 @@
-// PLACEHOLDER (world agent replaces): flat-coloured boxes from the layout plus basic light.
-import {
-  AmbientLight, BoxGeometry, Color, DirectionalLight, Mesh, MeshStandardMaterial, PlaneGeometry, Scene,
-} from 'three';
+// Builds every visual in the bazaar: sky and light, ground, buildings, market
+// props, planks, the safehouse marker and the distant city.
+import { Group, type Scene } from 'three';
 import type { CollisionWorld } from '../core/collision';
-import { BUILDINGS, GROUND_SIZE } from './layout';
+import { addAtmosphere } from '../render/atmosphere';
+import { addBackdrop } from './backdrop';
+import { Batcher } from './batch';
+import { addBuildings } from './buildings';
+import { addGround } from './ground';
+import { createMaterials } from './materials';
+import { addRoofs } from './roofs';
+import { addSafehouse } from './safehouse';
+import { addStalls } from './stalls';
+import { addStreetLife } from './streetlife';
 
 /**
- * Builds every visual in the bazaar: ground, buildings, props, sky, lights.
- * Building and plank colliders already exist (colliders.ts); add colliders here only for props.
+ * Building and plank colliders already exist (colliders.ts); this only adds
+ * colliders for props (stalls, carts).
  */
-export async function buildWorld(scene: Scene, _collision: CollisionWorld): Promise<void> {
-  scene.background = new Color(0xe8c9a0);
-  scene.add(new AmbientLight(0xffffff, 0.6));
-  const sun = new DirectionalLight(0xffe0b0, 2);
-  sun.position.set(30, 40, 10);
-  scene.add(sun);
+export async function buildWorld(scene: Scene, collision: CollisionWorld): Promise<void> {
+  addAtmosphere(scene);
+  const materials = await createMaterials();
+  const batch = new Batcher();
+  addGround(batch);
+  addBuildings(batch);
+  addRoofs(batch);
+  addSafehouse(batch);
+  addStalls(batch, collision);
+  addStreetLife(batch, collision);
+  const scenery = new Batcher();
+  addBackdrop(scenery);
 
-  const ground = new Mesh(new PlaneGeometry(GROUND_SIZE, GROUND_SIZE), new MeshStandardMaterial({ color: 0xa08060 }));
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
-
-  const wall = new MeshStandardMaterial({ color: 0xc09070 });
-  for (const b of BUILDINGS) {
-    const mesh = new Mesh(new BoxGeometry(b.w, b.h, b.d), wall);
-    mesh.position.set(b.x, b.h / 2, b.z);
-    scene.add(mesh);
-  }
+  const world = new Group();
+  world.name = 'world';
+  batch.build(world, materials, true);
+  scenery.build(world, materials, false);
+  world.updateMatrixWorld(true);
+  scene.add(world);
 }

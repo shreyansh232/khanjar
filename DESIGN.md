@@ -1,89 +1,58 @@
-# Assassin's Creed: Hindustan — Design Doc
+# Khanjar — Design Doc
 
-Date: 2026-09-26
-Status: Approved concept, MVP scoped
-Author: brainstorm with user
+Status: V1 (smallest playable) in progress — browser, Three.js
+Setting: Agra, 1656
 
-## 1. Premise + MVP Scope
+## 1. Premise
 
-**Title:** Assassin's Creed: Hindustan (working)
-**Logline:** 1656 Agra. Son of a murdered Mughal governor hunts his father's killers through court, fort and construction site — and finds a hidden Order pulling Dara Shikoh vs Aurangzeb toward war.
+**Logline:** 1656 Agra. The son of a murdered Mughal governor hunts his father's killers through
+bazaar, fort and construction site — and uncovers a secret cabal steering the coming war of
+succession between Dara Shikoh and Aurangzeb.
 
-**Full vision (Succession Thriller):** 3 hubs — Agra → Shahjahanabad → Rajput fort-city + Deccan outpost. Spine = succession war 1657-58. Play both sides. Artifact: Koh-i-Noor as Piece of Eden fragment.
+**Pillars**
+1. Social stealth over brute combat — blend into crowds, read patrols, strike once.
+2. Investigation → assassination loop.
+3. Order vs freedom, never Hindu vs Muslim — every faith on every side.
 
-**MVP (M4 Air-safe):** Agra only, ~1.5km² dense map:
-- Agra Fort (social stealth)
-- Taj construction site 1656 (parkour vertical slice)
-- Kinari Bazaar / Yamuna ghats (crowd stealth)
-- Bureau haveli (safehouse)
+Everything here is original. No names, factions, lore, UI or iconography borrowed from other games.
 
-**Pillars:**
-1. Court stealth over brute combat
-2. Investigation → assassination loop
-3. Order vs freedom, never Hindu vs Muslim — all faiths on all sides
+## 2. Cast
 
-## 2. Protagonist + Templar Network
+**Arman** — early 20s, son of Agra's subahdar. Persian/Hindavi, court manners, shamsher training,
+not yet a killer. His rank opens doors (durbar, overseer's tent, merchant haveli).
 
-**Protagonist:** Arman, early 20s, son of Agra subahdar. Persian/Hindavi, court etiquette + shamsher training, not yet a killer. Power: status lets him walk into durbar, overseer's tent, merchant haveli. Social stealth first, blades second. Loves stealth fantasy.
+**The Qasid circle (allies)** — an old network of royal messengers who carry secrets nobody else
+can. They run a safehouse haveli above the bazaar.
+- An aging qasid (runner-spy) — teaches rooftops and tailing.
+- A Sufi archivist — keeps the circle's records.
 
-**Hidden Ones (Agra cell):**
-- Aging harkara (messenger-spy) — parkour / tailing mentor
-- Sufi record-keeper — lore / Eden knowledge, runs bureau haveli
-- Slow recruit: he earns entry by solving father's murder
+**The Iron Hand (antagonists)** — eight nobles, officials and merchants of different faiths who
+exploit the succession crisis to crown a ruler they can steer. MVP shows three:
+1. Mir Munshi — controls paperwork and audience.
+2. The Kotwal's deputy — controls the city watch.
+3. Rai Mukund, marble contractor — money and access to the Taj works; funds both princes.
 
-**Templars (Order of the Iron Hand — working name):** Small secret network inside nobility, bureaucracy, military, merchant elite. Do NOT cause succession war; exploit Dara vs Aurangzeb to crown a centralized ruler they can steer. Different faiths, united by order ideology. Foreign letters hint at wider Order (Portuguese / Safavid contacts) but MVP keeps villains local — no "foreigners control India."
+Arman's father found the contractor's ledger and was murdered, staged as Rajput revenge.
 
-MVP shows 3 of 8:
-1. Mir Munshi (paperwork — controls audience)
-2. Kotwal's deputy (watch — controls guards)
-3. Marble contractor (money + Taj access — funds both princes)
+## 3. Versions
 
-Father found ledger, was murdered staged as Rajput revenge.
+**V1 — smallest playable (this build).** One bazaar block. Kill Rai Mukund and escape.
+- Title → stalk the target through the crowd → strike (E) → escape over the rooftops to the
+  safehouse → complete; caught by a guard → fail → restart.
+- Blend into crowds, guard view cones with a detection meter, climbable buildings,
+  jumpable alleys and planks over the streets.
 
-**Gear (MVP):**
-- Khanjar-bracer blade
-- Smoke from fireworks-maker
-- Coins / whistle lure, forged farman (1-time entry)
-- No combat tree, no guard disguise in MVP
+**Later (only once V1 is fun):** investigation (eavesdropping, tailing, ledger), Agra Fort durbar,
+Taj construction site scaffolds, Yamuna ghats, tools (smoke, coin lure, forged farman),
+hiding spots, more of the Iron Hand.
 
-## 3. Story Spine (MVP: Agra 1656)
+## 4. Look
 
-**Act 1 — Murder:** Father stabbed after durbar. Chase killer through bazaar crowds, fail. Bureau saves you. Clue: contractor steel.
+Grounded historical realism within browser limits: photo-scanned PBR materials (red sandstone,
+lime plaster, brick, packed earth), golden-hour sun, haze, dense market life, rigged and animated
+people. Mughal architecture: jharokha balconies, chhajja eaves, jali screens, chhatris.
 
-**Act 2 — Investigation (any order):**
-- Fort: eavesdrop Mir Munshi, steal farmans, durbar social-stealth
-- City: tail deputy's patrol, bazaar rooftops, free informant
-- Taj site: scaffold climb, crane / elephant stealth, find ledger paying both Dara + Aurangzeb agents
-- Twist: father found it first
+## 5. Tech
 
-**Act 3 — Reveal:** Contractor flees to Yamuna fortlet. Ghat infiltration → assassinate. Dying words: "Eight of us. The war will crown our order." Dara vs Aurangzeb drums — hook for Delhi / Deccan full game.
-
-MVP ends closed (revenge) + open (5 Templars left, war coming).
-
-## 4. Stealth-First Gameplay (M4-safe)
-
-**Loop:** Clue → Infiltrate → Assassinate / Spare → Vanish. No XP tree MVP, 4 tools earned via story.
-
-1. Social stealth: crowd / worker blend, rupee bribe, forged farman. Disguises: noble (fort), mazdoor (Taj). No guard disguise MVP.
-2. Parkour: fort walls (1 breach), Taj scaffolds, bazaar rooftops. One-button climb + air assassinate. No trees / cliffs MVP.
-3. Detection: unseen / suspicious / hunted. Hide: zenana screens, hay carts, Yamuna reeds, tents. Whistle + coin.
-4. Kills: hidden blade, haystack / ledge / corner kills, smoke escape. Open combat 2-3 guards max — you should lose, pushes stealth.
-5. Investigation: eavesdrop circles, tailing, pickpocket ledger keys. "Hush" pulse (Eagle vision lite) marks enemies / clues only.
-
-**Perf rules:** <60 active AI, crowd groups 4-5, fog hides far city, no ray-tracing, no horses / naval / notoriety / recruits in MVP.
-
-## 5. Agra MVP Map
-
-1. Agra Fort — 2 courts + zenana + durbar. Social stealth, 15 guards max.
-2. Taj construction — half-dome + scaffolds + ramps. Parkour playground.
-3. Kinari Bazaar — rooftops, crowd blend, tails.
-4. Yamuna ghats + reeds — water-edge infiltration / escape.
-5. Bureau haveli — contracts, informants, no combat.
-
-**Skipped for MVP (add when Agra loop is fun):** Delhi, Rajput fort, Deccan, horses, naval, notoriety, Brotherhood recruits, full Eden powers.
-
-## Success Criteria (MVP)
-
-- 20-min vertical slice: 1 investigation → 1 fort infiltration → 1 assassination → escape runs 30fps on M4 Air
-- Stealth feels AC: social + parkour + hiding all usable
-- Story hook lands without religious framing
+TypeScript + Vite + Three.js. AABB collision (the city is boxes), DOM HUD, Playwright e2e with
+headless WebGL. See `src/core/types.ts` for module contracts and `src/world/layout.ts` for the map.

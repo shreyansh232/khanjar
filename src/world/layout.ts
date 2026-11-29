@@ -38,7 +38,7 @@ const HEIGHTS = [
   [7, 8, 7.5, 7, 8, 7],
   [6, 7, 6.5, 6, 7, 6.5],
   [6.5, 7, 6, 6.5, 7, 6],
-  [7, 8, 7, 7.5, 8, 7],
+  [7, 8, 7, 7, 8, 7],
 ];
 const STYLES: readonly BuildingStyle[] = ['sandstone', 'plaster', 'brick'];
 
@@ -47,7 +47,7 @@ export const BUILDINGS: readonly BuildingSpec[] = COLUMNS.flatMap(([x, w], c) =>
     id: `b${c}${r}`,
     x, z, w, d,
     h: HEIGHTS[c][r],
-    style: STYLES[(c * 7 + r * 3) % STYLES.length],
+    style: STYLES[(c + r) % STYLES.length],
   })),
 );
 

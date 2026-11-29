@@ -1,0 +1,173 @@
+// End-to-end: plays the whole V1 mission in headless Chromium and saves screenshots to e2e/shots/.
+// Run with `npm run test:e2e`. Exits non-zero if any check fails.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { openGame, startServer } from './browser.mjs';
+
+const SHOTS = join(import.meta.dirname, 'shots');
+mkdirSync(SHOTS, { recursive: true });
+
+const results = [];
+const check = (name, ok, info = '') => {
+  results.push({ name, ok });
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${typeof info === 'string' ? info : JSON.stringify(info)}`);
+};
+
+const server = await startServer({ watch: false });
+const { browser, page, errors } = await openGame(server.url);
+const run = (fn, arg) => page.evaluate(fn, arg);
+const shot = (name) => page.screenshot({ path: join(SHOTS, name), timeout: 60_000 });
+const missionState = () => run(() => window.__khanjar.mission.state);
+const waitState = (s, ms = 15_000) =>
+  page.waitForFunction((s) => window.__khanjar.mission.state === s, s, { timeout: ms }).then(() => true, () => false);
+const player = () => run(() => {
+  const p = window.__khanjar.player;
+  return { x: p.position.x, y: p.position.y, z: p.position.z, mode: p.mode, gait: p.gait, onRoof: p.onRoof };
+});
+const teleport = (x, y, z) => run(([x, y, z]) => window.__khanjar.player.teleport(x, y, z), [x, y, z]);
+/** Game seconds elapsed, summed from the dt the player sees (robust to slow frames). */
+const gameTime = () => run(() => window.__gameTime);
+async function waitGame(seconds) {
+  const end = (await gameTime()) + seconds;
+  while ((await gameTime()) < end) await page.waitForTimeout(20);
+}
+async function until(pred, seconds = 6) {
+  const end = (await gameTime()) + seconds;
+  let s = await player();
+  while (!pred(s) && (await gameTime()) < end) { await page.waitForTimeout(20); s = await player(); }
+  return s;
+}
+/** Steps the simulation in-page, for AI checks that need many seconds of game time. */
+const advance = (seconds) => run((seconds) => {
+  const { player, mission } = window.__khanjar;
+  for (let t = 0; t < seconds; t += 1 / 30) { player.update(1 / 30); mission.update(1 / 30); }
+}, seconds);
+/** Guards can't end the movement checks early while this is on. */
+const setInvulnerable = (on) => run((on) => {
+  const p = window.__khanjar.player;
+  if (on) { window.__realKill = p.kill.bind(p); p.kill = () => undefined; } else p.kill = window.__realKill;
+}, on);
+
+try {
+  check('title screen shown', (await page.locator('#start').isVisible()) && (await missionState()) === 'title');
+  await shot('01-title.png');
+
+  await page.click('#start');
+  check('Begin starts the mission', await waitState('stalk'));
+  await run(() => {
+    const p = window.__khanjar.player;
+    const update = p.update.bind(p);
+    window.__gameTime = 0;
+    p.update = (dt) => { window.__gameTime += dt; update(dt); };
+  });
+  await setInvulnerable(true);
+  await waitGame(1);
+  await shot('02-street.png');
+
+  // Movement (camera yaw starts at 0: W = +Z, D = -X).
+  await teleport(0, 0, -36); await waitGame(0.3);
+  await page.keyboard.down('KeyW'); await waitGame(1.5); await page.keyboard.up('KeyW');
+  const walked = (await player()).z + 36;
+  await teleport(0, 0, -36); await waitGame(0.3);
+  await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW');
+  await waitGame(1.5);
+  await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
+  const ran = (await player()).z + 36;
+  check('W walks forward', walked > 1.5, `${walked.toFixed(2)} m`);
+  check('Shift runs faster', ran > walked * 2, `${ran.toFixed(2)} m`);
+
+  // Climb the east face of building b11 (x = -4, roof 7 m).
+  await teleport(-2.5, 0, -20); await waitGame(0.3);
+  await page.keyboard.down('KeyD');
+  await until((s) => s.x <= -3.6, 3);
+  await page.keyboard.down('Space');
+  const grabbed = await until((s) => s.mode === 'climb', 2);
+  await page.keyboard.up('KeyD');
+  await waitGame(0.8);
+  await shot('03-climb.png');
+  const roof = await until((s) => s.onRoof, 6);
+  await page.keyboard.up('Space');
+  check('Space grabs a wall', grabbed.mode === 'climb');
+  check('climbs onto the roof', roof.onRoof && Math.abs(roof.y - 7) < 0.05, roof);
+  await waitGame(0.5);
+  await shot('04-rooftop.png');
+
+  // Running jump across the 2 m alley to b01 (roof 8 m).
+  await teleport(-8, 7, -20); await waitGame(0.3);
+  await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyD');
+  await until((s) => s.x <= -13.4, 4);
+  await page.keyboard.press('Space');
+  await until((s) => s.x < -16.5 && s.mode === 'ground', 3);
+  await page.keyboard.up('KeyD'); await page.keyboard.up('ShiftLeft');
+  await waitGame(0.3);
+  const landed = await player();
+  check('running jump clears the alley', landed.onRoof && Math.abs(landed.y - 8) < 0.05, landed);
+  await setInvulnerable(false);
+
+  // Strike: stand behind the target and press E.
+  await run(() => {
+    const { player, mission } = window.__khanjar;
+    const t = mission.target.position;
+    player.teleport(t.x, 0, t.z - 1);
+  });
+  await advance(0.05);
+  check('strike prompt in range', await page.locator('.kh-prompt').isVisible());
+  await page.keyboard.press('KeyE');
+  check('E kills the target', await waitState('escape', 5000) && !(await run(() => window.__khanjar.mission.target.alive)));
+  await page.waitForTimeout(600);
+  await shot('05-after-strike.png');
+
+  // Escape to the safehouse roof.
+  await teleport(22, 7.2, 34);
+  check('safehouse roof completes the mission', await waitState('complete', 5000));
+  await page.waitForTimeout(700);
+  check('complete screen shown', await page.locator('#restart').isVisible());
+  await shot('06-complete.png');
+
+  await page.click('#restart');
+  check('Restart resets the mission', await waitState('stalk') && await run(() => window.__khanjar.mission.target.alive));
+
+  // Blending in a chatting group.
+  await teleport(-3.5, 0, 13);
+  await advance(0.6);
+  check('blended in a crowd group', await run(() => window.__khanjar.mission.blended));
+  await page.waitForTimeout(300);
+  await shot('07-blended.png');
+
+  // Detection: stand idle in front of guard 0 on open ground until caught.
+  const placeInFront = () => run(() => {
+    const { player, mission } = window.__khanjar;
+    const g = mission.guards[0];
+    player.teleport(g.position.x + Math.sin(g.facing) * 5, 0, g.position.z + Math.cos(g.facing) * 5);
+  });
+  for (let i = 0; i < 12; i++) {
+    await placeInFront(); await advance(0.3);
+    if (!(await run(() => window.__khanjar.mission.blended))) break;
+  }
+  await placeInFront();
+  const before = await run(() => window.__khanjar.mission.guards[0].detection);
+  await advance(1.5);
+  const after = await run(() => window.__khanjar.mission.guards[0].detection);
+  check('guard detection rises in plain sight', after > before, `${before.toFixed(2)} -> ${after.toFixed(2)}`);
+  const alerted = () => run(() => window.__khanjar.mission.guards.some((g) => g.state === 'alert'));
+  for (let i = 0; i < 15 && !(await alerted()); i++) await advance(0.2);
+  check('guard becomes alerted', await alerted());
+  await page.waitForTimeout(300);
+  await shot('08-hunted.png');
+  await advance(6);
+  check('caught by a guard fails the mission', await waitState('failed', 10_000));
+  await page.waitForTimeout(700);
+  await shot('09-caught.png');
+
+  await page.keyboard.press('KeyR');
+  check('R restarts', await waitState('stalk', 5000));
+  check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+} catch (err) {
+  check('suite ran to the end', false, String(err));
+} finally {
+  await browser.close();
+  await server.close();
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed}/${results.length} checks passed — screenshots in e2e/shots/`);
+  process.exit(failed ? 1 : 0);
+}
