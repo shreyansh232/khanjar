@@ -8,6 +8,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { AnimName } from '../core/types';
 import type { Library } from './library';
 import { drawnTalwarProp, headwearProp, khanjarProp, sheathedTalwarProp, spearProp } from './props';
+import { mergeSkinnedParts } from './mergeSkinned';
 import { attachAtWorld, headOnlyGeometry, rebind, worldPosition } from './rig';
 import type { Variant } from './variants';
 
@@ -49,6 +50,7 @@ export function buildTemplate(lib: Library, v: Variant, clips: Readonly<Record<A
       new Vector3(0.15, -1, -0.45));
   }
   if (v.swordLength > 0) attachInGrip(rig, named(drawnTalwarProp(v.swordLength), TALWAR_IN_HAND, false));
+  mergeSkinnedParts(rig);
   root.traverse((o) => { if ((o as Mesh).isMesh) o.castShadow = true; });
   root.scale.set(v.girth, 1, v.girth);
   return root;

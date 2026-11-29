@@ -167,7 +167,10 @@ try {
   const roofStart = await game.player();
   const clear = await run(() => window.__camClear);
   check('the camera stays in front of the balcony relief while climbing', clear >= 1.25, clear.toFixed(2));
-  check('topping out with the key held walks on across the roof', roofStart.gait === 'walk', roofStart);
+  // Keep W held a moment after topping out: he should carry on walking, not stand at the parapet.
+  const walkedOn = await game.holdUntil(['KeyW'], (p) => Math.hypot(p.x - roofStart.x, p.z - roofStart.z) > 0.5, 1.5);
+  const moved = Math.hypot(walkedOn.x - roofStart.x, walkedOn.z - roofStart.z);
+  check('topping out with the key held walks on across the roof', walkedOn.onRoof && moved > 0.5, { moved: moved.toFixed(2) });
 
   // A stall against a facade: scramble onto it, then leap for the sunshade and climb on to the roof.
   await game.freshStalk();

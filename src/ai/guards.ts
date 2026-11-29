@@ -112,6 +112,7 @@ export class Guard implements GuardView, Combatant {
     this.change = change;
     if (before === 'search' && this.brain.state === 'patrol') this.rejoinRoute();
     this.fighting = this.shouldFight(sighting);
+    this.body.priority = this.fighting || this.brain.state !== 'patrol';
     if (!this.fighting) this.act(intent, dt);
     this.armory.show(this.brain.state === 'alert' || this.brain.state === 'search' ? 'talwar' : 'spear');
     this.body.update(dt);

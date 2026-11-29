@@ -1,8 +1,9 @@
 // Shared Three-side plumbing for NPCs: a character in the scene with a facing,
 // de-duplicated animation changes, and collision-aware street movement.
-import { Vector3 } from 'three';
+import { Frustum, Matrix4, Sphere, Vector3, type Camera } from 'three';
 import type { CollisionWorld } from '../core/collision';
 import type { AnimName, Character, CharacterRole, GameContext } from '../core/types';
+import { castsShadow, type LodState, lodStep, newLodState } from '../characters/animationLod';
 import { distanceXZ, headingTo, turnToward, type P2 } from './geometry';
 import { detourWaypoint } from './navigation';
 import { stepToward } from './path';
@@ -19,6 +20,11 @@ const SPEED_SMOOTHING = 8;
 const STEP = new Vector3();
 const FROM = new Vector3();
 const TO = new Vector3();
+/** Bounding sphere (about the waist) used to decide whether a character is on screen. */
+const BOUNDS = new Sphere(new Vector3(), 1.6);
+const VIEW_FRUSTUM = new Frustum();
+const VIEW_MATRIX = new Matrix4();
+const WAIST_HEIGHT = 0.9;
 
 export class Body {
   readonly character: Character;
@@ -27,8 +33,15 @@ export class Body {
   private living = true;
   private readonly lastPosition = new Vector3();
   private groundSpeed = 0;
+  private readonly lod: LodState;
+  private readonly camera: Camera;
+  private casting = true;
+  /** Set for characters that must animate every frame (fighting guards, the target); the dead always do. */
+  priority = false;
 
   constructor(ctx: GameContext, role: Exclude<CharacterRole, 'player'>, seed: number) {
+    this.camera = ctx.camera;
+    this.lod = newLodState(seed % 4);
     this.character = ctx.characters.create(role, seed);
     ctx.scene.add(this.character.root);
   }
@@ -81,7 +94,28 @@ export class Body {
       this.character.matchSpeed(this.groundSpeed);
     }
     this.lastPosition.copy(this.position);
-    this.character.update(dt);
+    const priority = this.priority || !this.living;
+    const distance = this.position.distanceTo(this.camera.position);
+    this.updateShadow(distance);
+    const due = lodStep(this.lod, dt, {
+      distance,
+      onScreen: priority || this.onScreen(),
+      priority,
+    });
+    if (due > 0) this.character.update(due);
+  }
+
+  private updateShadow(distance: number): void {
+    const casting = castsShadow(distance, this.casting);
+    if (casting === this.casting) return;
+    this.casting = casting;
+    this.character.root.traverse((o) => { o.castShadow = casting; });
+  }
+
+  private onScreen(): boolean {
+    VIEW_FRUSTUM.setFromProjectionMatrix(VIEW_MATRIX.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    BOUNDS.center.copy(this.position).y += WAIST_HEIGHT;
+    return VIEW_FRUSTUM.intersectsSphere(BOUNDS);
   }
 
   /** Walks straight towards `goal` without collision (for clean pre-authored routes). */

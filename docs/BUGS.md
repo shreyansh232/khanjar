@@ -58,9 +58,14 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   leak found. The cause is garbage churn (≈42 MB/s) causing GC hitches, plus draw-call load; both addressed under B10.
 
 ## C. Found in lead review (open)
-- [ ] C1 Mantle: for ~0.3 s after topping out the body stands leaning back before walking (pose/settle blend).
-- [ ] C2 Camera can enter a balcony panel at the end of a catch from a goods pile.
-- [ ] C3 Rai Mukund's grand turban is a flat ring — reads as a halo when he lies down (kill scene).
-- [ ] C4 Remaining frame cost is characters: ~48 skinned characters × 8–12 meshes, all animated every frame
-  (draw calls 240 street / 520 in fights; three.js internals ≈ 30 MB/s garbage). Animation LOD for distant
-  characters and merged skinned meshes per character.
+- [x] C1 Mantle: for ~0.3 s after topping out the body stands leaning back before walking. Foot then hand IK is released
+  mid-mantle (ledgeClimb mantleLimbs) so the stance settles upright; a held key rolls into a walk on topping out.
+- [x] C2 Camera can enter a balcony panel at the end of a catch from a goods pile. While on the wall the camera is kept
+  1.3 m off the facade plane (camera.keepInFront; relief is not in the collision boxes).
+- [x] C3 Rai Mukund's grand turban was a flat ring (a halo when he lies down). It is now a tall crown under four
+  fat, slightly tilted wraps with a gold band, jewel and plume (props.ts grandTurban).
+- [x] C4 Character cost. Skinned parts merge into one SkinnedMesh per texture+tint on one shared skeleton
+  (mergeSkinned.ts), props fuse to one mesh per material, distant/off-screen NPCs update their mixer every 2nd/4th/8th
+  frame (animationLod.ts, plugged into ai/body.ts) and characters beyond 20 m cast no shadow. Street 276 -> 159 draw
+  calls, fight 530 -> 281, main-thread 6.4 -> 3.5 ms/frame, garbage 38 -> 18 MB/s. Left: ~15k triangles per character
+  (boots are 9k of them); a decimated far mesh would be the next step.

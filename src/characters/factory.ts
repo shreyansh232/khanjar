@@ -5,6 +5,7 @@ import type { AnimName, Character, CharacterFactory, CharacterRole } from '../co
 import { AnimatedCharacter, type NaturalSpeeds } from './character';
 import { measureGroundSpeed } from './stride';
 import { type Library, loadLibrary } from './library';
+import { shareSkeleton } from './mergeSkinned';
 import { scalePelvis } from './rig';
 import { buildTemplate } from './template';
 import { type ClipName, type OutfitId, type Variant, pickVariant, variantKey } from './variants';
@@ -39,7 +40,9 @@ export async function loadCharacters(): Promise<CharacterFactory> {
         natural = { walk: measureGroundSpeed(template, clips.walk), run: measureGroundSpeed(template, clips.run) };
         speeds.set(key, natural);
       }
-      return new AnimatedCharacter(cloneSkinned(template), clips, natural);
+      const root = cloneSkinned(template);
+      shareSkeleton(root);
+      return new AnimatedCharacter(root, clips, natural);
     },
   };
 }

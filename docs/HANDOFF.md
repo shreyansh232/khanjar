@@ -7,8 +7,8 @@ Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genr
 ## Run / verify
 ```sh
 npm install && npm run dev
-npm run typecheck && npm test          # 159 unit tests
-npm run test:e2e                       # play 23 · parkour 12 · combat 17 · audio 21 checks (headless Chrome on the Mac GPU)
+npm run typecheck && npm test          # 265 unit tests
+npm run test:e2e                       # play 23 · parkour 20 · combat 21 · audio 24 · story 21 (headless Chrome, Mac GPU)
 node e2e/tools/filmstrip.mjs <scenario> # side-camera slow-mo contact sheet → e2e/shots/film-<scenario>.png
 ```
 The user expects every change verified in the browser and the motion actually looked at (filmstrips/screenshots).
@@ -25,11 +25,9 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## In flight (2026-11-30, after commit 2baa91a) — check `git status` first
-- **Performance agent** (Sonnet): BUGS C4 + C3 — character animation LOD, merged skinned meshes, turban; owns
-  `src/characters/*`, `src/ai/body.ts` (anim LOD hooks), `e2e/tools/{soak,perf}.mjs`.
-- **Polish agent** (Sonnet): BUGS C1 + C2 — mantle settle pose, camera clipping at catches; owns `src/player/*`.
-If the session ended mid-way: run all checks, review each diff, finish open boxes in `docs/BUGS.md`, commit.
+## Status (2026-11-30)
+All work committed; no agents running. Open items live in `docs/BUGS.md` (A18 drop-to-hang, B11 guards on roofs).
+Perf tools: `node e2e/tools/perf.mjs street|fight|roof`, `node e2e/tools/soak.mjs`.
 
 ## Known gaps / next
 - No strafe, sidestep or kick clips (dodge = roll, guard break uses a punch); player hit flinch is subtle.

@@ -40,6 +40,7 @@ export class Target implements TargetView {
 
   constructor(private readonly ctx: GameContext) {
     this.body = new Body(ctx, 'target', 0);
+    this.body.priority = true;
     this.reset();
   }
 
