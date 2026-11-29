@@ -34,6 +34,6 @@ If the session ended mid-way: run all checks, review each diff, finish open boxe
 ## Known gaps / next
 - No strafe, sidestep or kick clips (dodge = roll, guard break uses a punch); player hit flinch is subtle.
 - Guards can't follow onto roofs; no NPC footsteps; footsteps are distance-based, not foot-contact.
-- Climbing: no corner wrap, no climb-leap; mantle uses the climb-up clip without IK.
-- Story cutscenes not built (the other AI's attempt is on `attempt/other-ai`, `src/story`).
+- Climbing: no corner wrap, no climb-leap, no drop-to-hang from roof edges (BUGS A18).
+- Story: scenes in `src/story/scripts/*`; next mission (Ghazanfar) not built.
 - Push / merge / deploy and renaming the local folder need the user's go-ahead.
