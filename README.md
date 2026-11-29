@@ -4,6 +4,10 @@ A third-person stealth game that runs in the browser, set in a bazaar in Agra in
 Blend into the crowd, stalk the marble contractor Rai Mukund, strike, and escape across the
 rooftops to the safehouse.
 
+West of the bazaar, the cross lane runs on as a paved road past more houses and an open maidan to a red
+sandstone **fort**: climb its curtain walls (or take the stairs inside), walk the rampart all the way round over
+the bastions and the gatehouse, and slip past the garrison at the gate, on the walls and in the courtyard.
+
 ## Play locally
 
 ```sh
@@ -32,7 +36,9 @@ Weakened guards die to a finisher; right after a kill, striking the next guard n
 streak, broken if you're hit). The heavy guard in the maroon coat can't be countered — dodge him or break his
 guard. Run (guards are slower), break their line of sight for ~5 s or blend into a crowd to escape a chase.
 
-Walls can only be climbed where there are handholds (timber posts with stone corbels).
+Walls can only be climbed where there are handholds: the stone sunshade and string courses on street and lane
+facades, and the drip course and string courses on the fort's outer walls. Alley walls, outer walls and the
+bastions are bare.
 
 ## Develop
 
@@ -41,6 +47,8 @@ npm run typecheck  # TypeScript
 npm test           # unit tests (Vitest)
 npm run test:e2e   # full game loop in headless Chromium (Playwright), screenshots in e2e/shots/
 node e2e/combat.e2e.mjs                # melee checks
+node e2e/fort.e2e.mjs                  # the fort road, walls, rampart, stairs and garrison
+node e2e/tools/tour.mjs [outDir]       # fixed-camera screenshots of the world for visual review
 node e2e/tools/filmstrip.mjs fight-counter 24 0.08   # slow-motion contact sheet of a move (see scenarios.mjs)
 npm run build      # static build in dist/ — deploy anywhere (Vercel, Netlify, itch.io)
 ```

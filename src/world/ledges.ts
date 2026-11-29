@@ -3,6 +3,7 @@
 // generated from the facade height). Only street and lane facades have them; plain alley and outer
 // walls can't be climbed. The facade visuals (buildings.ts) and the climber both read this module.
 import { buildingFaces } from './faces';
+import { WALLS } from './fortLayout';
 import { BUILDINGS, type BuildingSpec } from './layout';
 import { GROUND_STOREY, buildRows, type LedgeRow } from './ledgeRows';
 
@@ -77,11 +78,16 @@ export function uOf(face: LedgeFace, p: { x: number; z: number }): number {
   return (p.x - face.origin.x) * face.along.x + (p.z - face.origin.z) * face.along.z;
 }
 
-export const LEDGE_FACES: readonly LedgeFace[] = BUILDINGS.flatMap((b) =>
+const HOUSE_FACES = BUILDINGS.flatMap((b) =>
   buildingFaces(b)
     .filter((f) => f.kind === 'street' || f.kind === 'lane')
     .map((f) => ledgeFace(b, { x: f.normal.x, z: f.normal.z }, f.width, f.kind as 'street' | 'lane')),
 );
+
+/** The fort's curtain walls are climbable on their outer faces: a drip course, then string courses to the walk. */
+const FORT_FACES = WALLS.map((w) => ledgeFace(w, w.climbable, w.climbable.x !== 0 ? w.d : w.w, 'lane'));
+
+export const LEDGE_FACES: readonly LedgeFace[] = [...HOUSE_FACES, ...FORT_FACES];
 
 /** The ledge face on building `buildingId` whose outward normal is `normal`, if it is climbable. */
 export function ledgeFaceOf(buildingId: string, normal: { x: number; z: number }): LedgeFace | null {

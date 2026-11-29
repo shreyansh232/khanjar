@@ -8,7 +8,7 @@ import { UNIT_BOX, UNIT_GROUND } from './shapes';
 
 const EARTH_SIZE = 420;
 const STREET = { halfWidth: 4, halfLength: 50 };
-const DUST_PATCHES = 140;
+const DUST_PATCHES = 240;
 
 export function addGround(batch: Batcher): void {
   batch.add('dirt', UNIT_GROUND, place(0, 0, 0, 0, EARTH_SIZE, 1, EARTH_SIZE), {
@@ -30,7 +30,7 @@ function addDust(batch: Batcher): void {
   const rng = createRng(1656);
   let placed = 0;
   while (placed < DUST_PATCHES) {
-    const x = range(rng, -34, 34);
+    const x = range(rng, -110, 34);
     const z = range(rng, -46, 46);
     if (insideBuilding(x, z)) continue;
     const size = range(rng, 1.2, 4.5);

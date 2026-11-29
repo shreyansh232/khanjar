@@ -1,19 +1,24 @@
 # Handoff — Khanjar (browser stealth-action game)
 
 Repo `/Users/shreyanshpandey/assassins-creed-india` (GitHub `shreyansh232/khanjar`), branch **`v1-browser`**
-(not pushed, not merged; `main` holds the old Godot prototype). `attempt/other-ai` = a rejected attempt, reference only.
+(pushed to origin, not merged; `main` holds the old Godot prototype). `attempt/other-ai` = a rejected attempt, reference only.
 Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genre mechanics, no Assassin's Creed names/look.
 
 ## Run / verify
 ```sh
 npm install && npm run dev
 npm run typecheck && npm test          # 265 unit tests
-npm run test:e2e                       # play 23 · parkour 20 · combat 21 · audio 24 · story 21 (headless Chrome, Mac GPU)
+npm run test:e2e                       # play 23 · parkour 20 · combat 21 · audio 24 · story 21 · fort 12 (headless Chrome, Mac GPU)
 node e2e/tools/filmstrip.mjs <scenario> # side-camera slow-mo contact sheet → e2e/shots/film-<scenario>.png
 ```
 The user expects every change verified in the browser and the motion actually looked at (filmstrips/screenshots).
 
 ## What exists
+- **Open world** (`src/world/layout.ts`, `fortLayout.ts`): the bazaar block, the fort road west of it (8 climbable
+  houses, open maidan) and a red sandstone fort (x -128..-74): climbable outer curtain walls, a rampart walk
+  unbroken over bastions and gatehouse, inner stairs, charbagh garden, arcaded hall; 5-guard garrison (gate pair,
+  two rampart walks at y 10, courtyard). NPCs never walk off drops (`ai/body.ts`). Visual review:
+  `node e2e/tools/tour.mjs <dir>`.
 - **Movement** (`src/player`): body physics (`body.ts`), momentum arcs + lean (`motion.ts`), jog-cycle run 4.8 m/s,
   free-run 5.6 (Shift+Space), vaults/mounts, roof-edge leaps, landing roll, stride-matched animation speed.
 - **Climbing**: ledges come from the architecture (`world/ledges.ts`: chhajja 3.3 m, sill 4.0, lintel 5.4, cornice;
@@ -26,7 +31,7 @@ The user expects every change verified in the browser and the motion actually lo
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
 ## Status (2026-11-30)
-All work committed; no agents running. Open items live in `docs/BUGS.md` (A18 drop-to-hang, B11 guards on roofs).
+Fort + open-world expansion committed and pushed; no agents running. Open items live in `docs/BUGS.md` (A18 drop-to-hang, B11 guards on roofs).
 Perf tools: `node e2e/tools/perf.mjs street|fight|roof`, `node e2e/tools/soak.mjs`.
 
 ## Known gaps / next
@@ -34,4 +39,6 @@ Perf tools: `node e2e/tools/perf.mjs street|fight|roof`, `node e2e/tools/soak.mj
 - Guards can't follow onto roofs; no NPC footsteps; footsteps are distance-based, not foot-contact.
 - Climbing: no corner wrap, no climb-leap, no drop-to-hang from roof edges (BUGS A18).
 - Story: scenes in `src/story/scripts/*`; next mission (Ghazanfar) not built.
-- Push / merge / deploy and renaming the local folder need the user's go-ahead.
+- Fort: hall roof and bastion tops are set dressing (not reachable by climbing); the garrison only guards — no
+  fort mission yet (Ghazanfar's mission could be set there).
+- Merge / deploy and renaming the local folder need the user's go-ahead.

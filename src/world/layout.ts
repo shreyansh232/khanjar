@@ -42,7 +42,7 @@ const HEIGHTS = [
 ];
 const STYLES: readonly BuildingStyle[] = ['sandstone', 'plaster', 'brick'];
 
-export const BUILDINGS: readonly BuildingSpec[] = COLUMNS.flatMap(([x, w], c) =>
+const BAZAAR: readonly BuildingSpec[] = COLUMNS.flatMap(([x, w], c) =>
   ROW_Z.map(([z, d], r) => ({
     id: `b${c}${r}`,
     x, z, w, d,
@@ -51,6 +51,28 @@ export const BUILDINGS: readonly BuildingSpec[] = COLUMNS.flatMap(([x, w], c) =>
   })),
 );
 
+/**
+ * The fort road: the cross lane runs on west out of the bazaar, between two blocks of houses, to an open
+ * maidan before the fort gate (see fortLayout.ts). Rows face the road (a lane, so climbable) and back onto
+ * each other across 2 m alleys; heights stay within reach of the bazaar roofs next door.
+ */
+const ROAD_COLUMNS: ReadonlyArray<readonly [centre: number, width: number]> = [[-36, 12], [-50, 12]];
+const ROAD_ROWS: ReadonlyArray<readonly [centre: number, depth: number]> = [[-23, 12], [-9, 12], [9, 12], [23, 12]];
+const ROAD_HEIGHTS = [
+  [7.5, 7, 7, 7.5],
+  [7, 6.5, 6.5, 7],
+];
+const ROAD_HOUSES: readonly BuildingSpec[] = ROAD_COLUMNS.flatMap(([x, w], c) =>
+  ROAD_ROWS.map(([z, d], r) => ({
+    id: `w${c}${r}`,
+    x, z, w, d,
+    h: ROAD_HEIGHTS[c][r],
+    style: STYLES[(c + r + 1) % STYLES.length],
+  })),
+);
+
+export const BUILDINGS: readonly BuildingSpec[] = [...BAZAAR, ...ROAD_HOUSES];
+
 /** Planks over the main street and the east cross lane link the roofs. */
 export const PLANKS: readonly PlankSpec[] = [
   { from: [-4, -20], to: [4, -20], y: 7 },
@@ -58,7 +80,8 @@ export const PLANKS: readonly PlankSpec[] = [
   { from: [22, -3], to: [22, 3], y: 7 },
 ];
 
-export const GROUND_SIZE = 140;
+/** The open world: the bazaar block, the fort road and the fort, inside invisible walls. */
+export const WORLD_BOUNDS = { west: -136, east: 30, north: 42, south: -42 } as const;
 
 export const PLAYER_SPAWN: Vec2 = [0, -38];
 
@@ -78,8 +101,8 @@ export const GUARD_ROUTES: readonly (readonly Vec2[])[] = [
 export const CROWD_PATHS: readonly (readonly Vec2[])[] = [
   [[-2, -38], [-2, -3], [-2, 38]],
   [[2, 38], [2, 3], [2, -38]],
-  [[-28, -1], [28, -1]],
-  [[28, 1], [-28, 1]],
+  [[-68, -1], [28, -1]],
+  [[28, 1], [-68, 1]],
   [[0, -30], [-1, -10], [1, 10], [0, 30]],
 ];
 

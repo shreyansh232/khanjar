@@ -1,7 +1,7 @@
 // Shared Three-side plumbing for NPCs: a character in the scene with a facing,
 // de-duplicated animation changes, and collision-aware street movement.
 import { Frustum, Matrix4, Sphere, Vector3, type Camera } from 'three';
-import type { CollisionWorld } from '../core/collision';
+import { STEP_HEIGHT, type CollisionWorld } from '../core/collision';
 import type { AnimName, Character, CharacterRole, GameContext } from '../core/types';
 import { castsShadow, type LodState, lodStep, newLodState } from '../characters/animationLod';
 import { distanceXZ, headingTo, turnToward, type P2 } from './geometry';
@@ -12,8 +12,12 @@ const BODY_RADIUS = 0.3;
 const BODY_HEIGHT = 1.8;
 const TURN_RATE = 6;
 const ARRIVE_DISTANCE = 0.35;
-/** Height of the line used to decide if the way ahead is open. */
+/** Height above the feet of the line used to decide if the way ahead is open. */
 const KNEE_HEIGHT = 1;
+/** Falling bodies accelerate at this rate, m/s². */
+const GRAVITY = 20;
+/** Footprint used to look for a drop ahead (small, so a guard can walk right to an edge). */
+const EDGE_PROBE = 0.1;
 /** How quickly the measured ground speed follows actual movement, 1/s. */
 const SPEED_SMOOTHING = 8;
 /** Scratch vectors for per-frame movement and sight checks. */
@@ -33,6 +37,7 @@ export class Body {
   private living = true;
   private readonly lastPosition = new Vector3();
   private groundSpeed = 0;
+  private fallSpeed = 0;
   private readonly lod: LodState;
   private readonly camera: Camera;
   private casting = true;
@@ -76,8 +81,10 @@ export class Body {
     this.facing = turnToward(this.facing, heading, TURN_RATE * dt);
   }
 
-  place(x: number, z: number, facing: number): void {
-    this.position.set(x, 0, z);
+  /** Puts the body at (x, z) standing at height `y` (a wall walk, say) — revived, facing `facing`. */
+  place(x: number, z: number, facing: number, y = 0): void {
+    this.position.set(x, y, z);
+    this.fallSpeed = 0;
     this.facing = facing;
     this.anim = null;
     this.living = true;
@@ -127,18 +134,35 @@ export class Body {
     return next.arrived;
   }
 
-  /** Moves towards `goal` along the streets, sliding along walls. True on arrival. */
+  /** Drops onto whatever is below (a body knocked off a wall walk). */
+  fall(collision: CollisionWorld, dt: number): void {
+    const { x, y, z } = this.position;
+    const floor = collision.groundAt(x, z, y, BODY_RADIUS);
+    if (y - floor < 1e-3) {
+      this.fallSpeed = 0;
+      return;
+    }
+    this.fallSpeed += GRAVITY * dt;
+    this.position.y = Math.max(floor, y - this.fallSpeed * dt);
+  }
+
+  /**
+   * Moves towards `goal` along the streets, sliding along walls. Never steps off a drop: a guard on a
+   * wall walk stops at its edge rather than walking off. True on arrival.
+   */
   navigate(collision: CollisionWorld, goal: P2, speed: number, dt: number): boolean {
     if (distanceXZ(this.position, goal) <= ARRIVE_DISTANCE) return true;
     const waypoint = this.canWalkStraight(collision, goal) ? goal : detourWaypoint(this.position, goal);
     const next = stepToward(this.position, waypoint, speed * dt);
-    const delta = STEP.set(next.x - this.position.x, -0.5 * dt, next.z - this.position.z);
     this.turnTo(headingTo(this.position, waypoint), dt);
+    if (this.position.y - collision.groundAt(next.x, next.z, this.position.y, EDGE_PROBE) > STEP_HEIGHT) return false;
+    const delta = STEP.set(next.x - this.position.x, -0.5 * dt, next.z - this.position.z);
     collision.move(this.position, delta, BODY_RADIUS, BODY_HEIGHT);
     return distanceXZ(this.position, goal) <= ARRIVE_DISTANCE;
   }
 
   private canWalkStraight(collision: CollisionWorld, goal: P2): boolean {
-    return collision.lineOfSight(FROM.set(this.position.x, KNEE_HEIGHT, this.position.z), TO.set(goal.x, KNEE_HEIGHT, goal.z));
+    const knee = this.position.y + KNEE_HEIGHT;
+    return collision.lineOfSight(FROM.set(this.position.x, knee, this.position.z), TO.set(goal.x, knee, goal.z));
   }
 }

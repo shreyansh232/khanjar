@@ -1,11 +1,13 @@
-// Builds every visual in the bazaar: sky and light, ground, buildings, market
-// props, planks, the safehouse marker and the distant city.
+// Builds every visual in the world: sky and light, ground, buildings, market
+// props, planks, the safehouse marker, the fort and its road, and the distant city.
 import { Group, type Scene } from 'three';
 import type { CollisionWorld } from '../core/collision';
 import { addAtmosphere } from '../render/atmosphere';
 import { addBackdrop } from './backdrop';
 import { Batcher } from './batch';
 import { addBuildings } from './buildings';
+import { addFort } from './fort';
+import { addFortCourt } from './fortCourt';
 import { addGround } from './ground';
 import { createMaterials } from './materials';
 import { addRoofs } from './roofs';
@@ -27,6 +29,8 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
   addSafehouse(batch);
   addStalls(batch, collision);
   addStreetLife(batch, collision);
+  addFort(batch);
+  addFortCourt(batch);
   const scenery = new Batcher();
   addBackdrop(scenery);
 

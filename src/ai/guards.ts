@@ -60,6 +60,8 @@ export class Guard implements GuardView, Combatant {
   constructor(
     private readonly ctx: GameContext, private readonly points: readonly Vec2[], readonly id: number,
     readonly archetype: Archetype,
+    /** Height the patrol walks at: 0 in the streets, the wall walk for rampart guards. */
+    private readonly level = 0,
   ) {
     this.body = new Body(ctx, archetype === 'regular' ? 'guard' : archetype, 20 + id);
     this.armory = new Armory(this.body.character.root);
@@ -103,6 +105,7 @@ export class Guard implements GuardView, Combatant {
   /** Runs one frame of perception and patrol/chase; engaged guards are moved by the combat system. */
   update(dt: number, sighting: PlayerSighting): void {
     this.change = null;
+    this.body.fall(this.ctx.collision, dt);
     if (!this.body.alive) {
       this.body.update(dt);
       return;
@@ -125,7 +128,7 @@ export class Guard implements GuardView, Combatant {
     this.fighting = false;
     const [x, z] = this.points[0];
     const [nx, nz] = this.points[1];
-    this.body.place(x, z, Math.atan2(nx - x, nz - z));
+    this.body.place(x, z, Math.atan2(nx - x, nz - z), this.level);
     this.route.next();
     this.armory.show('spear');
     this.setShown(true);

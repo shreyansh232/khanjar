@@ -11,6 +11,7 @@ import { timeWarp } from '../combat/timeWarp';
 import type { Archetype } from '../combat/tuning';
 import { events } from '../core/events';
 import type { GameContext, Mission, MissionState, Player } from '../core/types';
+import { FORT_PATROLS } from '../world/fortLayout';
 import { GUARD_ROUTES, PLAYER_SPAWN, SAFEHOUSE, type Vec2 } from '../world/layout';
 import { Hud } from '../ui/hud';
 import { Markers } from '../ui/markers';
@@ -40,6 +41,9 @@ const ROSTER: readonly { route: number; archetype: Archetype; reversed?: boolean
   { route: 0, archetype: 'agile', reversed: true },
 ];
 
+/** The fort garrison, one per patrol in FORT_PATROLS: the gate pair, the two rampart walks, the courtyard. */
+const FORT_ROSTER: readonly Archetype[] = ['regular', 'regular', 'agile', 'regular', 'brute'];
+
 /** Seconds an end screen shows before Space / Enter / A can restart. */
 const SCREEN_CONFIRM_DELAY = 1;
 /** Seconds guards stay blind after a cutscene, so play never resumes into a sighting. */
@@ -49,10 +53,13 @@ const SAFEHOUSE_MARKER = new Vector3(SAFEHOUSE.x, SAFEHOUSE.y + 0.5, SAFEHOUSE.z
 export function createMission(ctx: GameContext, player: Player): KhanjarMission {
   const crowd = new Crowd(ctx);
   const target = new Target(ctx);
-  const guards = ROSTER.map(({ route, archetype, reversed }, i) => {
-    const points: readonly Vec2[] = reversed ? [...GUARD_ROUTES[route]].reverse() : GUARD_ROUTES[route];
-    return new Guard(ctx, points, i, archetype);
-  });
+  const guards = [
+    ...ROSTER.map(({ route, archetype, reversed }, i) => {
+      const points: readonly Vec2[] = reversed ? [...GUARD_ROUTES[route]].reverse() : GUARD_ROUTES[route];
+      return new Guard(ctx, points, i, archetype);
+    }),
+    ...FORT_PATROLS.map(({ points, level }, i) => new Guard(ctx, points, ROSTER.length + i, FORT_ROSTER[i], level)),
+  ];
   const alarms = new Alarms(guards, crowd, player);
   const combat = new Combat(ctx, player, {
     combatants: guards,
