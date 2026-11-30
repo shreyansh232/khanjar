@@ -30,15 +30,14 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## In flight (2026-11-30) — mission 1 moves into the fort
-Plan: `docs/FORT_MISSION.md`. Phase 1 committed (6869360): rebuilt fort + FORT_PLAN, archers, throwing knives,
-mini-map, climbing pose layer + free-run down. All suites green (unit 394; e2e play 23, parkour 25, combat 21,
-audio 24, story 21, fort 20, weapons 31). Phase 2 running (Sonnet agents, lead = Opus reviews/commits):
-mission agent (fort infiltration, O1–O3, ledger, story updates, e2e/mission.e2e.mjs; owns all but src/world)
-and fort polish (src/world visuals only; FORT_PLAN positions frozen). Phase 3: Sonnet playtester, then fixes.
-Partial Phase 2 work (uncommitted, compiles): mission — src/game/{doors,fortRules,garrison,interactions,
-opportunities,prisoners}.ts, src/ai/porters.ts, mission.ts rewrite in progress; polish — src/world/{fortGarden,
-fortLife,fortWallDress}.ts. Both agents were cut off twice by the 5-hour limit and resumed.
+## In flight (2026-11-30) — mission 1 in the fort
+Plan: `docs/FORT_MISSION.md`. Committed: 6869360 (fort rebuild, archers, knives, mini-map, climbing pose + free-run
+down), 29db4b8 (fort polish), e84299e (fort mission: garrison 19, restricted area, porters, 4 ways in, O1–O3,
+ledger, escape, story updates). All green: unit 410; e2e play 23, parkour 25, combat 21, audio 24, story 22,
+fort 20, weapons 32, mission 22. Phase 3 running: Sonnet playtester → scratchpad/playtest/REPORT.md; then fixes by
+area (fort world / systems+mission / parkour) and a final verification.
+Known before playtest: complete screen low contrast; stray red rings in the sky behind it; north stair reads as a
+ramp; cell bars stay after unlocking; mantle ends with a pop.
 If cut off: `git status`, run every suite separately on a quiet machine, review per owner, commit.
 
 ## Status (2026-11-30)
