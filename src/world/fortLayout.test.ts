@@ -37,7 +37,10 @@ describe('the fort shell', () => {
 
   it('climbs the stairs one step at a time up to the walk', () => {
     const steps = stairSteps();
-    steps.forEach((s, i) => expect(s[4] - (i === 0 ? 0 : steps[i - 1][4])).toBeCloseTo(STAIR.rise));
+    steps.forEach((s, i) => {
+      const rise = s[4] - (i === 0 ? 0 : steps[i - 1][4]);
+      expect([0, STAIR.rise].some((r) => Math.abs(rise - r) < 1e-6)).toBe(true); // a step, or a landing
+    });
     expect(steps.at(-1)![4]).toBe(RAMPART);
     const top = steps.at(-1)!;
     expect(world().groundAt((top[0] + top[3]) / 2, top[5] + 0.5, RAMPART)).toBe(RAMPART);

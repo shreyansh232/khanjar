@@ -41,6 +41,9 @@ export function cs(cx: number, y: number, cz: number, sx: number, sy: number, sz
   return [cx - sx / 2, y, cz - sz / 2, cx + sx / 2, y + sy, cz + sz / 2];
 }
 
+/** Doors the mission opens: drawn by game/doors.ts as their own meshes, so they are left out of the fort batch. */
+export const OPENABLE_DOORS: ReadonlySet<string> = new Set(['fort-postern', 'fort-daftar-back']);
+
 export class Kit {
   readonly pieces: Piece[] = [];
   readonly decos: Array<(batch: Batcher) => void> = [];
@@ -89,7 +92,7 @@ export class Kit {
 
   draw(batch: Batcher): void {
     for (const p of this.pieces) {
-      if (!p.mat) continue;
+      if (!p.mat || OPENABLE_DOORS.has(p.tag)) continue;
       const [x0, y0, z0, x1, y1, z1] = p.box;
       const matrix = place((x0 + x1) / 2, y0, (z0 + z1) / 2, 0, x1 - x0, y1 - y0, z1 - z0);
       batch.add(p.mat, p.round ? UNIT_CYLINDER : UNIT_BOX, matrix, { color: p.color, worldUV: true, grime: p.grime });

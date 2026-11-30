@@ -122,16 +122,21 @@ export function towerBoxes(t: TowerSpec): BoxSpec[] {
 export const GATEHOUSE: BoxSpec = [E - THICK, GATE.soffit, -GATE.half, E, RAMPART, GATE.half];
 export const INNER_GATEHOUSE: BoxSpec = [INNER_WALL.x0, INNER_GATE.soffit, -INNER_GATE.half, INNER_WALL.x1, RAMPART, INNER_GATE.half];
 
-/** One flight of steps against the inner face of the north wall, rising westward to the walk. */
-export const STAIR = { rise: 0.4, tread: 0.5, width: 2.5, startX: E - THICK - 10 } as const;
+/** One stair against the inner face of the north wall, rising westward to the walk in flights with landings. */
+export const STAIR = { rise: 0.4, tread: 0.5, width: 2.5, startX: E - THICK - 10, landing: 1.6, flight: 12 } as const;
 const STEP_COUNT = Math.round(RAMPART / STAIR.rise);
 
 export function stairSteps(): BoxSpec[] {
   const steps: BoxSpec[] = [];
   const inner = N - THICK;
+  let x = STAIR.startX;
   for (let i = 1; i <= STEP_COUNT; i++) {
-    const x1 = STAIR.startX - STAIR.tread * (i - 1);
-    steps.push([x1 - STAIR.tread, 0, inner - STAIR.width, x1, STAIR.rise * i, inner]);
+    steps.push([x - STAIR.tread, 0, inner - STAIR.width, x, STAIR.rise * i, inner]);
+    x -= STAIR.tread;
+    if (i % STAIR.flight === 0 && i < STEP_COUNT) {
+      steps.push([x - STAIR.landing, 0, inner - STAIR.width, x, STAIR.rise * i, inner]);
+      x -= STAIR.landing;
+    }
   }
   return steps;
 }

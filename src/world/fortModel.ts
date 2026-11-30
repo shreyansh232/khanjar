@@ -5,12 +5,15 @@ import { buildBlock, finishBlock, stairRun } from './fortBuild';
 import { addCourt } from './fortCourt';
 import { dressBlock } from './fortDress';
 import { cannon, flagpole, pavilion } from './fortDetail';
+import { addGarden } from './fortGarden';
+import { addLife } from './fortLife';
 import { addHall } from './fortHall';
 import { Kit } from './fortKit';
 import { RAMPART, TOWERS } from './fortLayout';
 import { furnishPalace } from './fortPalaceRooms';
 import { furnishWard } from './fortWardRooms';
 import { addRoofLife } from './fortRoofs';
+import { dressWalls } from './fortWallDress';
 import { addYard } from './fortYard';
 
 let kit: Kit | null = null;
@@ -29,8 +32,11 @@ export function fortKit(): Kit {
   addHall(k);
   addYard(k);
   addCourt(k);
+  addGarden(k);
+  addLife(k);
   addRoofLife(k);
   addBastions(k);
+  dressWalls(k);
   kit = k;
   return k;
 }

@@ -94,6 +94,7 @@ function dressOutside(batch: Batcher, b: Block, side: SideKey, pal: FacadePalett
     p.box('sandstone', (from + to) / 2, 0, 0, [to - from, 0.4, 0.08], plinth);
   }
   p.box('sandstone', 0, b.h - 0.42, 0, [width + 0.12, 0.3, 0.1], pal.trim);
+  if (b.mat === 'plaster') palaceRelief(p, b, width, doors.map((d) => d.u));
   const climb = b[side].climb;
   const ledges = climb ? ledgeFace(blockSpec(b, sideTag(b, side)), NORMALS[side], width, climb) : null;
   if (ledges) climbCourses(p, ledges, pal.trim);
@@ -110,6 +111,20 @@ function dressOutside(batch: Batcher, b: Block, side: SideKey, pal: FacadePalett
   if (!climb) {
     for (let u = -width / 2 + 2.2; u < width / 2 - 1; u += 4.8) spout(p, u, b.h - 0.95, pal.trim);
   }
+}
+
+/** Marble-white pilasters between the bays, a red dado stripe and a lotus-bud frieze under the cornice. */
+function palaceRelief(p: FacePainter, b: Block, width: number, doorsU: number[]): void {
+  const bays = bayCentres(width);
+  const bay = width / bays.length;
+  const white = new Color('#fbf6ea');
+  for (let i = 0; i <= bays.length; i++) {
+    const u = -width / 2 + bay * i;
+    if (doorsU.some((t) => Math.abs(t - u) < 1.2)) continue;
+    p.box('marble', u, 0.4, 0, [0.28, b.h - 0.9, 0.09], white);
+  }
+  p.box('sandstone', 0, 1.0, 0, [width, 0.1, 0.05], new Color('#a9553a'));
+  for (let u = -width / 2 + 0.4; u < width / 2 - 0.2; u += 0.8) p.box('sandstone', u, b.h - 0.75, 0, [0.14, 0.28, 0.05], new Color('#a9553a'));
 }
 
 function dressInside(batch: Batcher, b: Block, side: SideKey, pal: FacadePalette): void {

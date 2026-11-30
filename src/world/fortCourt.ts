@@ -13,7 +13,7 @@ const WHITE = '#f4ede2';
 const WATER = '#3f5f63';
 const LAWN = '#7c8146';
 const HEDGE = '#55623a';
-const PAVING = '#c99474';
+const PAVING = '#f2cca4';
 const TRUNK = 0.5;
 /** The road leaves the bazaar's cross lane here and runs to the gate. */
 const ROAD = { from: -28, half: 3 } as const;
@@ -24,7 +24,7 @@ export function addCourt(kit: Kit): void {
   kit.deco(addRoad);
   kit.deco(addGardenAndPaving);
   kit.deco(addPalaceCourt);
-  for (const step of stairSteps()) kit.solid(step, 'sandstone', '#c9a07a', { tag: 'fort-stair', grime: 0.5 });
+  addStair(kit);
   const rng = createRng(1648);
   kit.deco((batch) => {
     for (const [x, z] of TREES) neemTree(batch, x, z, range(rng, 0.85, 1.1), rng);
@@ -49,11 +49,11 @@ function addRoad(batch: Batcher): void {
 function addGardenAndPaving(batch: Batcher): void {
   const lane = 7.2;
   ground(batch, 'paving', (-78 + INNER_WALL.x1) / 2, 0, -78 - INNER_WALL.x1, lane, PAVING, 0.008);
-  ground(batch, 'paving', -113, 0, 20, 17.5, '#c08a6a', 0.009);
-  ground(batch, 'paving', GARDEN.x, 0, GARDEN.length + 3, GARDEN.across + 3, '#b98260', 0.009);
+  ground(batch, 'paving', -113, 0, 20, 17.5, '#eebf94', 0.009);
+  ground(batch, 'paving', GARDEN.x, 0, GARDEN.length + 3, GARDEN.across + 3, '#e6b88c', 0.009);
   ground(batch, 'dirt', -93, -16, 22, 6, '#9c7650', 0.011);
   ground(batch, 'dirt', -104.5, -21.5, 7, 9, '#9c7650', 0.011);
-  ground(batch, 'paving', -93, 17.5, 16, 9, '#b98a68', 0.009);
+  ground(batch, 'paving', -93, 17.5, 16, 9, '#ecc49c', 0.009);
   addGarden(batch);
 }
 
@@ -88,8 +88,8 @@ function channel(batch: Batcher, base: Matrix4, length: number, width: number): 
 function addPalaceCourt(batch: Batcher): void {
   const { x0, x1, half } = COURT;
   const cx = (x0 + x1) / 2;
-  ground(batch, 'paving', (x0 + x1) / 2 - 3, 0, x1 - x0 + 14, 2 * half + 6, '#c2906e', 0.007);
-  ground(batch, 'marble', cx, 0, 9, 9, '#e9dfcb', 0.012);
+  ground(batch, 'marble', (x0 + x1) / 2 - 3, 0, x1 - x0 + 14, 2 * half + 6, '#d6c29c', 0.007);
+  ground(batch, 'marble', cx, 0, 9, 9, '#f6efdf', 0.012);
   for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
     ground(batch, 'plain', cx + sx * 7.6, sz * 6.2, 6.4, 6.6, LAWN, 0.012);
     batch.add('foliage', UNIT_BOX, place(cx + sx * 7.6, 0, sz * 6.2 - sz * 3.3, 0, 6.6, 0.4, 0.4), { color: colour(HEDGE) });
@@ -109,4 +109,21 @@ function addFountain(kit: Kit): void {
   kit.skin(cs(cx, 1.5, 0, 1.5, 0.14, 1.5), 'marble', WHITE);
   kit.skin(cs(cx, 1.64, 0, 0.4, 0.5, 0.4), 'marble', WHITE);
   kit.skin(cs(cx, 2.1, 0, 0.09, 0.9, 0.09), 'plain', '#bcd6da');
+}
+
+/** The north stair: stone flights and landings, a balustrade along the open edge, lamps and a banner on each landing. */
+function addStair(kit: Kit): void {
+  const steps = stairSteps();
+  steps.forEach(([x0, , z0, x1, y1, z1], i) => {
+    kit.solid([x0, 0, z0, x1, y1, z1], 'sandstone', i % 2 ? '#d2aa82' : '#c9a07a', { tag: 'fort-stair', grime: 0.5 });
+    kit.skin([x0, y1, z0, x1, y1 + 0.05, z0 + 0.2], 'sandstone', '#e6c9a0');
+    kit.skin([x0 - 0.02, y1, z0 - 0.04, x1 + 0.02, y1 + 0.9, z0 + 0.16], 'jali', '#e0bd92');
+    if (x1 - x0 > 1) {
+      kit.skin(cs((x0 + x1) / 2, y1, z0 - 0.02, 0.4, 1.3, 0.4), 'sandstone', '#e0bd92');
+      kit.skin(cs((x0 + x1) / 2, y1 + 1.3, z0 - 0.02, 0.3, 0.3, 0.3), 'glow', '#ffffff');
+      kit.skin([x0 + 0.1, y1 + 2.2, z1 - 0.06, x0 + 1.5, y1 + 4.6, z1], 'cloth', i % 4 ? '#a3302a' : '#2c4a7a');
+    }
+  });
+  const [x0, , z0, , y1] = steps[0];
+  kit.skin([x0 - 0.1, 0, z0 - 0.15, x0 + 0.1, y1 + 0.9, z0 + 0.1], 'sandstone', '#e0bd92');
 }

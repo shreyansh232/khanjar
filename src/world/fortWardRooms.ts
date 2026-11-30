@@ -59,6 +59,12 @@ function magazine(kit: Kit): void {
   }
   for (let i = 0; i < 4; i++) keg(kit, -120.0 + i * 1.5, 0, 25.4);
   sacks(kit, -113, 25.2, 2.4, 1.0);
+  sacks(kit, -120.4, 22.6, 1.0, 1.6);
+  sacks(kit, -111.4, 20.5, 1.0, 1.4);
+  table(kit, -116, 22.2, 1.6, 0.8);
+  kit.skin(cs(-116, 0.8, 22.2, 0.5, 0.05, 0.35), 'plaster', '#efe4cc');
+  for (const x of [-119.2, -112.8]) kit.skin(cs(x, 2.0, 25.85, 0.3, 0.5, 0.1), 'glow', '#ffffff');
+  rug(kit, -116, 19, 1.6, 6, '#b79b4a', 0.0);
   crate(kit, -111.4, 0, 24.7, 0.9);
   crate(kit, -111.4, 0.9, 24.7, 0.7);
   // The knife cache: a locked case on the north wall, blades laid out on a rack.

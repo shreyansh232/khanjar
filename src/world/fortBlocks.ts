@@ -19,20 +19,20 @@ const PALACE = { mat: 'plaster', body: LIME, trim: RED, lining: '#f1e8d2' } as c
 export const GUARDROOM: Block = {
   ...OUTER, id: 'fg-guard', x0: -87, x1: -78, z0: 10.5, z1: 20,
   n: wall(), e: BACKED, s: wall(at(-83), 'lane'), w: wall(at(15), 'lane'),
-  floors: [{ x0: -87, x1: -78, z0: 10.5, z1: 20, mat: 'paving', color: '#f6e2c4' }],
+  floors: [{ x0: -87, x1: -78, z0: 10.5, z1: 20, mat: 'marble', color: '#dcc29c' }],
 };
 
 export const CELLS: Block = {
   ...OUTER, id: 'fg-cells', x0: -87, x1: -78, z0: -19, z1: -10,
   n: wall(at(-83), 'lane'), e: BACKED, s: wall(), w: wall(undefined, 'lane'),
   parts: [{ x0: -86.3, x1: -78, z0: -14.5, z1: -14.5, doors: [{ at: -82.5, w: 1.6 }] }],
-  floors: [{ x0: -87, x1: -78, z0: -19, z1: -10, mat: 'paving', color: '#e6c8a4' }],
+  floors: [{ x0: -87, x1: -78, z0: -19, z1: -10, mat: 'marble', color: '#b9a27e' }],
 };
 
 export const MAGAZINE: Block = {
   ...OUTER, id: 'fg-mag', x0: -123, x1: -109, z0: 12, z1: 26, thick: 1,
   n: BACKED, e: wall(undefined, 'lane'), s: wall(at(-116), 'lane'), w: wall(),
-  floors: [{ x0: -123, x1: -109, z0: 12, z1: 26, mat: 'paving', color: '#ecd2ae' }],
+  floors: [{ x0: -123, x1: -109, z0: 12, z1: 26, mat: 'marble', color: '#d2b68e' }],
 };
 
 export const BARRACKS: Block = {
@@ -43,7 +43,7 @@ export const BARRACKS: Block = {
     { x0: -114.5, x1: -114.5, z0: -25.3, z1: -15.2, doors: [{ at: -20.5, y0: 3.9 }], level: 1 },
   ],
   floorVoids: [{ x0: -120.6, x1: -118.4, z0: -24.2, z1: -17.4 }],
-  floors: [{ x0: -121.5, x1: -107, z0: -26, z1: -14.5, mat: 'paving', color: '#f2dcbc' }],
+  floors: [{ x0: -121.5, x1: -107, z0: -26, z1: -14.5, mat: 'marble', color: '#d8be98' }],
 };
 
 export const STABLE: Block = {
@@ -68,7 +68,7 @@ export const DAFTAR_WING: Block = {
   roofVoids: [{ x0: -157.2, x1: -154.8, z0: 18.8, z1: 21.2 }],
   floors: [
     { x0: -164, x1: -148, z0: 14.7, z1: 26, mat: 'carpet', color: '#d8c9b0' },
-    { x0: -148, x1: -132, z0: 14.7, z1: 26, mat: 'paving', color: '#f8e6c8' },
+    { x0: -148, x1: -132, z0: 14.7, z1: 26, mat: 'marble', color: '#e2c9a2' },
   ],
 };
 

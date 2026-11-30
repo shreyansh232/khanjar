@@ -1,10 +1,11 @@
 // The fort's masonry shell: red sandstone curtain walls with buff string courses on the climbable faces,
 // round bastions, kangura battlements, the arched gatehouses, the postern and culvert surrounds.
 // Wall boxes come from fortLayout.ts, so what is drawn is exactly what collides.
-import { Color, CylinderGeometry, Vector3 } from 'three';
+import { Color, CylinderGeometry } from 'three';
 import { place, type Batcher } from './batch';
 import { climbCourses, spansAround } from './fortDress';
-import { FacePainter, type Face } from './faces';
+import { FacePainter } from './faces';
+import { faceOf } from './fortWallDress';
 import { fortKit } from './fortModel';
 import {
   FORT_BOUNDS, GATE, GATE_LEAVES, GATE_SIDES, GATEHOUSE, INNER_GATE, INNER_GATEHOUSE, RAMPART, TOWERS, WALLS, wallBoxes,
@@ -55,18 +56,6 @@ function addWall(batch: Batcher, w: WallSpec): void {
     // The inner edge gets a low kerb only, so the walk reads as open to the courtyard.
     new FacePainter(batch, faceOf(w, n.x, n.z, width)).box('sandstone', 0, w.h, -0.3, [width, 0.22, 0.3], BUFF);
   }
-}
-
-/** A wall face in the facade frame (u along it, out away from it). */
-function faceOf(w: WallSpec, nx: number, nz: number, width: number): Face {
-  return {
-    building: w,
-    origin: new Vector3(w.x + (nx * w.w) / 2, 0, w.z + (nz * w.d) / 2),
-    normal: new Vector3(nx, 0, nz),
-    along: new Vector3(nz, 0, -nx),
-    width,
-    kind: 'lane',
-  };
 }
 
 /** The plinth course, interrupted where the postern or culvert cuts the wall. */
