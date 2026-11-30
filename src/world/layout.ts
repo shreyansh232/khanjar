@@ -81,7 +81,7 @@ export const PLANKS: readonly PlankSpec[] = [
 ];
 
 /** The open world: the bazaar block, the fort road and the fort, inside invisible walls. */
-export const WORLD_BOUNDS = { west: -136, east: 30, north: 42, south: -42 } as const;
+export const WORLD_BOUNDS = { west: -178, east: 30, north: 42, south: -42 } as const;
 
 export const PLAYER_SPAWN: Vec2 = [0, -38];
 

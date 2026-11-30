@@ -1,8 +1,9 @@
 // Web Audio engine: buses into a master compressor, decoded sound banks, and positional one-shots
 // with random variation and a per-bank polyphony cap. Everything is a silent no-op until `unlock`.
 import type { Point } from '../core/events';
-import { BANKS, type BankName } from './banks';
+import { type Bank, BANKS, type BankName } from './banks';
 import { spatialize, vary, type Listener } from './mix';
+import { renderSynth } from './synth';
 
 export type Bus = 'sfx' | 'ambience' | 'music';
 
@@ -150,8 +151,24 @@ export class AudioEngine {
   }
 
   private async loadBanks(): Promise<void> {
-    const files = Object.values(BANKS).flatMap((bank) => bank.files);
+    const banks: Bank[] = Object.values(BANKS);
+    const files = banks.filter((bank) => !bank.synth).flatMap((bank) => bank.files);
+    for (const file of banks.filter((bank) => bank.synth).flatMap((bank) => bank.files)) this.render(file);
     await Promise.all(files.map((file) => this.decode(file, `${SFX_URL}${file}.mp3`)));
+  }
+
+  /** Renders a code-made sound into a buffer under the file's name. */
+  private render(file: string): void {
+    if (!this.ctx) return;
+    const samples = renderSynth(file, this.ctx.sampleRate);
+    if (!samples) {
+      this.debug.failed.push(file);
+      return;
+    }
+    const buffer = this.ctx.createBuffer(1, samples.length, this.ctx.sampleRate);
+    buffer.copyToChannel(new Float32Array(samples), 0);
+    this.buffers.set(file, buffer);
+    this.debug.durations[file] = buffer.duration;
   }
 
   /** A looping decoded buffer routed through its own gain node. */

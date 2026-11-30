@@ -1,0 +1,83 @@
+// What the mission reads about the fort: restricted ground, the ways in (gate, postern, culvert), the cells,
+// the daftar, the target's route, the garrison's posts and walks, throwing-knife caches, the porters' route and
+// the exits to run for. Positions are derived from the layout, so they cannot drift from the buildings.
+import { DAFTAR } from './fortPalaceRooms';
+import { CELL_DOOR, KNIFE_CACHE } from './fortWardRooms';
+import { CULVERT, FORT_BOUNDS, GATE, POSTERN, RAMPART, THICK, type BoxSpec } from './fortLayout';
+import type { Vec2 } from './layout';
+
+export type Vec3 = readonly [x: number, y: number, z: number];
+export type PatrolRole = 'guard' | 'archer' | 'brute' | 'agile' | 'havildar';
+
+export interface FortPatrol {
+  readonly points: readonly Vec2[];
+  readonly level: number;
+  readonly role: PatrolRole;
+}
+
+export interface ArcherPost {
+  readonly x: number;
+  readonly z: number;
+  readonly level: number;
+  /** Yaw to face: 0 looks north (+z), +PI/2 east, PI south, -PI/2 west. */
+  readonly facing: number;
+}
+
+const { east: E, west: W, north: N, south: S } = FORT_BOUNDS;
+const EAST = Math.PI / 2;
+const WEST = -Math.PI / 2;
+const SOUTH = Math.PI;
+const PALACE_ROOF = 7.7;
+const WALK_E = E - THICK / 2;
+const WALK_N = N - THICK / 2;
+const WALK_S = S + THICK / 2;
+
+export const FORT_PLAN = {
+  /** Everything inside the curtain, up to the pavilions: the guards read a trespasser here more sharply. */
+  restricted: [[W, 0, S, E, RAMPART + 8, N]] as readonly BoxSpec[],
+  gate: { x: GATE.x, z: 0 },
+  postern: { x: POSTERN.x, z: N, normal: [0, 1] as Vec2 },
+  culvert: { from: [CULVERT.x, S - 1.5] as Vec2, to: [CULVERT.x, S + THICK + 1.5] as Vec2 },
+  cells: {
+    door: [CELL_DOOR.x, CELL_DOOR.z] as Vec2,
+    inside: [[-85, -17.5], [-80, -17.7], [-82.6, -16.3]] as readonly Vec2[],
+  },
+  daftar: {
+    room: DAFTAR.room as BoxSpec,
+    desk: DAFTAR.desk as Vec2,
+    chest: [DAFTAR.chest[0], DAFTAR.chest[1] + 0.62, DAFTAR.chest[2]] as Vec3,
+    backDoor: DAFTAR.backDoor as Vec2,
+    skylight: DAFTAR.skylight as Vec3,
+  },
+  /** Mukund's loop, at ground level in the palace: the desk, the arcade, round the fountain and back to the arcade. */
+  targetRoute: [[-156, 21], [-152, 17], [-152, 12.8], [-146, 12.8], [-140, 8], [-143.5, 4], [-150, 8], [-152, 12.8]] as readonly Vec2[],
+  patrols: [
+    { points: [[-70.5, -4.5], [-70.5, -11]], level: 0, role: 'guard' },
+    { points: [[-70.5, 4.5], [-70.5, 11]], level: 0, role: 'guard' },
+    { points: [[WALK_E, -20], [WALK_E, 20]], level: RAMPART, role: 'archer' },
+    { points: [[-84, WALK_N], [-118, WALK_N]], level: RAMPART, role: 'havildar' },
+    { points: [[-94, -9], [-94, 9], [-122, 9], [-122, -9]], level: 0, role: 'guard' },
+    { points: [[-100, WALK_S], [-146, WALK_S]], level: RAMPART, role: 'agile' },
+    { points: [[-122, -3.4], [-122, 3.4]], level: 0, role: 'guard' },
+    { points: [[-131, -3.4], [-131, 3.4]], level: 0, role: 'brute' },
+    { points: [[-140, 6.5], [-140, -6.5], [-150, -6.5], [-150, 6.5]], level: 0, role: 'brute' },
+    { points: [[-146, 12.9], [-134, 12.9]], level: 0, role: 'guard' },
+    { points: [[-98.5, -9.5], [-106, -9.5]], level: 0, role: 'guard' },
+    { points: [[-150, WALK_N], [-120, WALK_N]], level: RAMPART, role: 'archer' },
+  ] as readonly FortPatrol[],
+  archerPosts: [
+    { x: GATE.x, z: 0, level: RAMPART, facing: EAST },
+    { x: E - THICK / 2, z: N - THICK / 2 - 1, level: RAMPART, facing: EAST },
+    { x: E - THICK / 2, z: S + THICK / 2 + 1, level: RAMPART, facing: EAST },
+    { x: W + THICK / 2, z: N - THICK / 2, level: RAMPART, facing: WEST },
+    { x: -140, z: 22, level: PALACE_ROOF, facing: SOUTH },
+    { x: -158, z: -10, level: 6, facing: EAST },
+  ] as readonly ArcherPost[],
+  knifeCaches: [
+    [KNIFE_CACHE.x, 0.2, KNIFE_CACHE.z - 0.9],
+    [-84.8, 0.9, -21.2],
+  ] as readonly Vec3[],
+  /** Porters carry sacks from the maidan through the gate to the magazine door and back. */
+  porterRoute: [[-62, 1.4], [-76, 1.4], [-88, 1.4], [-100, 9.5], [-116, 9.8], [-116, 12.5]] as readonly Vec2[],
+  safeExits: [[GATE.x + 8, 0], [POSTERN.x, N + 3], [CULVERT.x, S - 3], [W - 4, 10], [-100, N + 4], [-100, S - 4]] as readonly Vec2[],
+};

@@ -15,8 +15,19 @@ npm install
 npm run dev        # open the printed URL
 ```
 
-**Controls:** WASD move · Mouse look · Shift run · Shift + Space free-run · Space jump / climb ·
-E or left mouse strike (from above: drop attack) · C let go · R restart. Xbox / standard gamepads work too.
+**Controls:** WASD move · Mouse look · Shift run · Space jump / climb · E or left mouse strike (from above: drop
+attack) · C let go · R restart. Xbox / standard gamepads work too (A jump, B let go, RT run, X strike).
+
+**Parkour** (modelled on the genre's free-run split, mechanics only; see `docs/PARKOUR_RESEARCH.md`):
+- **Free-run up — Shift + Space** (gamepad RT + A): run at anything and flow over it. Vaults carts and stalls,
+  scrambles up facades hand over hand without stopping (the next reach starts before the last one settles),
+  mantles the parapet and walks on across the roof, leaps roof gaps, catches ledges in mid-air.
+- **Free-run down — Shift + C** (gamepad RT + B): walk to a roof edge and lower over the parapet into a hang,
+  then keep Shift + C held to climb down fast and drop clear at the bottom. At an edge with no ledges it steps off
+  and rolls out of the drop. Drops over ~4 m end in a landing roll (smaller ones too while free-running down).
+- **On a wall:** W (into the wall) or Space climbs, A / D shimmy along the ledge and round building corners,
+  S (away from the wall) climbs down. **Space while holding A / D leaps** across a gap (past a balcony) to the next
+  hold, or throws you off sideways when there is none; **S + Space** kicks off backwards; **C** lets go.
 
 **Fighting:** Arman carries a **khanjar** (dagger: kills an unaware guard in one strike, from behind, from a
 crowd or from above; quick but light in an open fight) and a **talwar** (sword: the open-combat blade). Q / Y /
@@ -30,6 +41,16 @@ D-pad up switches blades — a fight draws the talwar on its own.
 | Break a guard (shove) — opens blockers and the brute | G | B |
 | Dodge roll (in a fight) | Space (+ direction) | A |
 | Switch khanjar ↔ talwar | Q | Y / D-pad up |
+| Throw a knife (soft-locks the victim nearest the camera line; E picks knives back up) | T | RB |
+| Roll away from arrows (while an archer draws or an arrow flies) | V | D-pad down |
+
+**Archers** (the fort's ramparts and gate towers) stand off once they hunt you: they draw for about a second (the bow
+comes up, a glint on the arrow, a creak) and loose a real arrow with gravity and lead — sprint sideways, roll (V),
+or break line of sight and it misses; arrows stick in walls and fade. Closer than 6 m they back off, then fight
+weakly. **Throwing knives**: you carry 3 (max 5, shown under the vigour bar); an unaware guard or archer dies to
+one throw, an alerted one is badly hurt; knives lie where they land, so walk over them (or press E) to take them
+back, and knife caches in the fort's outer ward refill the kit. The round **mini-map** (top right) turns with the
+camera: guards are blue (calm), amber (suspicious) or red (hunting), archers are diamonds, the star is your mark.
 
 Guards attack one at a time with a readable wind-up (a glint on the blade, the lock ring under him turns red).
 Weakened guards die to a finisher; right after a kill, striking the next guard nearby kills him outright (a kill

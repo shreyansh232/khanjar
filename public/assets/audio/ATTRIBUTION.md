@@ -50,3 +50,8 @@ peak-normalised to -3 dB; the two ambience loops are 48 kbps. The licence of eve
 | `stinger_complete` | [Tanpura Short drone pluck C sharp](https://freesound.org/people/luckylittleraven/sounds/416577/) | luckylittleraven |
 | `amb_wind` | [WIND_loop](https://freesound.org/people/kevinklang/sounds/841982/) | kevinklang |
 | `amb_pigeons` | [feral pigeons](https://freesound.org/people/BeeProductive/sounds/387207/) (24 s excerpt) | BeeProductive |
+
+### Synthesised in code (no sample files)
+
+The bow's creak and twang, an arrow's whiz and thud, a thrown knife's whirr and the ring of it sticking are rendered
+at load time by `src/audio/synth.ts` (our own code, MIT with the rest of the repo), so they carry no third-party licence.

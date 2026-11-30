@@ -120,3 +120,17 @@ export function clampToRow(row: LedgeRow, u: number): number | null {
   const nearest = bodyIntervals(row).map(([a, b]) => Math.min(b, Math.max(a, u))).sort((p, q) => Math.abs(p - u) - Math.abs(q - u));
   return nearest[0] ?? null;
 }
+
+/**
+ * Where a leap from `u` along `row` in `direction` lands: the near end of the next run (a gap such as a
+ * balcony lies between), within `range`, or null when no hold lies that way.
+ */
+export function spanFrom(row: LedgeRow, u: number, direction: -1 | 1, range: number): number | null {
+  const here = intervalAt(row, u);
+  const ends = bodyIntervals(row)
+    .filter((i) => i !== here && (direction > 0 ? i[0] > u : i[1] < u))
+    .map((i) => (direction > 0 ? i[0] : i[1]))
+    .filter((end) => Math.abs(end - u) <= range)
+    .sort((p, q) => Math.abs(p - u) - Math.abs(q - u));
+  return ends[0] ?? null;
+}

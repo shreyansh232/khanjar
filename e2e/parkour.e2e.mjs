@@ -186,6 +186,58 @@ try {
   check('a stall can be scrambled onto', Math.abs(onStall.y - 2.3) < 0.05, onStall);
   check('from the stall the facade climbs to the roof', stallRoof.onRoof && Math.abs(stallRoof.y - 7) < 0.05, stallRoof);
 
+  // Free-run down: Shift + C walking off a roof edge lowers over the parapet into a hang, then climbs down
+  // to the street and drops clear (a plain C would only let go).
+  await game.freshStalk();
+  await run(() => window.__khanjar.player.teleport(-5.2, 7, -20, Math.PI / 2));
+  await game.waitGame(0.4);
+  const lowered = await game.holdUntil(['ShiftLeft', 'KeyW', 'KeyC'], (p) => p.mode === 'climb', 3);
+  check('free-run down at the roof edge lowers into a hang', lowered.mode === 'climb' && lowered.y > 4, lowered);
+  const down = await game.holdUntil(['ShiftLeft', 'KeyW', 'KeyC'], (p) => p.mode === 'ground' && p.y < 0.2, 8);
+  check('free-run down climbs to the street quickly', down.mode === 'ground' && down.y < 0.2, down);
+
+  // Free-run down at an edge with no ledges (a blank alley wall): steps off and lands on the ground below.
+  await game.freshStalk();
+  await run(() => window.__khanjar.player.teleport(-13.4, 7, -20, -Math.PI / 2));
+  await game.waitGame(0.4);
+  const hopped = await game.holdUntil(['ShiftLeft', 'KeyW', 'KeyC'], (p) => p.mode === 'air' && p.y < 6.5, 2);
+  const landedDown = await game.until((p) => p.y < 0.2 && p.mode === 'ground', 4);
+  check('free-run down off a blank wall hops down', hopped.mode === 'air' && landedDown.y < 0.2, { hopped, landedDown });
+
+  // Hanging from the lintel course next to the balcony: a sideways jump leaps the gap to the far run.
+  const toLintel = async (f, u) => {
+    await game.freshStalk();
+    await run(([f, u]) => window.__khanjar.player.teleport(
+      f.o.x + f.a.x * u + f.n.x * 1.2, 0, f.o.z + f.a.z * u + f.n.z * 1.2, Math.atan2(-f.n.x, -f.n.z)), [f, u]);
+    await game.waitGame(0.25);
+    await game.holdUntil(['ShiftLeft', 'Space', 'KeyW'], (p) => p.mode === 'climb' && p.y > 3.2, 4);
+    await game.waitGame(1.2); // the lead hand lets the pose settle and the camera swings round behind
+    return game.player();
+  };
+  const sign = balcony.balconyU - 2.0 > -balcony.w / 2 + 0.6 ? 1 : -1;
+  const startU = balcony.balconyU - sign * 2.0;
+  const before = await toLintel(balcony, startU);
+  await page.keyboard.down(sign > 0 ? 'KeyD' : 'KeyA');
+  await page.keyboard.press('Space');
+  const leapt = await game.until((p) => Math.hypot(p.x - before.x, p.z - before.z) > 2.2, 2);
+  await page.keyboard.up(sign > 0 ? 'KeyD' : 'KeyA');
+  await game.waitGame(0.8);
+  const leaptEnd = await game.player();
+  check('a sideways jump leaps the balcony gap on the lintel course',
+    before.mode === 'climb' && leaptEnd.mode === 'climb' && Math.hypot(leapt.x - before.x, leapt.z - before.z) > 2.2, { before, leaptEnd });
+
+  // Round the corner of a building: shimmying to the end of the lintel course wraps onto the next face.
+  const corner = faces.find((f) => f.id === 'b13' && f.n.x === 1);
+  if (corner) {
+    const start = await toLintel(corner, corner.w / 2 - 1.2);
+    const yawBefore = await run(() => window.__khanjar.player.yaw);
+    await game.holdUntil(['KeyD'], (p) => Math.abs(p.z - start.z) > 3, 3);
+    await game.waitGame(1);
+    const yawAfter = await run(() => window.__khanjar.player.yaw);
+    const turned = Math.abs(Math.atan2(Math.sin(yawAfter - yawBefore), Math.cos(yawAfter - yawBefore)));
+    check('shimmying to a building corner wraps round onto the next wall', turned > 1.4 && (await game.player()).mode === 'climb', { yawBefore, yawAfter });
+  }
+
   // A dodge toward a facade in a fight must not latch onto the wall (an escape exploit).
   await game.freshStalk();
   await run(() => {

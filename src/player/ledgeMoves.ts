@@ -1,0 +1,131 @@
+// The moves a climber makes between holds, as pure frames: where the body and wrists are at progress t.
+// A reach moves one hand then the other up (or along) the wall; the mantle pulls over the parapet, and
+// lowering is the same path run backwards; a leap crosses a gap in a row; a wrap goes round a corner.
+import { Vector3 } from 'three';
+import { events } from '../core/events';
+import type { AnimName } from '../core/types';
+import { CLIMBER } from '../world/ledgeRows';
+import { type LedgeFace, facePoint, uOf } from '../world/ledges';
+import { leanedShoulder } from './climbPose';
+import { bodyPath, mantlePath, PARAPET_GRIP, ramp, smooth } from './ledgePath';
+import { type Hand, type Pose, bodyPoint, withinReach, wristTarget } from './ledgePose';
+
+export type MoveKind = 'catch' | 'reach' | 'mantle' | 'lower' | 'leap' | 'wrap';
+
+export interface Move {
+  kind: MoveKind;
+  to: Pose;
+  lead: Hand;
+  t: number;
+  duration: number;
+  fromPos: Vector3;
+  fromHands: Record<Hand, Vector3>;
+  /** The body passes the chhajja's level, so it goes round the lip. */
+  cross: boolean;
+  /** Hands that have closed on their new grip during this move (for grip sounds). */
+  gripped: Set<Hand>;
+  /** How far the body swings out from the wall at mid-move (leaps clear balconies), m. */
+  arc: number;
+}
+
+/** Which limbs the IK pins: everything, the hands only (feet free), or nothing (the stance settles on its own). */
+export type Pin = 'all' | 'hands' | 'none' | 'legs-follow';
+
+export interface Frame {
+  feet: Vector3;
+  wrists: Record<Hand, Vector3>;
+  anim: AnimName;
+  pin: Pin;
+  /** The move is over (mantled onto the roof). */
+  finished: boolean;
+}
+
+const HANDS: readonly Hand[] = ['L', 'R'];
+const NORMAL = new Vector3();
+
+/** Once the body is over the parapet the soles, then the hands, stop being pinned. */
+const OVER = { feet: 0.5, hands: 0.75 } as const;
+
+export function frameOf(face: LedgeFace, m: Move): Frame {
+  switch (m.kind) {
+    case 'mantle': return parapetFrame(face, m, m.t);
+    case 'lower': return parapetFrame(face, m, 1 - m.t);
+    case 'leap': return leapFrame(face, m);
+    default: return reachFrame(face, m);
+  }
+}
+
+function reachFrame(face: LedgeFace, m: Move): Frame {
+  const toFeet = bodyPoint(face, m.to);
+  const feet = bodyPath(face, m.fromPos, toFeet, m.t, m.cross);
+  // A catch is a jump: up and over, then the arms take the weight with a small dip.
+  if (m.kind === 'catch') feet.y += 0.18 * Math.sin(Math.PI * m.t) - 0.05 * Math.sin(Math.PI * ramp(m.t, 0.75, 1));
+  const wrists = handPath(face, m, feet);
+  const anim: AnimName = m.kind === 'catch' && m.t < 0.5 ? 'jump' : 'hang';
+  return { feet, wrists, anim, pin: 'all', finished: false };
+}
+
+/** Each wrist travels from where it was to its new grip, lifting off the ledge mid-reach, never beyond arm's length. */
+function handPath(face: LedgeFace, m: Move, feet: Vector3): Record<Hand, Vector3> {
+  const result = {} as Record<Hand, Vector3>;
+  const normal = NORMAL.set(face.normal.x, 0, face.normal.z);
+  for (const hand of HANDS) {
+    const k = handProgress(m, hand);
+    const lift = m.kind === 'catch' ? 0 : Math.sin(Math.PI * k) * 0.1;
+    const wrist = m.fromHands[hand].clone().lerp(wristTarget(face, m.to.grips[hand]), k).addScaledVector(normal, lift);
+    result[hand] = withinReach(wrist, leanedShoulder(face, feet, uOf(face, feet), hand));
+    if (k >= 1 && !m.gripped.has(hand)) {
+      m.gripped.add(hand);
+      events.emit('grip', { at: result[hand].clone(), hand });
+    }
+  }
+  return result;
+}
+
+function handProgress(m: Move, hand: Hand): number {
+  if (m.kind === 'catch') return ramp(m.t, hand === 'L' ? 0 : 0.08, hand === 'L' ? 0.45 : 0.55);
+  if (m.kind === 'leap') return ramp(m.t, 0.45, 0.85);
+  if (m.kind === 'wrap') return ramp(m.t, hand === m.lead ? 0.1 : 0.35, hand === m.lead ? 0.65 : 0.9);
+  return hand === m.lead ? ramp(m.t, 0, 0.55) : ramp(m.t, 0.45, 1);
+}
+
+/** A leap along the row: the body arcs out from the wall and across, the legs tucked, the hands stretching ahead. */
+function leapFrame(face: LedgeFace, m: Move): Frame {
+  const toFeet = bodyPoint(face, m.to);
+  const feet = m.fromPos.clone().lerp(toFeet, smooth(m.t));
+  const swing = Math.sin(Math.PI * m.t);
+  feet.addScaledVector(NORMAL.set(face.normal.x, 0, face.normal.z), m.arc * swing).y += 0.35 * swing;
+  const wrists = handPath(face, m, feet);
+  return { feet, wrists, anim: m.t < 0.7 ? 'jump' : 'hang', pin: 'legs-follow', finished: false };
+}
+
+/** Over the parapet: `t` runs 0 (hanging) to 1 (on the roof); lowering plays it backwards. */
+function parapetFrame(face: LedgeFace, m: Move, t: number): Frame {
+  const u = m.to.bodyU;
+  const feet = mantlePath(face, u, t);
+  const half = CLIMBER.handSpacing / 2;
+  const top = face.top + PARAPET_GRIP.rise;
+  const hang = wristsHanging(face, m.to);
+  const settle = ramp(t, 0, 0.2);
+  const wrists = {} as Record<Hand, Vector3>;
+  HANDS.forEach((hand, i) => {
+    const grip = facePoint(face, u + (i === 0 ? -half : half), top, PARAPET_GRIP.out);
+    const target = hang[hand].clone().lerp(new Vector3(grip.x, grip.y, grip.z), settle);
+    wrists[hand] = withinReach(target, leanedShoulder(face, feet, uOf(face, feet), hand));
+  });
+  const pin: Pin = t < OVER.feet ? 'all' : t < OVER.hands ? 'hands' : 'none';
+  const anim: AnimName = t < OVER.feet ? 'hang' : 'idle';
+  return { feet, wrists, anim, pin, finished: m.kind === 'mantle' && m.t >= 1 };
+}
+
+export function wristsHanging(face: LedgeFace, pose: Pose): Record<Hand, Vector3> {
+  return { L: wristTarget(face, pose.grips.L), R: wristTarget(face, pose.grips.R) };
+}
+
+export function newMove(kind: MoveKind, to: Pose, lead: Hand, duration: number, from: Vector3, hands: Record<Hand, Vector3>): Move {
+  if (kind === 'mantle') events.emit('mantle', { at: from.clone() });
+  return {
+    kind, to, lead, duration, t: 0, cross: false, gripped: new Set(), arc: 0,
+    fromPos: from.clone(), fromHands: { L: hands.L.clone(), R: hands.R.clone() },
+  };
+}

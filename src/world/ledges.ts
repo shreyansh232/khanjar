@@ -3,7 +3,7 @@
 // generated from the facade height). Only street and lane facades have them; plain alley and outer
 // walls can't be climbed. The facade visuals (buildings.ts) and the climber both read this module.
 import { buildingFaces } from './faces';
-import { WALLS } from './fortLayout';
+import { FORT_CLIMBS } from './fortClimbs';
 import { BUILDINGS, type BuildingSpec } from './layout';
 import { GROUND_STOREY, buildRows, type LedgeRow } from './ledgeRows';
 
@@ -84,8 +84,8 @@ const HOUSE_FACES = BUILDINGS.flatMap((b) =>
     .map((f) => ledgeFace(b, { x: f.normal.x, z: f.normal.z }, f.width, f.kind as 'street' | 'lane')),
 );
 
-/** The fort's curtain walls are climbable on their outer faces: a drip course, then string courses to the walk. */
-const FORT_FACES = WALLS.map((w) => ledgeFace(w, w.climbable, w.climbable.x !== 0 ? w.d : w.w, 'lane'));
+/** The fort's walls and buildings (fortClimbs.ts) are climbable on their marked faces: a drip course, then string courses up. */
+const FORT_FACES = FORT_CLIMBS.map((f) => ledgeFace(f.spec, f.normal, f.width, f.kind));
 
 export const LEDGE_FACES: readonly LedgeFace[] = [...HOUSE_FACES, ...FORT_FACES];
 

@@ -1,5 +1,8 @@
 // The fort road and the fort: walk through the gate, climb the curtain wall, walk the rampart round over
 // the gatehouse, take the stairs, step onto the hall, and watch the garrison patrol and keep to its walks.
+// Then the buildings: every ground door walks through, every building climbs to its roof, the stairs and the
+// culvert pass, the postern opens, and colliders hold the visuals' extents (sampled from the fort kit).
+import { createServer } from 'vite';
 import { bootGame } from './harness.mjs';
 
 const WEST = -Math.PI / 2;
@@ -59,16 +62,99 @@ const climbedStairs = await game.holdUntil(['KeyW'], (s) => s.y > RAMPART - 0.05
 check('the stairs climb to the wall walk', climbedStairs.y > RAMPART - 0.05 && climbedStairs.mode === 'ground', climbedStairs);
 
 // The hall's plinth is two steps up.
-await at(-106, 0, -9.5, NORTH);
+await at(-112, 0, -8.6, NORTH);
 await game.waitGame(0.3);
 const plinth = await game.holdUntil(['KeyW'], (s) => s.y > 0.85, 3);
 check('the hall plinth steps up', Math.abs(plinth.y - 0.88) < 0.05, plinth);
 
 // The open world is still walled in, beyond the fort.
-await at(-133, 0, 36, WEST);
+await at(-174, 0, 36, WEST);
 await game.waitGame(0.3);
 const edge = await game.holdUntil(['KeyW'], () => false, 1.5);
-check('invisible walls hold the west edge of the world', edge.x >= -136, edge);
+check('invisible walls hold the west edge of the world', edge.x >= -178, edge);
+
+// ---- The buildings -------------------------------------------------------------------------------------------
+const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const { BLOCKS } = await vite.ssrLoadModule('/src/world/fortBlocks.ts');
+const { SIDES, NORMALS, thickOf, DOOR } = await vite.ssrLoadModule('/src/world/fortBuild.ts');
+const { FORT_PLAN } = await vite.ssrLoadModule('/src/world/fortPlan.ts');
+const { fortKit } = await vite.ssrLoadModule('/src/world/fortModel.ts');
+const { FORT_BOUNDS, POSTERN, CULVERT } = await vite.ssrLoadModule('/src/world/fortLayout.ts');
+const yawOf = (dx, dz) => Math.atan2(dx, dz);
+
+/** Walks through every ground-level door from 2.2 m outside to 1.2 m past the wall. */
+const stuck = [];
+for (const b of BLOCKS) {
+  for (const side of SIDES) {
+    for (const d of b[side].doors ?? []) {
+      if (d.y0) continue;
+      const n = NORMALS[side];
+      const edge = n.x ? (n.x > 0 ? b.x1 : b.x0) : (n.z > 0 ? b.z1 : b.z0);
+      const t = b[side].wall ? thickOf(b) : 0;
+      const [sx, sz] = n.x ? [edge + n.x * 2.2, d.at] : [d.at, edge + n.z * 2.2];
+      await at(sx, 0, sz, yawOf(-n.x, -n.z));
+      await game.waitGame(0.15);
+      const inside = (p) => (n.x ? -(p.x - edge) * n.x : -(p.z - edge) * n.z) > t + 0.6;
+      const end = await game.holdUntil(['KeyW'], inside, 3.5);
+      if (!inside(end) || Math.abs(end.y) > 0.1) stuck.push(`${b.id}.${side}@${d.at} ended ${end.x.toFixed(1)},${end.z.toFixed(1)}`);
+    }
+  }
+}
+check('every room door can be walked through', stuck.length === 0, stuck);
+
+// Stairs inside: the barracks to its dormitory floor, the daftar wing to its gallery.
+for (const [name, x, z, yaw] of [['barracks', -119.5, -16.6, Math.PI], ['daftar wing', -139.2, 14.9, NORTH]]) {
+  await at(x, 0, z, yaw);
+  await game.waitGame(0.2);
+  const up = await game.holdUntil(['KeyW'], (p) => p.y > 3.8, 6);
+  check(`the ${name} stairs climb to the upper floor`, up.y > 3.8 && up.y < 4.1, up);
+}
+
+// The sluice culvert: crawl under the south wall from the ditch outside into the stable yard.
+await at(CULVERT.x, 0, FORT_BOUNDS.south - 3, NORTH);
+await game.waitGame(0.2);
+const crawl = await game.holdUntil(['KeyW'], (p) => p.z > -23.5, 10);
+check('the culvert passes under the south wall into the stable yard', crawl.z > -23.5 && crawl.y < 0.1, crawl);
+
+// The postern: shut until the mission lifts its door, then a way out and in.
+await at(POSTERN.x, 0, FORT_BOUNDS.north - 2, NORTH);
+await game.waitGame(0.2);
+const shut = await game.holdUntil(['KeyW'], (p) => p.z > FORT_BOUNDS.north + 1, 4);
+check('the postern is a closed door until opened', shut.z < FORT_BOUNDS.north && shut.z > FORT_BOUNDS.north - 1.5, shut);
+await run(() => { const c = window.__khanjar.collision; const i = c.colliders.findIndex((k) => k.tag === 'fort-postern'); if (i >= 0) c.colliders.splice(i, 1); });
+await at(POSTERN.x, 0, FORT_BOUNDS.north - 2, NORTH);
+const out = await game.holdUntil(['KeyW'], (p) => p.z > FORT_BOUNDS.north + 1.5, 4);
+check('the postern lets a runner out once opened', out.z > FORT_BOUNDS.north + 1.5, out);
+
+// Every building climbs to its roof by the string courses on its marked face.
+const failures = [];
+for (const b of BLOCKS) {
+  const side = SIDES.find((s) => b[s].wall && b[s].climb);
+  const n = NORMALS[side];
+  const edge = n.x ? (n.x > 0 ? b.x1 : b.x0) : (n.z > 0 ? b.z1 : b.z0);
+  const mid = n.x ? (b.z0 + b.z1) / 2 : (b.x0 + b.x1) / 2;
+  const doors = (b[side].doors ?? []).map((d) => d.at);
+  // Climb at the wall's quarter point furthest from its doors.
+  const span = n.x ? [b.z0 + 1.5, b.z1 - 1.5] : [b.x0 + 1.5, b.x1 - 1.5];
+  const u = [span[0], mid, span[1]].sort((p, q) => Math.min(...doors.map((v) => Math.abs(v - q)), 9) - Math.min(...doors.map((v) => Math.abs(v - p)), 9))[0];
+  const [px, pz] = n.x ? [edge + n.x * 0.45, u] : [u, edge + n.z * 0.45];
+  await at(px, 0, pz, yawOf(-n.x, -n.z));
+  await game.waitGame(0.3);
+  for (const k of ['ShiftLeft', 'Space', 'KeyW']) await page.keyboard.down(k);
+  const top = await game.until((p) => p.onRoof && Math.abs(p.y - b.h) < 0.1, 16);
+  for (const k of ['KeyW', 'Space', 'ShiftLeft']) await page.keyboard.up(k);
+  if (!(top.onRoof && Math.abs(top.y - b.h) < 0.1)) failures.push(`${b.id}.${side} reached y=${top.y.toFixed(1)} of ${b.h}`);
+  await game.waitGame(0.5);
+}
+check('every building climbs to its roof', failures.length === 0, failures);
+
+// Colliders hold what is drawn: sample the kit's solid pieces and ask the live collision world about their centres.
+const pieces = fortKit().pieces.filter((p) => p.hit !== 'none');
+const stride = Math.ceil(pieces.length / 150);
+const probes = pieces.filter((_, i) => i % stride === 0).map((p) => ({ tag: p.tag, c: [(p.box[0] + p.box[3]) / 2, (p.box[1] + p.box[4]) / 2, (p.box[2] + p.box[5]) / 2], box: p.box }));
+const missing = await run((probes) => probes.filter(({ box }) => !window.__khanjar.collision.colliders.some((k) => Math.abs(k.box.min.x - box[0]) < 1e-6 && Math.abs(k.box.max.y - box[4]) < 1e-6 && Math.abs(k.box.max.z - box[5]) < 1e-6)).map((p) => p.tag), probes);
+check('colliders match the drawn pieces', missing.length === 0 && probes.length > 100, { probes: probes.length, missing });
+await vite.close();
 
 // The garrison: rampart guards patrol at height and never step off; the courtyard guard walks his round.
 await at(-20, 0, 38, NORTH);

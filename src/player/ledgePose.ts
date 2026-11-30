@@ -6,11 +6,7 @@ import { CLIMBER, SHELF_TOP, bodyOutOf } from '../world/ledgeRows';
 import { facePoint, type LedgeFace } from '../world/ledges';
 
 export const RIG = {
-  shoulderHeight: 1.36,
-  shoulderHalf: 0.18,
-  /** Shoulders sit this far behind the root, away from the wall. */
-  shoulderBack: 0.03,
-  armReach: 0.44,
+  armReach: 0.46,
   wristBelowGrip: 0.05,
   wristIntoWall: 0,
   /** Ankle height above the sole. */
@@ -49,18 +45,6 @@ export function wristTarget(face: LedgeFace, g: Grip): Vector3 {
   return vec(facePoint(face, g.u, row.y - RIG.wristBelowGrip, row.out - RIG.wristIntoWall));
 }
 
-const ALONG = new Vector3();
-const NORMAL = new Vector3();
-
-/** The shoulder for `hand` of a body standing at `feet` facing the wall. */
-export function shoulderPoint(face: LedgeFace, feet: Vector3, hand: Hand): Vector3 {
-  const side = hand === 'L' ? -1 : 1;
-  return feet.clone()
-    .addScaledVector(ALONG.set(face.along.x, 0, face.along.z), side * RIG.shoulderHalf)
-    .addScaledVector(NORMAL.set(face.normal.x, 0, face.normal.z), RIG.shoulderBack)
-    .setY(feet.y + RIG.shoulderHeight);
-}
-
 /** `target` pulled in toward `shoulder` until it is within arm's reach. */
 export function withinReach(target: Vector3, shoulder: Vector3): Vector3 {
   const offset = target.clone().sub(shoulder);
@@ -94,7 +78,7 @@ function legReach(gap: number): number {
 }
 
 /** 1 within `plateau` of `centre`, easing to 0 over a further `fall` on both sides. */
-function smoothBump(y: number, centre: number, fall: number, plateau: number): number {
+export function smoothBump(y: number, centre: number, fall: number, plateau: number): number {
   const t = Math.min(1, Math.max(0, 1 - (Math.abs(y - centre) - plateau) / fall));
   return t * t * (3 - 2 * t);
 }

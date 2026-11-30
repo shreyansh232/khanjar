@@ -7,11 +7,12 @@ const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['WASD', 'Move'], ['Mouse', 'Look'], ['Shift', 'Run'],
   ['Shift + Space', 'Free-run'], ['Space', 'Jump · climb · dodge'], ['E / LMB', 'Strike'],
   ['F / RMB', 'Block'], ['F + E', 'Counter'], ['G', 'Break a guard'],
-  ['Q', 'Khanjar ↔ talwar'], ['C', 'Let go'], ['R', 'Restart'],
+  ['Q', 'Khanjar ↔ talwar'], ['T', 'Throw knife'], ['V', 'Roll from arrows'],
+  ['C', 'Let go'], ['R', 'Restart'],
 ];
 
 const PAD_HINT = 'Controller: left stick move · right stick look · RT run · A jump/climb/dodge · X strike · LB block · '
-  + 'B break guard · Y switch blade · View restart';
+  + 'B break guard · Y switch blade · RB throw knife · D-pad down roll · View restart';
 
 const TITLE_HTML = `
   <h1 class="kh-title">Khanjar</h1>

@@ -1,19 +1,28 @@
-// The fort west of the bazaar: a red sandstone curtain wall with round bastions, a gatehouse facing the
-// road from the bazaar, stairs up to a continuous rampart walk, and an arcaded hall in the courtyard.
-// Single source of truth for its geometry: colliders, ledges, visuals and guard routes all read this.
-// Every masonry top sits at RAMPART, so the wall walk runs unbroken over towers and gate.
+// The fort's shell: a red sandstone curtain wall round two compounds — the outer ward by the gate and the
+// qiladar's palace behind its own wall to the west — with round bastions, a gatehouse on each gate,
+// stairs to a continuous rampart walk, a postern and a drain culvert. Buildings inside live in fortBlocks.ts.
+// Every masonry top sits at RAMPART, so the wall walk runs unbroken over towers and gates.
 import type { BuildingSpec, Vec2 } from './layout';
 
-/** Height of the wall walk (curtain walls, bastion tops and the gatehouse roof). */
+/** Height of the wall walk (curtain walls, bastion tops and the gatehouse roofs). */
 export const RAMPART = 14;
-const THICK = 4;
+export const THICK = 4;
 /** Outer faces of the curtain walls. */
-export const FORT_BOUNDS = { east: -74, west: -128, north: 30, south: -30 } as const;
+export const FORT_BOUNDS = { east: -74, west: -168, north: 30, south: -30 } as const;
 const { east: E, west: W, north: N, south: S } = FORT_BOUNDS;
-/** The gate passage through the east wall (|z| < half), and the underside of the gatehouse above it. */
+/** The main gate passage through the east wall (|z| < half), and the underside of the gatehouse above it. */
 export const GATE = { x: E - THICK / 2, half: 3, soffit: 8 } as const;
+/** The wall between the outer ward and the palace, with its own, narrower gate. */
+export const INNER_WALL = { x0: -128, x1: -124 } as const;
+export const INNER_GATE = { x: (INNER_WALL.x0 + INNER_WALL.x1) / 2, half: 2.5, soffit: 6 } as const;
+/** Doors cut through the curtain: the postern in the north wall and the culvert under the south wall. */
+export const POSTERN = { x: -135.2, half: 0.8, top: 2.7 } as const;
+export const CULVERT = { x: -103.5, half: 0.8, top: 1.9 } as const;
 
-/** Round towers: corner bastions and the two towers flanking the gate. */
+/** Axis-aligned box: [minX, minY, minZ, maxX, maxY, maxZ]. */
+export type BoxSpec = readonly [number, number, number, number, number, number];
+
+/** Round towers: corner bastions, the inner wall's ends and the two towers flanking the gate. */
 export interface TowerSpec {
   readonly id: string;
   readonly x: number;
@@ -25,43 +34,79 @@ export interface TowerSpec {
 
 const CORNER_R = 5;
 const GATE_R = 3.4;
+const IX = (INNER_WALL.x0 + INNER_WALL.x1) / 2;
 export const TOWERS: readonly TowerSpec[] = [
   { id: 'ft-ne', x: E - THICK / 2, z: N - THICK / 2, r: CORNER_R, pavilion: true },
   { id: 'ft-se', x: E - THICK / 2, z: S + THICK / 2, r: CORNER_R, pavilion: true },
   { id: 'ft-nw', x: W + THICK / 2, z: N - THICK / 2, r: CORNER_R, pavilion: true },
   { id: 'ft-sw', x: W + THICK / 2, z: S + THICK / 2, r: CORNER_R, pavilion: true },
+  { id: 'ft-in', x: IX, z: N - THICK / 2, r: CORNER_R, pavilion: false },
+  { id: 'ft-is', x: IX, z: S + THICK / 2, r: CORNER_R, pavilion: false },
   { id: 'ft-gn', x: E - THICK / 2, z: GATE.half + GATE_R, r: GATE_R, pavilion: false },
   { id: 'ft-gs', x: E - THICK / 2, z: -GATE.half - GATE_R, r: GATE_R, pavilion: false },
 ];
 
-/**
- * Curtain wall runs between the towers, as building-like boxes so the ledge system can use them.
- * `climbable` is the outward normal of the face that carries string courses (the inner faces are
- * reached by the stairs instead).
- */
-export interface WallSpec extends BuildingSpec {
-  readonly climbable: { readonly x: number; readonly z: number };
+/** A cut through a wall: `from..to` along the wall (world coordinate) and its height. */
+export interface Gap {
+  readonly from: number;
+  readonly to: number;
+  readonly top: number;
 }
 
-function wall(id: string, x0: number, x1: number, z0: number, z1: number, nx: number, nz: number): WallSpec {
-  return {
-    id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: RAMPART, style: 'sandstone',
-    climbable: { x: nx, z: nz },
-  };
+/**
+ * Curtain wall runs between the towers, as building-like boxes so the ledge system can use them.
+ * `climbable` lists the outward normals of the faces that carry string courses.
+ */
+export interface WallSpec extends BuildingSpec {
+  readonly climbable: readonly { readonly x: number; readonly z: number }[];
+  readonly gaps: readonly Gap[];
+}
+
+type Normal = { x: number; z: number };
+const EAST: Normal = { x: 1, z: 0 };
+const WEST: Normal = { x: -1, z: 0 };
+const NORTH: Normal = { x: 0, z: 1 };
+const SOUTH: Normal = { x: 0, z: -1 };
+
+function wall(
+  id: string, x0: number, x1: number, z0: number, z1: number, climbable: Normal[], gaps: Gap[] = [],
+): WallSpec {
+  return { id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: RAMPART, style: 'sandstone', climbable, gaps };
 }
 
 const GATE_TOWER_EDGE = GATE.half + GATE_R * 2;
 const CORNER_EDGE = N - THICK / 2 - CORNER_R * 0.8;
+const REACH = CORNER_R * 0.8;
+const POSTERN_GAP: Gap = { from: POSTERN.x - POSTERN.half, to: POSTERN.x + POSTERN.half, top: POSTERN.top };
+const CULVERT_GAP: Gap = { from: CULVERT.x - CULVERT.half, to: CULVERT.x + CULVERT.half, top: CULVERT.top };
 export const WALLS: readonly WallSpec[] = [
-  wall('fw-en', E - THICK, E, GATE_TOWER_EDGE - 0.6, CORNER_EDGE, 1, 0),
-  wall('fw-es', E - THICK, E, -CORNER_EDGE, -GATE_TOWER_EDGE + 0.6, 1, 0),
-  wall('fw-n', W + THICK / 2 + CORNER_R * 0.8, E - THICK / 2 - CORNER_R * 0.8, N - THICK, N, 0, 1),
-  wall('fw-s', W + THICK / 2 + CORNER_R * 0.8, E - THICK / 2 - CORNER_R * 0.8, S, S + THICK, 0, -1),
-  wall('fw-w', W, W + THICK, -CORNER_EDGE, CORNER_EDGE, -1, 0),
+  wall('fw-en', E - THICK, E, GATE_TOWER_EDGE - 0.6, CORNER_EDGE, [EAST]),
+  wall('fw-es', E - THICK, E, -CORNER_EDGE, -GATE_TOWER_EDGE + 0.6, [EAST]),
+  wall('fw-n1', W + THICK / 2 + REACH, IX - REACH, N - THICK, N, [NORTH], [POSTERN_GAP]),
+  wall('fw-n2', IX + REACH, E - THICK / 2 - REACH, N - THICK, N, [NORTH]),
+  wall('fw-s1', W + THICK / 2 + REACH, IX - REACH, S, S + THICK, [SOUTH]),
+  wall('fw-s2', IX + REACH, E - THICK / 2 - REACH, S, S + THICK, [SOUTH], [CULVERT_GAP]),
+  wall('fw-in', INNER_WALL.x0, INNER_WALL.x1, INNER_GATE.half, CORNER_EDGE, [EAST, WEST]),
+  wall('fw-is', INNER_WALL.x0, INNER_WALL.x1, -CORNER_EDGE, -INNER_GATE.half, [EAST, WEST]),
+  wall('fw-w', W, W + THICK, -CORNER_EDGE, CORNER_EDGE, [WEST]),
 ];
 
-/** Axis-aligned box: [minX, minY, minZ, maxX, maxY, maxZ]. */
-export type BoxSpec = readonly [number, number, number, number, number, number];
+/** A wall's solid boxes: its length minus the gaps, with a lintel over each gap. */
+export function wallBoxes(w: WallSpec): BoxSpec[] {
+  const alongX = w.w > w.d;
+  const [a0, a1] = alongX ? [w.x - w.w / 2, w.x + w.w / 2] : [w.z - w.d / 2, w.z + w.d / 2];
+  const [c0, c1] = alongX ? [w.z - w.d / 2, w.z + w.d / 2] : [w.x - w.w / 2, w.x + w.w / 2];
+  const make = (u0: number, u1: number, y0: number, y1: number): BoxSpec =>
+    alongX ? [u0, y0, c0, u1, y1, c1] : [c0, y0, u0, c1, y1, u1];
+  const boxes: BoxSpec[] = [];
+  let cursor = a0;
+  for (const gap of [...w.gaps].sort((p, q) => p.from - q.from)) {
+    boxes.push(make(cursor, gap.from, 0, w.h), make(gap.from, gap.to, gap.top, w.h));
+    cursor = gap.to;
+  }
+  boxes.push(make(cursor, a1, 0, w.h));
+  return boxes;
+}
 
 /** Three overlapping boxes approximate a round tower in a world of axis-aligned colliders. */
 export function towerBoxes(t: TowerSpec): BoxSpec[] {
@@ -73,27 +118,25 @@ export function towerBoxes(t: TowerSpec): BoxSpec[] {
   );
 }
 
-/** The gatehouse over the passage: walkable on top, open below. */
+/** A gatehouse over a passage: walkable on top, open below. */
 export const GATEHOUSE: BoxSpec = [E - THICK, GATE.soffit, -GATE.half, E, RAMPART, GATE.half];
+export const INNER_GATEHOUSE: BoxSpec = [INNER_WALL.x0, INNER_GATE.soffit, -INNER_GATE.half, INNER_WALL.x1, RAMPART, INNER_GATE.half];
 
-/** Flights of steps against the inner faces of the north and south walls, rising westward to the walk. */
+/** One flight of steps against the inner face of the north wall, rising westward to the walk. */
 export const STAIR = { rise: 0.4, tread: 0.5, width: 2.5, startX: E - THICK - 10 } as const;
 const STEP_COUNT = Math.round(RAMPART / STAIR.rise);
 
 export function stairSteps(): BoxSpec[] {
   const steps: BoxSpec[] = [];
-  for (const side of [1, -1]) {
-    const inner = side * (N - THICK);
-    const [z0, z1] = side > 0 ? [inner - STAIR.width, inner] : [inner, inner + STAIR.width];
-    for (let i = 1; i <= STEP_COUNT; i++) {
-      const x1 = STAIR.startX - STAIR.tread * (i - 1);
-      steps.push([x1 - STAIR.tread, 0, z0, x1, STAIR.rise * i, z1]);
-    }
+  const inner = N - THICK;
+  for (let i = 1; i <= STEP_COUNT; i++) {
+    const x1 = STAIR.startX - STAIR.tread * (i - 1);
+    steps.push([x1 - STAIR.tread, 0, inner - STAIR.width, x1, STAIR.rise * i, inner]);
   }
   return steps;
 }
 
-/** Masonry lining the passage, between the gate towers' curves. */
+/** Masonry lining the main passage, between the gate towers' curves. */
 export const GATE_SIDES: readonly BoxSpec[] = [1, -1].map(
   (side): BoxSpec => {
     const [z0, z1] = side > 0 ? [GATE.half, GATE.half + 1.5] : [-GATE.half - 1.5, -GATE.half];
@@ -109,31 +152,10 @@ export const GATE_LEAVES: readonly BoxSpec[] = [1, -1].map(
   },
 );
 
-/** The arcaded hall in the courtyard: a two-step plinth, a ring of columns and a flat roof. */
-export const HALL = { x: -106, z: 0, w: 18, d: 11, plinth: 0.88, columnTop: 6.2, roof: 0.6, column: 0.6 } as const;
-
-/** Column centres around the hall's edge. */
-export function hallColumns(): Vec2[] {
-  const { x, z, w, d } = HALL;
-  const out: Vec2[] = [];
-  const alongX = 7;
-  const alongZ = 4;
-  for (let i = 0; i < alongX; i++) {
-    const cx = x - w / 2 + (w * i) / (alongX - 1);
-    out.push([cx, z - d / 2], [cx, z + d / 2]);
-  }
-  for (let i = 1; i < alongZ; i++) {
-    const cz = z - d / 2 + (d * i) / alongZ;
-    out.push([x - w / 2, cz], [x + w / 2, cz]);
-  }
-  return out;
-}
-
-/** Shade trees: the four quarters of the courtyard garden, the maidan before the gate, the open ground behind the road houses. */
+/** Shade trees: the maidan before the gate, the open ground behind the road houses, the palace garden and the ward. */
 export const TREES: readonly Vec2[] = [
-  [-88, -16], [-88, 16], [-118, -17], [-118, 17],
-  [-63, -14], [-66, 17], [-61, 31], [-65, -33], [-131, -38], [-131, 38],
-  [-40, 36], [-52, -36], [-33, -37], [-47, 38],
+  [-63, -14], [-66, 17], [-61, 31], [-65, -33], [-131, -40], [-131, 40], [-175, -20], [-175, 20],
+  [-40, 36], [-52, -36], [-33, -37], [-47, 38], [-153, -8], [-153, 8], [-136, -8], [-136, 8],
 ];
 
 /** Guard routes inside and on the fort; `level` is the height they walk at. */
@@ -148,5 +170,5 @@ export const FORT_PATROLS: readonly PatrolSpec[] = [
   { points: [[-70.5, 4.5], [-70.5, 11]], level: 0 },
   { points: [[WALK_E, -20], [WALK_E, 20]], level: RAMPART },
   { points: [[-84, N - THICK / 2], [-118, N - THICK / 2]], level: RAMPART },
-  { points: [[-90, -8], [-90, 8], [-96, 9], [-118, 9], [-118, -9], [-96, -9]], level: 0 },
+  { points: [[-94, -9], [-94, 9], [-122, 9], [-122, -9]], level: 0 },
 ];

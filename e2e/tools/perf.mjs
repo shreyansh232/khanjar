@@ -1,7 +1,7 @@
-// Frame-time and garbage probe: node e2e/tools/perf.mjs [seconds=5] [street|fight|roof]
+// Frame-time and garbage probe: node e2e/tools/perf.mjs [seconds=5] [street|fight|roof|fort|palace]
 // Samples rAF deltas (p50/p95/p99/max, main-thread ms per frame, frames > 33 ms per minute), draw calls, triangles and the JS heap's
 // allocation rate (sum of heap growth between samples, so collections don't hide garbage) while the player
-// stands in the busy bazaar, in a 3-guard fight, or on a roof overlooking the bazaar.
+// stands in the busy bazaar, in a 3-guard fight, on a roof overlooking the bazaar, in the fort's outer ward or in the palace court.
 import { bootGame } from '../harness.mjs';
 
 const seconds = Number(process.argv[2] ?? 5);
@@ -10,7 +10,8 @@ const fight = scenario === 'fight';
 const game = await bootGame();
 await game.begin();
 await game.setInvulnerable(true, { blind: !fight });
-await (scenario === 'roof' ? game.teleport(-8, 7, -20) : game.teleport(0, 0, fight ? -32 : -8));
+const SPOTS = { roof: [-8, 7, -20], fort: [-98, 0, -3], palace: [-130, 0, 3] };
+await (SPOTS[scenario] ? game.teleport(...SPOTS[scenario]) : game.teleport(0, 0, fight ? -32 : -8));
 if (fight) {
   await game.run(() => {
     const [a, b, c] = window.__khanjar.mission.guards;

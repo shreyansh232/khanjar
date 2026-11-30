@@ -9,6 +9,7 @@ import { inputDirection } from '../player/locomotion';
 import { type Arena, chest, feet, type Victim } from './arena';
 import type { Blows, PlayerStrike } from './blows';
 import type { Combatant } from './combatant';
+import type { Ranged } from './ranged';
 import { canDodge, dodgeProtects } from './rules';
 import { victimBelow, victimInReach } from './reach';
 import { CHAIN, MOVES, PLAYER, STREAK, type PlayerWeapon } from './tuning';
@@ -37,7 +38,7 @@ export class PlayerControl {
 
   constructor(
     private readonly ctx: GameContext, private readonly arena: Arena, private readonly blows: Blows,
-    private readonly victims: () => Victim[],
+    private readonly ranged: Ranged, private readonly victims: () => Victim[],
   ) {}
 
   /** Yaw the player is pushing toward (stick / WASD relative to the camera), or null without input. */
@@ -78,7 +79,10 @@ export class PlayerControl {
     const attack = input.wasPressed('KeyE') || input.wasPressed('Mouse0');
     const blockHeld = input.isDown('KeyF') || input.isDown('Mouse2');
     const dodgePressed = inFight && input.wasPressed('Space') && this.arena.player.gait !== 'run';
-    if (dodgePressed && this.dodge()) return;
+    // Outside a fight Space is the player's jump, so under an archer's fire the roll has its own key.
+    const rollPressed = this.ranged.underFire && input.wasPressed('KeyV');
+    if ((dodgePressed || rollPressed) && this.dodge()) return;
+    if (input.wasPressed('KeyT')) this.ranged.tryThrow();
     if (attack && this.arena.blocking) this.counter();
     else if (attack) this.attack(inFight);
     else if (input.wasPressed('KeyG')) this.shove();
@@ -95,6 +99,7 @@ export class PlayerControl {
   private attack(inFight: boolean): void {
     const { player, chain } = this.arena;
     if (this.tryDropAttack()) return;
+    if (!chain.attacking && !this.pickTarget(inFight) && this.ranged.pickUp()) return;
     if (chain.attacking) {
       chain.press(this.durations());
       return;

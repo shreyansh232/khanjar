@@ -1,5 +1,6 @@
 // The melee system: who is in the fight, the lock-on, the player's stance and blades, both sides'
 // controls, feedback, and the start/end of open combat. The mission owns everything else.
+import type { Vector3 } from 'three';
 import { events } from '../core/events';
 import type { GameContext, Player } from '../core/types';
 import { Arena, feet, type Victim } from './arena';
@@ -10,6 +11,7 @@ import { Effects } from './effects';
 import { EnemyControl } from './enemyControl';
 import { PlayerControl } from './playerControl';
 import { victimBelow, victimInReach } from './reach';
+import { Ranged, type RangedView } from './ranged';
 import { pickLock } from './targeting';
 import { timeWarp } from './timeWarp';
 import type { PlayerWeapon } from './tuning';
@@ -29,6 +31,8 @@ export interface CombatView {
   readonly lockIndex: number;
   readonly streak: number;
   readonly blocking: boolean;
+  /** Throwing knives and arrows. */
+  readonly ranged: RangedView;
 }
 
 export interface CombatSetup extends BlowHooks {
@@ -44,6 +48,7 @@ export class Combat implements CombatView {
   private readonly armory: Armory;
   private readonly playerControl: PlayerControl;
   private readonly enemyControl: EnemyControl;
+  private readonly rangedFire: Ranged;
   private fighting = false;
   private promptIn = 0;
   private promptReady = false;
@@ -53,7 +58,8 @@ export class Combat implements CombatView {
     const known = new Set<Victim>(setup.combatants);
     this.arena = new Arena(player, this.effects, (v): v is Combatant => known.has(v));
     const blows = new Blows(this.arena, setup);
-    this.playerControl = new PlayerControl(ctx, this.arena, blows, () => setup.victims());
+    this.rangedFire = new Ranged(ctx, this.arena, blows, this.effects, setup);
+    this.playerControl = new PlayerControl(ctx, this.arena, blows, this.rangedFire, () => setup.victims());
     this.enemyControl = new EnemyControl(this.arena, blows);
     this.armory = new Armory(player.character.root);
   }
@@ -65,6 +71,10 @@ export class Combat implements CombatView {
   get lockIndex(): number { return this.arena.lock ? this.setup.combatants.indexOf(this.arena.lock) : -1; }
   get streak(): number { return this.arena.streak.count; }
   get blocking(): boolean { return this.arena.blocking; }
+  get ranged(): RangedView { return this.rangedFire; }
+
+  /** Puts a knife cache in the world at `at` (feet position). */
+  addKnifeCache(at: Vector3): void { this.rangedFire.addCache(at); }
 
   /** Runs one frame; `live` is false on the title and end screens. */
   update(dt: number, live: boolean): void {
@@ -73,6 +83,7 @@ export class Combat implements CombatView {
     this.updateLock();
     if (live) this.playerControl.update(dt, this.fighting);
     this.enemyControl.update(dt);
+    this.rangedFire.update(dt);
     this.arena.streak.tick(dt);
     this.arena.vitals.tick(dt, !this.fighting);
     this.player.stance = this.fighting && this.player.mode !== 'dead' ? { face: this.arena.lock?.position ?? null } : null;
@@ -115,6 +126,7 @@ export class Combat implements CombatView {
     if (this.fighting) events.emit('combatEnd', { at: feet(this.player.position), outcome: 'escaped' });
     this.arena.reset();
     this.enemyControl.reset();
+    this.rangedFire.reset();
     this.effects.clear();
     this.fighting = false;
     this.player.stance = null;

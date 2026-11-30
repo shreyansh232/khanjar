@@ -70,6 +70,7 @@ export function pickVariant(role: CharacterRole, seed: number): Variant {
     case 'guard': return guardVariant(seed);
     case 'brute': return bruteVariant(seed);
     case 'agile': return agileVariant(seed);
+    case 'archer': return archerVariant(seed);
     case 'target': return targetVariant();
     case 'civilian': return civilianVariant(seed);
   }
@@ -109,6 +110,15 @@ function agileVariant(seed: number): Variant {
   return {
     ...base, cloth: 0x2f4f7a, headwear: 'turban', headwearColor: 0xd9a23a,
     swordLength: 0.62, girth: 0.94, height: 1.74, clips: { ...base.clips, heavy: 'Sword_Regular_B' },
+  };
+}
+
+/** The bowman: a lean olive coat and dark pagri, no spear; the bow and quiver are added by ai/archerGear.ts. */
+function archerVariant(seed: number): Variant {
+  const base = guardVariant(seed);
+  return {
+    ...base, cloth: 0x8a9c58, headwear: 'pagri', headwearColor: 0x2c2a26, weapon: null,
+    swordLength: 0.6, girth: 0.96, height: 1.78,
   };
 }
 

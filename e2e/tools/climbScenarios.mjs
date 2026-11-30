@@ -8,7 +8,7 @@ async function facing(g, { pick = () => true, u = 0, dist = 1.5, y = 0, dx = 0 }
     const face = LEDGE_FACES.find(new Function('f', `return (${pick})(f)`));
     const half = face.width / 2 - 1.5;
     // 'clear': the end of the wall furthest from the balcony, so nothing blocks the camera.
-    const uu = u === 'balcony' ? face.balconyU : u === 'clear' ? (face.balconyU > 0 ? -half : half) : u;
+    const uu = u === 'balcony' ? face.balconyU : u === 'beforeBalcony' ? face.balconyU - 2 : u === 'clear' ? (face.balconyU > 0 ? -half : half) : u;
     const x = face.origin.x + face.along.x * uu + face.normal.x * dist;
     const z = face.origin.z + face.along.z * uu + face.normal.z * dist;
     const yaw = Math.atan2(-face.normal.x, -face.normal.z);
@@ -22,11 +22,26 @@ const streetFace = (f) => f.buildingId === 'b11' && f.normal.x === 1;
 const balconyFace = (f) => f.balconyU !== null && f.kind === 'street' && f.rows.length > 3;
 
 export const CLIMB_SCENARIOS = {
+  hangband3q: undefined,
+  hangbandBack: undefined,
   catch: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.3 }), keys: ['KeyW'], lead: 0.02,
     during: async (g, i) => { if (i === 0) await g.page.keyboard.press('Space'); } },
   /** Catches the chhajja, then lets the keys go: the pose held while hanging. */
   hang: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 0.9,
     during: async (g, i) => { if (i === 0) for (const k of ['KeyW', 'Space']) await g.page.keyboard.up(k); } },
+  /** Climbs to a plain string course, then lets the keys go: the hold pose on the stone (side, behind-left, behind). */
+  hangband: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 2.1, lookUp: 1.4, width: 300,
+    during: async (g, i) => { if (i === 0) for (const k of ['KeyW', 'Space']) await g.page.keyboard.up(k); } },
+  /** Free-run down: Shift + C walking off the roof edge lowers over the parapet into a hang, then climbs down. */
+  lower: { ...base, setup: (g) => g.run(() => window.__khanjar.player.teleport(-5.2, 7, -20, Math.PI / 2)),
+    keys: ['ShiftLeft', 'KeyW', 'KeyC'], lead: 0.1, cols: 6, width: 320, lookUp: 1.0, distance: 4.5 },
+  /** Hanging on the lintel course left of the balcony: D + Space leaps the gap to the far run. */
+  leap: { ...base, distance: 6.5, cols: 6, width: 320, lookUp: 1.4, setup: (g) => facing(g, { pick: balconyFace, u: 'beforeBalcony', dist: 1.2 }),
+    keys: ['KeyW', 'Space', 'ShiftLeft'], lead: 1.45,
+    during: async (g, i) => {
+      if (i === 0) for (const k of ['KeyW', 'Space', 'ShiftLeft']) await g.page.keyboard.up(k);
+      if (i === 3) { await g.page.keyboard.down('KeyD'); await g.page.keyboard.press('Space'); }
+    } },
   chain: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 0.2, distance: 5, lookUp: 1.2, cols: 6, width: 300 },
   sunshade: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 0.8, cols: 6, width: 280 },
   balcony: { ...base, distance: 6, cols: 6, width: 300, lookUp: 1.5, setup: (g) => facing(g, { pick: balconyFace, u: 'balcony', dist: 1.2 }), keys: ['KeyW', 'Space'], lead: 0.4 },
@@ -39,3 +54,6 @@ export const CLIMB_SCENARIOS = {
       if (i === 6) await g.page.keyboard.down('Space');
     } },
 };
+
+CLIMB_SCENARIOS.hangband3q = { ...CLIMB_SCENARIOS.hangband, side: -Math.PI * 0.78 };
+CLIMB_SCENARIOS.hangbandBack = { ...CLIMB_SCENARIOS.hangband, side: Math.PI };

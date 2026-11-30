@@ -9,7 +9,7 @@ import type {
 } from '../core/types';
 import { timeWarp } from '../combat/timeWarp';
 import { PLAYER } from '../combat/tuning';
-import { leapStrike, ROLL_IMPACT, roll, vault } from './actions';
+import { leapStrike, ROLL_IMPACT, ROLL_IMPACT_CONTROLLED, roll, vault } from './actions';
 import { PlayerBody, RADIUS } from './body';
 import { SpringArmCamera } from './camera';
 import {
@@ -140,6 +140,8 @@ class PlayerController implements Player {
     const moving = dir.x !== 0 || dir.z !== 0;
     const running = moving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight'));
     const freeRun = running && input.isDown('Space');
+    // Shift + C: free-run down (lower over a roof edge into a hang, or hop down with a roll).
+    const freeDown = running && !freeRun && input.isDown('KeyC');
     const fighting = this.stance !== null && !running;
     const body = this.body;
     if (moving) body.yaw = turnToward(body.yaw, yawOf(dir.x, dir.z), turnRateAt(body.groundSpeed) * dt);
@@ -148,6 +150,7 @@ class PlayerController implements Player {
     // Mid-fight a dodge toward a facade must not latch onto it (an escape exploit): free-running still can.
     if (moving && (!fighting || freeRun) && this.climbing.tryGrab(body, dir, freeRun, { forward, strafe })) return;
     const grounded = body.mode === 'ground';
+    if (grounded && freeDown && this.tryFreeRunDown(dir)) return;
     if (grounded && running && this.tryVault(dir)) return;
     if (grounded && (running || input.wasPressed('Space')) && this.tryMount(dir)) return;
     if (grounded && freeRun && body.onRoof && this.atEdge(dir)) {
@@ -167,7 +170,7 @@ class PlayerController implements Player {
     const accel = body.mode === 'air' ? MOVE.airAccel : moving ? MOVE.accel : MOVE.brake;
     const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
     if (landing > 0) events.emit('land', { at: this.position.clone(), speed: landing, surface: body.surface });
-    if (landing > ROLL_IMPACT) this.rollOut();
+    if (landing > (freeDown ? ROLL_IMPACT_CONTROLLED : ROLL_IMPACT)) this.rollOut();
     this.currentGait = gaitOfSpeed(body.groundSpeed);
   }
 
@@ -208,6 +211,16 @@ class PlayerController implements Player {
     const top = mountLanding(this.ctx.collision.colliders, this.position, dir, RADIUS);
     if (!top) return false;
     this.startAction(vault(this.position.clone(), top, 0.4, PARKOUR.mountTime), true);
+    events.emit('jump', { at: this.position.clone() });
+    return true;
+  }
+
+  /** Free-run down at a roof edge: lower into a hang on its wall, or step off and roll out of the drop. */
+  private tryFreeRunDown(dir: Vec2): boolean {
+    if (!this.body.onRoof) return false;
+    if (this.climbing.tryLower(this.body, dir)) return true;
+    if (!this.atEdge(dir)) return false;
+    this.body.launch({ x: dir.x * PARKOUR.hopSpeed, z: dir.z * PARKOUR.hopSpeed }, PARKOUR.hopLift);
     events.emit('jump', { at: this.position.clone() });
     return true;
   }

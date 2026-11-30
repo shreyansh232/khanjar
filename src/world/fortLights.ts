@@ -1,0 +1,48 @@
+// Warm lamplight inside the fort. Real point lights are costly on every pixel, so a handful of them are
+// parked on whichever fort lamps (the pieces drawn in the 'glow' material) are nearest the camera, each frame.
+import { PointLight, Vector3, type PerspectiveCamera, type Scene } from 'three';
+import { fortKit } from './fortModel';
+
+const COUNT = 4;
+const REACH = 24;
+const MERGE = 2.5;
+const WARM = 0xffa458;
+
+/** Distinct lamp positions: glow pieces closer than MERGE metres count as one lamp. */
+export function lampPositions(): Vector3[] {
+  const lamps: Vector3[] = [];
+  for (const p of fortKit().pieces) {
+    if (p.mat !== 'glow') continue;
+    const [x0, y0, z0, x1, y1, z1] = p.box;
+    const at = new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    if (!lamps.some((l) => l.distanceTo(at) < MERGE)) lamps.push(at);
+  }
+  return lamps;
+}
+
+export function addFortLights(scene: Scene): void {
+  const lamps = lampPositions();
+  const lights = Array.from({ length: COUNT }, () => {
+    const light = new PointLight(WARM, 0, 13, 1.6);
+    scene.add(light);
+    return light;
+  });
+  const previous = scene.onBeforeRender;
+  scene.onBeforeRender = (renderer, s, camera, ...rest) => {
+    previous.call(scene, renderer, s, camera, ...rest);
+    assign(lights, lamps, (camera as PerspectiveCamera).position);
+  };
+}
+
+function assign(lights: PointLight[], lamps: Vector3[], eye: Vector3): void {
+  const near = lamps
+    .map((at) => ({ at, d: at.distanceTo(eye) }))
+    .filter((l) => l.d < REACH)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, COUNT);
+  lights.forEach((light, i) => {
+    const lamp = near[i];
+    light.intensity = lamp ? 14 * (1 - lamp.d / REACH) : 0;
+    if (lamp) light.position.copy(lamp.at);
+  });
+}

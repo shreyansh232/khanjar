@@ -9,8 +9,9 @@ const BUTTON_CODES: ReadonlyArray<readonly [button: number, code: string]> = [
   [2, 'KeyE'], // X — strike
   [3, 'KeyQ'], // Y — switch blade
   [12, 'KeyQ'], // D-pad up — switch blade
+  [13, 'KeyV'], // D-pad down — roll away from arrows
   [4, 'KeyF'], // LB — block (hold)
-  [5, 'ShiftLeft'], // RB — run
+  [5, 'KeyT'], // RB — throw a knife
   [7, 'ShiftLeft'], // RT — run
   [8, 'KeyR'], // View — restart
   [9, 'Enter'], // Menu — begin / restart from a screen

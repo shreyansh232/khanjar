@@ -21,6 +21,9 @@ export const PARKOUR = {
   /** Free-run leap off an edge: forward speed and launch speed, m/s. */
   leapSpeed: 6.8,
   leapLift: 8.4,
+  /** Free-run down off an edge: a step out, not a leap, m/s. */
+  hopSpeed: 3.2,
+  hopLift: 1.5,
 } as const;
 
 export interface Vec3 { x: number; y: number; z: number }

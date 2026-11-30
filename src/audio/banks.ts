@@ -6,6 +6,8 @@ export interface Bank {
   files: string[];
   /** Max simultaneous voices. */
   cap: number;
+  /** Rendered in code (audio/synth.ts) instead of loaded from public/assets/audio/sfx. */
+  synth?: boolean;
   /** Base level; clips are peak-normalised, so this sets the balance between banks. */
   gain: number;
 }
@@ -13,6 +15,10 @@ export interface Bank {
 function variants(stem: string, count: number, gain: number, cap = 4): Bank {
   const files = count === 1 ? [stem] : Array.from({ length: count }, (_, i) => `${stem}_${i + 1}`);
   return { files, cap, gain };
+}
+
+function synthVariants(stem: string, count: number, gain: number, cap = 4): Bank {
+  return { ...variants(stem, count, gain, cap), synth: true };
 }
 
 export const BANKS = {
@@ -42,6 +48,12 @@ export const BANKS = {
   sword_draw: variants('sword_draw', 1, 0.6, 2),
   sword_sheath: variants('sword_sheath', 1, 0.6, 2),
   jingle: variants('jingle', 3, 0.5, 2),
+  bow_draw: synthVariants('bow_draw', 1, 0.6, 3),
+  arrow_loose: synthVariants('arrow_loose', 2, 0.6, 3),
+  arrow_thud: synthVariants('arrow_thud', 2, 0.7, 4),
+  arrow_whiz: synthVariants('arrow_whiz', 1, 0.5, 3),
+  knife_throw: synthVariants('knife_throw', 2, 0.55, 2),
+  knife_stick: synthVariants('knife_stick', 2, 0.6, 2),
   stinger_complete: variants('stinger_complete', 1, 0.7, 1),
   stinger_failed: variants('stinger_failed', 1, 0.7, 1),
 } as const satisfies Record<string, Bank>;

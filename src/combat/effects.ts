@@ -14,6 +14,8 @@ const SPARK = new Color(0xffd27a);
 const LOCK_GOLD = new Color(0xecc970);
 const LOCK_DANGER = new Color(0xd2402a);
 const GLINT_TIME = 0.22;
+/** Glints alive at once (melee wind-ups and archers' drawn arrows). */
+const GLINTS = 4;
 const SHAKE_DECAY = 10;
 
 export type Burst = 'blood' | 'sparks';
@@ -28,8 +30,9 @@ export class Effects {
   private readonly pools: Mesh[] = [];
   private poolNext = 0;
   private readonly ring: Mesh;
-  private readonly glint: Sprite;
-  private glintLeft = 0;
+  private readonly glints: Sprite[] = [];
+  private readonly glintLeft = new Float32Array(GLINTS);
+  private glintNext = 0;
   private shake = 0;
 
   constructor(scene: Scene) {
@@ -53,11 +56,15 @@ export class Effects {
       color: LOCK_GOLD, transparent: true, opacity: 0.75, depthWrite: false, side: DoubleSide,
     }));
     this.ring.visible = false;
-    this.glint = new Sprite(new SpriteMaterial({
+    const glintMaterial = new SpriteMaterial({
       map: glintTexture(), blending: AdditiveBlending, transparent: true, depthWrite: false, depthTest: false,
-    }));
-    this.glint.visible = false;
-    scene.add(this.points, this.ring, this.glint, ...this.pools);
+    });
+    for (let i = 0; i < GLINTS; i++) {
+      const glint = new Sprite(glintMaterial);
+      glint.visible = false;
+      this.glints.push(glint);
+    }
+    scene.add(this.points, this.ring, ...this.glints, ...this.pools);
   }
 
   burst(kind: Burst, at: Vector3, count = kind === 'blood' ? 18 : 14): void {
@@ -94,9 +101,12 @@ export class Effects {
   }
 
   /** A flash of light on a blade about to swing. */
-  flash(at: Vector3): void {
-    this.glint.position.copy(at);
-    this.glintLeft = GLINT_TIME;
+  flash(at: Vector3, size = 1): void {
+    const slot = this.glintNext;
+    this.glintNext = (slot + 1) % GLINTS;
+    this.glints[slot].position.copy(at);
+    this.glints[slot].userData.size = size;
+    this.glintLeft[slot] = GLINT_TIME;
   }
 
   addShake(amount: number): void {
@@ -108,17 +118,18 @@ export class Effects {
     this.life.fill(0);
     this.positions.fill(-1000);
     this.shake = 0;
-    this.glintLeft = 0;
+    this.glintLeft.fill(0);
   }
 
   /** Advances particles and pools; shakes `camera` (call after the camera has been placed this frame). */
   update(dt: number, camera: PerspectiveCamera): void {
     this.stepParticles(dt);
     for (const pool of this.pools) if (pool.visible && pool.scale.x < 0.7) pool.scale.setScalar(pool.scale.x + dt * 0.35);
-    this.glintLeft = Math.max(0, this.glintLeft - dt);
-    this.glint.visible = this.glintLeft > 0;
-    const t = this.glintLeft / GLINT_TIME;
-    this.glint.scale.setScalar(0.5 * Math.sin(t * Math.PI));
+    this.glints.forEach((glint, i) => {
+      this.glintLeft[i] = Math.max(0, this.glintLeft[i] - dt);
+      glint.visible = this.glintLeft[i] > 0;
+      glint.scale.setScalar(0.5 * (glint.userData.size ?? 1) * Math.sin((this.glintLeft[i] / GLINT_TIME) * Math.PI));
+    });
     if (this.shake > 0.001) {
       camera.position.add(SHAKE.set(rand(), rand() * 0.6, rand()).multiplyScalar(this.shake));
       this.shake *= Math.exp(-SHAKE_DECAY * dt);

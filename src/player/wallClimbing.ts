@@ -6,11 +6,12 @@ import { events } from '../core/events';
 import type { Input } from '../core/input';
 import type { LimbTargets, AnimName } from '../core/types';
 import { clampToRow } from '../world/ledgeRows';
-import { ledgeFaceOf, type LedgeFace, uOf } from '../world/ledges';
+import { ledgeFaceOf, LEDGE_FACES, type LedgeFace, uOf } from '../world/ledges';
 import { type PlayerBody, RADIUS } from './body';
 import { CLIMB, pushesInto, wallNormal } from './climb';
 import type { WallPlane } from './camera';
 import { LEDGE, LedgeClimb } from './ledgeClimb';
+import { cornerLanding } from './ledgeWrap';
 import { type Hand, outAt } from './ledgePose';
 import { MOVE, type Vec2, yawOf } from './locomotion';
 import { wallAhead } from './parkour';
@@ -25,6 +26,10 @@ const AIR_CATCH = 0.5;
 const GRAB_SLACK = 0.5;
 /** Balconies (0.9 m deep with their roofs) and panels project this far from the wall plane, plus a margin. */
 const FACADE_RELIEF = 1.3;
+/** A roof edge is within this far of the player (inside the parapet) to be lowered over, m. */
+const LOWER_REACH = 0.9;
+/** Leaving the wall sideways (no hold to leap to): speed along the wall and away from it, m/s. */
+const SIDE_EJECT = { along: 5.2, out: 1.5, up: 0.7 } as const;
 const PUSH_IN = 0.3;
 const PULL_AWAY = 0.6;
 
@@ -117,12 +122,22 @@ export class WallClimbing {
     const into = this.grabAxes ? 1 : -(dir.x * normal.x + dir.z * normal.z);
     const side = this.grabAxes ? 0 : dir.x * along.x + dir.z * along.z;
     const jumpHeld = this.input.isDown('Space');
-    if (this.input.wasPressed('KeyC') || (into < -PULL_AWAY && jumpHeld)) return this.letGo(body, into < -PULL_AWAY && jumpHeld);
-    const step = climb.update(dt, {
-      up: into > PUSH_IN || jumpHeld,
-      down: into < -PULL_AWAY,
+    const shift = this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight');
+    // Shift + C is the free-run down: climb down fast and drop clear at the bottom. C alone lets go.
+    const freeDown = shift && this.input.isDown('KeyC');
+    if ((this.input.wasPressed('KeyC') && !shift) || (into < -PULL_AWAY && jumpHeld)) return this.letGo(body, into < -PULL_AWAY && jumpHeld);
+    if (this.input.wasPressed('Space') && Math.abs(side) > 0.5 && into < PUSH_IN) {
+      const direction = side > 0 ? 1 : -1;
+      if (climb.leap(direction)) events.emit('jump', { at: body.position.clone() });
+      else if (climb.idle) return this.sideEject(body, direction);
+    }
+    const wrapped = Math.abs(side) > 0.5 && !jumpHeld && climb.idle ? this.wrapCorner(climb, side > 0 ? 1 : -1) : null;
+    if (wrapped) this.climb = wrapped;
+    const step = (wrapped ?? climb).update(dt, {
+      up: (into > PUSH_IN || jumpHeld) && !freeDown,
+      down: into < -PULL_AWAY || freeDown,
       side: Math.abs(side) > 0.5 ? side : 0,
-      fast: jumpHeld && (this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight')),
+      fast: freeDown || (jumpHeld && shift),
     });
     if (step === 'drop') return this.letGo(body, false);
     body.position.copy(step.position);
@@ -134,6 +149,47 @@ export class WallClimbing {
       if (axes.forward !== 0 || axes.strafe !== 0) body.velocity.set(-normal.x * MOVE.walkSpeed, 0, -normal.z * MOVE.walkSpeed);
     }
     return { anim: step.anim, targets: step.targets };
+  }
+
+  /** Free-run down at a roof edge: climbs over the parapet into a hang on the wall below. */
+  tryLower(body: PlayerBody, dir: Vec2): boolean {
+    if (this.regrab > 0) return false;
+    const pos = body.position;
+    for (const face of LEDGE_FACES) {
+      if (Math.abs(face.top - pos.y) > 0.05 || dir.x * face.normal.x + dir.z * face.normal.z < 0.5) continue;
+      const out = outAt(face, pos);
+      const u = clampToRow(face.rows[face.rows.length - 1], uOf(face, pos));
+      if (out > 0.1 || out < -LOWER_REACH || u === null || Math.abs(u - uOf(face, pos)) > GRAB_SLACK) continue;
+      this.climb = new LedgeClimb(face, face.rows.length - 1, u, pos, undefined, 'lower');
+      this.grabAxes = null;
+      body.mode = 'climb';
+      body.velocity.set(0, 0, 0);
+      body.yaw = this.climb.yaw;
+      events.emit('jump', { at: pos.clone() });
+      return true;
+    }
+    return false;
+  }
+
+  /** The climb round the building corner at the end of this row, if the next face has a hold there. */
+  private wrapCorner(climb: LedgeClimb, direction: -1 | 1): LedgeClimb | null {
+    const next = cornerLanding(climb.face, climb.bodyRow, climb.bodyU, direction);
+    if (!next) return null;
+    return LedgeClimb.wrapped(next.face, climb.bodyRow, next.u, climb.position, climb.wrists, climb.yaw);
+  }
+
+  /** Throws himself off the wall along it, with no hold to land on; the air catch can still take a ledge beyond. */
+  private sideEject(body: PlayerBody, direction: -1 | 1): ClimbFrame {
+    const face = this.climb!.face;
+    this.climb = null;
+    this.regrab = CLIMB.regrabDelay;
+    const v = {
+      x: face.along.x * direction * SIDE_EJECT.along + face.normal.x * SIDE_EJECT.out,
+      z: face.along.z * direction * SIDE_EJECT.along + face.normal.z * SIDE_EJECT.out,
+    };
+    body.launch(v, SIDE_EJECT.up + MOVE.jumpSpeed * 0.6);
+    body.yaw = yawOf(v.x, v.z);
+    return { anim: 'jump', targets: null };
   }
 
   /** Lets go of the wall; `jumpOff` kicks away from it backwards. */

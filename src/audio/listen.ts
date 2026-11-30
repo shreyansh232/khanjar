@@ -10,6 +10,9 @@ export interface Payload {
   stealth?: boolean;
   /** Why a guard was alerted: sight, shout or body. */
   cause?: string;
+  /** Ranged events: the draw stage, and what an arrow or knife hit. */
+  stage?: string;
+  target?: string;
 }
 
 interface LooseBus { on(name: string, listener: (payload: Payload) => void): () => void }

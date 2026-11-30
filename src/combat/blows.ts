@@ -1,5 +1,6 @@
 // Where blades meet bodies: resolves the player's strikes on anyone and the enemies' blows on the
 // player, then plays the consequences (reactions, blood and sparks, hit-stop, shake) and emits events.
+import type { Vector3 } from 'three';
 import { events, type KillKind } from '../core/events';
 import type { AnimName } from '../core/types';
 import { flinch } from '../player/combatMoves';
@@ -139,7 +140,30 @@ export class Blows {
     timeWarp.hitStop(FEEL.hitStop * 0.6);
   }
 
+  /**
+   * An arrow reaches the player flying along `direction`: dodged (a roll's protected moment: it passes through),
+   * turned by a raised block that faces it, or it hurts.
+   */
+  arrowHitsPlayer(direction: Vector3, damage: number): 'hit' | 'blocked' | 'dodged' {
+    const { player } = this.arena;
+    if (player.mode === 'dead') return 'dodged';
+    if (this.arena.invulnerable) return 'dodged';
+    const from = { x: player.position.x - direction.x, z: player.position.z - direction.z };
+    if (this.arena.blocking && offAim(player.position, player.yaw, from) <= BLOCK_CONE) {
+      events.emit('parry', { at: chest(player.position, 1.4), weapon: this.arena.weapon, broken: false });
+      this.arena.effects.burst('sparks', toVector(chest(player.position, 1.4)));
+      return 'blocked';
+    }
+    this.damagePlayer(Math.atan2(direction.x, direction.z), damage, Math.random() < 0.5 ? 'hitChest' : 'hitHead');
+    return 'hit';
+  }
+
   private hurtPlayer(foe: Combatant, damage: number, anim: AnimName): void {
+    this.damagePlayer(this.arena.yawTo(foe.position) + Math.PI, damage, anim);
+  }
+
+  /** Takes `damage`, shows it, and knocks the player along `pushYaw` (or kills him). */
+  private damagePlayer(pushYaw: number, damage: number, anim: AnimName): void {
     const { player, vitals, effects } = this.arena;
     const health = vitals.hurt(damage);
     const at = chest(player.position);
@@ -155,7 +179,6 @@ export class Blows {
       player.kill();
       return;
     }
-    const push = this.arena.yawTo(foe.position) + Math.PI;
-    player.perform(flinch(anim, push, MOVES.hurt.pushSpeed, MOVES.hurt.duration), true);
+    player.perform(flinch(anim, pushYaw, MOVES.hurt.pushSpeed, MOVES.hurt.duration), true);
   }
 }

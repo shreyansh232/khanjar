@@ -105,4 +105,41 @@ describe('LedgeClimb', () => {
       expect(timeToRoof(f, start + 0.3), `${f.buildingId} ${f.normal.x},${f.normal.z}`).toBeLessThan(10);
     }
   });
+
+  it('lowers over the parapet from the roof into a hang on the top course, then climbs down it', () => {
+    const top = face.rows.length - 1;
+    const roof = new Vector3(-4.7, 7, -20);
+    const climb = new LedgeClimb(face, top, 0, roof, undefined, 'lower');
+    const first = climb.update(0, still) as LedgeStep;
+    expect(first.position.y).toBeCloseTo(7, 0);
+    const hung = run(climb, still, 2) as LedgeStep;
+    expect(hung.position.y).toBeCloseTo(face.rows[top].feet);
+    expect(hung.finished).toBe(false);
+    const lower = run(climb, { ...still, down: true, fast: true }, 1) as LedgeStep;
+    expect(lower.position.y).toBeLessThan(face.rows[top].feet - 0.3);
+  });
+
+  it('leaps along a course across the balcony gap and lands hanging on the far run', () => {
+    const balcony = LEDGE_FACES.find((f) => f.balconyU !== null && f.rows.length > 3 && f.balconyU > -f.width / 2 + 2.4)!;
+    const u = balcony.balconyU! - 2;
+    const feet = new Vector3(balcony.origin.x, balcony.rows[1].feet, balcony.origin.z)
+      .addScaledVector(new Vector3(balcony.along.x, 0, balcony.along.z), u)
+      .addScaledVector(new Vector3(balcony.normal.x, 0, balcony.normal.z), 0.34);
+    const climb = new LedgeClimb(balcony, 1, u, feet);
+    run(climb, still, 1.2);
+    expect(climb.leap(1)).toBe(true);
+    const end = run(climb, still, 1.5) as LedgeStep;
+    expect(uOf(balcony, end.position)).toBeGreaterThan(balcony.balconyU! + 1);
+    expect(end.anim).toBe('hang');
+    expect(climb.leap(-1) && climb.leap(1)).toBe(false);
+  });
+
+  it('has nothing to leap to along a course with no gap', () => {
+    const plain = LEDGE_FACES.find((f) => f.balconyU === null && f.rows.length > 3)!;
+    const feet = new Vector3(plain.origin.x, plain.rows[2].feet, plain.origin.z)
+      .addScaledVector(new Vector3(plain.normal.x, 0, plain.normal.z), 0.34);
+    const climb = new LedgeClimb(plain, 2, 0, feet);
+    run(climb, still, 1.2);
+    expect(climb.leap(1)).toBe(false);
+  });
 });

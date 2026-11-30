@@ -10,12 +10,37 @@ const VIEWS = [
   ['road-from-bazaar', [-24, 3, 0], [-70, 6, 0]],
   ['fort-from-maidan', [-60, 4, 24], [-80, 6, -4]],
   ['gate-close', [-64, 2, 6], [-76, 5, 0]],
-  ['fort-aerial', [-40, 45, 50], [-100, 0, 0]],
-  ['courtyard', [-84, 3, -12], [-106, 3, 4]],
-  ['hall-close', [-92, 2, -9], [-106, 3, 0]],
+  ['fort-aerial', [-40, 60, 70], [-120, 0, 0]],
+  ['fort-aerial-west', [-110, 55, -62], [-125, 0, 5]],
+  ['ward-from-gate', [-79, 2, 0], [-110, 3, 0]],
+  ['ward-north', [-100, 4, -4], [-95, 3, 18]],
+  ['ward-south', [-100, 4, 4], [-96, 2, -20]],
+  ['guardroom', [-85.5, 2.2, 12.2], [-80, 1.4, 17]],
+  ['cells', [-85, 2.2, -12], [-81, 1.2, -18]],
+  ['magazine', [-116, 2.2, 14], [-116, 1.5, 24]],
+  ['barracks-ground', [-109, 2.2, -16], [-112, 1.2, -24]],
+  ['barracks-upper', [-109, 6, -16], [-113, 4.8, -24]],
+  ['stable', [-92, 2.4, -16.5], [-92, 1.3, -24]],
+  ['stable-yard', [-106, 3, -14], [-96, 1, -20]],
+  ['hall', [-96, 2.5, -9], [-112, 3, 0]],
+  ['hall-inside', [-105.5, 2.4, 3], [-116, 2.6, -1]],
+  ['tents', [-105, 3, 11], [-94, 1.5, 18]],
+  ['inner-gate', [-120, 2.2, 7], [-128, 4, 0]],
+  ['palace-court', [-129, 2.2, 0], [-148, 2.4, 0]],
+  ['palace-north-arcade', [-146, 2, 4], [-148, 3, 14]],
+  ['palace-aerial', [-125, 40, -30], [-148, 0, 0]],
+  ['daftar', [-150, 2, 15.8], [-158, 2, 22]],
+  ['daftar-high', [-149, 5.5, 16], [-158, 3, 22]],
+  ['daftar-skylight', [-150, 12, 12], [-156, 7.7, 20]],
+  ['stair-hall', [-133.5, 2.2, 15.5], [-139, 2, 22]],
+  ['audience-hall', [-134, 2.2, -15.2], [-143, 1.6, -22]],
+  ['west-apartments', [-156.5, 1.9, 0.5], [-163, 1.5, 3]],
   ['rampart-walk', [-76, 15.8, -18], [-76, 14, 20]],
+  ['rampart-north', [-100, 15.8, 28], [-140, 14, 28]],
   ['stairs', [-86, 3, 14], [-96, 5, 25]],
   ['bazaar-from-rampart', [-76, 16, 0], [0, 4, 0]],
+  ['postern-outside', [-135, 2.6, 40], [-135, 2, 30]],
+  ['culvert-outside', [-103.5, 2.2, -38], [-103.5, 1, -30]],
   ['road-houses', [-46, 2, -4], [-38, 5, 8]],
 ];
 
@@ -23,7 +48,7 @@ const out = process.argv[2] ?? join(import.meta.dirname, '..', 'shots');
 mkdirSync(out, { recursive: true });
 const game = await bootGame();
 await game.begin();
-await game.teleport(-100, 0, 30.5); // behind the fort's north wall, out of every view
+await game.teleport(-120, 0, 38); // outside the fort's north wall, out of nearly every view
 for (const [name, eye, at] of VIEWS) {
   await game.run(([eye, at]) => {
     window.__khanjar.cameraOverride = (cam) => { cam.position.set(...eye); cam.lookAt(...at); };

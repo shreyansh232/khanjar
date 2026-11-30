@@ -32,5 +32,23 @@ export function listenCombat(engine: AudioEngine): void {
   onGameEvent('alert', ({ at, cause }) => {
     if (cause === 'body') engine.play('gasp', { at });
   });
+  listenRanged(engine);
   onGameEvent('civilianScream', ({ at }) => engine.play('scream', { at }));
+}
+
+/** Bows, arrows and thrown knives. Body hits and kills already sound through 'hit' and 'kill' above. */
+function listenRanged(engine: AudioEngine): void {
+  onGameEvent('arrowDraw', ({ at, stage }) => {
+    if (stage === 'start') engine.play('bow_draw', { at });
+  });
+  onGameEvent('arrowLoose', ({ at }) => engine.play('arrow_loose', { at }));
+  onGameEvent('arrowHit', ({ at, target }) => {
+    if (target === 'dodged') engine.play('arrow_whiz', { at });
+    else if (target !== 'blocked') engine.play('arrow_thud', { at });
+  });
+  onGameEvent('throw', ({ at }) => engine.play('knife_throw', { at }));
+  onGameEvent('knifeHit', ({ at, target }) => {
+    if (target === 'wall' || target === 'ground') engine.play('knife_stick', { at });
+  });
+  onGameEvent('knifePickup', () => engine.play('jingle', { gain: 0.7 }));
 }

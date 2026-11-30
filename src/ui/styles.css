@@ -139,6 +139,14 @@
   color: var(--paper); text-shadow: 0 1px 2px #000;
 }
 .kh-vigour[data-fight='true'] .kh-blade { color: var(--gold-bright); }
+/* Throwing knives: one slim blade per knife carried, spent ones hollow. */
+.kh-knives { display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 0; background: linear-gradient(90deg, rgba(18, 12, 8, 0.7) 80%, transparent); }
+.kh-knives[data-count='0'] .kh-key { background: var(--vermilion); }
+.kh-pip {
+  width: 8px; height: 22px; background: linear-gradient(90deg, #f2e6c9, #b9a67c);
+  clip-path: polygon(50% 0, 100% 62%, 100% 100%, 0 100%, 0 62%); transition: opacity 0.15s, transform 0.15s;
+}
+.kh-pip.kh-spent { opacity: 0.22; transform: scale(0.82); }
 
 /* ---------- World markers ---------- */
 .kh-marker { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; will-change: transform; }
@@ -181,3 +189,11 @@
 @media (prefers-reduced-motion: reduce) {
   .kh-screen, .kh-prompt, .kh-gaze-bar, .kh-ring { animation: none !important; }
 }
+
+/* ---------- Mini-map: a parchment dial, top right ---------- */
+.kh-minimap {
+  position: fixed; top: 16px; right: 16px; width: 196px; height: 196px; pointer-events: none; z-index: 10;
+  border-radius: 50%; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
+}
+.kh-minimap canvas { display: block; }
+@media (max-width: 640px) { .kh-minimap { transform: scale(0.72); transform-origin: top right; } }

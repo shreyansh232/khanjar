@@ -5,7 +5,9 @@ import { arcPoint, PARKOUR, type Vec3 } from './parkour';
 
 /** Landing roll length, s; falls faster than ROLL_IMPACT (m/s) while moving end in a roll. */
 export const ROLL_TIME = 0.75;
-export const ROLL_IMPACT = 12;
+export const ROLL_IMPACT = 9;
+/** A deliberate drop (free-run down) rolls out of a smaller fall too. */
+export const ROLL_IMPACT_CONTROLLED = 5.5;
 export const LEAP = {
   /** Victims at most this far out (ground plane) and this far below can be leapt onto, m. */
   reach: 4.5,

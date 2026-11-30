@@ -6,6 +6,12 @@ import type { AnimName } from '../core/types';
 import type { EnemyFighter } from './fighter';
 import type { Archetype } from './tuning';
 
+/** An arrow leaving a bow. */
+export interface ArrowShot {
+  from: Vector3;
+  velocity: Vector3;
+}
+
 export interface Combatant {
   readonly id: number;
   readonly position: Vector3;
@@ -29,6 +35,10 @@ export interface Combatant {
   provoke(at: P2): void;
   /** Shows or hides the body (hidden while the camera is inside it). */
   setShown(shown: boolean): void;
+  /** An archer is drawing his bow at the player (the telegraph). Always false for everyone else. */
+  readonly drawing: boolean;
+  /** The arrow loosed this frame (origin and launch velocity), or null; the combat system flies it. */
+  takeShot(): ArrowShot | null;
   /** Dies with `fall` (the death clip by default) and stays down. */
   kill(fall?: AnimName): void;
 }

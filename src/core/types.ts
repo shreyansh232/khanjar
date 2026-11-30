@@ -17,11 +17,15 @@ export type StoryAnim = 'kneel' | 'talk';
  */
 export type CombatAnim = 'guard' | 'block' | 'slash1' | 'slash2' | 'slash3' | 'jab' | 'cross' | 'heavy' | 'counter'
   | 'finisher' | 'shove' | 'hitChest' | 'hitHead' | 'knockback' | 'stagger' | 'dodge';
-/** `brute` and `agile` are guard archetypes with their own look and fighting style. */
-export type CharacterRole = 'player' | 'civilian' | 'guard' | 'brute' | 'agile' | 'target';
+/** `brute`, `agile` and `archer` are guard archetypes with their own look and fighting style. */
+export type CharacterRole = 'player' | 'civilian' | 'guard' | 'brute' | 'agile' | 'archer' | 'target';
 
 /** World-space points for hands and feet to reach (climbing); missing limbs keep their animated pose. */
-export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', Vector3>>;
+export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', Vector3>> & {
+  /** Where the pelvis goes, and the point the torso leans toward (a climber hugging a wall). */
+  pelvis?: Vector3;
+  chest?: Vector3;
+};
 
 export interface Character {
   /** Root to add to the scene. Feet at local y=0, facing local +Z. */

@@ -1,0 +1,99 @@
+// The fort is described once, as a list of box pieces; the same list becomes the visual meshes and the
+// colliders, so what you see is exactly what stops you. Non-box ornament (arches, domes, lamps) is queued
+// as `deco` closures that draw into the batch and never collide.
+import { Color } from 'three';
+import { place, type Batcher } from './batch';
+import type { BoxSpec } from './fortLayout';
+import type { MaterialKey } from './materials';
+import { UNIT_BOX, UNIT_CYLINDER } from './shapes';
+
+/** Collision role of a piece: none (ornament), prop (blocks; low tops are stepped onto) or roof (climbable mass). */
+export type Hit = 'none' | 'prop' | 'roof';
+
+export interface Piece {
+  readonly box: BoxSpec;
+  /** Null for a collider whose visual is drawn elsewhere (a chhatri's pillars). */
+  readonly mat: MaterialKey | null;
+  readonly color: Color;
+  readonly hit: Hit;
+  readonly tag: string;
+  readonly grime: number;
+  /** Drawn as an upright cylinder inside the box (barrels, wells) while colliding as the box. */
+  readonly round: boolean;
+}
+
+export interface PieceOptions {
+  hit?: Hit;
+  tag?: string;
+  grime?: number;
+  round?: boolean;
+}
+
+const COLOURS = new Map<string, Color>();
+export function colour(hex: string): Color {
+  let c = COLOURS.get(hex);
+  if (!c) COLOURS.set(hex, (c = new Color(hex)));
+  return c;
+}
+
+/** Box from its centre on the ground plane: centre x/z, bottom y, size. */
+export function cs(cx: number, y: number, cz: number, sx: number, sy: number, sz: number): BoxSpec {
+  return [cx - sx / 2, y, cz - sz / 2, cx + sx / 2, y + sy, cz + sz / 2];
+}
+
+export class Kit {
+  readonly pieces: Piece[] = [];
+  readonly decos: Array<(batch: Batcher) => void> = [];
+
+  add(box: BoxSpec, mat: MaterialKey | null, color: string | Color, opts: PieceOptions = {}): void {
+    const c = typeof color === 'string' ? colour(color) : color;
+    this.pieces.push({
+      box, mat, color: c, hit: opts.hit ?? 'none', tag: opts.tag ?? 'fort-prop', grime: opts.grime ?? 0, round: opts.round ?? false,
+    });
+  }
+
+  /** A solid you bump into (and step onto when low). */
+  solid(box: BoxSpec, mat: MaterialKey, color: string | Color, opts: PieceOptions = {}): void {
+    this.add(box, mat, color, { ...opts, hit: 'prop' });
+  }
+
+  /** Climbable masonry whose top counts as a roof. `tag` is the building id the ledge system looks up. */
+  mass(box: BoxSpec, mat: MaterialKey, color: string | Color, tag: string, grime = 0.8): void {
+    this.add(box, mat, color, { hit: 'roof', tag, grime });
+  }
+
+  /** Visual only. */
+  skin(box: BoxSpec, mat: MaterialKey, color: string | Color, opts: PieceOptions = {}): void {
+    this.add(box, mat, color, { ...opts, hit: 'none' });
+  }
+
+  /** Collision only: the visual is a deco (shapes the box approximates). */
+  collide(box: BoxSpec, tag: string, hit: Hit = 'prop'): void {
+    this.add(box, null, '#ffffff', { hit, tag });
+  }
+
+  /** Runs `build` with everything it adds raised by `dy` (furnishing an upper floor). */
+  lift(dy: number, build: () => void): void {
+    const start = this.pieces.length;
+    build();
+    for (let i = start; i < this.pieces.length; i++) {
+      const p = this.pieces[i];
+      const [a, b, c, d, e, f] = p.box;
+      this.pieces[i] = { ...p, box: [a, b + dy, c, d, e + dy, f] };
+    }
+  }
+
+  deco(draw: (batch: Batcher) => void): void {
+    this.decos.push(draw);
+  }
+
+  draw(batch: Batcher): void {
+    for (const p of this.pieces) {
+      if (!p.mat) continue;
+      const [x0, y0, z0, x1, y1, z1] = p.box;
+      const matrix = place((x0 + x1) / 2, y0, (z0 + z1) / 2, 0, x1 - x0, y1 - y0, z1 - z0);
+      batch.add(p.mat, p.round ? UNIT_CYLINDER : UNIT_BOX, matrix, { color: p.color, worldUV: true, grime: p.grime });
+    }
+    for (const d of this.decos) d(batch);
+  }
+}

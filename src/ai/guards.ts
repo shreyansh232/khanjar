@@ -1,13 +1,15 @@
 // Guards: patrol their route, look for the player, chase and search. Once close to a hunted player
 // they are "engaged" and the combat system steers them through the Combatant controls below.
 import { Vector3 } from 'three';
-import { Armory } from '../combat/armory';
-import type { Combatant } from '../combat/combatant';
+import { Armory, type Grip } from '../combat/armory';
+import type { ArrowShot, Combatant } from '../combat/combatant';
 import { EnemyFighter } from '../combat/fighter';
-import type { Archetype } from '../combat/tuning';
+import { type Archetype, RANGED } from '../combat/tuning';
 import type { AnimName, GameContext, Player } from '../core/types';
 import type { Vec2 } from '../world/layout';
+import { Archery } from './archery';
 import { Body } from './body';
+import { Volley } from './bowman';
 import { detectionRate, inViewCone } from './detection';
 import { headingTo, type P2 } from './geometry';
 import { type BrainChange, GUARD_TUNING, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
@@ -22,6 +24,8 @@ const LOOK_AROUND_RATE = 1.4;
 const ENGAGE = 8;
 const DISENGAGE = 12;
 const ENGAGE_HEIGHT = 1.2;
+/** Archers melee only at arm's length (they would rather shoot) and break off a little beyond it. */
+const ARCHER_DISENGAGE = RANGED.archer.meleeRange + 2;
 
 /** Read-only snapshot for the HUD and e2e tests. */
 export interface GuardView {
@@ -42,6 +46,12 @@ export interface PlayerSighting {
   watching: boolean;
 }
 
+/** Optional extras: a post guard stands still facing `facing`; archers share a `volley`. */
+export interface GuardOptions {
+  facing?: number;
+  volley?: Volley;
+}
+
 /** Scratch points for the per-frame sight checks (each use finishes before the next begins). */
 const EYE = new Vector3();
 const TARGET_POINT = new Vector3();
@@ -52,6 +62,9 @@ export class Guard implements GuardView, Combatant {
   private readonly armory: Armory;
   private readonly brain = new GuardBrain();
   private readonly route: RouteCursor;
+  /** Archers only: the bow and the aim. */
+  readonly archery: Archery | null;
+  private readonly postFacing: number | null;
   private lookTime = 0;
   private fighting = false;
   /** What the brain noticed this frame ('spotted' → shout, 'lostTrail'). */
@@ -62,11 +75,15 @@ export class Guard implements GuardView, Combatant {
     readonly archetype: Archetype,
     /** Height the patrol walks at: 0 in the streets, the wall walk for rampart guards. */
     private readonly level = 0,
+    options: GuardOptions = {},
   ) {
     this.body = new Body(ctx, archetype === 'regular' ? 'guard' : archetype, 20 + id);
     this.armory = new Armory(this.body.character.root);
     this.fighter = new EnemyFighter(archetype);
     this.route = new RouteCursor(points, 'pingpong');
+    this.postFacing = options.facing ?? null;
+    this.archery = archetype === 'archer'
+      ? new Archery(ctx, this.body, id, options.volley ?? new Volley(), (point, height) => this.canSee(point, height)) : null;
     this.reset();
   }
 
@@ -77,11 +94,17 @@ export class Guard implements GuardView, Combatant {
   get alive(): boolean { return this.body.alive; }
   get aware(): boolean { return this.brain.state === 'alert'; }
   get engaged(): boolean { return this.fighting && this.body.alive; }
+  get drawing(): boolean { return this.archery?.drawing ?? false; }
+
+  takeShot(): ArrowShot | null {
+    return this.archery?.takeShot() ?? null;
+  }
 
   kill(fall: AnimName = 'die'): void {
     this.brain.reset();
     this.fighter.kill();
     this.fighting = false;
+    this.archery?.fall();
     this.body.kill(fall);
   }
 
@@ -116,9 +139,11 @@ export class Guard implements GuardView, Combatant {
     if (before === 'search' && this.brain.state === 'patrol') this.rejoinRoute();
     this.fighting = this.shouldFight(sighting);
     this.body.priority = this.fighting || this.brain.state !== 'patrol';
-    if (!this.fighting) this.act(intent, dt);
-    this.armory.show(this.brain.state === 'alert' || this.brain.state === 'search' ? 'talwar' : 'spear');
+    const archery = this.fighting || !this.archery ? 'idle' : this.archery.update(dt, sighting.player, this.hunting(sighting));
+    if (!this.fighting && archery === 'idle') this.act(intent, dt);
+    this.armory.show(this.grip());
     this.body.update(dt);
+    if (archery !== 'shooting') this.archery?.carry();
   }
 
   reset(): void {
@@ -128,9 +153,10 @@ export class Guard implements GuardView, Combatant {
     this.fighting = false;
     const [x, z] = this.points[0];
     const [nx, nz] = this.points[1];
-    this.body.place(x, z, Math.atan2(nx - x, nz - z), this.level);
+    this.body.place(x, z, this.postFacing ?? Math.atan2(nx - x, nz - z), this.level);
     this.route.next();
-    this.armory.show('spear');
+    this.archery?.reset();
+    this.armory.show(this.grip());
     this.setShown(true);
   }
 
@@ -152,6 +178,7 @@ export class Guard implements GuardView, Combatant {
 
   setShown(shown: boolean): void {
     this.body.character.root.visible = shown;
+    this.archery?.gear.setShown(shown);
   }
 
   swordHand(): Vector3 {
@@ -164,7 +191,19 @@ export class Guard implements GuardView, Combatant {
     if (!watching || player.mode === 'dead' || this.brain.state !== 'alert') return false;
     if (Math.abs(player.position.y - this.position.y) > ENGAGE_HEIGHT) return false;
     const distance = Math.hypot(player.position.x - this.position.x, player.position.z - this.position.z);
+    if (this.archery) return distance <= (this.fighting ? ARCHER_DISENGAGE : RANGED.archer.meleeRange);
     return distance <= (this.fighting ? DISENGAGE : ENGAGE);
+  }
+
+  /** Hunting a live player the guard is allowed to watch. */
+  private hunting({ player, watching }: PlayerSighting): boolean {
+    return watching && this.brain.state === 'alert' && player.mode !== 'dead';
+  }
+
+  /** Archers hold a bow until a blade is needed; the rest draw the talwar once hunting. */
+  private grip(): Grip {
+    if (this.archery) return this.fighting ? 'talwar' : 'none';
+    return this.brain.state === 'alert' || this.brain.state === 'search' ? 'talwar' : 'spear';
   }
 
   private perceive({ player, blended, watching }: PlayerSighting): Perception {
@@ -204,8 +243,22 @@ export class Guard implements GuardView, Combatant {
 
   private patrol(dt: number): void {
     this.lookTime = 0;
+    if (this.postFacing !== null) {
+      this.holdPost(dt);
+      return;
+    }
     if (this.body.navigate(this.ctx.collision, this.route.point, WALK_SPEED, dt)) this.route.next();
     this.body.animate('walk');
+  }
+
+  /** A post guard returns to his spot, then stands watching the way he faces. */
+  private holdPost(dt: number): void {
+    if (this.body.navigate(this.ctx.collision, this.route.point, WALK_SPEED, dt)) {
+      this.body.animate('idle');
+      this.body.turnTo(this.postFacing ?? 0, dt);
+    } else {
+      this.body.animate('walk');
+    }
   }
 
   /** After a search the guard may be far from its route; head for the nearest waypoint. */

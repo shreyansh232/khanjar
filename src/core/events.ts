@@ -15,7 +15,7 @@ export interface GameEvents {
   mantle: { at: Point };
   /** Mission flow. */
   missionState: { state: 'title' | 'stalk' | 'escape' | 'complete' | 'failed' };
-  // Combat. Enemy archetypes: 'regular' | 'brute' (heavy, can't be countered) | 'agile' (dodges).
+  // Combat. Enemy archetypes: 'regular' | 'brute' (heavy, can't be countered) | 'agile' (dodges) | 'archer' (shoots).
   /** A blade (or fist) starts moving. `combo` is the step of the player's chain (1–3); 0 for enemy blows. */
   swing: { at: Point; weapon: Weapon; by: 'player' | 'guard'; combo: number };
   /** An enemy starts a telegraphed attack; the blow lands `seconds` later. `at` is the attacker. */
@@ -54,6 +54,17 @@ export interface GameEvents {
   lostTrail: { at: Point };
   /** A civilian panicked at a fight or a body. Throttled: one per scare. */
   civilianScream: { at: Point };
+  // Ranged. Archers draw (the telegraph: `stage` 'start' then 'full'), loose, and the arrow ends somewhere.
+  arrowDraw: { at: Point; stage: 'start' | 'full'; seconds: number };
+  arrowLoose: { at: Point };
+  /** An arrow ended its flight: in the player, turned by a block, through a roll, or into the world. */
+  arrowHit: { at: Point; target: 'player' | 'blocked' | 'dodged' | 'wall' | 'ground' };
+  /** The player threw a knife (`at` is the hand). */
+  throw: { at: Point };
+  /** A thrown knife ended its flight: `lethal` when it killed. */
+  knifeHit: { at: Point; target: 'guard' | 'civilian' | 'target' | 'wall' | 'ground'; lethal: boolean };
+  /** The player picked knives up; `count` is what he carries now. */
+  knifePickup: { at: Point; count: number };
   // Story. Play is frozen between start and end (audio can duck under the scene).
   cutsceneStart: { scene: CutsceneId };
   cutsceneEnd: { scene: CutsceneId; skipped: boolean };
@@ -63,7 +74,7 @@ export interface GameEvents {
 export type CutsceneId = 'prologue' | 'target' | 'kill' | 'ending';
 /** How a kill happened, for presentation (sound, camera). */
 export type KillKind = 'stealth' | 'drop' | 'strike' | 'counter' | 'finisher' | 'streak';
-export type Archetype = 'regular' | 'brute' | 'agile';
+export type Archetype = 'regular' | 'brute' | 'agile' | 'archer';
 export type Surface = 'street' | 'roof' | 'plank' | 'prop';
 export type Weapon = 'khanjar' | 'sword' | 'fists';
 type Listener<K extends keyof GameEvents> = (payload: GameEvents[K]) => void;

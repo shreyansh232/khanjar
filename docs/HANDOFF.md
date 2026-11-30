@@ -30,6 +30,13 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
+## In flight (2026-11-30) — mission 1 moves into the fort
+Plan: `docs/FORT_MISSION.md`. Three Sonnet agents in the shared tree (lead = Opus, reviews/commits):
+fort architect (src/world/** rooms + details, `FORT_PLAN` contract in src/world/fortPlan.ts), systems (archers,
+throwing knives, mini-map: src/combat, src/ai, src/ui, src/audio, src/game), parkour (climbing look + Unity-style
+free-run up/down: src/player, src/characters rig files, ledges). Next: mission phase (fort infiltration, O1–O3
+opportunities, ledger), then a Sonnet playtester. If cut off: `git status`, run all suites, review per owner.
+
 ## Status (2026-11-30)
 Fort + open-world expansion committed and pushed; no agents running. Open items live in `docs/BUGS.md` (A18 drop-to-hang, B11 guards on roofs).
 Perf tools: `node e2e/tools/perf.mjs street|fight|roof`, `node e2e/tools/soak.mjs`.

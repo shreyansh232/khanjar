@@ -9,25 +9,25 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Headwear } from './variants';
 
 const materials = new Map<string, MeshStandardMaterial>();
-function material(color: number, metal = 0, roughness = 0.85): MeshStandardMaterial {
+export function material(color: number, metal = 0, roughness = 0.85): MeshStandardMaterial {
   const key = `${color}:${metal}:${roughness}`;
   let m = materials.get(key);
   if (!m) materials.set(key, (m = new MeshStandardMaterial({ color, metalness: metal, roughness })));
   return m;
 }
 
-const STEEL = 0x9aa0a6;
-const GOLD = 0xd4a63a;
-const WOOD = 0x5a3b22;
+export const STEEL = 0x9aa0a6;
+export const GOLD = 0xd4a63a;
+export const WOOD = 0x5a3b22;
 
 const geometries = new Map<string, BufferGeometry>();
-function shared(key: string, make: () => BufferGeometry): BufferGeometry {
+export function shared(key: string, make: () => BufferGeometry): BufferGeometry {
   let g = geometries.get(key);
   if (!g) geometries.set(key, (g = make()));
   return g;
 }
 
-function part(geometry: BufferGeometry, mat: MeshStandardMaterial, y = 0, scale?: [number, number, number]): Mesh {
+export function part(geometry: BufferGeometry, mat: MeshStandardMaterial, y = 0, scale?: [number, number, number]): Mesh {
   const mesh = new Mesh(geometry, mat);
   mesh.position.y = y;
   if (scale) mesh.scale.set(...scale);
@@ -36,7 +36,7 @@ function part(geometry: BufferGeometry, mat: MeshStandardMaterial, y = 0, scale?
 }
 
 /** Replaces the direct mesh children of `g` by one mesh per material (their local transforms baked in): fewer draws. */
-function fuse(g: Group): Group {
+export function fuse(g: Group): Group {
   const byMaterial = new Map<MeshStandardMaterial, BufferGeometry[]>();
   for (const child of [...g.children]) {
     if (!(child as Mesh).isMesh) continue;

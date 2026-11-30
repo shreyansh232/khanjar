@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { bodyOutOf } from '../world/ledgeRows';
 import { ledgeFaceOf } from '../world/ledges';
 import { bodyPath, crossesShelf, mantlePath } from './ledgePath';
-import { mantleLimbs } from './ledgeClimb';
 import { bodyPoint, outAt, poseAt } from './ledgePose';
 
 const face = ledgeFaceOf('b11', { x: 1, z: 0 })!;
@@ -47,14 +46,5 @@ describe('mantlePath', () => {
     const end: Vector3 = mantlePath(face, 0, 1);
     expect(end.y).toBeCloseTo(face.top);
     expect(outAt(face, end)).toBeLessThan(-0.5);
-  });
-});
-
-describe('mantleLimbs', () => {
-  const targets = { handL: new Vector3(), handR: new Vector3(), footL: new Vector3(), footR: new Vector3() };
-  it('frees the feet once over the parapet, then the hands', () => {
-    expect(mantleLimbs(targets, 0.2)).toBe(targets);
-    expect(Object.keys(mantleLimbs(targets, 0.6)!)).toEqual(['handL', 'handR']);
-    expect(mantleLimbs(targets, 0.9)).toBeNull();
   });
 });

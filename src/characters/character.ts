@@ -2,10 +2,13 @@
 import { AnimationAction, AnimationClip, AnimationMixer, AnimationUtils, LoopOnce, LoopRepeat, Object3D } from 'three';
 import { Vector3 } from 'three';
 import type { AnimName, Character, LimbTargets } from '../core/types';
+import { findTorso, leanSpine, placePelvis, type Torso } from './bodyPose';
 import { type Limb, solveTwoBone } from './ik';
 import { BLADE_IN_HAND, BLADE_IN_SASH } from './template';
 
 const DEFAULT_FADE = 0.2;
+/** How fast the climber's torso pose blends in and out, per second. */
+const BODY_POSE_RATE = 9;
 /** Locomotion cycles never play slower or faster than this, so they still read as walking/running. */
 const MIN_STRIDE_SCALE = 0.55;
 const MAX_STRIDE_SCALE = 2;
@@ -36,6 +39,8 @@ export class AnimatedCharacter implements Character {
   private currentName: AnimName = 'idle';
   private targets: LimbTargets | null = null;
   private readonly limbs: Partial<Record<keyof LimbTargets, Limb>>;
+  private readonly torso: Torso | null;
+  private bodyWeight = 0;
   private readonly bladeInHand: Object3D | undefined;
   private readonly bladeInSash: Object3D | undefined;
 
@@ -48,6 +53,7 @@ export class AnimatedCharacter implements Character {
     this.bladeInHand = root.getObjectByName(BLADE_IN_HAND);
     this.bladeInSash = root.getObjectByName(BLADE_IN_SASH);
     this.limbs = findLimbs(root);
+    this.torso = findTorso(root);
     this.play('idle', { fade: 0 });
   }
 
@@ -82,12 +88,23 @@ export class AnimatedCharacter implements Character {
 
   update(dt: number): void {
     this.mixer.update(dt);
+    const posed = !!this.targets?.pelvis && !!this.targets.chest && !!this.torso;
+    const goal = posed ? 1 : 0;
+    this.bodyWeight += Math.sign(goal - this.bodyWeight) * Math.min(Math.abs(goal - this.bodyWeight), BODY_POSE_RATE * dt);
     if (this.targets) this.applyIK(this.targets);
+  }
+
+  /** Hips to the wall and the chest leaning into it, before the limbs are pinned. */
+  private applyTorso(targets: LimbTargets): void {
+    if (!this.torso || !targets.pelvis || !targets.chest || this.bodyWeight <= 0) return;
+    placePelvis(this.torso, targets.pelvis, this.bodyWeight);
+    leanSpine(this.torso, targets.chest, this.bodyWeight);
   }
 
   /** Elbows bend back and down, knees toward the wall the character faces. */
   private applyIK(targets: LimbTargets): void {
     this.root.updateMatrixWorld(true);
+    this.applyTorso(targets);
     const forward = FORWARD.set(0, 0, 1).applyQuaternion(this.root.quaternion);
     for (const key of LIMB_KEYS) {
       const target = targets[key];

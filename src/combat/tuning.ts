@@ -120,6 +120,11 @@ export const ARCHETYPES: Readonly<Record<Archetype, ArchetypeStats>> = {
     health: 180, windup: 1.05, swingImpact: 0.7, damage: 30, block: { sword: 0.65, khanjar: 0.6 }, dodge: 0,
     counterable: false, breaksBlock: true, steady: true, recover: 0.9, stagger: 1.7, approachSpeed: 2.2,
   },
+  /** A weak melee fighter: the archer would rather stand off and shoot (see RANGED). */
+  archer: {
+    health: 60, windup: 0.9, swingImpact: 0.7, damage: 8, block: { sword: 0.1, khanjar: 0.1 }, dodge: 0,
+    counterable: true, breaksBlock: false, steady: false, recover: 0.8, stagger: 1.4, approachSpeed: 2.2,
+  },
 };
 
 export const ENEMY = {
@@ -153,4 +158,45 @@ export const FEEL = {
   shakeHit: 0.06,
   shakeKill: 0.12,
   shakeHurt: 0.14,
+} as const;
+
+/** Bows and thrown knives. Distances in metres, speeds in m/s, times in seconds. */
+export const RANGED = {
+  archer: {
+    /** Shoots a player this far away (horizontally); closer and he backs off, then fights. */
+    minRange: 6,
+    maxRange: 40,
+    /** Draw time: the readable telegraph. */
+    draw: 1,
+    /** Pause after a shot, from the loose to the next draw. */
+    cooldown: 3.2,
+    /** Looks away from the player this long before giving up a draw. */
+    abortGrace: 0.35,
+    /** Archers drawing at once, across the whole garrison. */
+    maxDrawing: 2,
+    /** Share of the player's velocity the aim leads by (1 = perfect: only a change of course escapes). */
+    lead: 0.7,
+    /** Cone half-angle of the shot's scatter, radians. */
+    spread: 0.012,
+    /** Within this the archer swings a blade instead. */
+    meleeRange: 3.5,
+    backOffSpeed: 2.4,
+  },
+  arrow: { speed: 35, gravity: 9.8, damage: 16, radius: 0.38, height: 1.7, stuckSeconds: 20, maxStuck: 48 },
+  knife: {
+    start: 3, max: 5, speed: 32, gravity: 4, range: 25,
+    /** Half-angle of the soft-lock cone around the camera direction, radians. */
+    cone: (25 * Math.PI) / 180,
+    /** Damage to someone who is on guard (an unaware victim dies outright). */
+    damage: 55,
+    cooldown: 0.5,
+    /** Walking this close to a lying knife picks it up; E reaches a little farther. */
+    pickupRadius: 1.1,
+    pickupReach: 2,
+    /** A refilled cache is empty this long. */
+    cacheRespawn: 60,
+    /** Body radius and height used to hit a victim, m. */
+    hitRadius: 0.45,
+    hitHeight: 1.8,
+  },
 } as const;

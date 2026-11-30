@@ -18,6 +18,7 @@ describe('readPad', () => {
     expect([...readPad(buttons(3), [0, 0, 0, 0]).held]).toEqual(['KeyQ']);
     expect([...readPad(buttons(12), [0, 0, 0, 0]).held]).toEqual(['KeyQ']);
     expect([...readPad(buttons(4), [0, 0, 0, 0]).held]).toEqual(['KeyF']);
+    expect([...readPad(buttons(5), [0, 0, 0, 0]).held]).toEqual(['KeyT']);
     expect([...readPad(buttons(1), [0, 0, 0, 0]).held].sort()).toEqual(['KeyC', 'KeyG']);
   });
 

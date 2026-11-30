@@ -2,7 +2,8 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { SHELF_TOP } from '../world/ledgeRows';
 import { LEDGE_FACES, ledgeFaceOf, uOf } from '../world/ledges';
-import { RIG, bodyPoint, footTarget, outAt, poseAt, shoulderPoint, withinReach, wristTarget } from './ledgePose';
+import { leanedShoulder } from './climbPose';
+import { RIG, bodyPoint, footTarget, outAt, poseAt, withinReach, wristTarget } from './ledgePose';
 
 const face = ledgeFaceOf('b11', { x: 1, z: 0 })!;
 
@@ -14,7 +15,7 @@ describe('hanging pose', () => {
         const feet = bodyPoint(f, pose);
         for (const hand of ['L', 'R'] as const) {
           const wrist = wristTarget(f, pose.grips[hand]);
-          const reach = wrist.distanceTo(shoulderPoint(f, feet, hand));
+          const reach = wrist.distanceTo(leanedShoulder(f, feet, 0, hand));
           expect(reach, `${f.buildingId} row ${i} ${hand}`).toBeLessThanOrEqual(RIG.armReach);
         }
       });

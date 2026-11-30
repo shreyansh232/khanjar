@@ -1,6 +1,7 @@
 // Heads-up display: objective, the guards' gaze meter, the blended badge, the strike prompt,
 // and Arman's vigour (health) with the blade in hand.
 import type { CombatView } from '../combat/director';
+import { RANGED } from '../combat/tuning';
 import type { MissionState } from '../core/types';
 import { element, loadTheme } from './theme';
 
@@ -43,6 +44,8 @@ export class Hud {
   private readonly vigour = element('div', 'kh-vigour');
   private readonly vigourFill = element('div', 'kh-vigour-fill');
   private readonly blade = element('div', 'kh-blade');
+  private readonly knives = element('div', 'kh-knives', '<span class="kh-key">T</span>');
+  private readonly pips: HTMLElement[] = [];
   private lastHealth = Infinity;
   private hurtTimer = 0;
   /** What each DOM write last set; the HUD touches the DOM only when a value changes. */
@@ -57,7 +60,10 @@ export class Hud {
     this.gaze.append(this.gazeLabel, bar, this.blended);
     const vigourBar = element('div', 'kh-vigour-bar');
     vigourBar.append(this.vigourFill);
-    this.vigour.append(element('div', 'kh-vigour-label', 'Arman'), vigourBar, this.blade);
+    for (let i = 0; i < RANGED.knife.max; i++) this.pips.push(element('i', 'kh-pip'));
+    this.knives.append(...this.pips);
+    this.knives.title = 'Throwing knives';
+    this.vigour.append(element('div', 'kh-vigour-label', 'Arman'), vigourBar, this.blade, this.knives);
     this.root.append(card, this.gaze, this.prompt, this.vigour);
     document.body.append(this.root);
   }
@@ -98,6 +104,11 @@ export class Hud {
     this.lastHealth = c.health;
     const blade = BLADE_NAMES[c.weapon];
     if (this.changed('blade', blade)) this.blade.innerHTML = `<span class="kh-key">Q</span>${blade}`;
+    const { knives } = c.ranged;
+    if (this.changed('knives', String(knives))) {
+      this.pips.forEach((pip, i) => pip.classList.toggle('kh-spent', i >= knives));
+      this.knives.dataset.count = String(knives);
+    }
   }
 
   private flashHurt(): void {
