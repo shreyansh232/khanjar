@@ -4,7 +4,7 @@ import { bootGame } from './harness.mjs';
 
 const WEST = -Math.PI / 2;
 const NORTH = 0;
-const RAMPART = 10;
+const RAMPART = 14;
 /** Guard indices: four in the bazaar, then the fort garrison in FORT_PATROLS order. */
 const FORT = { gateSouth: 4, gateNorth: 5, rampartEast: 6, rampartNorth: 7, courtyard: 8 };
 
@@ -55,7 +55,7 @@ await game.shot('fort-rampart.png');
 // The stairs inside the north wall.
 await at(-87, 0, 24.75, WEST);
 await game.waitGame(0.3);
-const climbedStairs = await game.holdUntil(['KeyW'], (s) => s.y > RAMPART - 0.05, 10);
+const climbedStairs = await game.holdUntil(['KeyW'], (s) => s.y > RAMPART - 0.05, 18);
 check('the stairs climb to the wall walk', climbedStairs.y > RAMPART - 0.05 && climbedStairs.mode === 'ground', climbedStairs);
 
 // The hall's plinth is two steps up.
@@ -85,10 +85,11 @@ const after = last;
 check('fort guards patrol', moved.every((m) => m > 3), moved.map((m) => m.toFixed(1)));
 check('rampart guards walk the wall walk', [FORT.rampartEast, FORT.rampartNorth].every((i) => Math.abs(after[i - 4].y - RAMPART) < 0.05),
   after.map((g) => g.y.toFixed(2)));
+// Sent after a point out on the maidan, he goes as far as the wall walk (bastions jut out past the wall face) and no further.
 await run((i) => window.__khanjar.mission.guards[i].alert({ x: -60, z: 2 }), FORT.rampartEast);
 await game.waitGame(5);
 const alerted = await guard(FORT.rampartEast);
-check('an alerted rampart guard stops at the edge instead of walking off', Math.abs(alerted.y - RAMPART) < 0.05 && alerted.x < -73.5, alerted);
+check('an alerted rampart guard stops at the edge instead of walking off', Math.abs(alerted.y - RAMPART) < 0.05 && alerted.x > -78 && alerted.x < -71.5, alerted);
 
 // A gate guard sees a player standing in the road before him.
 await game.setInvulnerable(false);

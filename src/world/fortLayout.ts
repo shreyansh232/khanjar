@@ -5,13 +5,13 @@
 import type { BuildingSpec, Vec2 } from './layout';
 
 /** Height of the wall walk (curtain walls, bastion tops and the gatehouse roof). */
-export const RAMPART = 10;
+export const RAMPART = 14;
 const THICK = 4;
 /** Outer faces of the curtain walls. */
 export const FORT_BOUNDS = { east: -74, west: -128, north: 30, south: -30 } as const;
 const { east: E, west: W, north: N, south: S } = FORT_BOUNDS;
 /** The gate passage through the east wall (|z| < half), and the underside of the gatehouse above it. */
-export const GATE = { x: E - THICK / 2, half: 3, soffit: 6.5 } as const;
+export const GATE = { x: E - THICK / 2, half: 3, soffit: 8 } as const;
 
 /** Round towers: corner bastions and the two towers flanking the gate. */
 export interface TowerSpec {

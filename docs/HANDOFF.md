@@ -17,7 +17,7 @@ The user expects every change verified in the browser and the motion actually lo
 - **Open world** (`src/world/layout.ts`, `fortLayout.ts`): the bazaar block, the fort road west of it (8 climbable
   houses, open maidan) and a red sandstone fort (x -128..-74): climbable outer curtain walls, a rampart walk
   unbroken over bastions and gatehouse, inner stairs, charbagh garden, arcaded hall; 5-guard garrison (gate pair,
-  two rampart walks at y 10, courtyard). NPCs never walk off drops (`ai/body.ts`). Visual review:
+  two rampart walks at y 14, courtyard). NPCs never walk off drops (`ai/body.ts`). Visual review:
   `node e2e/tools/tour.mjs <dir>`.
 - **Movement** (`src/player`): body physics (`body.ts`), momentum arcs + lean (`motion.ts`), jog-cycle run 4.8 m/s,
   free-run 5.6 (Shift+Space), vaults/mounts, roof-edge leaps, landing roll, stride-matched animation speed.
