@@ -42,7 +42,13 @@ D-pad up switches blades — a fight draws the talwar on its own.
 | Dodge roll (in a fight) | Space (+ direction) | A |
 | Switch khanjar ↔ talwar | Q | Y / D-pad up |
 | Throw a knife (soft-locks the victim nearest the camera line; E picks knives back up) | T | RB |
-| Roll away from arrows (while an archer draws or an arrow flies) | V | D-pad down |
+| Roll away from arrows (while an archer draws or an arrow flies; Space rolls then too) | V | D-pad down |
+
+**The contract:** Rai Mukund is inside the qila. Ways in: the gate (blend into the porters), climbing the curtain wall,
+the postern (lift the havildar's key from behind with E, or from his body), the culvert under the south wall. Inside is
+restricted ground: guards read you twice as fast. Optional: unlock the cells (the prisoners' breakout draws the outer
+ward to the gate), unbar the daftar's back door from inside, take the ledger from the chest. Killing Mukund rouses the
+whole fort; escape to the safehouse roof.
 
 **Archers** (the fort's ramparts and gate towers) stand off once they hunt you: they draw for about a second (the bow
 comes up, a glint on the arrow, a creak) and loose a real arrow with gravity and lead — sprint sideways, roll (V),

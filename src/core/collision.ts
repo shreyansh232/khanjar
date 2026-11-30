@@ -33,6 +33,21 @@ export class CollisionWorld {
     return collider;
   }
 
+  /**
+   * Takes every collider tagged `tag` out of the world (a door opened); returns them so `restore` can put them
+   * back. Nothing else changes: bodies already standing in the gap are simply free.
+   */
+  remove(tag: string): Collider[] {
+    const taken = this.colliders.filter((c) => c.tag === tag);
+    for (const c of taken) this.colliders.splice(this.colliders.indexOf(c), 1);
+    return taken;
+  }
+
+  /** Puts colliders taken out by `remove` back (a restart). */
+  restore(colliders: readonly Collider[]): void {
+    for (const c of colliders) if (!this.colliders.includes(c)) this.colliders.push(c);
+  }
+
   /** Top of the highest surface under (x, z) that is at or below `y + STEP_HEIGHT`. Ground is 0. */
   groundAt(x: number, z: number, y: number, radius = 0): number {
     let best = 0;

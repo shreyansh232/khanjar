@@ -1,0 +1,58 @@
+// Who stands guard: a few street guards in the bazaar, then the fort's garrison from FORT_PLAN (patrols by role,
+// plus the manned archer posts). The havildar on the north rampart carries the postern key.
+import { Volley } from '../ai/bowman';
+import { Guard } from '../ai/guards';
+import type { Archetype } from '../combat/tuning';
+import type { CollisionWorld } from '../core/collision';
+import type { GameContext } from '../core/types';
+import { FORT_PLAN, type PatrolRole } from '../world/fortPlan';
+import { GUARD_ROUTES, type Vec2 } from '../world/layout';
+import { ARCHER_POSTS } from './outposts';
+
+/** How a plan role fights. */
+const ARCHETYPE: Record<PatrolRole, Archetype> = {
+  guard: 'regular', archer: 'archer', brute: 'brute', agile: 'agile', havildar: 'regular',
+};
+
+/** The bazaar's street guards: which route, who, and whether they walk it backwards. */
+const STREET: readonly { route: number; archetype: Archetype; reversed?: boolean }[] = [
+  { route: 0, archetype: 'regular' },
+  { route: 1, archetype: 'brute' },
+  { route: 2, archetype: 'regular' },
+  { route: 0, archetype: 'agile', reversed: true },
+];
+
+/** How far above a post's nominal level its floor may be (a pavilion deck), and the footprint probed, m. */
+const POST_REACH = 0.6;
+const POST_RADIUS = 0.3;
+
+export interface Garrison {
+  readonly guards: Guard[];
+  /** The havildar, who holds the postern key. */
+  readonly havildar: Guard;
+  /** Guards stationed in the bazaar (not the fort). */
+  readonly streetCount: number;
+}
+
+export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garrison {
+  const volley = new Volley();
+  const guards: Guard[] = STREET.map(({ route, archetype, reversed }, i) => {
+    const points: readonly Vec2[] = reversed ? [...GUARD_ROUTES[route]].reverse() : GUARD_ROUTES[route];
+    return new Guard(ctx, points, i, archetype);
+  });
+  const streetCount = guards.length;
+  let havildar: Guard | null = null;
+  for (const { points, level, role } of FORT_PLAN.patrols) {
+    const guard = new Guard(ctx, points, guards.length, ARCHETYPE[role], level, { volley, keyHolder: role === 'havildar' });
+    if (role === 'havildar') havildar = guard;
+    guards.push(guard);
+  }
+  for (const { x, z, level, facing } of ARCHER_POSTS) {
+    const spot: Vec2 = [x, z];
+    // Stand on whatever the post really is (a pavilion deck sits a step above the wall walk).
+    const standing = collision.groundAt(x, z, level + POST_REACH, POST_RADIUS);
+    guards.push(new Guard(ctx, [spot, spot], guards.length, 'archer', Math.max(level, standing), { facing, volley }));
+  }
+  if (!havildar) throw new Error('FORT_PLAN has no havildar patrol');
+  return { guards, havildar, streetCount };
+}

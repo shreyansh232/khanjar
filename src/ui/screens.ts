@@ -29,12 +29,11 @@ const TITLE_HTML = `
 const ENDINGS = {
   complete: {
     title: 'The First Name',
-    text: 'Rai Mukund’s ledger is in the Qasid’s hands: saltpetre in marble carts, grain held off the markets, '
-      + 'eleven lakh lent to a prince. And on every page, until the month he died, your father’s seal.',
+    text: 'Rai Mukund is dead and the Iron Hand has lost its purse. On the safehouse roof the Qasid learn what he meant to buy with the coming war — and whose seal is on the pages.',
   },
   failed: {
     title: 'Fallen',
-    text: 'The kotwal’s men leave you in the dust of the Kinari Bazaar. By morning someone will write that a Rajput did it.',
+    text: 'The qiladar’s men leave you in the dust of the fort. By morning someone will write that a Rajput did it.',
   },
 } as const;
 
@@ -62,6 +61,7 @@ export class EndScreen {
   private readonly root = element('div', 'kh-screen kh-hidden');
   private readonly heading = element('h1', 'kh-end-title');
   private readonly text = element('p', 'kh-end-text');
+  private readonly extras = element('ul', 'kh-end-extras');
 
   constructor(onRestart: () => void) {
     loadTheme();
@@ -70,12 +70,14 @@ export class EndScreen {
     button.id = 'restart';
     button.setAttribute('type', 'button');
     button.addEventListener('click', onRestart);
-    folio.append(this.heading, element('div', '', ORNAMENT), this.text, button, element('p', 'kh-hint', 'or press R · A on a controller'));
+    folio.append(this.heading, element('div', '', ORNAMENT), this.text, this.extras, button, element('p', 'kh-hint', 'or press R · A on a controller'));
     this.root.append(folio);
     document.body.append(this.root);
   }
 
-  show(ending: Ending): void {
+  /** `done` lists the optional objectives finished, shown under the text. */
+  show(ending: Ending, done: readonly string[] = []): void {
+    this.extras.replaceChildren(...done.map((line) => element('li', '', line)));
     this.heading.textContent = ENDINGS[ending].title;
     this.heading.classList.toggle('kh-failed', ending === 'failed');
     this.text.textContent = ENDINGS[ending].text;

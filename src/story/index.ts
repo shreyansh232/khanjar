@@ -83,7 +83,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
     const { x, y, z } = player.position;
     const yaw = player.yaw;
     return {
-      player, target: mission.target, followView: currentView(ctx.camera),
+      player, target: mission.target, ledger: mission.ledger, followView: currentView(ctx.camera),
       restorePlayer: () => player.teleport(x, y, z, yaw),
     };
   }

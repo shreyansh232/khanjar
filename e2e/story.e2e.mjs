@@ -41,6 +41,14 @@ try {
   const after = await story();
   check('play is frozen during a scene', Math.hypot(after.x - before.x, after.z - before.z) < 0.01 && after.detection === 0,
     { before, after });
+  // The prologue ends looking at the qila from a bazaar roof, with Mukund said to be inside it.
+  await run(() => { window.__khanjar.timeScale = 6; });
+  const atFort = await page.waitForFunction(() => window.__khanjar.story.shot === 6, null, { timeout: 60_000 }).then(() => true, () => false);
+  await run(() => { window.__khanjar.timeScale = 1; });
+  await page.waitForTimeout(1500);
+  const fortLine = await run(() => document.querySelector('.kh-subtitle')?.textContent ?? '');
+  await shot('s01b-prologue-fort.png');
+  check('the prologue ends on the qila: camera over the fort, Arman names it', atFort && /qila/.test(fortLine), fortLine);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
   check('a tap does not skip', (await story()).playing === 'prologue');

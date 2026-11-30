@@ -112,6 +112,12 @@
 }
 .kh-prompt .kh-key { min-width: 30px; height: 30px; font-size: 17px; background: var(--vermilion); border-color: var(--gold-bright); }
 
+/* Restricted ground: the fort. A vermilion tag under the gaze meter; interaction prompts sit above the strike prompt. */
+.kh-restricted { background: var(--vermilion); animation: kh-pulse 1.4s ease-in-out infinite; }
+.kh-action { bottom: 21%; }
+.kh-end-extras { list-style: none; margin: 0 auto 22px; padding: 0; max-width: 440px; font-size: 18px; color: var(--ink-soft); }
+.kh-end-extras li::before { content: '◆ '; color: var(--gold); }
+
 /* Vigour: Arman's health, a gilded bar with lozenge finials, bottom left; the blade in hand below. */
 .kh-vigour { position: absolute; left: 22px; bottom: 22px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .kh-vigour-label {
@@ -164,6 +170,8 @@
 }
 .kh-safehouse .kh-star { --star-face: #86a9e6; filter: drop-shadow(0 0 7px rgba(134, 169, 230, 0.9)); }
 .kh-offscreen .kh-marker-label { opacity: 0.85; }
+
+.kh-diamond { width: 16px; height: 16px; transform: rotate(45deg) scale(var(--s, 1)); background: var(--vermilion); border: 2px solid var(--gold-bright); box-shadow: 0 0 0 1.5px var(--ink), 0 0 8px rgba(176, 55, 31, 0.8); }
 
 /* Guard awareness: a ring that fills like ink around the guard's head. */
 .kh-ring {

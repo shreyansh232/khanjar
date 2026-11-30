@@ -84,6 +84,8 @@ export interface Player {
   readonly surface: Surface;
   /** In a fight: idles in the fighting stance facing `face`, walks at most, and leaves Space to the dodge. */
   stance: Stance | null;
+  /** Combat claims Space for the dodge roll (an archer is drawing): Space does not jump. */
+  reserveSpace: boolean;
   /**
    * Hands the body to a scripted move (strike, block, dodge, flinch). Refused while dead or climbing, and while
    * another move runs unless `interrupt` is set. Returns true when the move started.

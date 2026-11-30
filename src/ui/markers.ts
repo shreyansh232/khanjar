@@ -24,6 +24,8 @@ export interface MarkerModel {
   /** Safehouse roof centre, or null before the kill. */
   safehouse: Vector3 | null;
   guards: readonly GuardMarkerModel[];
+  /** Discovered opportunities (a key to lift, a door to unlock): a vermilion diamond with a label. */
+  points?: readonly { position: Vector3; label: string }[];
 }
 
 class Marker {
@@ -60,6 +62,7 @@ export class Markers {
   private readonly target: Marker;
   private readonly safehouse: Marker;
   private readonly guards: Marker[] = [];
+  private readonly points: Marker[] = [];
 
   constructor() {
     loadTheme();
@@ -72,6 +75,12 @@ export class Markers {
     this.target.place(m.camera, overHead(m.target), true, 'Rai Mukund');
     this.safehouse.place(m.camera, m.safehouse, true, 'Safehouse');
     m.guards.forEach((guard, i) => this.placeGuard(m.camera, guard, i));
+    const points = m.points ?? [];
+    points.forEach((p, i) => {
+      const marker = (this.points[i] ??= new Marker(this.root, 'kh-opportunity', '<div class="kh-diamond"></div>', ''));
+      marker.place(m.camera, overHead(p.position), false, p.label);
+    });
+    for (let i = points.length; i < this.points.length; i++) this.points[i].place(m.camera, null, false);
   }
 
   private placeGuard(camera: PerspectiveCamera, guard: GuardMarkerModel, i: number): void {

@@ -130,6 +130,20 @@ export const FORT_PLAN: {
 - Events: `arrowDraw`, `arrowLoose`, `arrowHit`, `throw`, `knifeHit`, `knifePickup`. Sounds are synthesised
   (`audio/synth.ts`). Tests: `e2e/weapons.e2e.mjs`.
 
+### Mission — built (by the systems implementer)
+
+- Garrison: `game/garrison.ts` (4 street guards + `FORT_PLAN.patrols` by role + 3 archer posts, 19 in all); the havildar
+  holds the key. Target: `ai/target.ts` takes `FORT_PLAN.targetRoute`, flees to the inner gate; the munshi stands at
+  the desk (civilian). Porters on `porterRoute`: `ai/porters.ts`.
+- Restricted ground (`game/fortRules.ts`): detection x2 (`RESTRICTED_RATE`), HUD tag, blending only among porters.
+- E-interactions (`game/interactions.ts`, `game/opportunities.ts`): O1 key (alive: from behind and unnoticed; dead:
+  from the body) then the postern; O2 cells -> prisoners run for the gate (`game/prisoners.ts`), outer-ward guards
+  drawn to it 40 s (`Guard.lure`); O3 daftar back door from inside; the ledger. Doors swing (`game/doors.ts`; the
+  fort kit leaves `OPENABLE_DOORS` out of its batch). `CollisionWorld.remove(tag)` / `restore`.
+- Kill rouses everyone (`rouseFort`); the complete screen lists optional objectives; the ending varies with the ledger.
+- Story: the prologue ends on the qila from a bazaar roof; Space rolls under archer fire (`Player.reserveSpace`).
+- Tests: `e2e/mission.e2e.mjs`; units in `game/*.test.ts`, `ai/porters.test.ts`, `core/collision.test.ts`.
+
 ## Climbing (implementer: climbing)
 
 The climber looks like a stiff standing man sliding up the wall: `hang` plays `Idle_Loop`, only one arm is

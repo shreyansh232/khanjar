@@ -1,5 +1,5 @@
-// Kill scene (~12.6 s): Rai Mukund falls in slow motion; Arman crouches by him in the street while the
-// bazaar scatters around them at a crawl. His reason, the next name, and a barb about Arman's father.
+// Kill scene (~12.6 s): Rai Mukund falls in slow motion; Arman crouches by him wherever he fell in the fort while
+// the world moves at a crawl. His reason, the next name, and a barb about Arman's father.
 import { Vector3 } from 'three';
 import type { Vec3 } from '../keyframes';
 import type { Scene, Shot, Vec2 } from '../types';
@@ -27,6 +27,7 @@ export function killScene(refs: StoryRefs): Scene {
   const fall: Shot = {
     duration: 1.8,
     worldSpeed: 0.3,
+    keepClear: true,
     camera: [
       { t: 0, pos: beside(fellAt, toArman, 2.6, 1.5), look: [fellAt.x, 1.2, fellAt.z], fov: 44 },
       { t: 1.8, pos: beside(fellAt, toArman, 2.3, 1.1), look: [fellAt.x, 0.8, fellAt.z], fov: 40 },
@@ -66,6 +67,7 @@ export function killScene(refs: StoryRefs): Scene {
     return {
       duration: 3.4,
       worldSpeed: SLOW,
+      keepClear: true,
       cast: [{ id: 'arman', at: spot, facing: facingToward(spot, ground(0, 0)), grip: 'khanjar', anims: [{ t: 0, anim: 'kneel' }] }],
       camera: [
         { t: 0, pos: fromHead(-2.1, -1.1, 1.2), look: fromHead(0.3, -0.2, 0.5), fov: 46 },
@@ -82,6 +84,7 @@ export function killScene(refs: StoryRefs): Scene {
   const reason = (): Shot => ({
     duration: 3.6,
     worldSpeed: SLOW,
+    keepClear: true,
     camera: [
       { t: 0, pos: fromHead(-1.45, -1.6, 1.0), look: fromHead(0.15, -0.05, 0.28), fov: 42 },
       { t: 3.6, pos: fromHead(-1.3, -1.45, 0.95), look: fromHead(0.15, -0.05, 0.28), fov: 39 },
@@ -93,6 +96,7 @@ export function killScene(refs: StoryRefs): Scene {
   const nextName = (): Shot => ({
     duration: 3.8,
     worldSpeed: SLOW,
+    keepClear: true,
     fadeOut: 0.5,
     camera: [
       { t: 0, pos: fromHead(-0.45, 0.35, 0.45), look: armanFace(), fov: 42 },

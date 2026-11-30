@@ -8,6 +8,8 @@ export interface StoryRefs {
   readonly target: TargetView;
   /** The gameplay camera as play left it (or will pick up): a hand-over shot ends here. */
   readonly followView: { readonly pos: Vec3; readonly look: Vec3 };
+  /** Arman took Mukund's ledger from the daftar chest. */
+  readonly ledger: boolean;
   /** Puts Arman back where play left him; a scene may have borrowed his body. */
   readonly restorePlayer: () => void;
 }

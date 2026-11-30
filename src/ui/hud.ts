@@ -14,6 +14,10 @@ export interface HudModel {
   blended: boolean;
   strikeReady: boolean;
   combat: CombatView;
+  /** Inside the fort's restricted ground. */
+  restricted: boolean;
+  /** What E would do here (a key to lift, a door to unlock), or null. */
+  action: string | null;
 }
 
 const BLADE_NAMES = { sword: 'Talwar', khanjar: 'Khanjar' } as const;
@@ -21,8 +25,8 @@ const BLADE_NAMES = { sword: 'Talwar', khanjar: 'Khanjar' } as const;
 const HURT_FLASH_MS = 350;
 
 const OBJECTIVES: Partial<Record<MissionState, string>> = {
-  stalk: 'Find Rai Mukund in the bazaar and strike him down unseen.',
-  escape: 'Escape across the rooftops to the safehouse.',
+  stalk: 'Rai Mukund is inside the qila. Find a way in and strike him down unseen.',
+  escape: 'The fort is roused. Get out and reach the safehouse roof.',
 };
 
 type GazeLevel = 'unseen' | 'watched' | 'hunted';
@@ -40,6 +44,8 @@ export class Hud {
   private readonly gazeLabel = element('div', 'kh-gaze-label');
   private readonly gazeFill = element('div', 'kh-gaze-fill');
   private readonly blended = element('div', 'kh-badge kh-hidden', 'Blended');
+  private readonly restricted = element('div', 'kh-badge kh-restricted kh-hidden', 'Restricted');
+  private readonly action = element('div', 'kh-prompt kh-action kh-hidden');
   private readonly prompt = element('div', 'kh-prompt kh-hidden', '<span class="kh-key">E</span><span class="kh-key">X</span>Strike');
   private readonly vigour = element('div', 'kh-vigour');
   private readonly vigourFill = element('div', 'kh-vigour-fill');
@@ -57,14 +63,14 @@ export class Hud {
     card.append(this.objective);
     const bar = element('div', 'kh-gaze-bar');
     bar.append(this.gazeFill);
-    this.gaze.append(this.gazeLabel, bar, this.blended);
+    this.gaze.append(this.gazeLabel, bar, this.blended, this.restricted);
     const vigourBar = element('div', 'kh-vigour-bar');
     vigourBar.append(this.vigourFill);
     for (let i = 0; i < RANGED.knife.max; i++) this.pips.push(element('i', 'kh-pip'));
     this.knives.append(...this.pips);
     this.knives.title = 'Throwing knives';
     this.vigour.append(element('div', 'kh-vigour-label', 'Arman'), vigourBar, this.blade, this.knives);
-    this.root.append(card, this.gaze, this.prompt, this.vigour);
+    this.root.append(card, this.gaze, this.action, this.prompt, this.vigour);
     document.body.append(this.root);
   }
 
@@ -88,7 +94,13 @@ export class Hud {
     const width = `${Math.round(m.detection * 100)}%`;
     if (this.changed('width', width)) this.gazeFill.style.width = width;
     if (this.changed('blended', m.blended)) this.blended.classList.toggle('kh-hidden', !m.blended);
-    if (this.changed('prompt', m.strikeReady)) this.prompt.classList.toggle('kh-hidden', !m.strikeReady);
+    if (this.changed('restricted', m.restricted)) this.restricted.classList.toggle('kh-hidden', !m.restricted);
+    const action = m.action ?? '';
+    if (this.changed('action', action)) {
+      this.action.classList.toggle('kh-hidden', !m.action);
+      this.action.innerHTML = m.action ? `<span class="kh-key">E</span>${m.action}` : '';
+    }
+    if (this.changed('prompt', m.strikeReady && !m.action)) this.prompt.classList.toggle('kh-hidden', !m.strikeReady);
     this.updateVigour(m.combat);
   }
 

@@ -260,13 +260,17 @@ try {
   await run(() => { window.__khanjar.player.update = window.__plainUpdate; window.__khanjar.player.stance = null; });
   check('a dodge toward a facade mid-fight does not grab it', !grabbedInFight);
 
-  // Drop attack: from the roof edge above the street, E leaps down onto the target.
+  // Drop attack: from the roof edge above the street, E leaps down onto a guard.
   // Fresh restart: earlier sections alert guards, and an alarmed target runs for it.
   await game.setInvulnerable(false);
   await game.restart();
   const edge = await run(() => {
     const { player, mission } = window.__khanjar;
-    const t = mission.target.position;
+    // The mark is in the fort now: a street guard stands below the roof edge instead.
+    const t = { x: -2, z: -8 };
+    mission.guards[0].position.set(t.x, 0, t.z);
+    mission.guards[0].faceToward({ x: 0, z: -8 }, 100);
+    mission.guards[0].act = () => undefined; // stands still
     const rows = [[-40, -28], [-26, -14], [-12, -3], [3, 12], [14, 26], [28, 40]];
     const row = rows.reduce((best, r) => (Math.abs((r[0] + r[1]) / 2 - t.z) < Math.abs((best[0] + best[1]) / 2 - t.z) ? r : best));
     const z = Math.min(row[1] - 0.5, Math.max(row[0] + 0.5, t.z));
@@ -277,11 +281,12 @@ try {
   await game.waitGame(0.8); // land on the roof first
   const ready = await page.waitForSelector('.kh-prompt:not(.kh-hidden)', { timeout: 2000 }).then(() => true, () => false);
   await page.keyboard.press('KeyE');
-  const landed = await game.waitState('escape', 6000);
+  await game.waitGame(2.5);
+  const landed = await run(() => !window.__khanjar.mission.guards[0].alive);
   await game.shot('p2-drop-attack.png');
   const after = await game.player();
-  check('strike prompt shows above the target', ready, edge);
-  check('E from the roof leaps down and kills the target', landed && after.y < 0.5, after);
+  check('strike prompt shows above the guard', ready, edge);
+  check('E from the roof leaps down and kills the guard', landed && after.y < 0.5, after);
   check('no page errors', game.errors.length === 0, game.errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('suite ran to the end', false, String(err));

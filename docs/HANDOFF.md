@@ -31,11 +31,15 @@ The user expects every change verified in the browser and the motion actually lo
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
 ## In flight (2026-11-30) — mission 1 moves into the fort
-Plan: `docs/FORT_MISSION.md`. Three Sonnet agents in the shared tree (lead = Opus, reviews/commits):
-fort architect (src/world/** rooms + details, `FORT_PLAN` contract in src/world/fortPlan.ts), systems (archers,
-throwing knives, mini-map: src/combat, src/ai, src/ui, src/audio, src/game), parkour (climbing look + Unity-style
-free-run up/down: src/player, src/characters rig files, ledges). Next: mission phase (fort infiltration, O1–O3
-opportunities, ledger), then a Sonnet playtester. If cut off: `git status`, run all suites, review per owner.
+Plan: `docs/FORT_MISSION.md`. Phase 1 committed (6869360): rebuilt fort + FORT_PLAN, archers, throwing knives,
+mini-map, climbing pose layer + free-run down. All suites green (unit 394; e2e play 23, parkour 25, combat 21,
+audio 24, story 21, fort 20, weapons 31). Phase 2 running (Sonnet agents, lead = Opus reviews/commits):
+mission agent (fort infiltration, O1–O3, ledger, story updates, e2e/mission.e2e.mjs; owns all but src/world)
+and fort polish (src/world visuals only; FORT_PLAN positions frozen). Phase 3: Sonnet playtester, then fixes.
+Partial Phase 2 work (uncommitted, compiles): mission — src/game/{doors,fortRules,garrison,interactions,
+opportunities,prisoners}.ts, src/ai/porters.ts, mission.ts rewrite in progress; polish — src/world/{fortGarden,
+fortLife,fortWallDress}.ts. Both agents were cut off twice by the 5-hour limit and resumed.
+If cut off: `git status`, run every suite separately on a quiet machine, review per owner, commit.
 
 ## Status (2026-11-30)
 Fort + open-world expansion committed and pushed; no agents running. Open items live in `docs/BUGS.md` (A18 drop-to-hang, B11 guards on roofs).

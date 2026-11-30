@@ -58,6 +58,11 @@ export class Input {
     return this.pressed.has(code);
   }
 
+  /** Marks a press as handled so later readers this frame (the strike) do not see it. */
+  consume(code: string): void {
+    this.pressed.delete(code);
+  }
+
   /** Movement intent from WASD and the left stick: +forward is ahead, +strafe is right; length ≤ 1. */
   moveAxes(): { forward: number; strafe: number } {
     const forward = Number(this.isDown('KeyW')) - Number(this.isDown('KeyS')) + this.pad.move.forward;

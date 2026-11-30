@@ -170,6 +170,22 @@ try {
   check('a roll under fire dodges the arrow', (await events('dodge')).length >= 1 && rolled.hp === 100 && Math.abs(sidestep.x) > 1.5, { rolled, x: sidestep.x });
   await game.waitGame(0.6);
 
+  // --- Space rolls too while an archer draws (the jump stands aside) ----------------------------------------------------
+  await fresh();
+  await game.teleport(0, 0, -36);
+  await park([a0]);
+  await place(a0, 0, -8, [0, -36]);
+  await hunt(a0);
+  await untilGame(async () => (await events('arrowLoose')).length > 0, 3);
+  await game.waitGame(0.12);
+  await page.keyboard.down('KeyA');
+  await page.keyboard.press('Space');
+  await game.waitGame(0.7);
+  await page.keyboard.up('KeyA');
+  const spaceRoll = await game.player();
+  check('Space rolls (does not jump) while an arrow is in flight', (await events('dodge')).length >= 1 && Math.abs(spaceRoll.x) > 1.5 && (await state()).hp === 100, spaceRoll);
+  await game.waitGame(0.6);
+
   // --- Breaking line of sight: no draw behind a wall -----------------------------------------------------------
   await fresh();
   const wall = await run(async () => {

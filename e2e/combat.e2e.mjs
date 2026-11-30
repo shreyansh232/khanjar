@@ -249,10 +249,11 @@ try {
 
   // Civilians flee after a kill.
   await fresh();
+  await game.teleport(0, 0, -32);
   await run(() => {
-    const { player, mission } = window.__khanjar;
-    const t = mission.target.position;
-    player.teleport(t.x, 0, t.z - 1);
+    const g = window.__khanjar.mission.guards[0];
+    g.position.set(0, 0, -31);
+    g.faceToward({ x: 0, z: 0 }, 100);
   });
   await game.waitGame(0.1);
   await page.keyboard.press('KeyE');

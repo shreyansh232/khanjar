@@ -9,24 +9,26 @@ const FLEE_POINTS: readonly Vec2[] = [[0, 39], [0, -39], [-28, 0], [28, 0]];
 /** Seconds at the flee point without seeing a chase before he calms down and returns to his rounds. */
 export const CALM_SECONDS = 6;
 
-export function farthestFrom(threat: P2): P2 {
-  return FLEE_POINTS.map(p2).reduce((best, p) => (distanceXZ(p, threat) > distanceXZ(best, threat) ? p : best));
+export function farthestFrom(threat: P2, points: readonly Vec2[] = FLEE_POINTS): P2 {
+  return points.map(p2).reduce((best, p) => (distanceXZ(p, threat) > distanceXZ(best, threat) ? p : best));
 }
 
 export class Flight {
   goal: P2 | null = null;
   private calm = 0;
 
+  constructor(private readonly points: readonly Vec2[] = FLEE_POINTS) {}
+
   /** Advances one frame; `arrived` at the current goal, `chase` in view, `threat` where the player is. */
   update(dt: number, arrived: boolean, chase: boolean, threat: P2): void {
     if (!this.goal) {
-      if (chase) this.goal = farthestFrom(threat);
+      if (chase) this.goal = farthestFrom(threat, this.points);
       return;
     }
     if (chase) this.calm = 0;
     if (!arrived) return;
     if (chase) {
-      this.goal = farthestFrom(threat);
+      this.goal = farthestFrom(threat, this.points);
       return;
     }
     this.calm += dt;

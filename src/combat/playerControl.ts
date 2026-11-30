@@ -61,6 +61,7 @@ export class PlayerControl {
       this.arena.invulnerable = false;
       return;
     }
+    player.reserveSpace = this.ranged.underFire;
     const buffered = this.arena.chain.tick(dt, this.durations());
     if (buffered) this.chainStep(buffered, this.pickTarget(inFight));
     this.queuedAttack = Math.max(0, this.queuedAttack - dt);
@@ -78,10 +79,10 @@ export class PlayerControl {
     if (input.wasPressed('KeyQ')) this.switchBlade(inFight);
     const attack = input.wasPressed('KeyE') || input.wasPressed('Mouse0');
     const blockHeld = input.isDown('KeyF') || input.isDown('Mouse2');
-    const dodgePressed = inFight && input.wasPressed('Space') && this.arena.player.gait !== 'run';
-    // Outside a fight Space is the player's jump, so under an archer's fire the roll has its own key.
+    // Under an archer's fire Space rolls too (the player's jump stands aside); V always rolls then.
+    const space = (inFight || this.ranged.underFire) && input.wasPressed('Space') && this.arena.player.gait !== 'run';
     const rollPressed = this.ranged.underFire && input.wasPressed('KeyV');
-    if ((dodgePressed || rollPressed) && this.dodge()) return;
+    if ((space || rollPressed) && this.dodge()) return;
     if (input.wasPressed('KeyT')) this.ranged.tryThrow();
     if (attack && this.arena.blocking) this.counter();
     else if (attack) this.attack(inFight);

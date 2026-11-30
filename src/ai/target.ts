@@ -2,7 +2,7 @@
 // and bolts for the edge of the block if he sees a chase.
 import { Vector3 } from 'three';
 import type { Character, GameContext, Player } from '../core/types';
-import { TARGET_ROUTE } from '../world/layout';
+import type { Vec2 } from '../world/layout';
 import { Body } from './body';
 import { Flight } from './flee';
 import { distanceXZ, type P2 } from './geometry';
@@ -12,8 +12,6 @@ import { RouteCursor } from './path';
 const STROLL_SPEED = 1.1;
 const FLEE_SPEED = 3.8;
 const PAUSE_SECONDS = 3;
-/** Route waypoints where he stops to haggle. */
-const PAUSE_AT = new Set([1, 3, 6]);
 /** How far he notices a chase. */
 const ALARM_RANGE = 15;
 const EYE_HEIGHT = 1.6;
@@ -29,16 +27,22 @@ export interface TargetView {
 
 export class Target implements TargetView {
   private readonly body: Body;
-  private readonly route = new RouteCursor(TARGET_ROUTE, 'loop');
+  private readonly route: RouteCursor;
   private pause = 0;
   private readonly eye = new Vector3();
   private readonly look = new Vector3();
-  private readonly flight = new Flight();
+  private readonly flight: Flight;
   private fleeArrived = false;
   /** Calmed down away from his route: walks back along the streets before strolling again. */
   private returning = false;
 
-  constructor(private readonly ctx: GameContext) {
+  /** `loop` is his rounds; `refuge` the places he runs to when he sees a fight; he pauses at `pauseAt` waypoints. */
+  constructor(
+    private readonly ctx: GameContext, private readonly loop: readonly Vec2[], refuge: readonly Vec2[],
+    private readonly pauseAt: ReadonlySet<number>,
+  ) {
+    this.route = new RouteCursor(loop, 'loop');
+    this.flight = new Flight(refuge);
     this.body = new Body(ctx, 'target', 0);
     this.body.priority = true;
     this.reset();
@@ -72,7 +76,7 @@ export class Target implements TargetView {
     this.returning = false;
     this.pause = 0;
     this.route.reset();
-    const [x, z] = TARGET_ROUTE[0];
+    const [x, z] = this.loop[0];
     this.body.place(x, z, Math.PI);
     this.route.next();
   }
@@ -85,7 +89,7 @@ export class Target implements TargetView {
     }
     this.body.animate('walk');
     if (!this.body.stepAlongRoute(this.route.point, STROLL_SPEED, dt)) return;
-    if (PAUSE_AT.has(this.route.index)) this.pause = PAUSE_SECONDS;
+    if (this.pauseAt.has(this.route.index)) this.pause = PAUSE_SECONDS;
     this.route.next();
   }
 

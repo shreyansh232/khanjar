@@ -42,6 +42,7 @@ class PlayerController implements Player {
   /** Last animation started; null forces the next one to play from the start. */
   private anim: AnimName | null = 'idle';
   stance: Stance | null = null;
+  reserveSpace = false;
   private bank = 0;
 
   constructor(private readonly ctx: GameContext, spawn: Vector3) {
@@ -156,7 +157,7 @@ class PlayerController implements Player {
     if (grounded && freeRun && body.onRoof && this.atEdge(dir)) {
       body.launch({ x: dir.x * PARKOUR.leapSpeed, z: dir.z * PARKOUR.leapSpeed }, PARKOUR.leapLift);
       events.emit('jump', { at: this.position.clone() });
-    } else if (!fighting && input.wasPressed('Space') && body.airTime < MOVE.coyoteTime && body.velocity.y <= 0) {
+    } else if (!fighting && !this.reserveSpace && input.wasPressed('Space') && body.airTime < MOVE.coyoteTime && body.velocity.y <= 0) {
       body.launch({ x: body.velocity.x, z: body.velocity.z }, MOVE.jumpSpeed);
       events.emit('jump', { at: this.position.clone() });
     }

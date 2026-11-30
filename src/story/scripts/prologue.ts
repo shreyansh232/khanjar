@@ -1,9 +1,8 @@
 // Prologue (~54 s): Agra at golden hour and the dying Emperor's four sons; the subahdar murdered after
-// the durbar and the kotwal's convenient Rajput story; the Qasid elder's first name; Rai Mukund found
-// in the crowd; then down behind Arman and into play.
+// the durbar and the kotwal's convenient Rajput story; the Qasid elder's first name; the qila where Rai Mukund is today; then down behind Arman and into play.
 import type { Vec3 } from '../keyframes';
 import type { Scene, Shot, Vec2 } from '../types';
-import { around, facingToward, flat, SEED, SPEAKER } from './shared';
+import { facingToward, flat, SEED, SPEAKER } from './shared';
 import type { StoryRefs } from './refs';
 
 const NORTH = 0;
@@ -116,27 +115,23 @@ const qasid: Shot = {
   ],
   lines: [
     { at: 0.6, speaker: SPEAKER.elder, text: 'No Rajput killed your father, Arman. Men who smile at court did. They call themselves the Iron Hand.' },
-    { at: 4.9, speaker: SPEAKER.elder, text: 'Their first name is Rai Mukund. His marble carts go out to Makrana full of stone — and never come back empty.' },
+    { at: 4.9, speaker: SPEAKER.elder, text: 'Their first name is Rai Mukund — the Iron Hand’s purse. He is inside the qila today, settling accounts with the qiladar’s munshi. The gates are shut to anyone without a pass.' },
   ],
 };
 
-/** The mark, wherever his walk has taken him: the camera rides along above and behind him. */
-function findTheMark(refs: StoryRefs): Shot {
-  const root = refs.target.character.root;
-  const offset = (ahead: number, up: number): Vec3 => around([0, 0], 0, ahead, 1.2, up);
-  return {
-    duration: 6,
-    clearCast: true,
-    anchor: () => [root.position.x, root.position.y, root.position.z],
-    anchorYaw: () => root.rotation.y,
-    keepClear: true,
-    camera: [
-      { t: 0, pos: offset(-9, 8), look: [0, 1.2, 0], fov: 40 },
-      { t: 6, pos: offset(-5.5, 4.2), look: [0, 1.4, 0], fov: 36 },
-    ],
-    lines: [{ at: 0.5, speaker: SPEAKER.arman, text: 'Every evening he walks the Kinari Bazaar as if he owns it. Tonight I walk it with him.' }],
-  };
-}
+/** From a bazaar rooftop, west along the fort road to the qila where the mark is today. */
+const fortView: Shot = {
+  duration: 6.5,
+  clearCast: true,
+  camera: [
+    { t: 0, pos: [6, 17, -3], look: [-100, 9, 2], fov: 46 },
+    { t: 6.5, pos: [3, 15.5, -1], look: [-102, 11, 0], fov: 40 },
+  ],
+  lines: [
+    { at: 0.5, speaker: SPEAKER.arman, text: 'The qila. Red walls, archers on the towers, a gate that stops everyone but the porters.' },
+    { at: 3.8, speaker: SPEAKER.arman, text: 'Mukund is in there. There is always another way in.' },
+  ],
+};
 
 /** From high over the south gate down to just behind Arman, where play takes over. */
 function intoPlay(refs: StoryRefs): Shot {
@@ -150,14 +145,14 @@ function intoPlay(refs: StoryRefs): Shot {
       { t: 0, pos: [pos[0] + 2, pos[1] + 7, pos[2] - 5], look: [spawn[0], 1, spawn[1] + 6], fov: 55 },
       { t: 4.5, pos, look, fov: 60 },
     ],
-    lines: [{ at: 0.3, speaker: SPEAKER.arman, text: 'Unseen. Unhurried. One strike.' }],
+    lines: [{ at: 0.3, speaker: SPEAKER.arman, text: 'Unseen. Unhurried. One strike — inside the qila.' }],
   };
 }
 
 export function prologue(refs: StoryRefs): Scene {
   return {
     id: 'prologue',
-    shots: [city, princes, durbar, murder, rajputStory, qasid, () => findTheMark(refs), () => intoPlay(refs)],
+    shots: [city, princes, durbar, murder, rajputStory, qasid, fortView, () => intoPlay(refs)],
     finish: refs.restorePlayer,
   };
 }
