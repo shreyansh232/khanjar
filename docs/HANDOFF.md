@@ -30,18 +30,15 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## In flight (2026-11-30) — mission 1 in the fort
+## In flight (2026-12-05) — mission 1 in the fort
 Plan: `docs/FORT_MISSION.md`. Committed: 6869360 (fort rebuild, archers, knives, mini-map, climbing pose + free-run
-down), 29db4b8 (fort polish), e84299e (fort mission: garrison 19, restricted area, porters, 4 ways in, O1–O3,
-ledger, escape, story updates). All green: unit 410; e2e play 23, parkour 25, combat 21, audio 24, story 22,
-fort 20, weapons 32, mission 22. Phase 3 running: Sonnet playtester → scratchpad/playtest/REPORT.md; then fixes by
-area (fort world / systems+mission / parkour) and a final verification.
-Playtest round 1 done (scratchpad/playtest/REPORT.md; no P0). Fix round running in parallel: parkour agent
-(camera in tight interiors/drops, bazaar hang pose, mantle pop), systems agent (alert rings, E prompt, detection
-readability, title/complete screens, markers, arrow trails, captions, + play-check uncovered mission parts), fort
-architect (merlon shape, palace court/arcades, roof prop colliders, north stair, cell bars split out, postern passage).
-Then playtest round 2 on uncovered areas. Known before playtest: complete screen low contrast; stray red rings in the sky behind it; north stair reads as a
-ramp; cell bars stay after unlocking; mantle ends with a pop.
+down), 29db4b8 (fort polish), e84299e (fort mission), 13de2e4 (playtest round 1 fixes: interior camera framing,
+detection readability, HUD clean-up, merlons, palace court, dog-leg stair, roof prop colliders). All green: unit 419;
+e2e play 23, parkour 26, combat 21, audio 24, story 22, fort 21, weapons 32, mission 25.
+Running: Sonnet playtest round 2 (cutscenes, postern/culvert/cells/skylight/ledger, melee/knives/archers, shimmy/
+wrap/eject/free-run down, interiors; regression of round-1 P1s) → scratchpad/playtest2/REPORT.md, then fixes.
+Known polish: camera with a wall filling half the frame when the player hugs a wall; Begin button crowds the
+title frame; north-west ward stair still a long slope; furniture partly box-built.
 If cut off: `git status`, run every suite separately on a quiet machine, review per owner, commit.
 
 ## Status (2026-11-30)
