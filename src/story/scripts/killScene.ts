@@ -58,9 +58,6 @@ export function killScene(refs: StoryRefs): Scene {
     const [x, , z] = fromHead(s, a, 0);
     return [x, z];
   };
-  /** Arman's face as he crouches. */
-  const armanFace = (): Vec3 => fromHead(0.75, -0.35, 0.95);
-
   /** Wide low three-quarter from his far side: Arman crouching over him (the tighter two-shot follows). */
   const crouch = (): Shot => {
     const spot = ground(0.75, -0.35);
@@ -70,8 +67,8 @@ export function killScene(refs: StoryRefs): Scene {
       keepClear: true,
       cast: [{ id: 'arman', at: spot, facing: facingToward(spot, ground(0, 0)), grip: 'khanjar', anims: [{ t: 0, anim: 'kneel' }] }],
       camera: [
-        { t: 0, pos: fromHead(-2.1, -1.1, 1.2), look: fromHead(0.3, -0.2, 0.5), fov: 46 },
-        { t: 3.4, pos: fromHead(-1.9, -1.0, 1.15), look: fromHead(0.3, -0.2, 0.5), fov: 43 },
+        { t: 0, pos: fromHead(-2.6, -1.3, 1.5), look: fromHead(0.3, -0.2, 0.15), fov: 48 },
+        { t: 3.4, pos: fromHead(-2.4, -1.2, 1.45), look: fromHead(0.3, -0.2, 0.15), fov: 45 },
       ],
       lines: [
         { at: 0.2, speaker: SPEAKER.mark, text: 'Jafar Beg’s son… You have his hands.' },
@@ -86,21 +83,21 @@ export function killScene(refs: StoryRefs): Scene {
     worldSpeed: SLOW,
     keepClear: true,
     camera: [
-      { t: 0, pos: fromHead(-1.45, -1.6, 1.0), look: fromHead(0.15, -0.05, 0.28), fov: 42 },
-      { t: 3.6, pos: fromHead(-1.3, -1.45, 0.95), look: fromHead(0.15, -0.05, 0.28), fov: 39 },
+      { t: 0, pos: fromHead(-2.0, -1.9, 1.25), look: fromHead(0.15, -0.05, 0.05), fov: 44 },
+      { t: 3.6, pos: fromHead(-1.8, -1.7, 1.2), look: fromHead(0.15, -0.05, 0.05), fov: 41 },
     ],
     lines: [{ at: 0.2, speaker: SPEAKER.mark, text: 'When this Emperor took the throne, my father had backed his brother. We begged that year. Never again.' }],
   });
 
-  /** Low past the dying man's head, up into Arman's face as the barb lands. */
+  /** Over the fallen man from his far side, both men in frame as the barb lands. */
   const nextName = (): Shot => ({
     duration: 3.8,
     worldSpeed: SLOW,
     keepClear: true,
     fadeOut: 0.5,
     camera: [
-      { t: 0, pos: fromHead(-0.45, 0.35, 0.45), look: armanFace(), fov: 42 },
-      { t: 3.8, pos: fromHead(-0.4, 0.3, 0.42), look: armanFace(), fov: 38 },
+      { t: 0, pos: fromHead(-2.3, 0.6, 1.35), look: fromHead(0.45, -0.2, 0.55), fov: 44 },
+      { t: 3.8, pos: fromHead(-2.1, 0.5, 1.3), look: fromHead(0.45, -0.2, 0.55), fov: 40 },
     ],
     lines: [
       { at: 0.1, speaker: SPEAKER.mark, text: 'Ask Ghazanfar, the naib-kotwal, who paid for his Rajput story.' },

@@ -148,8 +148,8 @@ export function knifeCacheProp(): Group {
 
 
 /** Length and width of the glowing streak an arrow leaves in flight, m. */
-const TRAIL_LENGTH = 2.4;
-const TRAIL_WIDTH = 0.06;
+const TRAIL_LENGTH = 4.2;
+const TRAIL_WIDTH = 0.07;
 
 /** A faint additive streak (two crossed fading strips) trailing behind an arrow's tail, so incoming fire reads. */
 export function arrowTrail(): Group {
@@ -175,8 +175,9 @@ function trailMaterial(): MeshBasicMaterial {
   const c = canvas.getContext('2d');
   if (c) {
     const fade = c.createLinearGradient(0, 0, 64, 0);
-    fade.addColorStop(0, 'rgba(255,244,214,0.95)');
-    fade.addColorStop(1, 'rgba(255,244,214,0)');
+    fade.addColorStop(0, 'rgba(255,250,230,1)');
+    fade.addColorStop(0.5, 'rgba(255,230,180,0.55)');
+    fade.addColorStop(1, 'rgba(255,220,160,0)');
     c.fillStyle = fade;
     c.fillRect(0, 0, 64, 4);
   }

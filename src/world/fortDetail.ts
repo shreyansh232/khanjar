@@ -1,8 +1,8 @@
 // Small things that make a fortress read as lived-in: chhatri pavilions, wall torches, banners, flag poles
 // and cannons. Solid ones are colliders (fortKit.ts); cloth and flame are ornament.
-import { Color } from 'three';
+import { Color, CylinderGeometry, IcosahedronGeometry, Matrix4 } from 'three';
 import { place } from './batch';
-import { cs, type Kit } from './fortKit';
+import { colour, cs, type Kit } from './fortKit';
 import { chhatri } from './roofs';
 
 /** The chhatri pavilion at scale 1: deck 1.7 wide and 0.18 thick, pillars 0.65 out, 0.14 wide and 1.35 tall (roofs.ts). */
@@ -49,11 +49,30 @@ export function flagpole(kit: Kit, x: number, y: number, z: number, height: numb
   kit.skin(cs(x, y + height, z, 0.14, 0.14, 0.14), 'brass', '#ffffff');
 }
 
-/** A bronze cannon on a timber carriage, its barrel running along ±x or ±z (`alongX`). */
+const BALLS = new IcosahedronGeometry(0.5, 1);
+const BARREL = new CylinderGeometry(0.5, 0.5, 1, 14);
+const WHEEL = new CylinderGeometry(0.5, 0.5, 1, 14);
+
+/** A bronze cannon on a timber carriage with spoked wheels, its barrel running along ±x or ±z (`alongX`). */
 export function cannon(kit: Kit, x: number, y: number, z: number, alongX: boolean): void {
   const [w, d] = alongX ? [2.2, 0.9] : [0.9, 2.2];
-  kit.solid(cs(x, y, z, w * 0.8, 0.55, d * 0.8), 'wood', '#c8a47c', { tag: 'fort-cannon' });
-  kit.solid(cs(x, y + 0.55, z, alongX ? 2.6 : 0.5, 0.5, alongX ? 0.5 : 2.6), 'brass', '#6a5a3a', { tag: 'fort-cannon' });
-  kit.skin(cs(x, y + 0.5, z, alongX ? 0.3 : 0.62, 0.07, alongX ? 0.62 : 0.3), 'brass', '#8a7a4a');
-  for (const s of [-1, 1]) kit.skin(cs(x + (alongX ? 0 : s * 0.5), y, z + (alongX ? s * 0.5 : 0), alongX ? 0.9 : 0.1, 0.9, alongX ? 0.1 : 0.9), 'wood', '#a07c58');
+  kit.solid(cs(x, y + 0.25, z, w * 0.8, 0.3, d * 0.8), 'wood', '#c8a47c', { tag: 'fort-cannon' });
+  kit.collide(cs(x, y + 0.55, z, alongX ? 2.6 : 0.5, 0.5, alongX ? 0.5 : 2.6), 'fort-cannon');
+  const yaw = alongX ? Math.PI / 2 : 0;
+  kit.deco((batch) => {
+    const barrel = place(x, y + 0.8, z, yaw).multiply(place(0, 0, 0, 0));
+    for (const [dz, r, len] of [[0, 0.24, 1.9], [-1.0, 0.3, 0.3], [0.95, 0.3, 0.14], [0.0, 0.31, 0.12]] as const) {
+      batch.add('brass', BARREL, barrel.clone().multiply(place(0, 0, dz, 0).multiply(new Matrix4().makeRotationX(Math.PI / 2)).multiply(place(0, 0, 0, 0, r * 2, len, r * 2))), { color: colour('#7a6a3e') });
+    }
+    for (const s of [-1, 1]) {
+      const [wx, wz] = alongX ? [x, z + s * 0.5] : [x + s * 0.5, z];
+      batch.add('wood', WHEEL, place(wx, y + 0.45, wz, yaw).multiply(new Matrix4().makeRotationZ(Math.PI / 2)).multiply(place(0, -0.0, 0, 0, 0.9, 0.12, 0.9)), { color: colour('#a07c58') });
+      batch.add('dark', WHEEL, place(wx, y + 0.45, wz, yaw).multiply(new Matrix4().makeRotationZ(Math.PI / 2)).multiply(place(0, 0, 0, 0, 0.18, 0.16, 0.18)), { color: colour('#8a8a8a') });
+    }
+    for (let i = 0; i < 4; i++) {
+      const [bx, bz] = alongX ? [x - 0.9 + (i % 2) * 0.2, z + 0.62 + Math.floor(i / 2) * 0.22] : [x + 0.62 + Math.floor(i / 2) * 0.22, z - 0.9 + (i % 2) * 0.2];
+      batch.add('plain', BALLS, place(bx, y + 0.1, bz, 0, 0.2, 0.2, 0.2), { color: colour('#4a4a50') });
+    }
+  });
+  kit.skin(cs(x + (alongX ? -1.0 : 0), y, z + (alongX ? 0 : -1.0), alongX ? 0.8 : 0.2, 0.18, alongX ? 0.2 : 0.8), 'wood', '#a07c58');
 }

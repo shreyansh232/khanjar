@@ -12,6 +12,7 @@ import { CLIMB, pushesInto, wallNormal } from './climb';
 import type { WallPlane } from './camera';
 import { LEDGE, LedgeClimb } from './ledgeClimb';
 import { cornerLanding } from './ledgeWrap';
+import { crenelGap } from './parkour';
 import { type Hand, outAt } from './ledgePose';
 import { MOVE, type Vec2, yawOf } from './locomotion';
 import { wallAhead } from './parkour';
@@ -24,8 +25,11 @@ const JUMP_REACH = 1.75;
 const AIR_CATCH = 0.5;
 /** A ledge end this close to where the player meets the wall can still be caught (he is moved onto it), m. */
 const GRAB_SLACK = 0.5;
-/** Balconies (0.9 m deep with their roofs) and panels project this far from the wall plane, plus a margin. */
-const FACADE_RELIEF = 1.3;
+/**
+ * The lens stands this far off the wall plane while climbing: clear of the balconies and panels that project up to
+ * 1.3 m, and far enough back that it sees the climber, not just stone.
+ */
+const CLIMB_STAND_OFF = 2.3;
 /** A roof edge is within this far of the player (inside the parapet) to be lowered over, m. */
 const LOWER_REACH = 0.9;
 /** Leaving the wall sideways (no hold to leap to): speed along the wall and away from it, m/s. */
@@ -158,7 +162,7 @@ export class WallClimbing {
     for (const face of LEDGE_FACES) {
       if (Math.abs(face.top - pos.y) > 0.05 || dir.x * face.normal.x + dir.z * face.normal.z < 0.5) continue;
       const out = outAt(face, pos);
-      const u = clampToRow(face.rows[face.rows.length - 1], uOf(face, pos));
+      const u = clampToRow(face.rows[face.rows.length - 1], crenelGap(face, uOf(face, pos)));
       if (out > 0.1 || out < -LOWER_REACH || u === null || Math.abs(u - uOf(face, pos)) > GRAB_SLACK) continue;
       this.climb = new LedgeClimb(face, face.rows.length - 1, u, pos, undefined, 'lower');
       this.grabAxes = null;
@@ -207,7 +211,7 @@ export class WallClimbing {
   wallFor(feet: Vector3): WallPlane | null {
     const face = this.climb?.face;
     if (!face || outAt(face, feet) < 0) return null;
-    return { x: face.origin.x, z: face.origin.z, nx: face.normal.x, nz: face.normal.z, clearance: FACADE_RELIEF };
+    return { x: face.origin.x, z: face.origin.z, nx: face.normal.x, nz: face.normal.z, clearance: CLIMB_STAND_OFF };
   }
 
   release(): void {

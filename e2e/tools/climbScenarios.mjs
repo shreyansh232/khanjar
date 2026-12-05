@@ -60,6 +60,9 @@ export const CLIMB_SCENARIOS = {
   /** Free-run down at a roof edge with no ledges: steps off and rolls out of the drop. */
   hop: { ...base, distance: 5.5, cols: 6, width: 320, lookUp: 3.5, setup: (g) => g.run(() => window.__khanjar.player.teleport(-13.4, 7, -20, -Math.PI / 2)),
     keys: ['ShiftLeft', 'KeyW', 'KeyC'], lead: 0.2 },
+  /** The fort's curtain wall (plain drip course and string courses, no bazaar clutter): feet must find the wall. */
+  fortclimb: { ...base, distance: 5, cols: 6, width: 320, lookUp: 1.6, setup: (g) => facing(g, { pick: (f) => f.buildingId === 'fw-s1', u: 0, dist: 1.2 }),
+    keys: ['KeyW', 'Space'], lead: 0.1, lookUp: 2.2 },
   chain: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 0.2, distance: 5, lookUp: 1.2, cols: 6, width: 300 },
   sunshade: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 0.8, cols: 6, width: 280 },
   balcony: { ...base, distance: 6, cols: 6, width: 300, lookUp: 1.5, setup: (g) => facing(g, { pick: balconyFace, u: 'balcony', dist: 1.2 }), keys: ['KeyW', 'Space'], lead: 0.4 },

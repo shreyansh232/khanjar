@@ -5,7 +5,7 @@ import { place } from './batch';
 import { CULVERT, GATE, POSTERN, RAMPART, THICK, FORT_BOUNDS } from './fortLayout';
 import { banner, flagpole, torch } from './fortDetail';
 import { charpai, crate, hayHeap, jar, sacks } from './fortFurnish';
-import { cs, colour, type Kit } from './fortKit';
+import { FITTINGS_SUFFIX, cs, colour, type Kit } from './fortKit';
 
 const WHEEL = new CylinderGeometry(0.5, 0.5, 0.1, 14).rotateZ(Math.PI / 2);
 const HAY = '#c9a84a';
@@ -107,24 +107,46 @@ function lampPosts(kit: Kit): void {
   }
 }
 
-/** The drain's mouth in the south wall, and the channel running out through the stable yard. */
+/** The drain's mouth in the south wall, and the channel running out through the stable yard: wet stone, a raised grating and lamps. */
 function culvertYard(kit: Kit): void {
   const z0 = FORT_BOUNDS.south + THICK;
-  kit.skin(cs(CULVERT.x, 0, z0 - 2, CULVERT.half * 2 - 0.2, 0.04, THICK), 'plain', WATER);
-  kit.skin(cs(CULVERT.x, 0, z0 + 2.5, 1.4, 0.03, 5), 'plain', WATER);
-  for (const s of [-1, 1]) kit.skin(cs(CULVERT.x + s * 0.8, 0, z0 + 2.5, 0.2, 0.14, 5), 'sandstone', '#b8946e');
-  kit.skin(cs(CULVERT.x, 0, FORT_BOUNDS.south - 0.6, 3.6, 0.1, 1.2), 'sandstone', '#a07a58');
-  kit.skin(cs(CULVERT.x, 1.95, z0 - THICK - 0.05, CULVERT.half * 2 + 0.7, 0.45, 0.14), 'sandstone', '#d9b48a');
+  const x = CULVERT.x;
+  kit.skin(cs(x, 0, z0 - 2, CULVERT.half * 2 - 0.2, 0.04, THICK), 'plain', '#3f5560');
+  kit.skin(cs(x, 0, z0 + 2.5, 1.4, 0.03, 5), 'plain', WATER);
+  for (const s of [-1, 1]) kit.skin(cs(x + s * 0.8, 0, z0 + 2.5, 0.2, 0.14, 5), 'sandstone', '#b8946e');
+  kit.skin(cs(x, 0, FORT_BOUNDS.south - 0.6, 3.6, 0.1, 1.2), 'sandstone', '#a07a58');
+  kit.skin(cs(x, 1.95, z0 - THICK - 0.05, CULVERT.half * 2 + 0.7, 0.45, 0.14), 'sandstone', '#d9b48a');
+  // A raised grating (iron bars set in the lintel), mossy streaks on the wet walls and a lamp at each end.
+  for (let i = 0; i < 9; i++) kit.skin(cs(x - 0.7 + i * 0.175, 1.9, FORT_BOUNDS.south - 0.09, 0.04, 0.42, 0.04), 'dark', '#8a8a8a');
+  kit.skin(cs(x, 2.2, FORT_BOUNDS.south - 0.09, CULVERT.half * 2 + 0.1, 0.05, 0.05), 'dark', '#8a8a8a');
+  for (const s of [-1, 1]) for (const dz of [-1.5, -3.0]) kit.skin(cs(x + s * (CULVERT.half - 0.015), 0, z0 + dz, 0.03, 0.4, 0.5), 'foliage', '#3f5a2e');
+  for (const [lx, lz] of [[x + CULVERT.half - 0.08, z0 - 1.2], [x - CULVERT.half + 0.08, z0 - 3.0]]) {
+    kit.skin(cs(lx, 1.5, lz, 0.1, 0.06, 0.12), 'brass', '#ffffff');
+    kit.skin(cs(lx, 1.56, lz, 0.1, 0.18, 0.1), 'glow', '#ffd8a0');
+  }
+  kit.skin(cs(x + 1.1, 2.1, z0 + 0.2, 0.12, 0.3, 0.12), 'glow', '#ffd8a0');
+  kit.skin(cs(x + 1.1, 2.4, z0 + 0.2, 0.2, 0.06, 0.2), 'brass', '#ffffff');
+  for (const s of [-1, 1]) kit.skin(cs(x + s * (CULVERT.half + 0.12), 0, FORT_BOUNDS.south - 0.1, 0.24, 1.7, 0.1), 'sandstone', '#e0bd92');
 }
 
 /** The postern's plank door, strapped and studded, in the outer end of its passage. */
 function posternDoor(kit: Kit): void {
   const z = FORT_BOUNDS.north;
   kit.solid([POSTERN.x - POSTERN.half, 0, z - 0.5, POSTERN.x + POSTERN.half, POSTERN.top, z], 'wood', '#a88458', { tag: 'fort-postern' });
-  for (const y of [0.5, 1.3, 2.1]) kit.skin(cs(POSTERN.x, y, z + 0.02, POSTERN.half * 2, 0.12, 0.05), 'dark', '#ffffff');
-  kit.skin(cs(POSTERN.x + 0.55, 1.2, z + 0.04, 0.16, 0.2, 0.05), 'brass', '#ffffff');
+  for (const y of [0.5, 1.3, 2.1]) kit.skin(cs(POSTERN.x, y, z + 0.02, POSTERN.half * 2, 0.12, 0.05), 'dark', '#ffffff', { tag: `fort-postern${FITTINGS_SUFFIX}` });
+  kit.skin(cs(POSTERN.x + 0.55, 1.2, z + 0.04, 0.16, 0.2, 0.05), 'brass', '#ffffff', { tag: `fort-postern${FITTINGS_SUFFIX}` });
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) {
+    kit.skin(cs(POSTERN.x - 0.6 + i * 0.4, 0.3 + j * 0.42, z + 0.04, 0.08, 0.08, 0.04), 'brass', '#ffffff', { tag: `fort-postern${FITTINGS_SUFFIX}` });
+  }
   kit.skin(cs(POSTERN.x, 0, z + 0.3, POSTERN.half * 2 + 1.2, 0.2, 0.7), 'sandstone', '#c9a07a');
   torch(kit, POSTERN.x - 1.4, 2.8, z, 0, 1);
+  for (const s of [-1, 1]) {
+    kit.skin(cs(POSTERN.x + s * 1.15, 3.25, z + 0.3, 0.06, 0.06, 0.5), 'brass', '#ffffff');
+    kit.skin(cs(POSTERN.x + s * 1.15, 2.95, z + 0.55, 0.18, 0.05, 0.18), 'brass', '#ffffff');
+    kit.skin(cs(POSTERN.x + s * 1.15, 3.0, z + 0.55, 0.14, 0.26, 0.14), 'glow', '#ffe0a0');
+  }
+  for (let i = 0; i < 5; i++) kit.skin(cs(POSTERN.x - 0.6 + i * 0.3, 2.78, z + 0.04, 0.06, 0.3, 0.05), 'dark', '#8a8a8a');
+  for (const s of [-1, 1]) for (const hy of [0.5, 1.4, 2.2]) kit.skin(cs(POSTERN.x + s * (POSTERN.half + 0.02), hy, z + 0.04, 0.12, 0.1, 0.08), 'dark', '#8a8a8a');
   // The passage through the wall: a paved floor, lamps, and a stone surround where it opens into the stair hall.
   const inner = z - THICK;
   kit.skin([POSTERN.x - POSTERN.half, 0, inner, POSTERN.x + POSTERN.half, 0.03, z - 0.5], 'marble', '#cdb48c');

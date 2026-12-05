@@ -130,6 +130,10 @@ try {
   await game.teleport(post.x + 18, 0, post.z + 4);
   await watch(`(({ position: p }) => ({ x: p.x, y: p.y + 1.4, z: p.z }))(mission.guards[${a2}])`, [9, -1.5, 5]);
   await hunt(a2);
+  // The archer is above the frame: an edge pointer must flag him while he draws.
+  const flagged = await untilGame(async () => run(() => document.querySelectorAll('.kh-shooter:not(.kh-hidden)').length > 0), 3);
+  await game.shot('w08-archer-telegraph.png');
+  check('a drawing archer above the frame is flagged by an on-screen pointer', flagged);
   await untilGame(async () => (await events('playerHurt')).length > 0 || (await events('arrowHit')).length > 0, 5);
   await game.shot('w07-tower-archer.png');
   const tower = await run((i) => window.__khanjar.mission.guards[i].position.y, a2);

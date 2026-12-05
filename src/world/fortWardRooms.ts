@@ -37,9 +37,14 @@ function guardroom(kit: Kit): void {
 
 function cells(kit: Kit): void {
   const { x, z, half } = CELL_DOOR;
+  for (const s of [-1, 1]) kit.skin(cs(x + s * (half + 0.1), 0, z - 0.06, 0.2, 3.0, 0.32), 'wood', '#a88458');
+  kit.skin(cs(x, 2.8, z - 0.06, half * 2 + 0.6, 0.25, 0.32), 'wood', '#a88458');
+  kit.skin(cs(x + half - 0.15, 1.2, z - 0.12, 0.3, 0.26, 0.1), 'dark', '#8a8a8a', { tag: CELL_BARS });
+  kit.skin(cs(x + half - 0.15, 1.1, z - 0.18, 0.08, 0.16, 0.06), 'brass', '#c8a040', { tag: CELL_BARS });
+  for (const y of [0.5, 2.2]) kit.skin(cs(x - half + 0.35, y, z - 0.12, 0.7, 0.1, 0.1), 'dark', '#8a8a8a', { tag: CELL_BARS });
   kit.collide([x - half, 0, z - 0.2, x + half, 2.8, z + 0.2], 'fort-cell-door');
-  for (let u = -half + 0.08; u < half; u += 0.2) kit.skin(cs(x + u, 0, z - 0.1, 0.06, 2.8, 0.06), 'brass', '#554b44', { tag: CELL_BARS });
-  for (const y of [0.4, 1.4, 2.4]) kit.skin(cs(x, y, z - 0.1, half * 2, 0.07, 0.07), 'brass', '#554b44', { tag: CELL_BARS });
+  for (let u = -half + 0.08; u < half; u += 0.2) kit.skin(cs(x + u, 0, z - 0.1, 0.07, 2.8, 0.07), 'dark', '#9a9a9a', { tag: CELL_BARS });
+  for (const y of [0.4, 1.4, 2.4]) kit.skin(cs(x, y, z - 0.1, half * 2, 0.09, 0.09), 'dark', '#9a9a9a', { tag: CELL_BARS });
   table(kit, -80.8, -12.4, 1.6, 0.7);
   bench(kit, -80.8, -11.5, 0);
   lampStand(kit, -85.8, -11.5);
@@ -121,15 +126,30 @@ function stable(kit: Kit): void {
     const mid = (piers[i] + piers[i + 1]) / 2;
     kit.solid(cs(mid, 0, -25.55, 1.8, 0.55, 0.6), 'wood', '#dcbc94', { tag: 'fort-manger' });
     kit.skin(cs(mid, 0.55, -25.55, 1.6, 0.12, 0.5), 'foliage', '#c9a84a');
-    hayHeap(kit, mid + 0.7, -23.4, 1.3, 1.0, 0.6);
-    kit.add(cs(mid - 0.8, 0, -23.2, 0.4, 0.4, 0.4), 'wood', '#dcbc94', { hit: 'prop', tag: 'fort-bucket', round: true });
+    hayHeap(kit, mid - 0.7, -23.4, 1.3, 1.0, 0.6);
+    kit.add(cs(mid + 0.8, 0, -23.2, 0.4, 0.4, 0.4), 'wood', '#dcbc94', { hit: 'prop', tag: 'fort-bucket', round: true });
   }
   jar(kit, -99.2, -20.9, 0.55, 0.9);
   crate(kit, -84.8, 0, -21.2, 0.8);
-  // A second knife cache: a roll of blades on the crate by the east door.
-  for (let i = 0; i < 4; i++) kit.skin(cs(-85.05 + i * 0.16, 0.8, -21.2, 0.04, 0.03, 0.5), 'brass', '#cfd2d4');
+  // A second knife cache: an open case of throwing knives on the crate by the east door, flagged and lit.
+  knifeCase(kit, -84.8, 0.8, -21.2);
 }
 
 /** Pier x positions of the stable's front arcade; the stall dividers stand on the inner ones. */
 const PIERS = [-99.6, -96.6, -93.6, -90.6, -87.6, -84.6];
 export const STABLE_BAYS = { piers: PIERS, dividers: PIERS.slice(1, -1) } as const;
+
+/** An open case of throwing knives, blades up in a rack, with a red pennant and a lamp so it reads as a pickup. */
+function knifeCase(kit: Kit, x: number, y: number, z: number): void {
+  kit.skin(cs(x, y, z, 0.72, 0.12, 0.5), 'wood', '#8a6a4c');
+  kit.skin(cs(x, y + 0.1, z, 0.64, 0.03, 0.42), 'cloth', '#7a2f2a');
+  kit.skin(cs(x, y + 0.12, z - 0.24, 0.72, 0.42, 0.03), 'wood', '#a07c58');
+  for (let i = 0; i < 6; i++) {
+    const kx = x - 0.28 + i * 0.112;
+    kit.skin(cs(kx, y + 0.12, z + 0.02, 0.05, 0.1, 0.05), 'dark', '#3a2a1c');
+    kit.skin(cs(kx, y + 0.22, z + 0.02, 0.025, 0.26, 0.012), 'brass', '#e8eef2');
+  }
+  kit.skin(cs(x + 0.34, y, z + 0.2, 0.03, 1.0, 0.03), 'wood', '#a07c58');
+  kit.skin(cs(x + 0.5, y + 0.78, z + 0.2, 0.34, 0.22, 0.02), 'cloth', '#c0392b');
+  kit.skin(cs(x - 0.34, y + 0.2, z + 0.24, 0.1, 0.14, 0.1), 'glow', '#ffe0a0');
+}

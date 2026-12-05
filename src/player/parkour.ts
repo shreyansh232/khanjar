@@ -26,6 +26,19 @@ export const PARKOUR = {
   hopLift: 1.5,
 } as const;
 
+/** The fort wall-walk's merlons (see world/fort.ts KANGURA): a gap between them every this far along the wall, m. */
+const CRENEL_SPACING = 0.9;
+
+/**
+ * Where along a wall a climber may go over its parapet: the fort's battlements have merlons (no colliders) every
+ * 0.9 m, so he is moved to the nearest gap between them; plain house parapets are open everywhere.
+ */
+export function crenelGap(face: { buildingId: string; width: number }, u: number): number {
+  if (!face.buildingId.startsWith('fw')) return u;
+  const k = Math.round((u + face.width / 2) / CRENEL_SPACING);
+  return -face.width / 2 + k * CRENEL_SPACING;
+}
+
 export interface Vec3 { x: number; y: number; z: number }
 
 /** Point `distance` ahead of `pos` along `dir`. */

@@ -2,7 +2,7 @@
 // leaves them out, see OPENABLE_DOORS), swung open when the mission unlocks them and shut again on restart.
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Scene } from 'three';
 import { CELL_BARS } from '../world/fortCellBars';
-import { OPENABLE_DOORS } from '../world/fortKit';
+import { FITTINGS_SUFFIX, OPENABLE_DOORS } from '../world/fortKit';
 import { fortKit } from '../world/fortModel';
 
 const SWING_SECONDS = 0.55;
@@ -35,6 +35,12 @@ export class Doors {
       mesh.position.set(alongX ? (x1 - x0) / 2 : 0, (y1 - y0) / 2, alongX ? 0 : (z1 - z0) / 2);
       pivot.add(mesh);
       scene.add(pivot);
+      // The door's studs and straps are baked in world coordinates: hang them on the pivot so they swing with the leaf.
+      const fittings = scene.getObjectByName(`${piece.tag}${FITTINGS_SUFFIX}`);
+      if (fittings) {
+        pivot.add(fittings);
+        fittings.position.set(-pivot.position.x, -pivot.position.y, -pivot.position.z);
+      }
       this.doors.set(piece.tag, { pivot, swing: alongX ? -Math.PI / 2 : Math.PI / 2, openness: 0, opening: false });
     }
   }

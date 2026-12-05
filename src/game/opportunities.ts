@@ -64,7 +64,8 @@ export function buildOpportunities(d: OpportunityDeps): Opportunities {
     at: () => ({ x: postern.x, y: 0, z: postern.z }),
     label: 'Unlock the postern',
     reach: 2.8,
-    discoverAt: 14,
+    // Known as soon as the key is in hand, wherever the player is.
+    discoverAt: 400,
     available: () => d.done.has('key') && !posternOpen,
     perform: () => {
       posternOpen = true;
@@ -116,8 +117,19 @@ export function buildOpportunities(d: OpportunityDeps): Opportunities {
     },
   };
 
+  /** A marker only: the drain under the south wall is a way in that needs no key. */
+  const culvert: Interaction = {
+    id: 'culvert',
+    at: () => ({ x: FORT_PLAN.culvert.from[0], y: 0, z: FORT_PLAN.culvert.from[1] }),
+    label: 'Drain culvert',
+    reach: 0.01,
+    discoverAt: 40,
+    available: () => true,
+    perform: () => undefined,
+  };
+
   return {
-    interactions: [key, posternDoor, cellDoor, backDoor, ledger],
+    interactions: [key, posternDoor, culvert, cellDoor, backDoor, ledger],
     reset() {
       d.collision.restore(removed);
       removed.length = 0;

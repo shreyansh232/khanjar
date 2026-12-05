@@ -36,6 +36,8 @@ export interface StoryView {
 }
 
 export interface Story extends StoryView {
+  /** Starts a scene now (tests and review tools). */
+  play(id: CutsceneId): void;
   /** Runs a frame of story; returns true while a scene owns the frame (skip player and mission updates). */
   update(dt: number): boolean;
 }
@@ -53,6 +55,8 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
     thisRun = new Set();
     if (!seen.includes('prologue')) queued = 'prologue';
   });
+  // The camera is re-seated behind the player (wall-checked) when any scene hands play back.
+  events.on('cutsceneEnd', () => player.resetCamera());
   events.on('kill', ({ victim }) => {
     if (victim === 'target') queued = 'kill';
   });
@@ -108,6 +112,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
   }
 
   return {
+    play: start,
     get playing() { return director.playing; },
     get shot() { return director.shot; },
     seen,

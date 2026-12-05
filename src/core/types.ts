@@ -97,6 +97,11 @@ export interface Player {
   kill(): void;
   /** Places the player (used by restart and e2e); `yaw` also turns the player and camera to face it. */
   teleport(x: number, y: number, z: number, yaw?: number): void;
+  /**
+   * Puts the camera straight behind the player's facing, clear of walls and with the player framed, with no
+   * smoothing lag (call when a cutscene hands control back).
+   */
+  resetCamera(): void;
   update(dt: number): void;
 }
 

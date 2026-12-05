@@ -23,9 +23,10 @@ export function charpai(kit: Kit, x: number, z: number, rot: number, quilt = 0):
   kit.solid(cs(x, 0.14, z, w, 0.28, d), 'wood', WOODS[0], { tag: 'fort-bed' });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) kit.skin(cs(x + sx * (w / 2 - 0.05), 0, z + sz * (d / 2 - 0.05), 0.09, 0.42, 0.09), 'wood', WOODS[2]);
   kit.skin(cs(x, 0.4, z, w - 0.1, 0.03, d - 0.1), 'cloth', '#b8a074');
+  const long = 2.0;
   for (let i = 0; i < 9; i++) {
-    const t = -d / 2 + 0.2 + (i * (d - 0.4)) / 8;
-    kit.skin(cs(x + (rot ? t : 0), 0.425, z + (rot ? 0 : t), rot ? 0.03 : w - 0.1, 0.012, rot ? w - 0.1 : 0.03), 'cloth', '#6f5a3a');
+    const t = -long / 2 + 0.2 + (i * (long - 0.4)) / 8;
+    kit.skin(cs(x + (rot ? t : 0), 0.425, z + (rot ? 0 : t), rot ? 0.03 : 0.9, 0.012, rot ? 0.9 : 0.03), 'cloth', '#6f5a3a');
   }
   const [qw, qd] = swap(rot, 0.86, 0.7);
   const [ox, oz] = swap(rot, 0, 0.55);
@@ -163,17 +164,17 @@ export function brazier(kit: Kit, x: number, z: number, y = 0): void {
 }
 
 /** A floor lamp: a brass stand carrying a glowing oil lamp. */
-export function lampStand(kit: Kit, x: number, z: number, y = 0): void {
+export function lampStand(kit: Kit, x: number, z: number, y = 0, tint = '#ffffff'): void {
   kit.solid(cs(x, y, z, 0.14, 1.5, 0.14), 'brass', '#ffffff', { tag: 'fort-lamp' });
   kit.skin(cs(x, y + 1.5, z, 0.34, 0.06, 0.34), 'brass', '#ffffff');
-  kit.skin(cs(x, y + 1.56, z, 0.2, 0.24, 0.2), 'glow', '#ffffff');
+  kit.skin(cs(x, y + 1.56, z, 0.2, 0.24, 0.2), 'glow', tint);
 }
 
 /** A lamp hanging from the ceiling on a chain. */
-export function hangingLamp(kit: Kit, x: number, z: number, ceiling: number, drop = 1.2): void {
+export function hangingLamp(kit: Kit, x: number, z: number, ceiling: number, drop = 1.2, tint = '#ffffff'): void {
   kit.skin(cs(x, ceiling - drop, z, 0.03, drop, 0.03), 'brass', '#ffffff');
   kit.skin(cs(x, ceiling - drop - 0.36, z, 0.4, 0.06, 0.4), 'brass', '#ffffff');
-  kit.skin(cs(x, ceiling - drop - 0.3, z, 0.26, 0.3, 0.26), 'glow', '#ffffff');
+  kit.skin(cs(x, ceiling - drop - 0.3, z, 0.26, 0.3, 0.26), 'glow', tint);
 }
 
 /** A raised platform (dais, farsh) with a rim. */

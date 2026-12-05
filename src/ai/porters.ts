@@ -9,7 +9,7 @@ import { stepToward } from './path';
 
 const SPEED = 1.3;
 /** Seconds a group waits at either end of the route (unloading, loading). */
-const WAIT = 3;
+const WAIT = 2;
 /** Seconds between group departures from the same end, so the gate is rarely empty. */
 const SPACING = 2.2;
 
@@ -62,7 +62,7 @@ export class Porters {
     this.groups = Array.from({ length: groups }, (_, g) => ({
       walker: newWalker(route, 0),
       members: Array.from({ length: size }, (_, m) => ({
-        body: new Body(ctx, 'civilian', 300 + g * size + m), side: (m % 2 === 0 ? -0.6 : 0.6), ahead: -m * 1.1,
+        body: new Body(ctx, 'civilian', 300 + g * size + m), side: (m % 2 === 0 ? -0.7 : 0.7), ahead: -m * 1.2,
       })),
     }));
     this.reset();
@@ -81,9 +81,18 @@ export class Porters {
   reset(): void {
     this.groups.forEach((group, g) => {
       group.walker = newWalker(this.route, 0);
+      // Groups leave staggered and wait apart, so the gate is never a wall of people.
       group.walker.waiting = g * SPACING * 3;
+      if (g % 2 === 1) group.walker = this.midway(group.walker);
       for (const m of group.members) this.place(group, m);
     });
+  }
+
+  /** A walker part-way along the route, heading out, so the second group is not queued behind the first. */
+  private midway(w: Walker): Walker {
+    const i = Math.floor((this.route.length - 1) / 2);
+    const [x, z] = this.route[i];
+    return { ...w, at: { x, z }, index: i, direction: 1, waiting: 0 };
   }
 
   update(dt: number): void {

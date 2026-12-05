@@ -76,7 +76,7 @@ function stairHall(kit: Kit): void {
     table(kit, -136, 17.5, 1.4, 0.8, 0.45);
     lampStand(kit, -133.4, 15.4);
     jar(kit, -133.4, 24.9);
-    hangingLamp(kit, -136, 20, 7.4, 1.4);
+    hangingLamp(kit, -136, 20, 7.4, 1.4, '#b8d4ff');
   });
 }
 
@@ -121,7 +121,8 @@ function westApartments(kit: Kit): void {
   desk(kit, -159.4, 0, -9, 1);
   bolster(kit, -158.4, -9, 1, '#2f7048');
   rug(kit, -159.2, -9.2, 3.4, 4.4, '#d8c9b0');
-  lampStand(kit, -156.4, -12.8);
+  lampStand(kit, -156.4, -12.8, 0, '#a8c8ff');
+  hangingLamp(kit, -159.4, -9, 5.7, 1.6, '#a8c8ff');
   jar(kit, -156.5, -5.6, 0.45, 0.8);
 }
 

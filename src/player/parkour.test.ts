@@ -1,7 +1,7 @@
 import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CollisionWorld } from '../core/collision';
-import { arcPoint, edgeAhead, vaultLanding, wallAhead } from './parkour';
+import { arcPoint, crenelGap, edgeAhead, vaultLanding, wallAhead } from './parkour';
 
 const R = 0.3;
 const east = { x: 1, z: 0 };
@@ -55,5 +55,21 @@ describe('arcPoint', () => {
     const end = arcPoint(from, to, 1, 0.5);
     expect(end.x).toBeCloseTo(3);
     expect(end.y).toBeCloseTo(0);
+  });
+});
+
+describe('crenelGap', () => {
+  const fort = { buildingId: 'fw-s1', width: 20 };
+
+  it('moves a fort wall-walk climber to the nearest gap between the merlons (every 0.9 m from the wall end)', () => {
+    for (const u of [-3, -2.5, 0, 0.44, 4.1]) {
+      const gap = crenelGap(fort, u);
+      expect(Math.abs(gap - u)).toBeLessThanOrEqual(0.45 + 1e-9);
+      expect(((gap + fort.width / 2) / 0.9) % 1).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('leaves house parapets alone', () => {
+    expect(crenelGap({ buildingId: 'b11', width: 10 }, 1.234)).toBe(1.234);
   });
 });

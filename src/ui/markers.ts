@@ -32,6 +32,8 @@ export interface MarkerModel {
   points?: readonly { position: Vector3; label: string }[];
   /** The guard whose suspicion is highest (> 0), shown at the screen edge when off-screen so its direction reads. */
   watcher?: { position: Vector3; detection: number } | null;
+  /** Archers drawing a bow at the player: each is flagged on screen (at the edge when out of frame) for the draw. */
+  shooters?: readonly Vector3[];
 }
 
 class Marker {
@@ -60,8 +62,12 @@ class Marker {
     if (!p.onScreen && p.x > window.innerWidth - MAP_CORNER.width && p.y < MAP_CORNER.height) p.y = MAP_CORNER.height;
     const hero = Math.abs(p.x - window.innerWidth / 2) < HERO_BOX.halfWidth
       && p.y > window.innerHeight * HERO_BOX.top && p.y < window.innerHeight * HERO_BOX.bottom;
-    this.label?.classList.toggle('kh-hidden', hero);
+    const crowded = hero || inHudCorner(p.x, p.y);
+    this.label?.classList.toggle('kh-hidden', crowded);
     this.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
+    // Pinned markers point outward from the screen centre toward their target; on-screen ones point down at it.
+    const angle = p.onScreen ? Math.PI : Math.atan2(p.x - window.innerWidth / 2, -(p.y - window.innerHeight / 2));
+    this.el.style.setProperty('--angle', `${angle.toFixed(3)}rad`);
     this.el.style.setProperty('--s', distanceScale(distance).toFixed(3));
     if (this.label && labelText) this.label.textContent = `${labelText} · ${Math.round(distance)} m`;
   }
@@ -74,6 +80,7 @@ export class Markers {
   private readonly guards: Marker[] = [];
   private readonly points: Marker[] = [];
   private readonly watcher: Marker;
+  private readonly shooters: Marker[] = [];
 
   constructor() {
     loadTheme();
@@ -90,6 +97,12 @@ export class Markers {
     // Unused pool entries must be hidden, or they stay where the last guard left them.
     for (let i = m.guards.length; i < this.guards.length; i++) this.guards[i].place(m.camera, null, false);
     this.placeWatcher(m);
+    const shooters = m.shooters ?? [];
+    shooters.forEach((p, i) => {
+      const marker = (this.shooters[i] ??= new Marker(this.root, 'kh-shooter', '<div class="kh-bowmark"></div>', ''));
+      marker.place(m.camera, p.clone().setY(p.y + 1.5), true);
+    });
+    for (let i = shooters.length; i < this.shooters.length; i++) this.shooters[i].place(m.camera, null, false);
     const points = m.points ?? [];
     points.forEach((p, i) => {
       const marker = (this.points[i] ??= new Marker(this.root, 'kh-opportunity', '<div class="kh-diamond"></div>', ''));
@@ -114,6 +127,13 @@ export class Markers {
     marker.el.dataset.state = guard.state;
     marker.el.style.setProperty('--fill', guard.state === 'alert' ? '1' : guard.detection.toFixed(3));
   }
+}
+
+/** The bottom-left health block and the minimap rim: labels would collide with them. */
+function inHudCorner(x: number, y: number): boolean {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  return (x < 340 && y > h - 190) || (x > w - 270 && y < 270);
 }
 
 function overHead(feet: Vector3 | null): Vector3 | null {

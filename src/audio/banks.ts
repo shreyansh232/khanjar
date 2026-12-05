@@ -52,6 +52,7 @@ export const BANKS = {
   arrow_loose: synthVariants('arrow_loose', 2, 0.6, 3),
   arrow_thud: synthVariants('arrow_thud', 2, 0.7, 4),
   arrow_whiz: synthVariants('arrow_whiz', 1, 0.5, 3),
+  archer_warn: synthVariants('archer_warn', 1, 0.7, 2),
   knife_throw: synthVariants('knife_throw', 2, 0.55, 2),
   knife_stick: synthVariants('knife_stick', 2, 0.6, 2),
   stinger_complete: variants('stinger_complete', 1, 0.7, 1),

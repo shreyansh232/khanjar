@@ -133,10 +133,25 @@ export function knifeStick(rate: number, seed: number): Float32Array {
   return finish(data, rate, 0.85);
 }
 
+/** The "an archer has you in his sights" cue: two quick rising blips with a hard edge, unlike any other sound. */
+export function archerWarn(rate: number, seed: number): Float32Array {
+  const rand = noise(seed);
+  const data = buffer(0.42, rate, (t) => {
+    const blip = (start: number, hz: number): number => {
+      const u = t - start;
+      if (u < 0 || u > 0.17) return 0;
+      const env = Math.min(1, u / 0.008) * Math.exp(-u * 12);
+      return (Math.sin(TAU * hz * (1 + u * 1.6) * u) + 0.35 * Math.sin(TAU * hz * 2.01 * u)) * env;
+    };
+    return blip(0, 620) + blip(0.2, 880) + rand() * 0.02;
+  });
+  return finish(data, rate, 0.85);
+}
+
 type Renderer = (rate: number, seed: number) => Float32Array;
 export const SYNTH: Readonly<Record<string, Renderer>> = {
   bow_draw: bowDraw, arrow_loose: arrowLoose, arrow_thud: arrowThud, arrow_whiz: arrowWhiz,
-  knife_throw: knifeThrow, knife_stick: knifeStick,
+  knife_throw: knifeThrow, knife_stick: knifeStick, archer_warn: archerWarn,
 };
 
 /** Renders the file `stem_N` (variant N, 1-based) or a bare `stem`; null when no renderer matches. */

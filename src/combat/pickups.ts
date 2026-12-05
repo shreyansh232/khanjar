@@ -1,12 +1,37 @@
 // Knives lying in the world: ones Arman threw (picked up by walking over them or with E) and caches
 // that refill his kit and restock after a while.
-import { type Object3D, type Scene, Vector3 } from 'three';
+import { AdditiveBlending, CanvasTexture, type Object3D, type Scene, Sprite, SpriteMaterial, Vector3 } from 'three';
 import { knifeCacheProp } from '../characters/rangedProps';
 import type { KnifeKit } from './throwing';
 import { RANGED } from './tuning';
 
 /** Lying knives kept in the world at most; the oldest is picked up by the dust. */
 const MAX_LYING = 14;
+/** A lying knife is drawn this much larger than life (it is a pickup to spot from a few metres), and glints. */
+const LYING_SCALE = 2.4;
+
+let glintMaterial: SpriteMaterial | null = null;
+
+function glint(): Sprite {
+  if (!glintMaterial) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const g = canvas.getContext('2d');
+    if (g) {
+      const glow = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      glow.addColorStop(0, 'rgba(255,248,220,1)');
+      glow.addColorStop(0.4, 'rgba(255,220,140,0.5)');
+      glow.addColorStop(1, 'rgba(255,200,120,0)');
+      g.fillStyle = glow;
+      g.fillRect(0, 0, 32, 32);
+    }
+    glintMaterial = new SpriteMaterial({ map: new CanvasTexture(canvas), blending: AdditiveBlending, transparent: true, depthWrite: false });
+  }
+  const sprite = new Sprite(glintMaterial);
+  sprite.scale.setScalar(0.18);
+  sprite.position.y = 0.05;
+  return sprite;
+}
 
 interface Pickup {
   readonly mesh: Object3D;
@@ -25,8 +50,10 @@ export class Pickups {
   get lying(): number { return this.list.filter((p) => !p.cache).length; }
   get caches(): number { return this.list.filter((p) => p.cache && p.restock <= 0).length; }
 
-  /** A knife that stopped moving: it stays where its mesh lies. */
+  /** A knife that stopped moving: it stays where its mesh lies, enlarged and glinting so it can be found. */
   addKnife(mesh: Object3D): void {
+    mesh.scale.setScalar(LYING_SCALE);
+    mesh.add(glint());
     this.list.push({ mesh, position: mesh.position.clone(), cache: false, restock: 0 });
     const old = this.list.filter((p) => !p.cache);
     if (old.length > MAX_LYING) this.remove(old[0]);

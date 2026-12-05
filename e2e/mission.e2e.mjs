@@ -157,6 +157,9 @@ try {
   const markerShown = await run(() => document.querySelectorAll('.kh-opportunity:not(.kh-hidden)').length);
   await page.keyboard.press('KeyE');
   await game.waitGame(0.3);
+  const toast = await run(() => ({ text: document.querySelector('.kh-toast')?.textContent, shown: !document.querySelector('.kh-toast')?.classList.contains('kh-hidden'), notes: [...document.querySelectorAll('.kh-notes li')].map((l) => l.textContent) }));
+  await game.shot('m03b-key-toast.png');
+  check('lifting the key gives a toast and a note under the contract', toast.shown && /Key lifted/.test(toast.text) && toast.notes.length === 1, toast);
   const keyDone = await run((hi) => ({ has: window.__khanjar.mission.guards[hi].hasKey, alive: window.__khanjar.mission.guards[hi].alive }), hi);
   check('O1: from behind, unseen, E lifts the havildar’s key (he lives, a world marker shows)', /Lift the key/.test(prompt ?? '') && !keyDone.has && keyDone.alive && markerShown >= 1 && (await done()).length === 1, { prompt, keyDone, markerShown });
   await at(POSTERN.x, 0, FORT_BOUNDS.north + 2, SOUTH);

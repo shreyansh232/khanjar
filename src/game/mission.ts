@@ -65,6 +65,14 @@ const RING_RANGE = 40;
 const RING_REFRESH = 0.1;
 /** A guard whose suspicion is above this gets an edge pointer when off-screen. */
 const WATCHER_MIN = 0.05;
+/** What the player is told when an opportunity is used. */
+const FEEDBACK: Record<string, string> = {
+  key: 'Key lifted — the postern can be opened',
+  postern: 'Postern unlocked',
+  cells: 'Cells unlocked — the guards rush the gate',
+  backDoor: 'Back door unbarred — a quiet way out',
+  ledger: 'Ledger taken',
+};
 const SAFEHOUSE_MARKER = new Vector3(SAFEHOUSE.x, SAFEHOUSE.y + 0.5, SAFEHOUSE.z);
 /** Where Mukund runs when he sees a fight: the inner gate's passage. */
 const REFUGE: readonly Vec2[] = [[-127, 0], [-127, 7]];
@@ -209,7 +217,8 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   /** The nearest interaction in reach is offered; E performs it (instead of a strike) outside a fight. */
   function updateInteractions(): void {
     const active = isLive(state) && player.mode === 'ground' && !combat.inFight;
-    interactions.update(player.position, ctx.input, active);
+    const did = interactions.update(player.position, ctx.input, active);
+    if (did && FEEDBACK[did.id]) hud.toast(FEEDBACK[did.id]);
   }
 
   function updateOverlay(realDt: number): void {
@@ -223,6 +232,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       combat,
       restricted: isLive(state) && restricted,
       action: interactions.prompt?.label ?? null,
+      notes: optionalLines(done),
     });
     markers.update({
       camera: ctx.camera,
@@ -230,6 +240,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       safehouse: state === 'escape' ? SAFEHOUSE_MARKER : null,
       guards: isLive(state) ? visibleGuards(realDt) : [],
       watcher: isLive(state) ? watcher() : null,
+      shooters: isLive(state) ? guards.filter((g) => g.alive && g.drawing).map((g) => g.position) : [],
       points: found.map((i) => ({ position: new Vector3(i.at().x, i.at().y, i.at().z), label: i.label })),
     });
     updateMinimap(realDt, found.map((i) => ({ x: i.at().x, z: i.at().z, kind: 'objective' as const, id: i.id })));

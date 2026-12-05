@@ -12,7 +12,7 @@ import type { Kit } from './fortKit';
 import { BAND_DEPTH } from './ledgeRows';
 import { SILL_Y, bayCentres, ledgeFace, type LedgeFace } from './ledges';
 import type { Batcher } from './batch';
-import { UNIT_BOX, merlonGeometry } from './shapes';
+import { UNIT_BOX, archPanel, merlonGeometry } from './shapes';
 import { place } from './batch';
 
 const MERLON = merlonGeometry();
@@ -114,6 +114,14 @@ function dressOutside(batch: Batcher, b: Block, side: SideKey, pal: FacadePalett
   }
 }
 
+const WINDOW_GLASS = archPanel(0.75, 0.65);
+
+/** A jali window seen from inside, with daylight behind the screen. */
+function lightWindow(p: FacePainter, u: number, y: number, pal: FacadePalette): void {
+  p.add('glow', WINDOW_GLASS, { u, y, out: 0.012 }, new Color('#cfe0ff'));
+  jaliWindow(p, u, y, pal);
+}
+
 /** Marble-white pilasters between the bays, a red dado stripe and a lotus-bud frieze under the cornice. */
 function palaceRelief(p: FacePainter, b: Block, width: number, doorsU: number[]): void {
   const bays = bayCentres(width);
@@ -137,7 +145,7 @@ function dressInside(batch: Batcher, b: Block, side: SideKey, pal: FacadePalette
   const levels = b.storeys === 2 ? [1.3, UPPER_FLOOR + 1.0] : [1.3];
   for (const u of bayCentres(face.width)) {
     if (taken.some((t) => Math.abs(t - u) < 1.6)) continue;
-    for (const y of levels) jaliWindow(p, u, y, pal);
+    for (const y of levels) lightWindow(p, u, y, pal);
   }
   for (const d of doors) lamp(p, d.u + (d.w ?? DOOR.w) / 2 + 0.5, (d.y0 ?? 0) + 1.9);
 }
@@ -188,8 +196,9 @@ function addLining(kit: Kit, b: Block, side: SideKey): void {
   const grow = n.z > 0 || n.x > 0 ? -0.015 : 0.015;
   const bands: Array<[number, number, string, number]> = [
     [0, top, b.lining, 0], [0, 0.9, '#9c7a56', grow], [top - 0.35, top, '#a9553a', grow],
+    [1.2, 1.27, '#a9553a', grow], [1.4, 1.46, '#c9954a', grow],
   ];
-  if (b.storeys === 2) bands.push([UPPER_FLOOR, UPPER_FLOOR + 0.9, '#9c7a56', grow], [STOREY.ground - 0.35, STOREY.ground, '#a9553a', grow]);
+  if (b.storeys === 2) bands.push([UPPER_FLOOR, UPPER_FLOOR + 0.9, '#9c7a56', grow], [STOREY.ground - 0.35, STOREY.ground, '#a9553a', grow], [UPPER_FLOOR + 1.2, UPPER_FLOOR + 1.27, '#a9553a', grow], [UPPER_FLOOR + 1.4, UPPER_FLOOR + 1.46, '#c9954a', grow]);
   for (const [y0, y1, color, push] of bands) {
     for (const box of wallRun(axis, u0, u1, c0 + (push < 0 ? push : 0), c1 + (push > 0 ? push : 0), y0, y1, b[side].doors)) {
       kit.skin(box, 'plaster', color);

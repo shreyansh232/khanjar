@@ -6,8 +6,8 @@ import type { StoryRefs } from './refs';
 
 const ROOF_Y = 7;
 /** Arman on the reed mat, Dayaram stepping out from the pigeon loft. */
-const ARMAN_AT: Vec2 = [21.9, 33.6];
-const ELDER_AT: Vec2 = [23.7, 34.3];
+const ARMAN_AT: Vec2 = [19.9, 33.4];
+const ELDER_AT: Vec2 = [21.7, 34.4];
 const ARMAN_FACING = facingToward(ARMAN_AT, ELDER_AT);
 const ELDER_FACING = facingToward(ELDER_AT, ARMAN_AT);
 
@@ -19,11 +19,11 @@ const cast = [
 /** Arman answers differently once he has read the ledger himself. */
 const seen = (ledger: boolean): Shot => ({
   duration: 3.6,
-  fadeIn: 0.5,
+  fadeIn: 0.25,
   cast,
   camera: [
-    { t: 0, pos: [22.4, 8.5, 30.7], look: [22.8, 8.1, 34], fov: 46 },
-    { t: 3.6, pos: [22.6, 8.45, 31.2], look: [22.8, 8.1, 34], fov: 42 },
+    { t: 0, pos: [20.4, 8.6, 29.8], look: [20.8, 8.3, 34], fov: 48 },
+    { t: 3.6, pos: [20.6, 8.55, 30.4], look: [20.8, 8.3, 34], fov: 44 },
   ],
   lines: ledger
     ? [
@@ -36,39 +36,41 @@ const seen = (ledger: boolean): Shot => ({
     ],
 });
 
-/** Over Arman's shoulder onto Dayaram. */
+/** Side-on two-shot: both faces in profile, the city behind them. */
 const ledgerShot = (read: boolean): Shot => ({
   duration: 4.4,
   camera: [
-    { t: 0, pos: around(ARMAN_AT, ARMAN_FACING, -0.9, 0.45, ROOF_Y + 1.75), look: around(ELDER_AT, 0, 0, 0, ROOF_Y + 1.5), fov: 40 },
-    { t: 4.4, pos: around(ARMAN_AT, ARMAN_FACING, -0.75, 0.42, ROOF_Y + 1.72), look: around(ELDER_AT, 0, 0, 0, ROOF_Y + 1.5), fov: 37 },
+    { t: 0, pos: around(ARMAN_AT, ARMAN_FACING, 1.0, -3.4, ROOF_Y + 1.7), look: [20.8, ROOF_Y + 1.35, 33.9], fov: 40 },
+    { t: 4.4, pos: around(ARMAN_AT, ARMAN_FACING, 1.1, -3.1, ROOF_Y + 1.65), look: [20.8, ROOF_Y + 1.35, 33.9], fov: 37 },
   ],
   lines: [read
     ? { at: 0.2, speaker: SPEAKER.arman, text: 'Saltpetre in the marble carts. Grain held off the markets. Eleven lakh lent to Prince Murad. They are buying an emperor.' }
     : { at: 0.2, speaker: SPEAKER.elder, text: 'The qiladar’s munshi talks when the Qasid pay him: saltpetre in the marble carts, grain held off the markets, eleven lakh lent to Prince Murad. They are buying an emperor.' }],
 });
 
-/** Close on Arman, from in front and to his left (the loft stands behind Dayaram). */
-const seal: Shot = {
+/** Arman alone against the city, from in front and to his left, far enough back to see him and the fort. */
+const seal = (read: boolean): Shot => ({
   duration: 3.8,
   camera: [
-    { t: 0, pos: around(ARMAN_AT, ARMAN_FACING, 1.6, -0.8, ROOF_Y + 1.65), look: around(ARMAN_AT, 0, 0, 0, ROOF_Y + 1.55), fov: 40 },
-    { t: 3.8, pos: around(ARMAN_AT, ARMAN_FACING, 1.4, -0.7, ROOF_Y + 1.63), look: around(ARMAN_AT, 0, 0, 0, ROOF_Y + 1.55), fov: 36 },
+    { t: 0, pos: around(ARMAN_AT, ARMAN_FACING, 3.4, -1.5, ROOF_Y + 1.5), look: around(ARMAN_AT, 0, 0, 0, ROOF_Y + 1.4), fov: 38 },
+    { t: 3.8, pos: around(ARMAN_AT, ARMAN_FACING, 3.1, -1.3, ROOF_Y + 1.5), look: around(ARMAN_AT, 0, 0, 0, ROOF_Y + 1.4), fov: 35 },
   ],
-  lines: [{ at: 0.2, speaker: SPEAKER.arman, text: 'My father’s seal. On every page — until the month he died.' }],
-};
+  lines: [read
+    ? { at: 0.2, speaker: SPEAKER.arman, text: 'My father’s seal. On every page — until the month he died.' }
+    : { at: 0.2, speaker: SPEAKER.arman, text: 'They kept my father’s seal in their accounts. Somewhere there is a page with his name — I will find it.' }],
+});
 
 /** Wide over the city toward the fort as the light goes. */
 const war: Shot = {
   duration: 3.8,
   fadeOut: 0.6,
   camera: [
-    { t: 0, pos: [25.5, 9.4, 37.5], look: [18, 8.2, 31], fov: 50 },
-    { t: 3.8, pos: [26.8, 10.6, 38.6], look: [12, 9, 26], fov: 50 },
+    { t: 0, pos: [16.5, 9.6, 36.5], look: [2, 8.8, 28], fov: 50 },
+    { t: 3.8, pos: [15.5, 10.6, 37.2], look: [-2, 9.4, 27], fov: 50 },
   ],
   lines: [{ at: 0.2, speaker: SPEAKER.elder, text: 'He came to us that month, wanting out. The war is coming, Arman — and Ghazanfar is next.' }],
 };
 
 export function ending(refs: StoryRefs): Scene {
-  return { id: 'ending', shots: [seen(refs.ledger), ledgerShot(refs.ledger), seal, war], finish: refs.restorePlayer };
+  return { id: 'ending', shots: [seen(refs.ledger), ledgerShot(refs.ledger), seal(refs.ledger), war], finish: refs.restorePlayer };
 }

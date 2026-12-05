@@ -109,11 +109,15 @@ export class LedgeClimb {
     return this.advance(this.move, dt);
   }
 
-  /** Jumps along the row to the next run across a gap (a balcony); false when there is no hold in range. */
+  /**
+   * Jumps along the row to the next run across a gap (a balcony); false when there is no hold in range. Works from
+   * a hang or from the middle of a sideways shimmy step (the jump key often lands a frame after the direction key).
+   */
   leap(direction: -1 | 1): boolean {
-    if (this.move) return false;
+    const shimmying = this.move?.kind === 'reach' && this.move.to.bodyRow === this.pose.bodyRow;
+    if (this.move && !shimmying) return false;
     const row = this.face.rows[this.pose.bodyRow];
-    const target = spanFrom(row, this.pose.bodyU, direction, LEDGE.leapRange);
+    const target = spanFrom(row, uOf(this.face, this.bodyNow), direction, LEDGE.leapRange);
     if (target === null) return false;
     const move = newMove('leap', poseAt(this.pose.bodyRow, target), direction > 0 ? 'R' : 'L', LEDGE.leapTime, this.bodyNow, this.handsNow);
     move.arc = 0.9;

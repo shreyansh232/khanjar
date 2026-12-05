@@ -33,6 +33,7 @@ export class Prisoners {
     this.bodies.forEach((b, i) => {
       const [x, z] = this.cells[i];
       b.place(x, z, Math.PI);
+      b.character.root.visible = true;
       b.animate('idle');
     });
   }
@@ -41,9 +42,14 @@ export class Prisoners {
     for (const [i, body] of this.bodies.entries()) {
       if (this.freed && this.leg < this.escape.length) {
         const goal = this.escape[this.leg];
-        // Each runs a little behind the one before so they string out.
-        if (body.navigate(this.ctx.collision, { x: goal.x, z: goal.z + i * 0.8 }, RUN_SPEED - i * 0.15, dt)) body.animate('idle');
-        else body.animate('run');
+        // Each runs to a spot of his own, so they spread out instead of queuing in the gateway.
+        const last = this.leg === this.escape.length - 1;
+        const spot = { x: goal.x + (last ? i * 6 : 0), z: goal.z + (i - 1) * (last ? 9 : 1.6) };
+        if (body.navigate(this.ctx.collision, spot, RUN_SPEED - i * 0.15, dt)) {
+          body.animate('idle');
+          // Out of sight on the road, they melt into the crowd.
+          if (last) body.character.root.visible = false;
+        } else body.animate('run');
       }
       body.update(dt);
     }

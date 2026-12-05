@@ -47,6 +47,9 @@ export const OPENABLE_DOORS: ReadonlySet<string> = new Set(['fort-postern', 'for
 /** Tag of the cell door's bars: pieces the fort batch leaves out, so the mission can hide or swing them when the door is unlocked (`cellBars()` in fortModel.ts). */
 export const CELL_BARS = 'fort-cell-bars';
 
+/** Fittings that belong on an openable door's leaf (iron studs, straps, a ring): tagged `<door tag>.fittings`, left out of the batch so the mission can hang them on the swinging leaf (`doorFittings()` in fortModel.ts). */
+export const FITTINGS_SUFFIX = '.fittings';
+
 export class Kit {
   readonly pieces: Piece[] = [];
   readonly decos: Array<(batch: Batcher) => void> = [];
@@ -95,7 +98,7 @@ export class Kit {
 
   draw(batch: Batcher): void {
     for (const p of this.pieces) {
-      if (!p.mat || OPENABLE_DOORS.has(p.tag) || p.tag === CELL_BARS) continue;
+      if (!p.mat || OPENABLE_DOORS.has(p.tag) || p.tag === CELL_BARS || p.tag.endsWith(FITTINGS_SUFFIX)) continue;
       const [x0, y0, z0, x1, y1, z1] = p.box;
       const matrix = place((x0 + x1) / 2, y0, (z0 + z1) / 2, 0, x1 - x0, y1 - y0, z1 - z0);
       batch.add(p.mat, p.round ? UNIT_CYLINDER : UNIT_BOX, matrix, { color: p.color, worldUV: true, grime: p.grime });

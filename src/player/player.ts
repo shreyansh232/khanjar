@@ -11,6 +11,7 @@ import { timeWarp } from '../combat/timeWarp';
 import { PLAYER } from '../combat/tuning';
 import { leapStrike, ROLL_IMPACT, ROLL_IMPACT_CONTROLLED, roll, vault } from './actions';
 import { PlayerBody, RADIUS } from './body';
+import { awningBoxes } from './awnings';
 import { SpringArmCamera } from './camera';
 import {
   MOVE, type Vec2, gaitFor, gaitOfSpeed, inputDirection, locomotionAnim, speedFor, turnToward, wrapAngle, yawOf,
@@ -20,10 +21,16 @@ import { edgeAhead, mountLanding, PARKOUR, vaultLanding } from './parkour';
 import { WallClimbing } from './wallClimbing';
 
 /** How fast the camera swings behind a climber, rad/s, once the mouse has been idle for CLIMB_LOOK_IDLE s. */
-const CLIMB_CAMERA_TURN = 3;
-const CLIMB_LOOK_IDLE = 1;
+const CLIMB_CAMERA_TURN = 4.5;
+const CLIMB_LOOK_IDLE = 0.35;
 /** The camera looks this far above the climber's chest, toward the next hold. */
-const CLIMB_CAMERA_LIFT = 0.6;
+const CLIMB_CAMERA_LIFT = { up: 0.6, still: 0.25, down: -0.15 } as const;
+/** Vertical speed (m/s) beyond which a climber counts as going up or down. */
+const CLIMB_SPEED_SENSE = 0.4;
+/** The climbing camera sits a little to the climber's right so both arms and the legs show, not a flat back. */
+const CLIMB_CAMERA_SIDE = 0.3;
+/** Slowest ground speed (m/s) a hard landing still rolls out of. */
+const ROLL_MIN_SPEED = 2.5;
 /** Scripted moves reach their drive speed almost at once (a lunge must cover ground before the blade lands). */
 const ACTION_ACCEL = 60;
 const BANK_FOLLOW = 8;
@@ -45,12 +52,15 @@ class PlayerController implements Player {
   stance: Stance | null = null;
   reserveSpace = false;
   private bank = 0;
+  private lastY = 0;
+  /** How far above the chest the camera looks while climbing (smoothed): toward the next hold, up or down. */
+  private climbLook = 0;
 
   constructor(private readonly ctx: GameContext, spawn: Vector3) {
     this.character = ctx.characters.create('player', 0);
     ctx.scene.add(this.character.root);
     this.body = new PlayerBody(spawn.clone(), ctx.collision);
-    this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, 0);
+    this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, 0, awningBoxes());
     this.camera.snap(this.position);
     this.climbing = new WallClimbing(ctx.collision, ctx.input, this.character.root);
     this.syncCharacter();
@@ -110,6 +120,10 @@ class PlayerController implements Player {
     this.syncCharacter();
   }
 
+  resetCamera(): void {
+    this.camera.reseat(this.position, this.body.yaw);
+  }
+
   update(realDt: number): void {
     const dt = realDt * timeWarp.factor;
     const { input } = this.ctx;
@@ -131,9 +145,19 @@ class PlayerController implements Player {
     this.character.matchSpeed(this.body.groundSpeed);
     this.syncCharacter();
     this.character.update(dt);
-    this.camera.update(dt, this.position, this.currentGait === 'run', this.body.mode === 'climb' ? CLIMB_CAMERA_LIFT : 0,
+    this.camera.update(dt, this.position, this.currentGait === 'run', this.climbCameraLift(dt),
       this.climbing.wallFor(this.position) ?? undefined);
+    this.camera.viewSide = this.body.mode === 'climb' ? CLIMB_CAMERA_SIDE : 0;
     this.hideWhenLensIsClose();
+  }
+
+  private climbCameraLift(dt: number): number {
+    const vy = dt > 0 ? (this.position.y - this.lastY) / dt : 0;
+    this.lastY = this.position.y;
+    const goal = this.body.mode !== 'climb' ? 0
+      : vy > CLIMB_SPEED_SENSE ? CLIMB_CAMERA_LIFT.up : vy < -CLIMB_SPEED_SENSE ? CLIMB_CAMERA_LIFT.down : CLIMB_CAMERA_LIFT.still;
+    this.climbLook += (goal - this.climbLook) * Math.min(1, dt * 6);
+    return this.climbLook;
   }
 
   /** A lens squeezed against the head by a wall would sit inside the turban: hide the model until it backs off. */
@@ -248,7 +272,8 @@ class PlayerController implements Player {
   /** A hard landing while moving turns into a forward roll. */
   private rollOut(): void {
     const speed = this.body.groundSpeed;
-    if (speed < 1) return;
+    // Dropping nearly straight down (through a skylight) lands in a crouch: a somersault needs forward momentum.
+    if (speed < ROLL_MIN_SPEED) return;
     const v = this.body.velocity;
     this.startAction(roll({ x: v.x / speed, z: v.z / speed }, Math.min(speed, MOVE.runSpeed * 0.8)), true);
     events.emit('roll', { at: this.position.clone() });

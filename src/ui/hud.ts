@@ -18,11 +18,15 @@ export interface HudModel {
   restricted: boolean;
   /** What E would do here (a key to lift, a door to unlock), or null. */
   action: string | null;
+  /** Optional objectives finished so far, listed under the contract. */
+  notes: readonly string[];
 }
 
 const BLADE_NAMES = { sword: 'Talwar', khanjar: 'Khanjar' } as const;
 /** How long the vigour bar flashes after a blow, ms. */
 const HURT_FLASH_MS = 350;
+/** How long a toast stays up, ms. */
+const TOAST_MS = 3600;
 
 const OBJECTIVES: Partial<Record<MissionState, string>> = {
   stalk: 'Rai Mukund is inside the qila. Find a way in and strike him down unseen.',
@@ -46,6 +50,9 @@ export class Hud {
   private readonly blended = element('div', 'kh-badge kh-hidden', 'Blended');
   private readonly restricted = element('div', 'kh-badge kh-restricted kh-hidden', 'Restricted');
   private readonly action = element('div', 'kh-prompt kh-action kh-hidden');
+  private readonly toastEl = element('div', 'kh-toast kh-hidden');
+  private readonly notes = element('ul', 'kh-notes');
+  private toastTimer = 0;
   private readonly prompt = element('div', 'kh-prompt kh-hidden', '<span class="kh-key">E</span><span class="kh-key">X</span>Strike');
   private readonly vigour = element('div', 'kh-vigour');
   private readonly vigourFill = element('div', 'kh-vigour-fill');
@@ -60,7 +67,7 @@ export class Hud {
   constructor() {
     loadTheme();
     const card = element('div', 'kh-objective', '<h2>Contract</h2>');
-    card.append(this.objective);
+    card.append(this.objective, this.notes);
     const bar = element('div', 'kh-gaze-bar');
     bar.append(this.gazeFill);
     this.gaze.append(this.gazeLabel, bar, this.blended, this.restricted);
@@ -70,7 +77,7 @@ export class Hud {
     this.knives.append(...this.pips);
     this.knives.title = 'Throwing knives';
     this.vigour.append(element('div', 'kh-vigour-label', 'Arman'), vigourBar, this.blade, this.knives);
-    this.root.append(card, this.gaze, this.action, this.prompt, this.vigour);
+    this.root.append(card, this.toastEl, this.gaze, this.action, this.prompt, this.vigour);
     document.body.append(this.root);
   }
 
@@ -86,6 +93,8 @@ export class Hud {
     if (this.changed('visible', !!objective)) this.root.classList.toggle('kh-hidden', !objective);
     if (!objective) return;
     if (this.changed('objective', objective)) this.objective.textContent = objective;
+    const notes = m.notes.join('|');
+    if (this.changed('notes', notes)) this.notes.replaceChildren(...m.notes.map((n) => element('li', '', n)));
     const level = gazeLevel(m.detection, m.hunted);
     if (this.changed('gaze', level)) {
       this.gaze.dataset.level = level;
@@ -121,6 +130,17 @@ export class Hud {
       this.pips.forEach((pip, i) => pip.classList.toggle('kh-spent', i >= knives));
       this.knives.dataset.count = String(knives);
     }
+  }
+
+  /** A short line of feedback in the manuscript style (a key lifted, a door unbarred), shown for a few seconds. */
+  toast(text: string): void {
+    this.toastEl.textContent = text;
+    this.toastEl.classList.remove('kh-hidden');
+    this.toastEl.classList.remove('kh-toast-in');
+    void this.toastEl.offsetWidth; // restart the animation
+    this.toastEl.classList.add('kh-toast-in');
+    window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.add('kh-hidden'), TOAST_MS);
   }
 
   private flashHurt(): void {

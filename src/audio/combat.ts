@@ -39,7 +39,9 @@ export function listenCombat(engine: AudioEngine): void {
 /** Bows, arrows and thrown knives. Body hits and kills already sound through 'hit' and 'kill' above. */
 function listenRanged(engine: AudioEngine): void {
   onGameEvent('arrowDraw', ({ at, stage }) => {
-    if (stage === 'start') engine.play('bow_draw', { at });
+    if (stage !== 'start') return;
+    engine.play('bow_draw', { at, gain: 1.7 });
+    engine.play('archer_warn', { gain: 0.8 });
   });
   onGameEvent('arrowLoose', ({ at }) => engine.play('arrow_loose', { at }));
   onGameEvent('arrowNear', ({ at }) => engine.play('arrow_whiz', { at, gain: 1.4 }));

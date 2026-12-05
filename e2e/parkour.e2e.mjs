@@ -276,6 +276,53 @@ try {
   }
   check('the camera keeps the player framed and out of walls in tight fort rooms', tight.length === 0, tight);
 
+  // Walking through the guardroom door to the cell door: the camera never hides the player behind the lintel,
+  // and the lens is never right up against a wall.
+  await game.freshStalk();
+  await run(() => window.__khanjar.player.teleport(-82.5, 0, -4, Math.PI));
+  await game.waitGame(0.8);
+  const doorway = [];
+  await page.keyboard.down('KeyW');
+  for (let i = 0; i < 14; i++) {
+    await game.waitGame(0.25);
+    doorway.push(await run(() => {
+      const { camera, player, collision } = window.__khanjar;
+      const V = camera.position.constructor;
+      const p = player.position;
+      camera.updateMatrixWorld(true);
+      const onScreen = (v) => { const n = v.clone().project(camera); return Math.abs(n.x) < 0.95 && Math.abs(n.y) < 0.95 && n.z < 1; };
+      const c = camera.position;
+      const nearWall = collision.colliders.some((b) => c.x > b.box.min.x - 0.3 && c.x < b.box.max.x + 0.3
+        && c.y > b.box.min.y - 0.3 && c.y < b.box.max.y + 0.3 && c.z > b.box.min.z - 0.3 && c.z < b.box.max.z + 0.3);
+      return { z: +p.z.toFixed(1), framed: onScreen(new V(p.x, p.y + 1.7, p.z)) && onScreen(new V(p.x, p.y + 0.9, p.z)), visible: player.character.root.visible, nearWall };
+    }));
+  }
+  await page.keyboard.up('KeyW');
+  const doorBad = doorway.filter((d) => !d.framed || !d.visible || d.nearWall);
+  check('through the guardroom door the player stays framed and the lens clear of walls', doorBad.length === 0, doorBad);
+
+  // Re-seating the camera (a cutscene ended): straight behind the facing, clear of walls, player framed, at once.
+  await game.freshStalk();
+  await run(() => {
+    const { player } = window.__khanjar;
+    player.teleport(-148.6, 0, 11.9, 0);
+    player.resetCamera();
+  });
+  const seat = await run(() => {
+    const { camera, player, collision } = window.__khanjar;
+    const V = camera.position.constructor;
+    const p = player.position;
+    camera.updateMatrixWorld(true);
+    const n = new V(p.x, p.y + 1.7, p.z).project(camera);
+    const behind = camera.getWorldDirection(new V());
+    return {
+      inside: collision.colliders.some((b) => b.box.containsPoint(camera.position)),
+      framed: Math.abs(n.x) < 0.95 && Math.abs(n.y) < 0.95 && n.z < 1,
+      faces: behind.z > 0, // looking along +Z, the way the player faces
+    };
+  });
+  check('resetCamera puts the camera behind the player, clear of walls, with the player in frame', !seat.inside && seat.framed && seat.faces, seat);
+
   // A dodge toward a facade in a fight must not latch onto the wall (an escape exploit).
   await game.freshStalk();
   await run(() => {

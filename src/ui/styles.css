@@ -116,6 +116,17 @@
 .kh-screen[data-ending] { background: radial-gradient(ellipse at center, rgba(18, 12, 8, 0.9) 0%, rgba(18, 12, 8, 0.97) 80%); backdrop-filter: blur(8px) saturate(0.4); }
 .kh-screen[data-ending] .kh-folio { box-shadow: 0 0 0 10px rgba(35, 22, 13, 0.95), 0 0 0 11px var(--gold), 0 30px 80px rgba(0, 0, 0, 0.8); }
 
+/* Toast: one line of news under the gaze meter; finished optional objectives sit under the contract. */
+.kh-toast {
+  position: absolute; top: 96px; left: 50%; transform: translateX(-50%); padding: 7px 22px; max-width: 70vw; text-align: center;
+  font-family: var(--caps); font-size: 18px; letter-spacing: 0.12em; color: var(--paper);
+  background: linear-gradient(90deg, transparent, rgba(18, 12, 8, 0.86) 12%, rgba(18, 12, 8, 0.86) 88%, transparent);
+  border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold);
+}
+.kh-toast-in { animation: kh-rise 0.25s ease-out; }
+.kh-notes { list-style: none; margin: 6px 0 0; padding: 0; font-size: 15px; font-style: italic; color: var(--ink-soft); }
+.kh-notes li::before { content: '◆ '; color: var(--gold); font-style: normal; }
+
 /* Restricted ground: the fort. A vermilion tag under the gaze meter; interaction prompts sit above the strike prompt. */
 .kh-restricted { background: var(--vermilion); animation: kh-pulse 1.4s ease-in-out infinite; }
 .kh-action { bottom: 21%; }
@@ -179,6 +190,13 @@
   width: 26px; height: 16px; border-radius: 50% / 100%; background: radial-gradient(circle, var(--ink) 0 22%, var(--paper) 24% 100%);
   border: 2px solid var(--vermilion); box-shadow: 0 0 0 1.5px var(--ink), 0 0 calc(4px + var(--fill, 0) * 14px) rgba(176, 55, 31, 0.9);
 }
+.kh-shooter { z-index: 3; }
+.kh-bowmark {
+  width: 34px; height: 34px; transform: rotate(var(--angle, 3.14rad)) scale(1.25); background: var(--vermilion);
+  clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); filter: drop-shadow(0 0 6px #ff8a5c) drop-shadow(0 0 2px #000);
+  animation: kh-shoot 0.35s ease-in-out infinite alternate;
+}
+@keyframes kh-shoot { from { opacity: 0.55; } to { opacity: 1; } }
 .kh-diamond { width: 16px; height: 16px; transform: rotate(45deg) scale(var(--s, 1)); background: var(--vermilion); border: 2px solid var(--gold-bright); box-shadow: 0 0 0 1.5px var(--ink), 0 0 8px rgba(176, 55, 31, 0.8); }
 
 /* Guard awareness: a ring that fills like ink around the guard's head. */

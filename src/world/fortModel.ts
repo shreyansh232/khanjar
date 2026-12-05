@@ -8,12 +8,13 @@ import { cannon, flagpole, pavilion } from './fortDetail';
 import { addGarden } from './fortGarden';
 import { addLife } from './fortLife';
 import { addHall } from './fortHall';
-import { CELL_BARS, Kit, type Piece } from './fortKit';
+import { CELL_BARS, FITTINGS_SUFFIX, Kit, type Piece } from './fortKit';
 import { RAMPART, TOWERS } from './fortLayout';
 import { furnishPalace } from './fortPalaceRooms';
 import { furnishWard } from './fortWardRooms';
 import { addRoofLife } from './fortRoofs';
 import { dressWalls } from './fortWallDress';
+import { decorateRooms } from './fortRoomsDecor';
 import { addYard } from './fortYard';
 
 let kit: Kit | null = null;
@@ -34,6 +35,7 @@ export function fortKit(): Kit {
   addCourt(k);
   addGarden(k);
   addLife(k);
+  decorateRooms(k);
   addRoofLife(k);
   addBastions(k);
   dressWalls(k);
@@ -54,4 +56,9 @@ function addBastions(k: Kit): void {
 /** The cell door's bars (vertical rods and cross bars, drawn by the mission so they can swing or vanish when unlocked). */
 export function cellBars(): Piece[] {
   return fortKit().pieces.filter((p) => p.tag === CELL_BARS);
+}
+
+/** Iron studs and straps of an openable door's leaf (`tag` is e.g. 'fort-postern'), in world coordinates at the shut position, for the mission to hang on the swinging leaf. */
+export function doorFittings(tag: string): Piece[] {
+  return fortKit().pieces.filter((p) => p.tag === `${tag}${FITTINGS_SUFFIX}`);
 }
