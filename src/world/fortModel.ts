@@ -8,7 +8,7 @@ import { cannon, flagpole, pavilion } from './fortDetail';
 import { addGarden } from './fortGarden';
 import { addLife } from './fortLife';
 import { addHall } from './fortHall';
-import { Kit } from './fortKit';
+import { CELL_BARS, Kit, type Piece } from './fortKit';
 import { RAMPART, TOWERS } from './fortLayout';
 import { furnishPalace } from './fortPalaceRooms';
 import { furnishWard } from './fortWardRooms';
@@ -49,4 +49,9 @@ function addBastions(k: Kit): void {
   const gate = TOWERS.filter((t) => t.id.startsWith('ft-g'));
   for (const t of gate) cannon(k, t.x + 2.0, RAMPART, t.z, true);
   for (const t of gate) flagpole(k, t.x - 1.3, RAMPART, t.z + 1.2, 4.2, '#c0392b');
+}
+
+/** The cell door's bars (vertical rods and cross bars, drawn by the mission so they can swing or vanish when unlocked). */
+export function cellBars(): Piece[] {
+  return fortKit().pieces.filter((p) => p.tag === CELL_BARS);
 }

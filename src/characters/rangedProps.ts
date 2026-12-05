@@ -2,6 +2,7 @@
 // knife cache. Frames: the bow's grip is the origin, its limbs run along ±Y and the arrow flies along +Z
 // (the string sits behind the grip at -Z); arrows and knives point their tips along +Z, centred on the origin.
 import {
+  AdditiveBlending, CanvasTexture, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry,
   BoxGeometry, BufferGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, Group, Line, LineBasicMaterial,
   TubeGeometry, Vector3,
 } from 'three';
@@ -145,3 +146,42 @@ export function knifeCacheProp(): Group {
   return fuse(g);
 }
 
+
+/** Length and width of the glowing streak an arrow leaves in flight, m. */
+const TRAIL_LENGTH = 2.4;
+const TRAIL_WIDTH = 0.06;
+
+/** A faint additive streak (two crossed fading strips) trailing behind an arrow's tail, so incoming fire reads. */
+export function arrowTrail(): Group {
+  const g = new Group();
+  g.name = 'trail';
+  const material = trailMaterial();
+  const strip = shared('trailStrip', () => new PlaneGeometry(TRAIL_LENGTH, TRAIL_WIDTH).rotateY(Math.PI / 2));
+  for (const roll of [0, Math.PI / 2]) {
+    const mesh = new Mesh(strip, material);
+    mesh.rotation.z = roll;
+    mesh.position.z = -ARROW_LENGTH / 2 - TRAIL_LENGTH / 2;
+    g.add(mesh);
+  }
+  return g;
+}
+
+let trailMat: MeshBasicMaterial | null = null;
+function trailMaterial(): MeshBasicMaterial {
+  if (trailMat) return trailMat;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 4;
+  const c = canvas.getContext('2d');
+  if (c) {
+    const fade = c.createLinearGradient(0, 0, 64, 0);
+    fade.addColorStop(0, 'rgba(255,244,214,0.95)');
+    fade.addColorStop(1, 'rgba(255,244,214,0)');
+    c.fillStyle = fade;
+    c.fillRect(0, 0, 64, 4);
+  }
+  trailMat = new MeshBasicMaterial({
+    map: new CanvasTexture(canvas), transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
+  });
+  return trailMat;
+}

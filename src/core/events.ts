@@ -57,6 +57,8 @@ export interface GameEvents {
   // Ranged. Archers draw (the telegraph: `stage` 'start' then 'full'), loose, and the arrow ends somewhere.
   arrowDraw: { at: Point; stage: 'start' | 'full'; seconds: number };
   arrowLoose: { at: Point };
+  /** An arrow in flight came within earshot of the player (its whoosh). */
+  arrowNear: { at: Point };
   /** An arrow ended its flight: in the player, turned by a block, through a roll, or into the world. */
   arrowHit: { at: Point; target: 'player' | 'blocked' | 'dodged' | 'wall' | 'ground' };
   /** The player threw a knife (`at` is the hand). */

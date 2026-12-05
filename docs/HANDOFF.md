@@ -36,7 +36,11 @@ down), 29db4b8 (fort polish), e84299e (fort mission: garrison 19, restricted are
 ledger, escape, story updates). All green: unit 410; e2e play 23, parkour 25, combat 21, audio 24, story 22,
 fort 20, weapons 32, mission 22. Phase 3 running: Sonnet playtester → scratchpad/playtest/REPORT.md; then fixes by
 area (fort world / systems+mission / parkour) and a final verification.
-Known before playtest: complete screen low contrast; stray red rings in the sky behind it; north stair reads as a
+Playtest round 1 done (scratchpad/playtest/REPORT.md; no P0). Fix round running in parallel: parkour agent
+(camera in tight interiors/drops, bazaar hang pose, mantle pop), systems agent (alert rings, E prompt, detection
+readability, title/complete screens, markers, arrow trails, captions, + play-check uncovered mission parts), fort
+architect (merlon shape, palace court/arcades, roof prop colliders, north stair, cell bars split out, postern passage).
+Then playtest round 2 on uncovered areas. Known before playtest: complete screen low contrast; stray red rings in the sky behind it; north stair reads as a
 ramp; cell bars stay after unlocking; mantle ends with a pop.
 If cut off: `git status`, run every suite separately on a quiet machine, review per owner, commit.
 

@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { Body } from '../ai/body';
 import { Crowd } from '../ai/crowd';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
-import type { GuardView } from '../ai/guards';
+import type { Guard, GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
 import { Target, type TargetView } from '../ai/target';
 import type { Victim } from '../combat/arena';
@@ -60,6 +60,11 @@ export interface KhanjarMission extends Mission {
 const SCREEN_CONFIRM_DELAY = 1;
 /** Seconds guards stay blind after a cutscene, so play never resumes into a sighting. */
 const WATCH_GRACE = 1.5;
+/** Rings show for guards this near the camera and in view; they refresh this often (s). */
+const RING_RANGE = 40;
+const RING_REFRESH = 0.1;
+/** A guard whose suspicion is above this gets an edge pointer when off-screen. */
+const WATCHER_MIN = 0.05;
 const SAFEHOUSE_MARKER = new Vector3(SAFEHOUSE.x, SAFEHOUSE.y + 0.5, SAFEHOUSE.z);
 /** Where Mukund runs when he sees a fight: the inner gate's passage. */
 const REFUGE: readonly Vec2[] = [[-127, 0], [-127, 7]];
@@ -104,6 +109,9 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   const mapSafehouse: MapMarker = { x: SAFEHOUSE.x, z: SAFEHOUSE.z, kind: 'safehouse' };
   const look = new Vector3();
   let mapKey = '';
+  let ringClock = 0;
+  let ringGuards: Guard[] = [];
+  const headPoint = new Vector3();
   const endScreen = new EndScreen(restart);
   let state: MissionState = 'title';
   let blended = false;
@@ -220,10 +228,31 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       camera: ctx.camera,
       target: state === 'stalk' && target.alive ? target.position : null,
       safehouse: state === 'escape' ? SAFEHOUSE_MARKER : null,
-      guards: isLive(state) ? guards.filter((g) => g.alive && !g.engaged) : [],
+      guards: isLive(state) ? visibleGuards(realDt) : [],
+      watcher: isLive(state) ? watcher() : null,
       points: found.map((i) => ({ position: new Vector3(i.at().x, i.at().y, i.at().z), label: i.label })),
     });
     updateMinimap(realDt, found.map((i) => ({ x: i.at().x, z: i.at().z, kind: 'objective' as const, id: i.id })));
+  }
+
+  /** Guards worth a ring: near the camera and in plain view (checked ten times a second, not every frame). */
+  function visibleGuards(realDt: number): readonly Guard[] {
+    ringClock -= realDt;
+    if (ringClock > 0) return ringGuards;
+    ringClock = RING_REFRESH;
+    const cam = ctx.camera.position;
+    ringGuards = guards.filter((g) => {
+      if (!g.alive || g.engaged || cam.distanceTo(g.position) > RING_RANGE) return false;
+      return ctx.collision.lineOfSight(cam, headPoint.copy(g.position).setY(g.position.y + 1.7));
+    });
+    return ringGuards;
+  }
+
+  /** Whoever is building suspicion hardest, so the HUD can point at the source. */
+  function watcher(): { position: Vector3; detection: number } | null {
+    let best: Guard | null = null;
+    for (const g of guards) if (g.alive && g.detection > WATCHER_MIN && (!best || g.detection > best.detection)) best = g;
+    return best ? { position: best.position, detection: best.detection } : null;
   }
 
   /** The dial shows while the contract is live; it follows the camera, the mark and the objectives. */

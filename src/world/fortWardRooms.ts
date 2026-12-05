@@ -1,5 +1,5 @@
 // Furnishing of the outer ward's buildings: guardroom, cells, magazine, barracks and stable.
-import { cs, type Kit } from './fortKit';
+import { CELL_BARS, cs, type Kit } from './fortKit';
 import {
   bench, brazier, charpai, chest, crate, hangingLamp, hayHeap, jar, keg, lampStand, rug, sacks, scrollShelf, table, weaponRack,
 } from './fortFurnish';
@@ -38,8 +38,8 @@ function guardroom(kit: Kit): void {
 function cells(kit: Kit): void {
   const { x, z, half } = CELL_DOOR;
   kit.collide([x - half, 0, z - 0.2, x + half, 2.8, z + 0.2], 'fort-cell-door');
-  for (let u = -half + 0.08; u < half; u += 0.2) kit.skin(cs(x + u, 0, z - 0.1, 0.06, 2.8, 0.06), 'brass', '#554b44');
-  for (const y of [0.4, 1.4, 2.4]) kit.skin(cs(x, y, z - 0.1, half * 2, 0.07, 0.07), 'brass', '#554b44');
+  for (let u = -half + 0.08; u < half; u += 0.2) kit.skin(cs(x + u, 0, z - 0.1, 0.06, 2.8, 0.06), 'brass', '#554b44', { tag: CELL_BARS });
+  for (const y of [0.4, 1.4, 2.4]) kit.skin(cs(x, y, z - 0.1, half * 2, 0.07, 0.07), 'brass', '#554b44', { tag: CELL_BARS });
   table(kit, -80.8, -12.4, 1.6, 0.7);
   bench(kit, -80.8, -11.5, 0);
   lampStand(kit, -85.8, -11.5);

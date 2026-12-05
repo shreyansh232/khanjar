@@ -12,9 +12,10 @@ import type { Kit } from './fortKit';
 import { BAND_DEPTH } from './ledgeRows';
 import { SILL_Y, bayCentres, ledgeFace, type LedgeFace } from './ledges';
 import type { Batcher } from './batch';
-import { UNIT_BOX } from './shapes';
+import { UNIT_BOX, merlonGeometry } from './shapes';
 import { place } from './batch';
 
+const MERLON = merlonGeometry();
 const GLOW = new Color(1, 1, 1);
 const WOOD = new Color('#6f5a48');
 const SHADE = new Color('#2a2420');
@@ -206,9 +207,9 @@ function addParapet(batch: Batcher, b: Block, trim: Color): void {
     if (!b[side].wall) continue;
     const [sx, sz] = along === 'x' ? [length, 0.2] : [0.2, length];
     batch.add('sandstone', UNIT_BOX, place(x, b.h, z, 0, sx, 0.2, sz), { color: trim, worldUV: true });
-    for (let t = -length / 2 + 0.45; t < length / 2; t += 0.9) {
-      const [mx, mz] = along === 'x' ? [x + t, z] : [x, z + t];
-      batch.add('sandstone', UNIT_BOX, place(mx, b.h + 0.2, mz, 0, 0.36, 0.3, 0.36), { color: trim, worldUV: true });
+    for (let t = -length / 2 + 0.3; t < length / 2; t += 0.6) {
+      const [mx, mz] = along === 'x' ? [x + t, z - 0.1] : [x - 0.1, z + t];
+      batch.add('sandstone', MERLON, place(mx, b.h + 0.2, mz, along === 'x' ? 0 : Math.PI / 2, 0.26, 0.38, 0.2), { color: trim, worldUV: true });
     }
   }
 }

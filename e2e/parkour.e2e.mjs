@@ -210,7 +210,7 @@ try {
     await run(([f, u]) => window.__khanjar.player.teleport(
       f.o.x + f.a.x * u + f.n.x * 1.2, 0, f.o.z + f.a.z * u + f.n.z * 1.2, Math.atan2(-f.n.x, -f.n.z)), [f, u]);
     await game.waitGame(0.25);
-    await game.holdUntil(['ShiftLeft', 'Space', 'KeyW'], (p) => p.mode === 'climb' && p.y > 3.2, 4);
+    await game.holdUntil(['Space', 'KeyW'], (p) => p.mode === 'climb' && p.y > 3.2, 4); // unhurried, so the stop lands on the lintel
     await game.waitGame(1.2); // the lead hand lets the pose settle and the camera swings round behind
     return game.player();
   };
@@ -237,6 +237,44 @@ try {
     const turned = Math.abs(Math.atan2(Math.sin(yawAfter - yawBefore), Math.cos(yawAfter - yawBefore)));
     check('shimmying to a building corner wraps round onto the next wall', turned > 1.4 && (await game.player()).mode === 'climb', { yawBefore, yawAfter });
   }
+
+  // The camera in the fort's tight rooms and doorways: never inside a collider, never cut off from the head, and
+  // the player well framed (head and hips on screen, model visible unless the lens is within half a metre, view
+  // not staring at the floor).
+  const spots = [[-160, -5, 1.57], [-155, 0, 0], [-140, -15, 1.57], [-154, 13, -1.57], [-150, -20, 0], [-130, -40, 1.57],
+    [-154, 13, 1.57], [-155, -25, 0]];
+  const tight = [];
+  for (const [x, z, yaw] of spots) {
+    await game.freshStalk();
+    await run(([x, z, yaw]) => window.__khanjar.player.teleport(x, 0, z, yaw), [x, z, yaw]);
+    await game.waitGame(1.5);
+    const view = await run(() => {
+      const { camera, player, collision } = window.__khanjar;
+      const V = camera.position.constructor;
+      const c = camera.position;
+      const p = player.position;
+      const head = new V(p.x, p.y + 1.7, p.z);
+      const hips = new V(p.x, p.y + 0.9, p.z);
+      camera.updateMatrixWorld(true);
+      const onScreen = (v) => { const n = v.clone().project(camera); return Math.abs(n.x) < 0.95 && Math.abs(n.y) < 0.95 && n.z < 1; };
+      const d = c.distanceTo(new V(p.x, p.y + 1.55, p.z));
+      const steps = Math.max(1, Math.floor(d / 0.1));
+      let cut = false;
+      for (let i = 1; i < steps - 3; i++) {
+        const t = i / steps;
+        if (collision.colliders.some((b) => b.box.containsPoint({ x: c.x + (p.x - c.x) * t, y: c.y + (p.y + 1.55 - c.y) * t, z: c.z + (p.z - c.z) * t }))) cut = true;
+      }
+      const pitchDown = -Math.asin(camera.getWorldDirection(new V()).y);
+      return {
+        inside: collision.colliders.some((b) => b.box.containsPoint(c)), cut, d: +d.toFixed(2), pitchDown: +pitchDown.toFixed(2),
+        framed: onScreen(head) && onScreen(hips), hidden: !player.character.root.visible,
+      };
+    });
+    if (view.inside || view.cut || !view.framed || (view.hidden && view.d > 0.55) || view.pitchDown > 0.62 || view.pitchDown < -0.96) {
+      tight.push({ x, z, yaw, ...view });
+    }
+  }
+  check('the camera keeps the player framed and out of walls in tight fort rooms', tight.length === 0, tight);
 
   // A dodge toward a facade in a fight must not latch onto the wall (an escape exploit).
   await game.freshStalk();

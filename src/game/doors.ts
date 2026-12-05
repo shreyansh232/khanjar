@@ -1,6 +1,7 @@
 // The fort's openable doors (postern, the daftar's back door): drawn here as their own meshes (the fort batch
 // leaves them out, see OPENABLE_DOORS), swung open when the mission unlocks them and shut again on restart.
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Scene } from 'three';
+import { CELL_BARS } from '../world/fortCellBars';
 import { OPENABLE_DOORS } from '../world/fortKit';
 import { fortKit } from '../world/fortModel';
 
@@ -18,7 +19,10 @@ interface Door {
 export class Doors {
   private readonly doors = new Map<string, Door>();
 
+  private readonly scene: Scene;
+
   constructor(scene: Scene) {
+    this.scene = scene;
     for (const piece of fortKit().pieces) {
       if (!OPENABLE_DOORS.has(piece.tag) || this.doors.has(piece.tag)) continue;
       const [x0, y0, z0, x1, y1, z1] = piece.box;
@@ -44,6 +48,12 @@ export class Doors {
     if (door) door.opening = true;
   }
 
+  /** Takes the cell door's bars out of sight (unlocked: the prisoners walk out). */
+  openCells(): void {
+    const bars = this.scene.getObjectByName(CELL_BARS);
+    if (bars) bars.visible = false;
+  }
+
   update(dt: number): void {
     for (const door of this.doors.values()) {
       if (!door.opening || door.openness >= 1) continue;
@@ -53,6 +63,8 @@ export class Doors {
   }
 
   reset(): void {
+    const bars = this.scene.getObjectByName(CELL_BARS);
+    if (bars) bars.visible = true;
     for (const door of this.doors.values()) {
       door.openness = 0;
       door.opening = false;

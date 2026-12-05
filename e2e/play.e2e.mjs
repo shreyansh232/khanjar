@@ -113,7 +113,7 @@ try {
   await run(() => {
     const { player, mission } = window.__khanjar;
     const t = mission.target.position;
-    player.teleport(t.x, 0, t.z - 1);
+    player.teleport(t.x, 0, t.z - 1, 0); // facing him (+Z)
   });
   await advance(0.05);
   // The prompt refreshes at 10 Hz, so wait for it rather than reading one instant.

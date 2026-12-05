@@ -2,7 +2,8 @@ import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CollisionWorld } from '../core/collision';
 import { addLayoutColliders } from './colliders';
-import { FORT_BOUNDS, FORT_PATROLS, GATE, INNER_GATE, RAMPART, STAIR, WALLS, stairSteps } from './fortLayout';
+import { FORT_BOUNDS, FORT_PATROLS, GATE, INNER_GATE, RAMPART, WALLS } from './fortLayout';
+import { NORTH_STAIR } from './fortStair';
 import { ledgeFaceOf } from './ledges';
 
 function world(): CollisionWorld {
@@ -35,15 +36,27 @@ describe('the fort shell', () => {
     expect(gaps).toEqual([]);
   });
 
-  it('climbs the stairs one step at a time up to the walk', () => {
-    const steps = stairSteps();
-    steps.forEach((s, i) => {
-      const rise = s[4] - (i === 0 ? 0 : steps[i - 1][4]);
-      expect([0, STAIR.rise].some((r) => Math.abs(rise - r) < 1e-6)).toBe(true); // a step, or a landing
-    });
-    expect(steps.at(-1)![4]).toBe(RAMPART);
-    const top = steps.at(-1)!;
-    expect(world().groundAt((top[0] + top[3]) / 2, top[5] + 0.5, RAMPART)).toBe(RAMPART);
+  it('climbs the dog-leg stair one step at a time, round the landing, up to the walk', () => {
+    const w = world();
+    const { a, b, landing } = NORTH_STAIR;
+    const path: Array<[number, number]> = [];
+    for (let x = NORTH_STAIR.startX + 0.5; x > landing.x1 - 0.2; x -= 0.25) path.push([x, (a.z0 + a.z1) / 2]);
+    for (let z = (a.z0 + a.z1) / 2; z < (b.z0 + b.z1) / 2; z += 0.25) path.push([landing.x0 + 0.2, z]);
+    for (let x = landing.x0 + 0.2; x < landing.x0 + 0.5 * 17 - 0.1; x += 0.25) path.push([x, (b.z0 + b.z1) / 2]);
+    let y = 0;
+    for (const [x, z] of path) {
+      const next = w.groundAt(x, z, y, 0.1);
+      expect(next - y, `step at ${x.toFixed(2)},${z.toFixed(2)}`).toBeLessThanOrEqual(0.45 + 1e-6);
+      expect(next, `at ${x.toFixed(2)},${z.toFixed(2)}`).toBeGreaterThanOrEqual(y - 1e-6);
+      y = next;
+    }
+    expect(y).toBeCloseTo(RAMPART);
+  });
+
+  it('leaves an undercroft you can walk into under the stair', () => {
+    const w = world();
+    const blocked = w.colliders.filter((c) => c.box.min.x < -93 && c.box.max.x > -94 && c.box.min.z < 22.5 && c.box.max.z > 21.5 && c.box.max.y > 0.45 && c.box.min.y < 1.75);
+    expect(blocked.map((c) => c.tag)).toEqual([]);
   });
 
   it('can be climbed from outside on every curtain wall, up to the walk', () => {

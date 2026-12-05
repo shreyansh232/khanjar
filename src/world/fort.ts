@@ -12,7 +12,7 @@ import {
   type TowerSpec, type WallSpec,
 } from './fortLayout';
 import { ledgeFaceOf } from './ledges';
-import { UNIT_BOX, UNIT_GROUND, archHeight, pishtaq } from './shapes';
+import { UNIT_BOX, UNIT_GROUND, archHeight, merlonGeometry, pishtaq } from './shapes';
 
 const RED = new Color('#a9553a');
 const BUFF = new Color('#d9b48a');
@@ -23,7 +23,9 @@ const TIMBER = new Color('#5e4130');
 const TOWER = new CylinderGeometry(1, 1, 1, 28).translate(0, 0.5, 0);
 const DISC = new CylinderGeometry(1, 1, 1, 28);
 /** Kangura battlements: merlons this size, this far apart, on a parapet band. */
-const KANGURA = { band: 0.3, thick: 0.6, merlon: [0.45, 0.55, 0.3] as const, spacing: 1.2 };
+const KANGURA = { band: 0.22, thick: 0.6, merlon: [0.4, 0.62, 0.24] as const, spacing: 0.9 };
+const MERLON = merlonGeometry();
+const COPING = new Color('#ead2ac');
 const GATE_ARCH = { border: 1.1, depth: 0.5 };
 
 export function addFort(batch: Batcher): void {
@@ -98,7 +100,7 @@ function addBattlement(batch: Batcher, w: WallSpec, nx: number, nz: number, widt
   const { band, thick, merlon, spacing } = KANGURA;
   p.box('sandstone', 0, w.h, -thick, [width, band, thick + 0.06], BUFF);
   for (let u = -width / 2 + spacing / 2; u < width / 2; u += spacing) {
-    p.box('sandstone', u, w.h + band, -merlon[2] - 0.05, [merlon[0], merlon[1], merlon[2]], RED);
+    p.add('sandstone', MERLON, { u, y: w.h + band, out: -merlon[2] - 0.05, scale: [merlon[0], merlon[1], merlon[2]] }, BUFF, true);
   }
 }
 
@@ -119,8 +121,8 @@ function addTower(batch: Batcher, t: TowerSpec): void {
     const mz = z + Math.cos(a) * ring;
     if (!outsideCurtain(mx, mz)) continue; // over the wall walk or the courtyard: keep the way clear
     const [mw, mh, md] = KANGURA.merlon;
-    batch.add('sandstone', UNIT_BOX, place(mx, RAMPART, mz, a, mw + 0.3, KANGURA.band, md + 0.1), { color: BUFF, worldUV: true });
-    batch.add('sandstone', UNIT_BOX, place(mx, RAMPART + KANGURA.band, mz, a, mw, mh, md), { color: RED, worldUV: true });
+    batch.add('sandstone', UNIT_BOX, place(mx, RAMPART, mz, a, mw + 0.3, KANGURA.band, md + 0.1), { color: COPING, worldUV: true });
+    batch.add('sandstone', MERLON, place(mx - Math.sin(a) * 0.12, RAMPART + KANGURA.band, mz - Math.cos(a) * 0.12, a, mw, mh, md), { color: BUFF, worldUV: true });
   }
 }
 

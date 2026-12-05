@@ -125,6 +125,13 @@ function posternDoor(kit: Kit): void {
   kit.skin(cs(POSTERN.x + 0.55, 1.2, z + 0.04, 0.16, 0.2, 0.05), 'brass', '#ffffff');
   kit.skin(cs(POSTERN.x, 0, z + 0.3, POSTERN.half * 2 + 1.2, 0.2, 0.7), 'sandstone', '#c9a07a');
   torch(kit, POSTERN.x - 1.4, 2.8, z, 0, 1);
+  // The passage through the wall: a paved floor, lamps, and a stone surround where it opens into the stair hall.
+  const inner = z - THICK;
+  kit.skin([POSTERN.x - POSTERN.half, 0, inner, POSTERN.x + POSTERN.half, 0.03, z - 0.5], 'marble', '#cdb48c');
+  for (const s of [-1, 1]) kit.skin(cs(POSTERN.x + s * (POSTERN.half + 0.12), 0, inner + 0.04, 0.24, POSTERN.top + 0.1, 0.1), 'sandstone', '#e0bd92');
+  kit.skin(cs(POSTERN.x, POSTERN.top, inner + 0.04, POSTERN.half * 2 + 0.5, 0.26, 0.12), 'sandstone', '#e0bd92');
+  torch(kit, POSTERN.x + POSTERN.half + 0.3, 2.3, inner + 0.15, 0, -1);
+  torch(kit, POSTERN.x - POSTERN.half - 0.3, 2.3, inner + 0.15, 0, -1);
 }
 
 /** Torches and banners in and around the main gate. */

@@ -2,6 +2,7 @@
 // fortBuild.ts turns each into masonry; fortFurnish.ts fills the rooms. All stand inside the curtain walls
 // (see fortLayout.ts) and are climbable to their roofs by the string courses on their `climb` sides.
 import type { Block, Door, Side } from './fortBuild';
+import { POSTERN } from './fortLayout';
 
 const RED = '#a9553a';
 const BUFF = '#d9b48a';
@@ -54,7 +55,7 @@ export const STABLE: Block = {
 
 export const DAFTAR_WING: Block = {
   ...PALACE, id: 'fp-daftar', x0: -164, x1: -132, z0: 14, z1: 26, storeys: 2, h: 7.7,
-  n: BACKED, e: wall(at(20), 'lane'), s: wall([{ at: -152 }, { at: -136 }, { at: -144, y0: 3.9 }]), w: BACKED,
+  n: { ...BACKED, doors: [{ at: POSTERN.x, w: 1.6 }] }, e: wall(at(20), 'lane'), s: wall([{ at: -152 }, { at: -136 }, { at: -144, y0: 3.9 }]), w: BACKED,
   parts: [
     { x0: -148, x1: -148, z0: 14.7, z1: 26, doors: [{ at: 18 }] },
     { x0: -148, x1: -148, z0: 14.7, z1: 26, level: 1 },

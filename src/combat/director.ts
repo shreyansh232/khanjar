@@ -3,6 +3,7 @@
 import type { Vector3 } from 'three';
 import { events } from '../core/events';
 import type { GameContext, Player } from '../core/types';
+import { STRIKE_RANGE } from '../game/rules';
 import { Arena, feet, type Victim } from './arena';
 import { Armory, type Grip } from './armory';
 import { type BlowHooks, Blows } from './blows';
@@ -10,7 +11,7 @@ import type { Combatant } from './combatant';
 import { Effects } from './effects';
 import { EnemyControl } from './enemyControl';
 import { PlayerControl } from './playerControl';
-import { victimBelow, victimInReach } from './reach';
+import { victimAhead, victimBelow } from './reach';
 import { Ranged, type RangedView } from './ranged';
 import { pickLock } from './targeting';
 import { timeWarp } from './timeWarp';
@@ -20,6 +21,8 @@ import type { PlayerWeapon } from './tuning';
 const CAMERA_CLEARANCE = 0.9;
 /** The strike prompt is re-evaluated this often (line-of-sight checks against every victim), s. */
 const PROMPT_INTERVAL = 0.1;
+/** A civilian is only offered as a strike target this close, m. */
+const CIVILIAN_REACH = 1.3;
 
 /** Read-only snapshot for the HUD and e2e tests. */
 export interface CombatView {
@@ -51,7 +54,8 @@ export class Combat implements CombatView {
   private readonly rangedFire: Ranged;
   private fighting = false;
   private promptIn = 0;
-  private promptReady = false;
+  /** Who the strike prompt is about (highlighted with a ring), or null. */
+  private promptVictim: Victim | null = null;
 
   constructor(private readonly ctx: GameContext, private readonly player: Player, private readonly setup: CombatSetup) {
     this.effects = new Effects(ctx.scene);
@@ -89,14 +93,15 @@ export class Combat implements CombatView {
     this.player.stance = this.fighting && this.player.mode !== 'dead' ? { face: this.arena.lock?.position ?? null } : null;
     this.armory.show(this.grip());
     const lock = this.fighting ? this.arena.lock : null;
-    this.effects.lock(lock?.position ?? null, lock?.fighter.state === 'windup');
+    const marked = lock ?? (this.promptVictim?.alive ? this.promptVictim : null);
+    this.effects.lock(marked?.position ?? null, lock?.fighter.state === 'windup');
     this.effects.update(dt, this.ctx.camera);
     this.hideNearCamera();
     this.promptIn -= dt;
-    if (!live) this.promptReady = false;
+    if (!live) this.promptVictim = null;
     else if (this.promptIn <= 0) {
       this.promptIn = PROMPT_INTERVAL;
-      this.promptReady = this.someoneInReach();
+      this.promptVictim = this.strikeable();
     }
   }
 
@@ -112,14 +117,21 @@ export class Combat implements CombatView {
 
   /** The strike prompt: someone in reach (or below) outside a fight (refreshed ~10 times a second). */
   strikeReady(): boolean {
-    return this.promptReady;
+    return this.promptVictim !== null;
   }
 
-  private someoneInReach(): boolean {
-    if (this.fighting || this.player.mode === 'dead') return false;
+  /**
+   * Who a strike would land on right now: someone below to drop onto, or someone in front within arm's reach.
+   * Civilians only count when Arman is facing them closely (a crowd is not a target list).
+   */
+  private strikeable(): Victim | null {
+    if (this.fighting || this.player.mode === 'dead') return null;
     const living = this.setup.victims();
-    if (victimBelow(this.player, living, this.ctx.collision)) return true;
-    return this.player.mode === 'ground' && victimInReach(this.player, living, this.ctx.collision) !== null;
+    const below = victimBelow(this.player, living, this.ctx.collision);
+    if (below) return below;
+    if (this.player.mode !== 'ground') return null;
+    const reachOf = (v: Victim): number => (this.setup.kindOf(v) === 'civilian' ? CIVILIAN_REACH : STRIKE_RANGE);
+    return victimAhead(this.player, living, this.ctx.collision, reachOf);
   }
 
   reset(): void {

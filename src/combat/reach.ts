@@ -44,6 +44,29 @@ export function victimInReach(player: Player, living: readonly Victim[], collisi
   return ahead ?? anyone;
 }
 
+/**
+ * Whoever is in front of the player within `reachOf(victim)` (never someone beside or behind him), same level,
+ * nothing between: the one the strike prompt may offer. Closest wins.
+ */
+export function victimAhead(
+  player: Player, living: readonly Victim[], collision: CollisionWorld, reachOf: (v: Victim) => number,
+): Victim | null {
+  const me = player.position;
+  EYE.copy(me).y += CHEST;
+  let best: Victim | null = null;
+  let bestDistance = Infinity;
+  for (const v of living) {
+    const distance = Math.hypot(v.position.x - me.x, v.position.z - me.z);
+    if (distance > reachOf(v) || distance >= bestDistance || Math.abs(v.position.y - me.y) > MAX_REACH_HEIGHT) continue;
+    if (!inFront(player, v.position)) continue;
+    CHEST_POINT.copy(v.position).y += CHEST;
+    if (!collision.lineOfSight(EYE, CHEST_POINT)) continue;
+    best = v;
+    bestDistance = distance;
+  }
+  return best;
+}
+
 /** Someone below a player who is up on a roof or in the air, close and visible enough to leap onto. */
 export function victimBelow(player: Player, living: readonly Victim[], collision: CollisionWorld): Victim | null {
   if (!(player.onRoof || player.mode === 'air')) return null;

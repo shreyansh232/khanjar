@@ -19,6 +19,8 @@ const { knife, arrow } = RANGED;
 const RELEASE_AT = 0.14;
 const THROW_DURATION = 0.42;
 const KILL_DAMAGE = 1000;
+/** An arrow this close to the player whooshes, m. */
+const WHOOSH_RANGE = 9;
 const CHEST = 1.2;
 /** Knives that stick in a wall higher than this above the thrower fall to its foot, m. */
 const REACHABLE = 1.6;
@@ -102,6 +104,7 @@ export class Ranged implements RangedView {
       body: (flight, target, point) => (flight.kind === 'arrow' ? this.arrowStrikes(flight) : this.knifeStrikes(flight, target.who as Victim, point)),
       world: (flight, point, surface) => (flight.kind === 'arrow' ? this.arrowLands(flight, point, surface) : this.knifeLands(flight, point, surface)),
     });
+    this.whoosh();
     this.pickups.update(dt);
     if (this.arena.player.mode !== 'dead') this.collect(knife.pickupRadius);
   }
@@ -132,6 +135,16 @@ export class Ranged implements RangedView {
     this.pickups.clear();
     this.motion.clear();
     this.sinceThrow = Infinity;
+  }
+
+  /** An arrow passing close to the player is heard once. */
+  private whoosh(): void {
+    const p = this.arena.player.position;
+    for (const f of this.projectiles.active) {
+      if (f.kind !== 'arrow' || f.heard || f.position.distanceTo(p) > WHOOSH_RANGE) continue;
+      f.heard = true;
+      events.emit('arrowNear', { at: { x: f.position.x, y: f.position.y, z: f.position.z } });
+    }
   }
 
   private collect(reach: number): number {

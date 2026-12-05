@@ -4,7 +4,8 @@ import type { Matrix4 } from 'three';
 import { neemTree } from './backdrop';
 import { place, type Batcher } from './batch';
 import { cs, colour, type Kit } from './fortKit';
-import { FORT_BOUNDS, GATE, INNER_WALL, TREES, stairSteps } from './fortLayout';
+import { FORT_BOUNDS, GATE, INNER_WALL, TREES } from './fortLayout';
+import { addNorthStair } from './fortStair';
 import { piece } from './props';
 import { createRng, range } from './rand';
 import { UNIT_BOX, UNIT_GROUND } from './shapes';
@@ -24,7 +25,7 @@ export function addCourt(kit: Kit): void {
   kit.deco(addRoad);
   kit.deco(addGardenAndPaving);
   kit.deco(addPalaceCourt);
-  addStair(kit);
+  addNorthStair(kit);
   const rng = createRng(1648);
   kit.deco((batch) => {
     for (const [x, z] of TREES) neemTree(batch, x, z, range(rng, 0.85, 1.1), rng);
@@ -91,39 +92,41 @@ function addPalaceCourt(batch: Batcher): void {
   ground(batch, 'marble', (x0 + x1) / 2 - 3, 0, x1 - x0 + 14, 2 * half + 6, '#d6c29c', 0.007);
   ground(batch, 'marble', cx, 0, 9, 9, '#f6efdf', 0.012);
   for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
-    ground(batch, 'plain', cx + sx * 7.6, sz * 6.2, 6.4, 6.6, LAWN, 0.012);
-    batch.add('foliage', UNIT_BOX, place(cx + sx * 7.6, 0, sz * 6.2 - sz * 3.3, 0, 6.6, 0.4, 0.4), { color: colour(HEDGE) });
+    bedKerb(batch, cx + sx * 7.6, sz * 6.2, 6.4, 6.6);
   }
   channel(batch, place(cx, 0, 0), x1 - x0 + 6, 1.0);
   channel(batch, place(cx, 0, 0, Math.PI / 2), 2 * half - 2, 1.0);
 }
 
-/** The courtyard fountain: a marble cross-shaped basin round a tiered pedestal with a jet. */
-function addFountain(kit: Kit): void {
-  const cx = (COURT.x0 + COURT.x1) / 2;
-  kit.solid(cs(cx, 0, 0, 4.6, 0.5, 2.6), 'marble', WHITE, { tag: 'fort-fountain' });
-  kit.solid(cs(cx, 0, 0, 2.6, 0.5, 4.6), 'marble', WHITE, { tag: 'fort-fountain' });
-  kit.skin(cs(cx, 0.5, 0, 4.2, 0.02, 2.2), 'plain', WATER);
-  kit.skin(cs(cx, 0.5, 0, 2.2, 0.02, 4.2), 'plain', WATER);
-  kit.solid(cs(cx, 0.5, 0, 0.9, 1.0, 0.9), 'marble', WHITE, { tag: 'fort-fountain' });
-  kit.skin(cs(cx, 1.5, 0, 1.5, 0.14, 1.5), 'marble', WHITE);
-  kit.skin(cs(cx, 1.64, 0, 0.4, 0.5, 0.4), 'marble', WHITE);
-  kit.skin(cs(cx, 2.1, 0, 0.09, 0.9, 0.09), 'plain', '#bcd6da');
+/** A parterre bed: a low marble kerb round dark earth (the planting is added in fortGarden.ts). */
+function bedKerb(batch: Batcher, x: number, z: number, w: number, d: number): void {
+  ground(batch, 'plain', x, z, w, d, '#4f6a34', 0.02);
+  ground(batch, 'dirt', x, z, w - 1.6, d - 1.6, '#7a5a3a', 0.025);
+  for (const [dx, dz, sx, sz] of [[0, -1, w + 0.5, 0.25], [0, 1, w + 0.5, 0.25], [-1, 0, 0.25, d], [1, 0, 0.25, d]] as const) {
+    batch.add('marble', UNIT_BOX, place(x + dx * (w / 2 + 0.12), 0, z + dz * (d / 2 + 0.12), 0, sx, 0.22, sz), { color: colour(WHITE) });
+  }
 }
 
-/** The north stair: stone flights and landings, a balustrade along the open edge, lamps and a banner on each landing. */
-function addStair(kit: Kit): void {
-  const steps = stairSteps();
-  steps.forEach(([x0, , z0, x1, y1, z1], i) => {
-    kit.solid([x0, 0, z0, x1, y1, z1], 'sandstone', i % 2 ? '#d2aa82' : '#c9a07a', { tag: 'fort-stair', grime: 0.5 });
-    kit.skin([x0, y1, z0, x1, y1 + 0.05, z0 + 0.2], 'sandstone', '#e6c9a0');
-    kit.skin([x0 - 0.02, y1, z0 - 0.04, x1 + 0.02, y1 + 0.9, z0 + 0.16], 'jali', '#e0bd92');
-    if (x1 - x0 > 1) {
-      kit.skin(cs((x0 + x1) / 2, y1, z0 - 0.02, 0.4, 1.3, 0.4), 'sandstone', '#e0bd92');
-      kit.skin(cs((x0 + x1) / 2, y1 + 1.3, z0 - 0.02, 0.3, 0.3, 0.3), 'glow', '#ffffff');
-      kit.skin([x0 + 0.1, y1 + 2.2, z1 - 0.06, x0 + 1.5, y1 + 4.6, z1], 'cloth', i % 4 ? '#a3302a' : '#2c4a7a');
-    }
-  });
-  const [x0, , z0, , y1] = steps[0];
-  kit.skin([x0 - 0.1, 0, z0 - 0.15, x0 + 0.1, y1 + 0.9, z0 + 0.1], 'sandstone', '#e0bd92');
+/** The courtyard fountain: two round steps, a marble basin with a rim and water, a tiered pedestal and a jet. */
+function addFountain(kit: Kit): void {
+  const cx = (COURT.x0 + COURT.x1) / 2;
+  const ring = (d: number, y: number, h: number, mat: 'marble' | 'plain' | 'brass', color: string, solid = true): void => {
+    kit.add(cs(cx, y, 0, d, h, d), mat, color, { hit: solid ? 'prop' : 'none', tag: 'fort-fountain', round: true });
+  };
+  ring(6.2, 0, 0.18, 'marble', '#efe6d4');
+  ring(5.2, 0.18, 0.18, 'marble', '#f4ede2');
+  ring(4.2, 0.36, 0.5, 'marble', WHITE);
+  ring(4.4, 0.86, 0.1, 'marble', '#e8dcc0', false);
+  ring(3.7, 0.84, 0.04, 'plain', '#4f8a96', false);
+  ring(0.9, 0.84, 1.1, 'marble', WHITE);
+  ring(1.9, 1.9, 0.18, 'marble', WHITE, false);
+  ring(1.6, 2.08, 0.1, 'plain', '#4f8a96', false);
+  ring(0.4, 2.0, 0.9, 'marble', WHITE, false);
+  ring(0.12, 2.9, 1.5, 'plain', '#cfe6ea', false);
+  ring(0.26, 4.4, 0.12, 'brass', '#ffffff', false);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    kit.skin(cs(cx + Math.cos(a) * 1.15, 1.7, Math.sin(a) * 1.15, 0.1, 0.5, 0.1), 'plain', '#cfe6ea', { round: true });
+    kit.skin(cs(cx + Math.cos(a) * 0.55, 2.7, Math.sin(a) * 0.55, 0.08, 0.7, 0.08), 'plain', '#cfe6ea', { round: true });
+  }
 }

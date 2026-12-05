@@ -80,6 +80,7 @@ export function buildOpportunities(d: OpportunityDeps): Opportunities {
     available: () => !d.prisoners.released,
     perform: () => {
       removed.push(...d.collision.remove('fort-cell-door'));
+      d.doors.openCells();
       d.prisoners.release();
       d.done.add('cells');
       for (const g of d.guards) {

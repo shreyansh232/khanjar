@@ -122,25 +122,6 @@ export function towerBoxes(t: TowerSpec): BoxSpec[] {
 export const GATEHOUSE: BoxSpec = [E - THICK, GATE.soffit, -GATE.half, E, RAMPART, GATE.half];
 export const INNER_GATEHOUSE: BoxSpec = [INNER_WALL.x0, INNER_GATE.soffit, -INNER_GATE.half, INNER_WALL.x1, RAMPART, INNER_GATE.half];
 
-/** One stair against the inner face of the north wall, rising westward to the walk in flights with landings. */
-export const STAIR = { rise: 0.4, tread: 0.5, width: 2.5, startX: E - THICK - 10, landing: 1.6, flight: 12 } as const;
-const STEP_COUNT = Math.round(RAMPART / STAIR.rise);
-
-export function stairSteps(): BoxSpec[] {
-  const steps: BoxSpec[] = [];
-  const inner = N - THICK;
-  let x = STAIR.startX;
-  for (let i = 1; i <= STEP_COUNT; i++) {
-    steps.push([x - STAIR.tread, 0, inner - STAIR.width, x, STAIR.rise * i, inner]);
-    x -= STAIR.tread;
-    if (i % STAIR.flight === 0 && i < STEP_COUNT) {
-      steps.push([x - STAIR.landing, 0, inner - STAIR.width, x, STAIR.rise * i, inner]);
-      x -= STAIR.landing;
-    }
-  }
-  return steps;
-}
-
 /** Masonry lining the main passage, between the gate towers' curves. */
 export const GATE_SIDES: readonly BoxSpec[] = [1, -1].map(
   (side): BoxSpec => {
@@ -160,7 +141,7 @@ export const GATE_LEAVES: readonly BoxSpec[] = [1, -1].map(
 /** Shade trees: the maidan before the gate, the open ground behind the road houses, the palace garden and the ward. */
 export const TREES: readonly Vec2[] = [
   [-63, -14], [-66, 17], [-61, 31], [-65, -33], [-131, -40], [-131, 40], [-175, -20], [-175, 20],
-  [-40, 36], [-52, -36], [-33, -37], [-47, 38], [-153, -8], [-153, 8], [-136, -8], [-136, 8],
+  [-40, 36], [-52, -36], [-33, -37], [-47, 38],
 ];
 
 /** Guard routes inside and on the fort; `level` is the height they walk at. */

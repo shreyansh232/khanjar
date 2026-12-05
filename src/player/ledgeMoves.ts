@@ -40,6 +40,8 @@ export interface Frame {
   finished: boolean;
 }
 
+/** How far the body sags on its arms at the start of an upward reach, m. */
+const PULL_SAG = 0.07;
 const HANDS: readonly Hand[] = ['L', 'R'];
 const NORMAL = new Vector3();
 
@@ -60,6 +62,8 @@ function reachFrame(face: LedgeFace, m: Move): Frame {
   const feet = bodyPath(face, m.fromPos, toFeet, m.t, m.cross);
   // A catch is a jump: up and over, then the arms take the weight with a small dip.
   if (m.kind === 'catch') feet.y += 0.18 * Math.sin(Math.PI * m.t) - 0.05 * Math.sin(Math.PI * ramp(m.t, 0.75, 1));
+  // A pull: the body sags on the arms as the reach starts, then drives up past the hold.
+  if (m.kind === 'reach' && toFeet.y > m.fromPos.y) feet.y -= PULL_SAG * Math.sin(Math.PI * Math.min(1, m.t * 1.3));
   const wrists = handPath(face, m, feet);
   const anim: AnimName = m.kind === 'catch' && m.t < 0.5 ? 'jump' : 'hang';
   return { feet, wrists, anim, pin: 'all', finished: false };

@@ -7,8 +7,9 @@ import { type Limb, solveTwoBone } from './ik';
 import { BLADE_IN_HAND, BLADE_IN_SASH } from './template';
 
 const DEFAULT_FADE = 0.2;
-/** How fast the climber's torso pose blends in and out, per second. */
-const BODY_POSE_RATE = 9;
+/** How fast the climber's torso pose blends in (when a hold is taken) and out (over the parapet: slower, so he straightens up rather than pops), per second. */
+const BODY_POSE_IN = 9;
+const BODY_POSE_OUT = 3.5;
 /** Locomotion cycles never play slower or faster than this, so they still read as walking/running. */
 const MIN_STRIDE_SCALE = 0.55;
 const MAX_STRIDE_SCALE = 2;
@@ -41,6 +42,9 @@ export class AnimatedCharacter implements Character {
   private readonly limbs: Partial<Record<keyof LimbTargets, Limb>>;
   private readonly torso: Torso | null;
   private bodyWeight = 0;
+  /** The torso targets last given, in the root's frame. */
+  private readonly heldPelvis = new Vector3();
+  private readonly heldChest = new Vector3();
   private readonly bladeInHand: Object3D | undefined;
   private readonly bladeInSash: Object3D | undefined;
 
@@ -90,20 +94,30 @@ export class AnimatedCharacter implements Character {
     this.mixer.update(dt);
     const posed = !!this.targets?.pelvis && !!this.targets.chest && !!this.torso;
     const goal = posed ? 1 : 0;
-    this.bodyWeight += Math.sign(goal - this.bodyWeight) * Math.min(Math.abs(goal - this.bodyWeight), BODY_POSE_RATE * dt);
+    const rate = goal > this.bodyWeight ? BODY_POSE_IN : BODY_POSE_OUT;
+    this.bodyWeight += Math.sign(goal - this.bodyWeight) * Math.min(Math.abs(goal - this.bodyWeight), rate * dt);
+    this.root.updateMatrixWorld(true);
     if (this.targets) this.applyIK(this.targets);
+    else this.applyTorso(null);
   }
 
-  /** Hips to the wall and the chest leaning into it, before the limbs are pinned. */
-  private applyTorso(targets: LimbTargets): void {
-    if (!this.torso || !targets.pelvis || !targets.chest || this.bodyWeight <= 0) return;
-    placePelvis(this.torso, targets.pelvis, this.bodyWeight);
-    leanSpine(this.torso, targets.chest, this.bodyWeight);
+  /**
+   * Hips to the wall and the chest leaning into it, before the limbs are pinned. Once the targets are gone the
+   * pose eases out around the root (so the body straightens as it moves on, instead of snapping upright).
+   */
+  private applyTorso(targets: LimbTargets | null): void {
+    if (!this.torso) return;
+    if (targets?.pelvis && targets.chest) {
+      this.root.worldToLocal(this.heldPelvis.copy(targets.pelvis));
+      this.root.worldToLocal(this.heldChest.copy(targets.chest));
+    }
+    if (this.bodyWeight <= 0) return;
+    placePelvis(this.torso, this.root.localToWorld(POSE_PELVIS.copy(this.heldPelvis)), this.bodyWeight);
+    leanSpine(this.torso, this.root.localToWorld(POSE_CHEST.copy(this.heldChest)), this.bodyWeight);
   }
 
   /** Elbows bend back and down, knees toward the wall the character faces. */
   private applyIK(targets: LimbTargets): void {
-    this.root.updateMatrixWorld(true);
     this.applyTorso(targets);
     const forward = FORWARD.set(0, 0, 1).applyQuaternion(this.root.quaternion);
     for (const key of LIMB_KEYS) {
@@ -141,6 +155,8 @@ function trimmed(clip: AnimationClip, end: number | undefined): AnimationClip {
 }
 
 const FORWARD = new Vector3();
+const POSE_PELVIS = new Vector3();
+const POSE_CHEST = new Vector3();
 const POLE = new Vector3();
 const LIMB_KEYS = ['handL', 'handR', 'footL', 'footR'] as const;
 const LIMB_BONES: Record<(typeof LIMB_KEYS)[number], [string, string, string]> = {

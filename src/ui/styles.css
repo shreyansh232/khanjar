@@ -29,7 +29,7 @@
 }
 .kh-folio {
   position: relative; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
-  padding: 44px 52px 36px; box-sizing: border-box; text-align: center;
+  padding: clamp(18px, 4vh, 40px) 44px clamp(16px, 3vh, 32px); box-sizing: border-box; text-align: center;
   background:
     radial-gradient(ellipse at 30% 20%, rgba(255, 250, 235, 0.65), transparent 60%),
     radial-gradient(ellipse at 80% 90%, rgba(160, 120, 60, 0.18), transparent 55%),
@@ -44,14 +44,14 @@
   border: 1px solid rgba(42, 74, 128, 0.55);
   box-shadow: inset 0 0 0 3px rgba(195, 154, 69, 0.35);
 }
-.kh-title { font-family: var(--caps); font-weight: 700; font-size: clamp(52px, 9vw, 86px); letter-spacing: 0.16em; margin: 0; line-height: 1; }
+.kh-title { font-family: var(--caps); font-weight: 700; font-size: clamp(44px, min(9vw, 10vh), 86px); letter-spacing: 0.16em; margin: 0; line-height: 1; }
 .kh-sub { font-style: italic; font-size: 22px; color: var(--ink-soft); margin: 8px 0 0; letter-spacing: 0.06em; }
-.kh-rule { display: flex; align-items: center; gap: 12px; margin: 20px auto; width: 70%; color: var(--gold); }
+.kh-rule { display: flex; align-items: center; gap: 12px; margin: clamp(8px, 2vh, 20px) auto; width: 70%; color: var(--gold); }
 .kh-rule::before, .kh-rule::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
 .kh-rule span { font-size: 18px; line-height: 1; }
-.kh-premise { font-size: 19px; line-height: 1.45; margin: 0 auto 22px; max-width: 470px; }
+.kh-premise { font-size: clamp(16px, 2.4vh, 19px); line-height: 1.4; margin: 0 auto clamp(10px, 2vh, 22px); max-width: 520px; }
 .kh-premise em { color: var(--vermilion); font-style: normal; font-weight: 600; }
-.kh-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 14px; margin: 0 auto 28px; max-width: 540px; font-size: 16px; text-align: left; }
+.kh-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(4px, 1vh, 8px) 14px; margin: 0 auto clamp(12px, 2.4vh, 26px); max-width: 560px; font-size: clamp(14px, 2.1vh, 16px); text-align: left; }
 .kh-controls div { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .kh-key {
   display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box;
@@ -67,10 +67,10 @@
 .kh-button:hover, .kh-button:focus-visible { filter: brightness(1.12); }
 .kh-button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 3px; }
 .kh-button:active { transform: translateY(2px); box-shadow: 0 2px 0 #5a1a0c; }
-.kh-hint { margin: 14px 0 0; font-size: 15px; font-style: italic; color: var(--ink-soft); }
+.kh-hint { margin: clamp(8px, 1.6vh, 14px) 0 0; font-size: 15px; font-style: italic; color: var(--ink-soft); }
 .kh-end-title { font-family: var(--caps); font-weight: 700; font-size: clamp(38px, 6vw, 58px); letter-spacing: 0.1em; margin: 0; }
 .kh-end-title.kh-failed { color: #8f2410; text-shadow: 0 1px 0 rgba(255, 250, 235, 0.6); }
-.kh-end-text { font-size: 20px; line-height: 1.45; margin: 0 auto 26px; max-width: 440px; }
+.kh-end-text { color: var(--ink); font-size: 20px; line-height: 1.45; margin: 0 auto 26px; max-width: 440px; }
 
 /* ---------- HUD ---------- */
 .kh-objective {
@@ -111,6 +111,10 @@
   animation: kh-rise 0.18s ease-out;
 }
 .kh-prompt .kh-key { min-width: 30px; height: 30px; font-size: 17px; background: var(--vermilion); border-color: var(--gold-bright); }
+
+/* End pages: a near-opaque backdrop so the parchment reads over any scene, rings and markers included. */
+.kh-screen[data-ending] { background: radial-gradient(ellipse at center, rgba(18, 12, 8, 0.9) 0%, rgba(18, 12, 8, 0.97) 80%); backdrop-filter: blur(8px) saturate(0.4); }
+.kh-screen[data-ending] .kh-folio { box-shadow: 0 0 0 10px rgba(35, 22, 13, 0.95), 0 0 0 11px var(--gold), 0 30px 80px rgba(0, 0, 0, 0.8); }
 
 /* Restricted ground: the fort. A vermilion tag under the gaze meter; interaction prompts sit above the strike prompt. */
 .kh-restricted { background: var(--vermilion); animation: kh-pulse 1.4s ease-in-out infinite; }
@@ -171,6 +175,10 @@
 .kh-safehouse .kh-star { --star-face: #86a9e6; filter: drop-shadow(0 0 7px rgba(134, 169, 230, 0.9)); }
 .kh-offscreen .kh-marker-label { opacity: 0.85; }
 
+.kh-watcher .kh-eye {
+  width: 26px; height: 16px; border-radius: 50% / 100%; background: radial-gradient(circle, var(--ink) 0 22%, var(--paper) 24% 100%);
+  border: 2px solid var(--vermilion); box-shadow: 0 0 0 1.5px var(--ink), 0 0 calc(4px + var(--fill, 0) * 14px) rgba(176, 55, 31, 0.9);
+}
 .kh-diamond { width: 16px; height: 16px; transform: rotate(45deg) scale(var(--s, 1)); background: var(--vermilion); border: 2px solid var(--gold-bright); box-shadow: 0 0 0 1.5px var(--ink), 0 0 8px rgba(176, 55, 31, 0.8); }
 
 /* Guard awareness: a ring that fills like ink around the guard's head. */

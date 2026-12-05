@@ -20,8 +20,8 @@ const TITLE_HTML = `
   ${ORNAMENT}
   <p class="kh-premise">Shah Jahan is old, and four sons wait for his throne. Three months ago your father, the
   subahdar of Agra, was cut down outside the durbar — and the kotwal blamed a Rajput feud. The Qasid have given you
-  the first true name: <em>Rai Mukund</em>, the marble contractor whose carts never come back empty. Shadow him
-  through the Kinari Bazaar, strike unseen, and vanish over the rooftops to the pigeon loft.</p>
+  the first true name: <em>Rai Mukund</em>, the Iron Hand’s purse, who is inside the qila today. Find a way past its
+  archers — the gate, the wall, the postern, the drain — strike him unseen, and escape to the safehouse roof.</p>
   <div class="kh-controls">${CONTROLS.map(([k, a]) => `<div><span class="kh-key">${k}</span>${a}</div>`).join('')}</div>
   <p class="kh-hint">${PAD_HINT}</p>
   <button class="kh-button" id="start" type="button">Begin</button>`;
@@ -70,7 +70,7 @@ export class EndScreen {
     button.id = 'restart';
     button.setAttribute('type', 'button');
     button.addEventListener('click', onRestart);
-    folio.append(this.heading, element('div', '', ORNAMENT), this.text, this.extras, button, element('p', 'kh-hint', 'or press R · A on a controller'));
+    folio.append(this.heading, element('div', '', ORNAMENT), this.text, this.extras, button, element('p', 'kh-hint', 'or press <span class="kh-key">R</span> · A on a controller'));
     this.root.append(folio);
     document.body.append(this.root);
   }

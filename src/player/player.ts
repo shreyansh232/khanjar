@@ -37,6 +37,7 @@ class PlayerController implements Player {
   private readonly body: PlayerBody;
   private readonly camera: SpringArmCamera;
   private readonly climbing: WallClimbing;
+  private hiddenByCamera = false;
   private currentGait: Gait = 'idle';
   private action: PlayerAction | null = null;
   /** Last animation started; null forces the next one to play from the start. */
@@ -132,6 +133,19 @@ class PlayerController implements Player {
     this.character.update(dt);
     this.camera.update(dt, this.position, this.currentGait === 'run', this.body.mode === 'climb' ? CLIMB_CAMERA_LIFT : 0,
       this.climbing.wallFor(this.position) ?? undefined);
+    this.hideWhenLensIsClose();
+  }
+
+  /** A lens squeezed against the head by a wall would sit inside the turban: hide the model until it backs off. */
+  private hideWhenLensIsClose(): void {
+    const root = this.character.root;
+    if (this.camera.tooClose && root.visible) {
+      root.visible = false;
+      this.hiddenByCamera = true;
+    } else if (!this.camera.tooClose && this.hiddenByCamera) {
+      root.visible = true;
+      this.hiddenByCamera = false;
+    }
   }
 
   private updateMove(dt: number): void {

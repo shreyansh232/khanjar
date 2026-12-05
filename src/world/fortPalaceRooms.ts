@@ -91,7 +91,7 @@ function gallery(kit: Kit): void {
     lampStand(kit, -147.1, 22);
     hangingLamp(kit, -144.5, 20, 7.4, 1.4);
   });
-  arcade(kit, { axis: 'x', line: 11.4, from: PIERS_N.from, to: PIERS_N.to, bays: PIERS_N.bays, top: 3.35, beam: 3.9, tag: 'fp-daftar.arcade', mat: 'marble', color: '#f1eadc', depth: 0.6 });
+  arcade(kit, { axis: 'x', line: 11.4, from: PIERS_N.from, to: PIERS_N.to, bays: PIERS_N.bays, top: 3.35, beam: 3.9, tag: 'fp-daftar.arcade', mat: 'sandstone', color: '#e8c89a', depth: 0.6, inlay: '#a9553a' });
   kit.solid([-154, 3.35, 11.0, -132, 3.9, 14.0], 'sandstone', '#d9b48a', { tag: 'fp-daftar.deck' });
   kit.solid([-154, 3.9, 11.0, -132, 4.9, 11.15], 'jali', '#d9b48a', { tag: 'fp-daftar.rail' });
   for (const x of [-154, -132.15]) kit.solid([x, 3.9, 11.0, x + 0.15, 4.9, 14.0], 'jali', '#d9b48a', { tag: 'fp-daftar.rail' });

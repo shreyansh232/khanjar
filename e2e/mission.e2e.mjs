@@ -289,11 +289,53 @@ try {
   await game.shot('m09-complete.png');
   check('the complete screen lists the optional objectives done', extras.length === 1 && /key/.test(extras[0]), extras);
 
+  // --- HUD honesty: rings sit on guards, the strike prompt needs a real target, end pages are clean ----------------------------
+  await game.waitGame(0.3);
+  const ringsOnComplete = await run(() => document.querySelectorAll('.kh-guard:not(.kh-hidden)').length);
+  check('no alert rings float behind the complete screen', ringsOnComplete === 0, { ringsOnComplete });
+  await fresh({ blind: false });
+  await at(-95, 0, -3, WEST);
+  await run(() => {
+    const { mission } = window.__khanjar;
+    // Three guards 15 m ahead in the open courtyard (west), hunting but not yet in melee.
+    [[-110, -3], [-111, 2], [-109, -7]].forEach(([x, z], i) => { mission.guards[i].position.set(x, 0, z); });
+    mission.guards.forEach((g) => g.alert({ x: -95, z: -3 }));
+  });
+  await game.waitGame(0.6);
+  const rings = await run(() => {
+    const { camera, mission } = window.__khanjar;
+    const V = camera.position.constructor;
+    const heads = mission.guards.filter((g) => g.alive).map((g) => {
+      const p = new V(g.position.x, g.position.y + 2.3, g.position.z).project(camera);
+      return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight, behind: p.z > 1 };
+    });
+    const shown = [...document.querySelectorAll('.kh-guard:not(.kh-hidden)')].map((el) => {
+      const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(el.style.transform);
+      return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
+    });
+    const orphans = shown.filter((r) => r && !heads.some((h) => !h.behind && Math.hypot(h.x - r.x, h.y - r.y) < 30));
+    return { shown: shown.length, orphans: orphans.length };
+  });
+  check('every visible alert ring is on a guard’s head', rings.shown > 0 && rings.orphans === 0, rings);
+
+  await fresh();
+  const crowdCase = await run(() => {
+    const { mission, player } = window.__khanjar;
+    const p = mission.porters[0];
+    // 0.8 m behind a porter, facing away from him.
+    player.teleport(p.x, 0, p.z, Math.PI);
+    return { x: p.x, z: p.z };
+  });
+  await game.waitGame(0.4);
+  const prompts = () => run(() => [...document.querySelectorAll('.kh-prompt:not(.kh-hidden):not(.kh-action)')].length);
+  const behindNo = await prompts();
+  check('standing in a crowd with nobody in front shows no strike prompt', behindNo === 0, { behindNo, crowdCase });
+
   // --- Death fails the contract -----------------------------------------------------------------------------------------------------------------------
-  await page.keyboard.press('KeyR');
-  await game.waitState('stalk', 5000);
+  await game.restart();
   await run(() => { window.__khanjar.player.kill = window.__realKill; window.__khanjar.player.kill(); });
-  check('death is the fail state', await game.waitState('failed', 4000));
+  const failedState = await game.waitState('failed', 4000);
+  check('death is the fail state', failedState, await run(() => ({ state: window.__khanjar.mission.state, mode: window.__khanjar.player.mode })));
 
   check('no page errors', game.errors.length === 0, game.errors.slice(0, 3));
   failed = 0;

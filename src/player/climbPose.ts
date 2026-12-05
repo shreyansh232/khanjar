@@ -8,14 +8,14 @@ import { RIG, outAt, smoothBump, type Hand } from './ledgePose';
 export const STANCE = {
   /** Pelvis height above the (straight-legged) root, and how far it sits out behind the root's wall distance. */
   pelvisUp: 0.95,
-  pelvisBack: 0.1,
+  pelvisBack: 0.14,
   /** How far the hips sink when the soles stand flat on the chhajja. */
   crouch: 0.17,
   /** Torso pitch toward the wall, radians. */
-  lean: 0.45,
+  lean: 0.4,
   /** Planted soles: height above the root of the lower and the upper foot, and distance off the stone. */
-  footLow: 0.35,
-  footHigh: 0.62,
+  footLow: 0.38,
+  footHigh: 0.66,
   footOut: 0.17,
   /** The soles reach back toward the wall no further than this from the hips (hanging off the deep chhajja they dangle). */
   legReach: 0.32,

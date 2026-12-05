@@ -14,6 +14,9 @@ export interface ScreenPoint {
   onScreen: boolean;
 }
 
+/** Margin for markers on screen (so they never half-vanish at the very edge), px. */
+const INSIDE_MARGIN = 10;
+
 /** Converts projected NDC to pixels; off-screen points stick to the edge, `margin` px in. */
 export function toScreen(ndc: Ndc, width: number, height: number, margin: number): ScreenPoint {
   const behind = ndc.z > 1;
@@ -27,8 +30,10 @@ export function toScreen(ndc: Ndc, width: number, height: number, margin: number
     y /= scale;
     if (behind && y > -0.2) y = -1;
   }
-  const px = clamp((x * 0.5 + 0.5) * width, margin, width - margin);
-  const py = clamp((-y * 0.5 + 0.5) * height, margin, height - margin);
+  // A marker that is on screen stays exactly over its target; only pinned ones keep the wide margin.
+  const m = inside ? Math.min(margin, INSIDE_MARGIN) : margin;
+  const px = clamp((x * 0.5 + 0.5) * width, m, width - m);
+  const py = clamp((-y * 0.5 + 0.5) * height, m, height - m);
   return { x: px, y: py, onScreen: inside };
 }
 

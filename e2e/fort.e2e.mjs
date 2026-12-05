@@ -7,6 +7,7 @@ import { bootGame } from './harness.mjs';
 
 const WEST = -Math.PI / 2;
 const NORTH = 0;
+const EAST = Math.PI / 2;
 const RAMPART = 14;
 /** Guard indices: four in the bazaar, then the fort garrison in FORT_PATROLS order. */
 const FORT = { gateSouth: 4, gateNorth: 5, rampartEast: 6, rampartNorth: 7, courtyard: 8 };
@@ -37,7 +38,7 @@ await page.keyboard.down('Space');
 await page.keyboard.down('KeyW');
 await game.until((s) => s.mode === 'climb' && s.y > 4, 6);
 await game.shot('fort-climb.png');
-const topped = await game.until((s) => s.onRoof, 14);
+const topped = await game.until((s) => s.onRoof && s.y > RAMPART - 0.5, 14);
 for (const k of ['KeyW', 'Space', 'ShiftLeft']) await page.keyboard.up(k);
 check('the outer curtain wall climbs to the wall walk', topped.onRoof && Math.abs(topped.y - RAMPART) < 0.05, topped);
 
@@ -55,11 +56,15 @@ const lowest = await run(() => window.__lowest);
 check('the wall walk runs unbroken over the gate', walked.z > 20 && lowest > RAMPART - 0.05, { walked, lowest });
 await game.shot('fort-rampart.png');
 
-// The stairs inside the north wall.
-await at(-87, 0, 24.75, WEST);
+// The dog-leg stair inside the north wall: flight A west to the landing, step round onto flight B, east to the walk.
+await at(-87.5, 0, 22.2, WEST);
+await game.waitGame(0.3);
+const landing = await game.holdUntil(['KeyW'], (s) => s.x < -99.4, 14);
+check('flight A of the north stair climbs to the landing', landing.x < -99.4 && Math.abs(landing.y - 7.2) < 0.05, landing);
+await at(-100.0, 7.6, 24.2, EAST);
 await game.waitGame(0.3);
 const climbedStairs = await game.holdUntil(['KeyW'], (s) => s.y > RAMPART - 0.05, 18);
-check('the stairs climb to the wall walk', climbedStairs.y > RAMPART - 0.05 && climbedStairs.mode === 'ground', climbedStairs);
+check('flight B of the north stair climbs to the wall walk', climbedStairs.y > RAMPART - 0.05 && climbedStairs.mode === 'ground', climbedStairs);
 
 // The hall's plinth is two steps up.
 await at(-112, 0, -8.6, NORTH);

@@ -9,6 +9,9 @@ import { FORT_BOUNDS, RAMPART } from './fortLayout';
 import { fortKit } from './fortModel';
 import { FORT_PLAN } from './fortPlan';
 import { FORT_PATROLS } from './fortLayout';
+import { Batcher } from './batch';
+import { BUILDINGS } from './layout';
+import { addRoofs } from './roofs';
 import { ledgeFaceOf } from './ledges';
 
 const BODY = { radius: 0.3, height: 1.75, step: 0.45 };
@@ -135,6 +138,18 @@ describe('the fort buildings', () => {
           expect(blockers(w, x, z), `patrol leg ${a} to ${b} at ${x.toFixed(1)},${z.toFixed(1)}`).toEqual([]);
         }
       }
+    }
+  });
+
+  it('gives the bazaar roof props colliders that stand on their roofs', () => {
+    const w = world();
+    addRoofs(new Batcher(), w);
+    const props = w.colliders.filter((c) => c.tag?.startsWith('roof-'));
+    expect(props.length).toBeGreaterThan(10);
+    for (const p of props) {
+      expect(p.climbable).toBe(false);
+      expect(BUILDINGS.some((b) => Math.abs(b.h - p.box.min.y) < 1e-6), p.tag).toBe(true);
+      expect(p.box.max.y - p.box.min.y).toBeLessThan(1.6);
     }
   });
 

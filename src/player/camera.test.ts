@@ -1,6 +1,6 @@
-import { Box3, Ray, Vector3 } from 'three';
+import { Box3, PerspectiveCamera, Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CAMERA, clampPitch, firstHitDistance, keepInFront, smoothing } from './camera';
+import { CAMERA, SpringArmCamera, clampPitch, firstHitDistance, keepInFront, smoothing } from './camera';
 
 describe('camera helpers', () => {
   it('clamps pitch', () => {
@@ -40,5 +40,42 @@ describe('keepInFront', () => {
     const p = new Vector3(3, 5, 0);
     keepInFront(p, wall);
     expect(p.x).toBe(3);
+  });
+});
+
+describe('SpringArmCamera in tight spaces', () => {
+  const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) =>
+    ({ box: new Box3(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1)), climbable: false });
+  const settle = (cam: SpringArmCamera, at: Vector3): void => {
+    cam.snap(at);
+    for (let i = 0; i < 90; i++) cam.update(1 / 60, at, false);
+  };
+
+  it('never puts the lens inside a wall, and keeps the head in view past a corner', () => {
+    // Behind the player (yaw 0 looks toward +z, the arm goes toward -z) a wall at z = -2 and a ceiling at y = 3.
+    const walls = [box(-5, 0, -3, 5, 6, -2), box(-5, 3, -3, 5, 4, 8)];
+    const three = new PerspectiveCamera();
+    const cam = new SpringArmCamera(three, walls, 0);
+    settle(cam, new Vector3(0, 0, 0));
+    expect(walls.some((w) => w.box.containsPoint(three.position))).toBe(false);
+    expect(three.position.distanceTo(new Vector3(0, CAMERA.pivotHeight, 0))).toBeGreaterThanOrEqual(CAMERA.minDistance - 1e-6);
+  });
+
+  it('goes over the shoulder it can: a wall hard on the right moves the camera to the left', () => {
+    const three = new PerspectiveCamera();
+    const cam = new SpringArmCamera(three, [box(0.2, 0, -5, 3, 4, 5)], 0);
+    settle(cam, new Vector3(0, 0, 0));
+    expect(three.position.x).toBeLessThan(0);
+  });
+
+  it('hides the model only when the lens is squeezed right against the head', () => {
+    const open = new SpringArmCamera(new PerspectiveCamera(), [], 0);
+    settle(open, new Vector3());
+    expect(open.tooClose).toBe(false);
+    // A cell barely wider than the player: nowhere for the arm to swing to.
+    const cell = [box(-3, 0, -0.6, 3, 5, -0.2), box(-3, 0, 0.2, 3, 5, 0.6), box(-0.6, 0, -3, -0.2, 5, 3), box(0.2, 0, -3, 0.6, 5, 3), box(-3, 2.2, -3, 3, 5, 3)];
+    const boxedIn = new SpringArmCamera(new PerspectiveCamera(), cell, 0);
+    settle(boxedIn, new Vector3());
+    expect(boxedIn.tooClose).toBe(true);
   });
 });

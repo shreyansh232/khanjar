@@ -9,6 +9,7 @@ import { addBuildings } from './buildings';
 import { addFort } from './fort';
 import { addGround } from './ground';
 import { addFortLights } from './fortLights';
+import { addCellBars } from './fortCellBars';
 import { createMaterials } from './materials';
 import { addRoofs } from './roofs';
 import { addSafehouse } from './safehouse';
@@ -25,7 +26,7 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
   const batch = new Batcher();
   addGround(batch);
   addBuildings(batch);
-  addRoofs(batch);
+  addRoofs(batch, collision);
   addSafehouse(batch);
   addStalls(batch, collision);
   addStreetLife(batch, collision);
@@ -40,4 +41,5 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
   world.updateMatrixWorld(true);
   scene.add(world);
   addFortLights(scene);
+  addCellBars(scene, materials);
 }

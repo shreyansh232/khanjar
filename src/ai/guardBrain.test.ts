@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOVE } from '../player/locomotion';
 import { GUARD_TUNING, GuardBrain, type Perception } from './guardBrain';
+import { sightRamp } from './guards';
 
 const seen = (rate: number): Perception => ({ rate, playerPos: { x: 1, z: 2 } });
 const unseen = (): Perception => ({ rate: 0, playerPos: { x: 9, z: 9 } });
@@ -76,5 +77,15 @@ describe('GuardBrain', () => {
     brain.reset();
     expect(brain.state).toBe('patrol');
     expect(brain.meter).toBe(0);
+  });
+});
+
+describe('sightRamp', () => {
+  it('starts gentle, reaches full strength after a few seconds, and has no grace up close', () => {
+    expect(sightRamp(0, 12)).toBeCloseTo(0.3);
+    expect(sightRamp(1.25, 12)).toBeGreaterThan(0.3);
+    expect(sightRamp(2.5, 12)).toBe(1);
+    expect(sightRamp(9, 12)).toBe(1);
+    expect(sightRamp(0, 3)).toBe(1);
   });
 });

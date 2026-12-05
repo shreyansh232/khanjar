@@ -20,8 +20,8 @@ export const DETECTION = {
   roofFactor: 1.5,
 } as const;
 
-/** How conspicuous each gait is; running doubles the base. */
-const GAIT_FACTOR: Record<Gait, number> = { idle: 0.5, walk: 0.7, run: 2 };
+/** How conspicuous each gait is; running more than doubles a walk. */
+const GAIT_FACTOR: Record<Gait, number> = { idle: 0.5, walk: 0.7, run: 1.6 };
 
 export interface PlayerExposure {
   distance: number;

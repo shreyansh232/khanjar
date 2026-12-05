@@ -34,6 +34,7 @@ body[data-grade='memory'] .kh-cine::after { background: radial-gradient(ellipse 
 .kh-card {
   position: absolute; z-index: 2; left: 0; right: 0; top: calc(11vh + 6vh); text-align: center;
   color: var(--gold-bright); text-shadow: 0 2px 0 var(--ink), 0 0 24px rgba(0, 0, 0, 0.85);
+  padding: 14px 0 12px; background: linear-gradient(90deg, transparent, rgba(18, 12, 8, 0.72) 16%, rgba(18, 12, 8, 0.72) 84%, transparent);
   animation: kh-fade 1.1s ease-out;
 }
 .kh-card-title { font-family: var(--caps); font-weight: 700; font-size: clamp(30px, 5vw, 58px); letter-spacing: 0.2em; }

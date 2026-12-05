@@ -8,7 +8,7 @@ async function facing(g, { pick = () => true, u = 0, dist = 1.5, y = 0, dx = 0 }
     const face = LEDGE_FACES.find(new Function('f', `return (${pick})(f)`));
     const half = face.width / 2 - 1.5;
     // 'clear': the end of the wall furthest from the balcony, so nothing blocks the camera.
-    const uu = u === 'balcony' ? face.balconyU : u === 'beforeBalcony' ? face.balconyU - 2 : u === 'clear' ? (face.balconyU > 0 ? -half : half) : u;
+    const uu = u === 'balcony' ? face.balconyU : u === 'beforeBalcony' ? face.balconyU - 2 : u === 'clear' ? (face.balconyU > 0 ? -half : half) : u === 'end' ? half - 1.5 : u;
     const x = face.origin.x + face.along.x * uu + face.normal.x * dist;
     const z = face.origin.z + face.along.z * uu + face.normal.z * dist;
     const yaw = Math.atan2(-face.normal.x, -face.normal.z);
@@ -19,6 +19,7 @@ async function facing(g, { pick = () => true, u = 0, dist = 1.5, y = 0, dx = 0 }
 
 const base = { world: true, side: -Math.PI * 0.5, distance: 3.4, width: 340, lookUp: 1.7 };
 const streetFace = (f) => f.buildingId === 'b11' && f.normal.x === 1;
+const b13Face = (f) => f.buildingId === 'b13' && f.normal.x === 1;
 const balconyFace = (f) => f.balconyU !== null && f.kind === 'street' && f.rows.length > 3;
 
 export const CLIMB_SCENARIOS = {
@@ -42,6 +43,23 @@ export const CLIMB_SCENARIOS = {
       if (i === 0) for (const k of ['KeyW', 'Space', 'ShiftLeft']) await g.page.keyboard.up(k);
       if (i === 3) { await g.page.keyboard.down('KeyD'); await g.page.keyboard.press('Space'); }
     } },
+  /** Shimmying to the end of the lintel course on b13 wraps round the corner onto the next wall. */
+  wrap: { ...base, distance: 5, cols: 6, width: 320, lookUp: 1.3, setup: (g) => facing(g, { pick: b13Face, u: 'end', dist: 1.2 }),
+    keys: ['KeyW', 'Space'], lead: 0.75,
+    during: async (g, i) => {
+      if (i === 0) for (const k of ['KeyW', 'Space']) await g.page.keyboard.up(k);
+      if (i === 2) await g.page.keyboard.down('KeyD');
+    } },
+  /** Hanging on the lintel course: S + Space kicks off the wall backwards. */
+  eject: { ...base, distance: 5.5, cols: 6, width: 320, lookUp: 1.3, setup: (g) => facing(g, { pick: streetFace, u: 'clear', dist: 1.2 }),
+    keys: ['KeyW', 'Space'], lead: 0.75,
+    during: async (g, i) => {
+      if (i === 0) for (const k of ['KeyW', 'Space']) await g.page.keyboard.up(k);
+      if (i === 8) { await g.page.keyboard.down('KeyS'); await g.page.keyboard.press('Space'); }
+    } },
+  /** Free-run down at a roof edge with no ledges: steps off and rolls out of the drop. */
+  hop: { ...base, distance: 5.5, cols: 6, width: 320, lookUp: 3.5, setup: (g) => g.run(() => window.__khanjar.player.teleport(-13.4, 7, -20, -Math.PI / 2)),
+    keys: ['ShiftLeft', 'KeyW', 'KeyC'], lead: 0.2 },
   chain: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 0.2, distance: 5, lookUp: 1.2, cols: 6, width: 300 },
   sunshade: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 0.8, cols: 6, width: 280 },
   balcony: { ...base, distance: 6, cols: 6, width: 300, lookUp: 1.5, setup: (g) => facing(g, { pick: balconyFace, u: 'balcony', dist: 1.2 }), keys: ['KeyW', 'Space'], lead: 0.4 },

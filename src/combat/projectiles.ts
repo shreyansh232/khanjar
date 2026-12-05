@@ -3,7 +3,7 @@
 // world for a while, then shrink away.
 import { Box3, type Object3D, Quaternion, Ray, type Scene, Vector3 } from 'three';
 import type { CollisionWorld } from '../core/collision';
-import { arrowProp, throwingKnifeProp } from '../characters/rangedProps';
+import { arrowProp, arrowTrail, throwingKnifeProp } from '../characters/rangedProps';
 import { segmentHitsCylinder, stepFlight } from './ballistics';
 import { RANGED } from './tuning';
 
@@ -17,6 +17,8 @@ export interface Flight {
   age: number;
   /** Set once the flight has been through a body that let it pass (a rolled-through arrow). */
   passed: boolean;
+  /** An arrow's whoosh has played as it neared the player. */
+  heard: boolean;
 }
 
 /** A body a flight can strike: an upright cylinder standing at `position`. */
@@ -61,19 +63,23 @@ export class Projectiles {
   private flights: Flight[] = [];
   private stuck: Stuck[] = [];
   private readonly arrow = arrowProp();
+  private readonly trail = arrowTrail();
   private readonly knife = throwingKnifeProp();
 
   constructor(private readonly scene: Scene, private readonly collision: CollisionWorld) {}
 
+  /** Arrows and knives in the air right now. */
+  get active(): readonly Flight[] { return this.flights; }
   get arrowsInFlight(): number { return this.flights.filter((f) => f.kind === 'arrow').length; }
   get knivesInFlight(): number { return this.flights.filter((f) => f.kind === 'knife').length; }
   get arrowsStuck(): number { return this.stuck.length; }
 
   launch(kind: FlightKind, from: Vector3, velocity: Vector3): Flight {
     const mesh = (kind === 'arrow' ? this.arrow : this.knife).clone();
+    if (kind === 'arrow') mesh.add(this.trail.clone());
     mesh.position.copy(from);
     this.scene.add(mesh);
-    const flight: Flight = { kind, position: from.clone(), velocity: velocity.clone(), mesh, age: 0, passed: false };
+    const flight: Flight = { kind, position: from.clone(), velocity: velocity.clone(), mesh, age: 0, passed: false, heard: false };
     this.orient(flight);
     this.flights.push(flight);
     return flight;
@@ -87,6 +93,7 @@ export class Projectiles {
   /** Stops an arrow and plants it in the world at `point`; it fades after a while. */
   stickArrow(flight: Flight, point: Vector3): void {
     this.end(flight);
+    flight.mesh.getObjectByName('trail')?.removeFromParent();
     flight.mesh.position.copy(point).addScaledVector(step.copy(flight.velocity).normalize(), EMBED);
     this.stuck.push({ mesh: flight.mesh, left: RANGED.arrow.stuckSeconds });
     while (this.stuck.length > RANGED.arrow.maxStuck) this.discard(this.stuck.shift());

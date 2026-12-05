@@ -13,12 +13,39 @@ export const CAMERA = {
   pivotHeight: 1.55,
   shoulder: 0.55,
   /** Keep this far in front of whatever blocks the arm. */
-  wallPadding: 0.25,
-  minDistance: 0.6,
+  wallPadding: 0.35,
+  /** The arm never shortens below this (it would be inside the wall); under `hideBelow` the lens is so close the model is hidden. */
+  minDistance: 0.4,
+  hideBelow: 0.5,
+  /** The arm is swept as a corridor this wide on each side, so the lens clears nearby corners. */
+  armSpread: 0.18,
+  /** Below this arm length the aim drops toward the chest so head and hips both stay in the frame, m. */
+  closeShot: 2.5,
+  closeDrop: 0.2,
+  /** The arm may be pitched down no further than this (rad) beyond what the mouse asked for, however tight the room. */
+  maxArmPitch: 0.55,
+  /** The view never points further down than this (rad), whatever the close-shot drop. */
+  maxViewPitch: 0.6,
+  swingRate: 5,
+  shoulderRate: 8,
   /** Exponential smoothing rates, 1/s. Higher = snappier. */
   followRate: 12,
   armOutRate: 3,
 } as const;
+
+/**
+ * Arm directions tried, cheapest first, when a wall or ceiling shortens the arm: [swing the arm round the player
+ * (rad, toward open space), extra pitch (rad, + looks further down)]. Modest on purpose: the view stays near where
+ * the player faces and never stares at the floor.
+ */
+export const ARM_OPTIONS: ReadonlyArray<readonly [swing: number, lift: number]> = [
+  [0, 0], [0, 0.12], [0.4, 0], [-0.4, 0], [0, -0.15], [0.4, 0.12], [-0.4, 0.12], [0.8, 0], [-0.8, 0], [0.8, 0.12], [-0.8, 0.12],
+  [1.2, 0], [-1.2, 0], [1.6, 0.12], [-1.6, 0.12],
+];
+
+/** An arm option in use: swing and lift from `ARM_OPTIONS`, and the shoulder it looks over (+1 right, -1 left, 0 straight behind). */
+interface ArmChoice { swing: number; lift: number; side: number }
+const SHOULDERS = [1, -1, 0] as const;
 
 /** A wall the camera must stay in front of: a point on it, its outward normal, and the relief depth to clear. */
 export interface WallPlane { x: number; z: number; nx: number; nz: number; clearance: number }
@@ -40,10 +67,12 @@ export function clampPitch(pitch: number): number {
 
 const HIT = new Vector3();
 const TARGET = new Vector3();
-const FORWARD = new Vector3();
 const RIGHT = new Vector3();
 const ORIGIN = new Vector3();
 const BACK = new Vector3();
+const SPREAD = new Vector3();
+const SIDE = new Vector3();
+const AIM = new Vector3();
 
 /**
  * Distance along `ray` to the first box it enters within `maxDistance`, ignoring boxes the
@@ -63,14 +92,27 @@ export class SpringArmCamera {
   pitch = 0.25;
   private readonly pivot = new Vector3();
   private armLength: number = CAMERA.distance;
+  /** The arm option in use (smoothed): swing round the player and extra pitch. */
+  private swing = 0;
+  private lift = 0;
+  private wanted: ArmChoice = { swing: 0, lift: 0, side: 1 };
+  /** Signed sideways offset of the camera from the pivot (negative: over the left shoulder). */
+  private shoulder: number = CAMERA.shoulder;
   private readonly ray = new Ray();
+  /** Colliders within reach of the arm this frame (the camera casts a couple of dozen rays; the world has ~1000 boxes). */
+  private near: Collider[] = [];
 
-  constructor(private readonly camera: PerspectiveCamera, private readonly colliders: readonly Collider[], yaw: number) {
+  constructor(private readonly camera: PerspectiveCamera, private readonly world: readonly Collider[], yaw: number) {
     this.yaw = yaw;
   }
 
   /** Seconds since the mouse last moved the camera. */
   sinceLook = Infinity;
+
+  /** True when walls force the lens so close to the head that the model should be hidden. */
+  get tooClose(): boolean {
+    return this.armLength < CAMERA.hideBelow;
+  }
 
   /** Applies this frame's mouse movement to the orbit angles. */
   look(input: Input, dt: number): void {
@@ -84,32 +126,127 @@ export class SpringArmCamera {
   snap(feet: Vector3): void {
     this.pivot.copy(feet).setY(feet.y + CAMERA.pivotHeight);
     this.armLength = CAMERA.distance;
-    this.place(CAMERA.distance, 1);
+    this.swing = 0;
+    this.lift = 0;
+    this.wanted = { swing: 0, lift: 0, side: 1 };
+    this.place(CAMERA.distance, 1, 1);
   }
 
   /** `lift` raises the focus above the usual chest height (climbing: look toward the next hold). */
   update(dt: number, feet: Vector3, running: boolean, lift = 0, wall?: WallPlane): void {
     const target = TARGET.set(feet.x, feet.y + CAMERA.pivotHeight + lift, feet.z);
-    this.pivot.lerp(target, smoothing(CAMERA.followRate, dt));
-    this.place(running ? CAMERA.runDistance : CAMERA.distance, smoothing(CAMERA.armOutRate, dt));
+    // The pivot follows quickly in height so a falling climber is not left behind (and run over) by the lens.
+    this.pivot.x += (target.x - this.pivot.x) * smoothing(CAMERA.followRate, dt);
+    this.pivot.z += (target.z - this.pivot.z) * smoothing(CAMERA.followRate, dt);
+    this.pivot.y += (target.y - this.pivot.y) * smoothing(CAMERA.followRate * 2, dt);
+    this.place(running ? CAMERA.runDistance : CAMERA.distance, smoothing(CAMERA.armOutRate, dt), dt);
     // Facade balconies and panels stand proud of the wall and are not in the collision boxes.
     if (wall) keepInFront(this.camera.position, wall);
   }
 
-  private place(wanted: number, outBlend: number): void {
-    const forward = FORWARD.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    const right = RIGHT.set(-forward.z, 0, forward.x);
-    this.ray.set(this.pivot, right);
-    const shoulder = Math.max(0, firstHitDistance(this.ray, this.colliders, CAMERA.shoulder + CAMERA.wallPadding)
-      - CAMERA.wallPadding);
-    const origin = ORIGIN.copy(this.pivot).addScaledVector(right, shoulder);
-    const back = BACK.copy(forward).multiplyScalar(-Math.cos(this.pitch)).setY(Math.sin(this.pitch));
-    this.ray.set(origin, back);
-    const free = firstHitDistance(this.ray, this.colliders, wanted + CAMERA.wallPadding) - CAMERA.wallPadding;
+  /** Unit vector from the player toward a lens at (`yaw`, `pitch`) round them. */
+  private armDirection(yaw: number, pitch: number): Vector3 {
+    return BACK.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  }
+
+  /** Clear distance along the arm for a camera at (`yaw`, `pitch`), swept as a corridor, less the wall padding. */
+  private armClearance(origin: Vector3, yaw: number, pitch: number, wanted: number): number {
+    const back = this.armDirection(yaw, pitch);
+    const side = RIGHT.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    let free = wanted + CAMERA.wallPadding;
+    for (const offset of [0, CAMERA.armSpread, -CAMERA.armSpread]) {
+      this.ray.set(SPREAD.copy(origin).addScaledVector(side, offset), back);
+      free = Math.min(free, firstHitDistance(this.ray, this.near, free));
+    }
+    return free - CAMERA.wallPadding;
+  }
+
+  /** The line from the head to the lens (not just the arm) must be free: a corner beside the player can still cut it. */
+  private clearLineOfSight(): void {
+    const toLens = SIDE.copy(this.camera.position).sub(this.pivot);
+    const length = toLens.length();
+    if (length < 1e-4) return;
+    this.ray.set(this.pivot, toLens.divideScalar(length));
+    const free = firstHitDistance(this.ray, this.near, length + CAMERA.wallPadding) - CAMERA.wallPadding;
+    if (free >= length) return;
+    const shorter = Math.max(CAMERA.minDistance, free);
+    this.camera.position.copy(this.pivot).addScaledVector(this.ray.direction, shorter);
+    this.armLength = Math.min(this.armLength, shorter);
+  }
+
+  private gatherNear(reach: number): void {
+    this.near.length = 0;
+    for (const c of this.world) {
+      if (this.pivot.x < c.box.min.x - reach || this.pivot.x > c.box.max.x + reach) continue;
+      if (this.pivot.z < c.box.min.z - reach || this.pivot.z > c.box.max.z + reach) continue;
+      this.near.push(c);
+    }
+  }
+
+  /** The pitch (rad, + looks down) an option gives: the mouse's plus the lift, capped (but never below what the mouse asked for). */
+  private pitchFor(lift: number): number {
+    return Math.max(this.pitch, Math.min(CAMERA.maxArmPitch, this.pitch + lift));
+  }
+
+  private place(wanted: number, outBlend: number, dt: number): void {
+    this.gatherNear(wanted + CAMERA.shoulder + CAMERA.wallPadding + 1);
+    this.wanted = this.chooseOption(wanted);
+    const blend = dt >= 1 ? 1 : smoothing(CAMERA.swingRate, dt);
+    this.swing += (this.wanted.swing - this.swing) * blend;
+    this.lift += (this.wanted.lift - this.lift) * blend;
+    // Squeezing in is instant (never clip); swinging back out is eased.
+    const goal = this.wanted.side * CAMERA.shoulder;
+    const squeezing = Math.abs(goal) < Math.abs(this.shoulder) && goal * this.shoulder >= 0;
+    this.shoulder = squeezing || dt >= 1 ? goal : this.shoulder + (goal - this.shoulder) * smoothing(CAMERA.shoulderRate, dt);
+    const yaw = this.yaw + this.swing;
+    const pitch = this.pitchFor(this.lift);
+    const origin = this.originAt(yaw, this.shoulder);
+    const free = this.armClearance(origin, yaw, pitch, wanted);
     const allowed = Math.max(CAMERA.minDistance, Math.min(wanted, free));
     // Pull in instantly so walls never cover the player; ease back out.
     this.armLength = allowed < this.armLength ? allowed : this.armLength + (allowed - this.armLength) * outBlend;
+    const back = this.armDirection(yaw, pitch);
     this.camera.position.copy(origin).addScaledVector(back, this.armLength);
-    this.camera.rotation.set(-this.pitch, this.yaw + Math.PI, 0, 'YXZ');
+    this.clearLineOfSight();
+    this.aim(back);
+  }
+
+  /** Where the arm starts for a camera round the player at `yaw`, `shoulder` m to the right of the head (negative: left). */
+  private originAt(yaw: number, shoulder: number): Vector3 {
+    return ORIGIN.set(this.pivot.x - Math.cos(yaw) * shoulder, this.pivot.y, this.pivot.z + Math.sin(yaw) * shoulder);
+  }
+
+  /**
+   * The first arm option (swing round the player, extra pitch, which shoulder) that leaves most of the arm free,
+   * trying the right shoulder, then the left, then straight behind; the current choice is kept while it still
+   * does, so the view does not flicker.
+   */
+  private chooseOption(wanted: number): ArmChoice {
+    const enough = wanted * 0.85;
+    const fits = (c: ArmChoice): number => {
+      const yaw = this.yaw + c.swing;
+      return this.armClearance(this.originAt(yaw, c.side * CAMERA.shoulder), yaw, this.pitchFor(c.lift), wanted);
+    };
+    if (fits(this.wanted) >= enough) return this.wanted;
+    let best: ArmChoice = { swing: 0, lift: 0, side: 1 };
+    let bestFree = -1;
+    for (const [swing, lift] of ARM_OPTIONS) {
+      for (const side of SHOULDERS) {
+        const choice = { swing, lift, side };
+        const free = fits(choice);
+        if (free >= enough) return choice;
+        if (free > bestFree + 1e-3) { best = choice; bestFree = free; }
+      }
+    }
+    return best;
+  }
+
+  /** Looks along the arm (the player sits to one side over the shoulder); a close shot aims at the chest so head and hips both fit. */
+  private aim(back: Vector3): void {
+    const close = Math.min(1, Math.max(0, (CAMERA.closeShot - this.armLength) / (CAMERA.closeShot - 1)));
+    const target = AIM.copy(this.camera.position).addScaledVector(back, -1);
+    const room = Math.max(0, Math.tan(CAMERA.maxViewPitch) - Math.tan(Math.asin(Math.min(1, Math.max(-1, back.y)))));
+    target.y -= Math.min(room, (CAMERA.closeDrop * close) / this.armLength);
+    this.camera.lookAt(target);
   }
 }

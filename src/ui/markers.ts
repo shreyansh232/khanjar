@@ -10,6 +10,10 @@ const EDGE_MARGIN = 84;
 /** Edge-pinned markers stay below the objective card and gaze meter along the top. */
 const PINNED_TOP = 150;
 const HEAD_HEIGHT = 2.3;
+/** The mini-map's corner: pinned markers stay below it (top right, px from the edges). */
+const MAP_CORNER = { width: 240, height: 250 };
+/** Labels hide inside this box around the hero (screen centre), px: they would sit on his head. */
+const HERO_BOX = { halfWidth: 170, top: 0.22, bottom: 0.88 };
 
 export interface GuardMarkerModel {
   position: Vector3;
@@ -26,6 +30,8 @@ export interface MarkerModel {
   guards: readonly GuardMarkerModel[];
   /** Discovered opportunities (a key to lift, a door to unlock): a vermilion diamond with a label. */
   points?: readonly { position: Vector3; label: string }[];
+  /** The guard whose suspicion is highest (> 0), shown at the screen edge when off-screen so its direction reads. */
+  watcher?: { position: Vector3; detection: number } | null;
 }
 
 class Marker {
@@ -51,6 +57,10 @@ class Marker {
     }
     this.el.classList.toggle('kh-offscreen', !p.onScreen);
     if (!p.onScreen) p.y = Math.max(p.y, PINNED_TOP);
+    if (!p.onScreen && p.x > window.innerWidth - MAP_CORNER.width && p.y < MAP_CORNER.height) p.y = MAP_CORNER.height;
+    const hero = Math.abs(p.x - window.innerWidth / 2) < HERO_BOX.halfWidth
+      && p.y > window.innerHeight * HERO_BOX.top && p.y < window.innerHeight * HERO_BOX.bottom;
+    this.label?.classList.toggle('kh-hidden', hero);
     this.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
     this.el.style.setProperty('--s', distanceScale(distance).toFixed(3));
     if (this.label && labelText) this.label.textContent = `${labelText} · ${Math.round(distance)} m`;
@@ -63,11 +73,13 @@ export class Markers {
   private readonly safehouse: Marker;
   private readonly guards: Marker[] = [];
   private readonly points: Marker[] = [];
+  private readonly watcher: Marker;
 
   constructor() {
     loadTheme();
     this.target = new Marker(this.root, 'kh-target', '<div class="kh-star"></div>', '');
     this.safehouse = new Marker(this.root, 'kh-safehouse', '<div class="kh-star"></div>', '');
+    this.watcher = new Marker(this.root, 'kh-watcher', '<div class="kh-eye"></div>', '');
     document.body.append(this.root);
   }
 
@@ -75,12 +87,24 @@ export class Markers {
     this.target.place(m.camera, overHead(m.target), true, 'Rai Mukund');
     this.safehouse.place(m.camera, m.safehouse, true, 'Safehouse');
     m.guards.forEach((guard, i) => this.placeGuard(m.camera, guard, i));
+    // Unused pool entries must be hidden, or they stay where the last guard left them.
+    for (let i = m.guards.length; i < this.guards.length; i++) this.guards[i].place(m.camera, null, false);
+    this.placeWatcher(m);
     const points = m.points ?? [];
     points.forEach((p, i) => {
       const marker = (this.points[i] ??= new Marker(this.root, 'kh-opportunity', '<div class="kh-diamond"></div>', ''));
       marker.place(m.camera, overHead(p.position), false, p.label);
     });
     for (let i = points.length; i < this.points.length; i++) this.points[i].place(m.camera, null, false);
+  }
+
+  /** An edge pointer toward the guard who is building suspicion, so its source is always readable. */
+  private placeWatcher(m: MarkerModel): void {
+    const w = m.watcher;
+    const visible = w ? w.position.clone().project(m.camera) : null;
+    const onScreen = visible !== null && visible.z < 1 && Math.abs(visible.x) < 0.92 && Math.abs(visible.y) < 0.92;
+    this.watcher.place(m.camera, w && !onScreen ? w.position.clone().setY(w.position.y + 1.2) : null, true);
+    this.watcher.el.style.setProperty('--fill', w ? w.detection.toFixed(3) : '0');
   }
 
   private placeGuard(camera: PerspectiveCamera, guard: GuardMarkerModel, i: number): void {

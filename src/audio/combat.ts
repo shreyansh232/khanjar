@@ -42,6 +42,7 @@ function listenRanged(engine: AudioEngine): void {
     if (stage === 'start') engine.play('bow_draw', { at });
   });
   onGameEvent('arrowLoose', ({ at }) => engine.play('arrow_loose', { at }));
+  onGameEvent('arrowNear', ({ at }) => engine.play('arrow_whiz', { at, gain: 1.4 }));
   onGameEvent('arrowHit', ({ at, target }) => {
     if (target === 'dodged') engine.play('arrow_whiz', { at });
     else if (target !== 'blocked') engine.play('arrow_thud', { at });

@@ -56,6 +56,15 @@ export interface GuardOptions {
   keyHolder?: boolean;
 }
 
+/** First sight builds suspicion slowly: a share `SIGHT_RAMP.start` of the rate, rising to all of it over `seconds`. */
+const SIGHT_RAMP = { start: 0.3, seconds: 2.5, closeInside: 3.5 };
+
+/** Multiplier on suspicion after `seen` seconds in view at `distance` (close up there is no grace). */
+export function sightRamp(seen: number, distance: number): number {
+  if (distance <= SIGHT_RAMP.closeInside) return 1;
+  return SIGHT_RAMP.start + (1 - SIGHT_RAMP.start) * Math.min(1, seen / SIGHT_RAMP.seconds);
+}
+
 /** Scratch points for the per-frame sight checks (each use finishes before the next begins). */
 const EYE = new Vector3();
 const TARGET_POINT = new Vector3();
@@ -70,6 +79,8 @@ export class Guard implements GuardView, Combatant {
   readonly archery: Archery | null;
   private readonly postFacing: number | null;
   private lookTime = 0;
+  /** Seconds the player has been in continuous view (decays when out of it): suspicion builds slowly at first. */
+  private sightTime = 0;
   private fighting = false;
   private holdsKey: boolean;
   private readonly keyHolder: boolean;
@@ -166,7 +177,7 @@ export class Guard implements GuardView, Combatant {
       return;
     }
     const before = this.brain.state;
-    const { intent, change } = this.brain.step(dt, this.perceive(sighting));
+    const { intent, change } = this.brain.step(dt, this.perceive(sighting, dt));
     this.change = change;
     if (before === 'search' && this.brain.state === 'patrol') this.rejoinRoute();
     this.fighting = this.shouldFight(sighting);
@@ -190,6 +201,7 @@ export class Guard implements GuardView, Combatant {
     this.archery?.reset();
     this.holdsKey = this.keyHolder;
     this.lureAt = null;
+    this.sightTime = 0;
     this.armory.show(this.grip());
     this.setShown(true);
   }
@@ -257,7 +269,7 @@ export class Guard implements GuardView, Combatant {
     return this.brain.state === 'alert' || this.brain.state === 'search' ? 'talwar' : 'spear';
   }
 
-  private perceive({ player, blended, watching, rateScale }: PlayerSighting): Perception {
+  private perceive({ player, blended, watching, rateScale }: PlayerSighting, dt: number): Perception {
     const playerPos = { x: player.position.x, z: player.position.z };
     const eye = EYE.copy(this.position);
     eye.y += EYE_HEIGHT;
@@ -267,8 +279,9 @@ export class Guard implements GuardView, Combatant {
       && this.ctx.collision.lineOfSight(eye, chest);
     const rate = visible
       ? detectionRate({ distance: eye.distanceTo(chest), gait: player.gait, mode: player.mode, onRoof: player.onRoof, blended })
-        * (rateScale ?? 1)
+        * (rateScale ?? 1) * sightRamp(this.sightTime, eye.distanceTo(chest))
       : 0;
+    this.sightTime = visible ? this.sightTime + dt : Math.max(0, this.sightTime - dt * 2);
     return { rate, playerPos };
   }
 
