@@ -30,15 +30,14 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## In flight (2026-12-05) — mission 1 in the fort
+## In flight (2026-12-06) — mission 1 in the fort
 Plan: `docs/FORT_MISSION.md`. Committed: 6869360 (fort rebuild, archers, knives, mini-map, climbing pose + free-run
-down), 29db4b8 (fort polish), e84299e (fort mission), 13de2e4 (playtest round 1 fixes: interior camera framing,
-detection readability, HUD clean-up, merlons, palace court, dog-leg stair, roof prop colliders). All green: unit 419;
-e2e play 23, parkour 26, combat 21, audio 24, story 22, fort 21, weapons 32, mission 25.
-Running: Sonnet playtest round 2 (cutscenes, postern/culvert/cells/skylight/ledger, melee/knives/archers, shimmy/
-wrap/eject/free-run down, interiors; regression of round-1 P1s) → scratchpad/playtest2/REPORT.md, then fixes.
-Known polish: camera with a wall filling half the frame when the player hugs a wall; Begin button crowds the
-title frame; north-west ward stair still a long slope; furniture partly box-built.
+down), 29db4b8 (fort polish), e84299e (fort mission), 13de2e4 (playtest round 1 fixes), 85d36b6 (playtest round 2
+fixes: camera re-seat/doorways, archer telegraph, opportunity toasts, reframed scenes, dressed interiors).
+All green: unit 422; e2e play 23, parkour 28, combat 21, audio 24, story 22, fort 21, weapons 33, mission 26.
+Running: Sonnet playtest round 3 (verification of round-2 items + full play-through) → scratchpad/playtest3/REPORT.md.
+Known polish: one-frame door-leaf occlusion at doorways (leaf has no collider); awnings are camera occluders but not
+faded; wall-climb silhouette small/dark against brick; window light is a glow panel; no arrowhead glint.
 If cut off: `git status`, run every suite separately on a quiet machine, review per owner, commit.
 
 ## Status (2026-11-30)
