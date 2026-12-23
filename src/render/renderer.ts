@@ -2,9 +2,9 @@
 // glow, and development to the screen. Also bakes, once, the light that never changes.
 import {
   DepthFormat, DepthTexture, HalfFloatType, LinearFilter, NoToneMapping, PCFShadowMap, PMREMGenerator, SRGBColorSpace, Scene, UnsignedIntType,
-  WebGLRenderer, WebGLRenderTarget, type PerspectiveCamera,
+  WebGLRenderer, WebGLRenderTarget, type Object3D, type PerspectiveCamera,
 } from 'three';
-import { attend } from '../characters/onStage';
+import { attend, rests } from '../characters/onStage';
 import { settings } from '../core/settings';
 import type { Renderer } from '../core/types';
 import { atmosphereOf, type Atmosphere } from './atmosphere';
@@ -52,7 +52,7 @@ class FrameRenderer implements Renderer {
     atmosphere.dome.position.copy(camera.position);
     atmosphere.sun.setQuality(this.level.shadowMap);
     // Cloth swings from where the bodies have got to, so everything is placed first and once.
-    scene.updateMatrixWorld();
+    placeMoving(scene, atmosphere.still?.world);
     camera.updateMatrixWorld();
     scene.matrixWorldAutoUpdate = false; // or every drawing below would place everything again
     attend(camera, this.governor.reach);
@@ -117,6 +117,11 @@ class FrameRenderer implements Renderer {
       else part.resize(w, h);
     }
   }
+}
+
+/** Places all that may have moved since the last frame. The still world never does, people far off wait for their next pose, and what is hidden until it is shown. */
+function placeMoving(scene: Scene, still: Object3D | undefined): void {
+  for (const o of scene.children) if (o !== still && o.visible && !rests(o)) o.updateMatrixWorld();
 }
 
 function pictureTarget(samples: number): WebGLRenderTarget {
