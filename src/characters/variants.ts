@@ -131,6 +131,9 @@ function targetVariant(): Variant {
   };
 }
 
+const IDLES = ['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop'] as const;
+/** Not the folded arms: that stance is so wide that it throws a long skirt open. */
+const FEMALE_IDLES = ['Idle_Loop', 'Idle_Talking_Loop'] as const;
 const INDIGO = CIVILIAN_CLOTH[1];
 /** Sashes that would make a man in indigo look like Arman from behind. */
 const REDS: readonly number[] = [CIVILIAN_CLOTH[2], CIVILIAN_CLOTH[6]];
@@ -145,7 +148,7 @@ function civilianVariant(seed: number): Variant {
     person, dyes: { main: cloth, second: other, sash: pick(sashes, seed, 13), turban: other, trim: 0xb08a48 },
     skin: pick(SKIN_TONES, seed, 9), weapon: null, shield: false, talwar: false, swordLength: 0, girth: 1,
     height: female ? 1.6 : 1.68 + 0.04 * Math.floor(rand(seed, 11) * 3),
-    clips: { ...BASE_CLIPS, idle: pick(['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop'] as const, seed, 6) },
+    clips: { ...BASE_CLIPS, idle: pick(female ? FEMALE_IDLES : IDLES, seed, 6) },
   };
 }
 
