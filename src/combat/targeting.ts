@@ -1,55 +1,62 @@
-// Pure soft lock-on: the threat the player is pushing toward (stick / WASD relative to the camera),
-// with hysteresis so the lock only flicks to another enemy on a clear change of aim.
+// Pure soft targeting: which enemy the player means, from where he pushes the stick, where he looks and who is
+// close. The same choice moves the lock ring and aims the strikes, so a blade never goes to one man while the
+// ring marks another.
 import { wrapAngle } from '../ai/geometry';
 
 export interface LockCandidate {
   id: number;
   x: number;
   z: number;
+  /** Winding up to strike: worth facing. */
+  attacking?: boolean;
+}
+
+export interface Intent {
+  /** Yaw the player pushes toward, or null with the stick at rest. */
+  aim: number | null;
+  /** Yaw the camera looks along. */
+  view: number;
 }
 
 export const LOCK = {
   /** Enemies farther than this can't be locked, m. */
   range: 9,
-  /** Half-angle of the aim cone, radians. */
+  /** Half-angle of the stick's aim cone, radians: pushing toward someone inside it means him. */
   cone: (75 * Math.PI) / 180,
-  /** Score = metres + radians off-aim × this. */
-  anglePenalty: 3,
-  /** A new candidate must beat the current lock by this much. */
-  hysteresis: 0.8,
+  /** Score = metres + radians off the stick (or, at rest, off the view) × these; lowest wins. */
+  aimPenalty: 3,
+  viewPenalty: 0.9,
+  /** Someone winding up counts as this much closer, m. */
+  attackerBonus: 0.8,
+  /** The current lock counts as this much closer: another man must be clearly the better choice. */
+  hysteresis: 0.7,
 } as const;
 
-/** Id of the enemy to lock onto, or null. `aim` is the yaw the player is pushing toward, or null for no input. */
+type Ground = { x: number; z: number };
+
+/** Id of the enemy the player means, or null when nobody is in `range`. */
 export function pickLock(
-  origin: { x: number; z: number }, aim: number | null, candidates: readonly LockCandidate[], current: number | null,
+  origin: Ground, { aim, view }: Intent, candidates: readonly LockCandidate[], current: number | null, range: number = LOCK.range,
 ): number | null {
-  const inRange = candidates.filter((c) => distance(origin, c) <= LOCK.range);
-  const kept = inRange.find((c) => c.id === current) ?? null;
-  if (aim === null) return kept ? kept.id : nearest(origin, inRange);
-  const score = (c: LockCandidate): number => distance(origin, c) + offAim(origin, aim, c) * LOCK.anglePenalty;
-  const aimed = inRange.filter((c) => offAim(origin, aim, c) <= LOCK.cone);
-  const best = aimed.reduce<LockCandidate | null>((b, c) => (!b || score(c) < score(b) ? c : b), null);
-  if (!best) return kept ? kept.id : nearest(origin, inRange);
-  if (kept && kept !== best && offAim(origin, aim, kept) <= LOCK.cone && score(best) > score(kept) - LOCK.hysteresis) {
-    return kept.id;
-  }
-  return best.id;
+  const inRange = candidates.filter((c) => distance(origin, c) <= range);
+  const aimed = aim === null ? [] : inRange.filter((c) => offAim(origin, aim, c) <= LOCK.cone);
+  const pool = aimed.length ? aimed : inRange;
+  const [yaw, penalty] = aimed.length && aim !== null ? [aim, LOCK.aimPenalty] : [view, LOCK.viewPenalty];
+  const score = (c: LockCandidate): number => distance(origin, c) + offAim(origin, yaw, c) * penalty
+    - (c.attacking ? LOCK.attackerBonus : 0) - (c.id === current ? LOCK.hysteresis : 0);
+  let best: LockCandidate | null = null;
+  for (const c of pool) if (!best || score(c) < score(best)) best = c;
+  return best?.id ?? null;
 }
 
 /** Radians between `yaw` and the direction from `origin` to `point`. */
-export function offAim(origin: { x: number; z: number }, yaw: number, point: { x: number; z: number }): number {
+export function offAim(origin: Ground, yaw: number, point: Ground): number {
   const dx = point.x - origin.x;
   const dz = point.z - origin.z;
   if (Math.hypot(dx, dz) < 1e-6) return 0;
   return Math.abs(wrapAngle(Math.atan2(dx, dz) - yaw));
 }
 
-function distance(a: { x: number; z: number }, b: { x: number; z: number }): number {
+function distance(a: Ground, b: Ground): number {
   return Math.hypot(b.x - a.x, b.z - a.z);
-}
-
-function nearest(origin: { x: number; z: number }, candidates: readonly LockCandidate[]): number | null {
-  const best = candidates.reduce<LockCandidate | null>(
-    (b, c) => (!b || distance(origin, c) < distance(origin, b) ? c : b), null);
-  return best ? best.id : null;
 }

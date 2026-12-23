@@ -24,6 +24,8 @@ const synthVariants = (stem: string, count: number, gain: number, cap = 4): Bank
 const voice = (stem: string, count: number, gain: number, cap = 2, carries = 1.6): Bank => variants(stem, count, gain, cap, 'voice', carries);
 const scene = (stem: string, count: number, gain: number): Bank => variants(stem, count, gain, 2, 'story');
 
+const BOOTS = Array.from({ length: 6 }, (_, i) => `step_stone_${i + 1}`);
+
 export const BANKS = {
   step_stone: variants('step_stone', 6, 0.42, 3),
   step_dirt: variants('step_dirt', 6, 0.36, 3),
@@ -85,6 +87,9 @@ export const BANKS = {
   quill: scene('quill', 2, 0.3),
   page: scene('page', 2, 0.5),
   stamp: scene('stamp', 1, 0.9),
+  cricket: { ...scene('cricket', 2, 0.1), synth: true },
+  /** Two men's steps on an empty street. */
+  tread: { files: BOOTS, cap: 3, gain: 0.5, bus: 'story' },
 } as const satisfies Record<string, Bank>;
 
 export type BankName = keyof typeof BANKS;

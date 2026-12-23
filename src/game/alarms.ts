@@ -3,6 +3,7 @@
 import type { Vector3 } from 'three';
 import { Corpses } from '../ai/corpses';
 import type { Crowd } from '../ai/crowd';
+import { inViewCone } from '../ai/detection';
 import type { P2 } from '../ai/geometry';
 import type { Guard } from '../ai/guards';
 import { spottedReason } from '../ai/trail';
@@ -21,6 +22,8 @@ const HEAD = 1.6;
 const CALL_OUT_EVERY = 4;
 /** Height on the body a witness must see to notice the killing. */
 const BODY_HEIGHT = 0.5;
+/** A killing this close is heard, whichever way a guard faces, m. */
+const KILL_HEARD = 2.5;
 
 /** Anyone who makes off from violence he can see: porters, prisoners, a clerk. */
 export interface Skittish {
@@ -74,7 +77,8 @@ export class Alarms {
     const witnesses: Guard[] = [];
     for (const guard of this.guards) {
       if (!guard.alive || guard.aware || guard.position.distanceTo(body) > KILL_WITNESS_RANGE) continue;
-      if (!guard.canSee(body, BODY_HEIGHT)) continue;
+      const noticed = guard.position.distanceTo(body) <= KILL_HEARD || inViewCone(guard.position, guard.facing, body);
+      if (!noticed || !guard.canSee(body, BODY_HEIGHT)) continue;
       witnesses.push(guard);
       guard.alert(this.playerSpot());
       events.emit('alert', { at: head(guard.position), cause: 'body', reason: 'killing' });

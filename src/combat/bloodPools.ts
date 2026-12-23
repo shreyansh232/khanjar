@@ -3,7 +3,7 @@ import {
   DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, type Scene, type Vector3,
 } from 'three';
 import { useSharedUniforms } from '../render/shaderGlobals';
-import { POOL_COLOR, POOL_NORMAL, POOL_ROUGHNESS, POOL_VERTEX } from '../render/shaders/spray';
+import { POOL_COLOR, POOL_NORMAL, POOL_ROUGHNESS, POOL_SHINE, POOL_VERTEX } from '../render/shaders/spray';
 import { noiseTexture } from '../world/surfaces';
 
 const COUNT = 12;
@@ -64,7 +64,8 @@ function poolMaterial(): MeshStandardMaterial {
       .replace('void main() {', 'uniform sampler2D uNoise;\nvarying vec3 vPool;\nvarying vec2 vPoolAt;\nvoid main() {')
       .replace('#include <color_fragment>', POOL_COLOR)
       .replace('#include <roughnessmap_fragment>', POOL_ROUGHNESS)
-      .replace('#include <normal_fragment_maps>', POOL_NORMAL);
+      .replace('#include <normal_fragment_maps>', POOL_NORMAL)
+      .replace('#include <lights_physical_fragment>', POOL_SHINE);
   };
   material.customProgramCacheKey = () => 'blood';
   return material;

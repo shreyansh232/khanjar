@@ -5,7 +5,7 @@ import type { Character, GameContext } from '../core/types';
 import { DistrictFolk, FOLK_TUNING } from './districtFolk';
 
 function still(): Character {
-  return { root: new Group(), play: () => {}, matchSpeed: () => {}, setLimbTargets: () => {}, update: () => {} } as unknown as Character;
+  return { root: new Group(), play: () => {}, matchSpeed: () => {}, setLimbTargets: () => {}, standOn: () => {}, onFootfall: () => {}, update: () => {} } as unknown as Character;
 }
 
 function cityAt(x: number, z: number, lookX: number, lookZ: number): { folk: DistrictFolk; look: (x: number, z: number, tx: number, tz: number) => void } {

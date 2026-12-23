@@ -1,5 +1,5 @@
 // What a fight leaves in the air and on the ground: blood, sparks and dust (spray.ts), pools under the fallen
-// (bloodPools.ts), the lock ring under the current target, a glint on a winding-up blade, and camera shake.
+// (bloodPools.ts), the lock ring under the current target, a glint on a winding-up blade, and the camera's jolt with a blow.
 import {
   AdditiveBlending, CanvasTexture, Color, DoubleSide, Mesh, MeshBasicMaterial, type PerspectiveCamera, RingGeometry, type Scene, Sprite,
   SpriteMaterial, Vector3,
@@ -12,7 +12,8 @@ const LOCK_DANGER = new Color(0xd2402a);
 const GLINT_TIME = 0.22;
 /** Glints alive at once (melee wind-ups and archers' drawn arrows). */
 const GLINTS = 4;
-const SHAKE_DECAY = 10;
+/** The camera's spring after a jolt: how quickly it returns, 1/s, and how much it swings past. */
+const JOLT = { rate: 24, damping: 0.55 } as const;
 /** Specks thrown by a burst when the caller does not say. */
 const SPECKS: Record<Burst, number> = { blood: 34, sparks: 22, dust: 7 };
 /** Bursts happen at chest height; this far below is where the specks land (m). */
@@ -27,7 +28,9 @@ export class Effects {
   private readonly glints: Sprite[] = [];
   private readonly glintLeft = new Float32Array(GLINTS);
   private glintNext = 0;
-  private shake = 0;
+  /** Where a blow has knocked the camera to, and how fast it moves, m and m/s. */
+  private readonly jolt = new Vector3();
+  private readonly joltRate = new Vector3();
 
   constructor(scene: Scene) {
     this.spray = new Spray(scene);
@@ -74,18 +77,21 @@ export class Effects {
     this.glintLeft[slot] = GLINT_TIME;
   }
 
-  addShake(amount: number): void {
-    this.shake = Math.max(this.shake, amount);
+  /** Jolts the camera about `amount` m along `way` (ground plane): it goes with the blow and springs back. */
+  kick(way: { x: number; z: number }, amount: number): void {
+    const speed = (amount * JOLT.rate * 2) / (Math.hypot(way.x, way.z) || 1);
+    this.joltRate.set(way.x * speed, -amount * JOLT.rate * 0.5, way.z * speed);
   }
 
   clear(): void {
     this.pools.clear();
     this.spray.clear();
-    this.shake = 0;
+    this.jolt.set(0, 0, 0);
+    this.joltRate.set(0, 0, 0);
     this.glintLeft.fill(0);
   }
 
-  /** Advances specks and pools; shakes `camera` (call after the camera has been placed this frame). */
+  /** Advances specks and pools; jolts `camera` (call after the camera has been placed this frame). */
   update(dt: number, camera: PerspectiveCamera): void {
     this.spray.update(dt);
     this.pools.update(dt);
@@ -94,15 +100,20 @@ export class Effects {
       glint.visible = this.glintLeft[i] > 0;
       glint.scale.setScalar(0.5 * (glint.userData.size ?? 1) * Math.sin((this.glintLeft[i] / GLINT_TIME) * Math.PI));
     });
-    if (this.shake > 0.001) {
-      camera.position.add(SHAKE.set(rand(), rand() * 0.6, rand()).multiplyScalar(this.shake));
-      this.shake *= Math.exp(-SHAKE_DECAY * dt);
+    this.springBack(dt);
+    camera.position.add(this.jolt);
+  }
+
+  private springBack(dt: number): void {
+    const { rate, damping } = JOLT;
+    for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 120) {
+      const step = Math.min(left, 1 / 120);
+      this.joltRate.addScaledVector(this.jolt, -rate * rate * step).multiplyScalar(1 - 2 * damping * rate * step);
+      this.jolt.addScaledVector(this.joltRate, step);
     }
   }
 }
 
-const SHAKE = new Vector3();
-const rand = (): number => Math.random() * 2 - 1;
 
 /** A four-pointed star of light, drawn once. */
 function glintTexture(): CanvasTexture {

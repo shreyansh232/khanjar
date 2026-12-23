@@ -22,10 +22,12 @@ describe('hanging pose', () => {
     }
   });
 
-  it('places the wrist within 4 cm of the grip line, just under the edge', () => {
+  it('places the wrist so far under the edge that the knuckles of both hands lie within 4 cm of it', () => {
+    // Measured on Arman as he hangs: the clip turns his hands differently.
+    const knucklesOverWrist = { left: 0.067, right: 0.096 };
     const row = face.rows[1];
     const wrist = wristTarget(face, poseAt(1, 0).grips.L);
-    expect(Math.abs(wrist.y - row.y)).toBeLessThan(0.04 + 0.01);
+    for (const over of Object.values(knucklesOverWrist)) expect(Math.abs(wrist.y + over - row.y)).toBeLessThan(0.04);
     expect(Math.abs(outAt(face, wrist) - row.out)).toBeLessThan(0.04);
   });
 

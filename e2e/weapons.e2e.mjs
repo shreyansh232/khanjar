@@ -2,9 +2,11 @@
 // soft-lock, pickup, caches, HUD count) and the mini-map. Staged on the open street south of the bazaar:
 // the player at (0, -36) facing north (+Z). Run: node e2e/weapons.e2e.mjs
 import { bootGame } from './harness.mjs';
+import { reactingWith } from './reactToLoose.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
+const reactToLoose = reactingWith(run);
 let failed = 1;
 
 /** Restarts the mission, un-parks guards, and logs ranged events into window.__ev. */
@@ -164,15 +166,12 @@ try {
   await park([a0]);
   await place(a0, 0, -8, [0, -36]);
   await hunt(a0);
-  await untilGame(async () => (await events('arrowLoose')).length > 0, 3);
-  await game.waitGame(0.12);
-  await page.keyboard.down('KeyA');
-  await page.keyboard.press('KeyV');
-  await game.waitGame(0.7);
-  await page.keyboard.up('KeyA');
+  const rollTimes = await reactToLoose('KeyA', 'KeyV', 0.12, 0.7);
   const rolled = await state();
   const sidestep = await game.player();
-  check('a roll under fire dodges the arrow', (await events('dodge')).length >= 1 && rolled.hp === 100 && Math.abs(sidestep.x) > 1.5, { rolled, x: sidestep.x });
+  const rolls = (await events('dodge')).length;
+  check('a roll under fire dodges the arrow', rolls >= 1 && rolled.hp === 100 && Math.abs(sidestep.x) > 1.5,
+    { rolls, ...rollTimes, x: sidestep.x, z: sidestep.z, rolled });
   await game.waitGame(0.6);
 
   // --- Space rolls too while an archer draws (the jump stands aside) ----------------------------------------------------
@@ -181,12 +180,7 @@ try {
   await park([a0]);
   await place(a0, 0, -8, [0, -36]);
   await hunt(a0);
-  await untilGame(async () => (await events('arrowLoose')).length > 0, 3);
-  await game.waitGame(0.12);
-  await page.keyboard.down('KeyA');
-  await page.keyboard.press('Space');
-  await game.waitGame(0.7);
-  await page.keyboard.up('KeyA');
+  await reactToLoose('KeyA', 'Space', 0.12, 0.7);
   const spaceRoll = await game.player();
   check('Space rolls (does not jump) while an arrow is in flight', (await events('dodge')).length >= 1 && Math.abs(spaceRoll.x) > 1.5 && (await state()).hp === 100, spaceRoll);
   await game.waitGame(0.6);
@@ -368,9 +362,10 @@ try {
   await game.shot('w06-minimap-rotated.png');
   const rate = await run(async () => {
     const m = window.__khanjar.mission.minimap;
-    const a = m.redraws;
-    await new Promise((r) => setTimeout(r, 1000));
-    return m.redraws - a;
+    // Against game time, which stands still when the machine gives the page no frames.
+    const [redraws, from, wall] = [m.redraws, window.__gameTime, performance.now()];
+    while (window.__gameTime - from < 2 && performance.now() - wall < 30_000) await new Promise(requestAnimationFrame);
+    return +((m.redraws - redraws) / (window.__gameTime - from)).toFixed(1);
   });
   check('the map redraws on a throttle (<= 35 Hz)', rate > 5 && rate <= 35, { rate });
 

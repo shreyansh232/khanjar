@@ -7,7 +7,9 @@ import type { Input } from './input';
 
 /** `climb` is one hand-over-hand hop (play once per hold); `hang` holds still on a wall; `roll` breaks a hard landing. */
 export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die'
-  | CombatAnim | StoryAnim;
+  | CombatAnim | StoryAnim | MoveAnim;
+/** `land` takes the weight of a hard landing: down on the knees and up again. */
+export type MoveAnim = 'land';
 /** Cutscene poses: `kneel` crouches low beside someone, `talk` gestures while speaking. */
 export type StoryAnim = 'kneel' | 'talk';
 /**
@@ -25,6 +27,12 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   /** Where the pelvis goes, and the point the torso leans toward (a climber hugging a wall). */
   pelvis?: Vector3;
   chest?: Vector3;
+  /** Hands are laid flat on a wall that faces this way (unit), fingers up. */
+  palm?: Vector3;
+  /** How far the limbs are on their way from the animated pose to their targets, 0..1; missing: all the way. */
+  ease?: number;
+  /** A cut that lands is turned this much (0..1) onto the man in front of him. */
+  aimed?: number;
 };
 
 export interface Character {
@@ -32,10 +40,23 @@ export interface Character {
   readonly root: Object3D;
   /** Crossfade to an animation. `once` plays it a single time and holds the last frame. */
   play(name: AnimName, opts?: { once?: boolean; fade?: number }): void;
-  /** Scales the walk/run cycle so the feet keep pace with this ground speed (m/s); no-op otherwise. */
+  /** Walks on the spot at this speed, m/s. A body whose root is moved needs no telling: it steps as it travels. */
   matchSpeed(metersPerSecond: number): void;
   /** Pins hands/feet to world points on top of the animation (null releases them). */
   setLimbTargets(targets: LimbTargets | null): void;
+  /**
+   * Plants his feet on the ground `ground` reports (its height at x, z, looking no higher than y); null: feet follow the clip.
+   * Killed on such ground he falls onto it, kept out of what `solid` reports (walls, carts).
+   */
+  standOn(ground: ((x: number, z: number, y: number) => number) | null, solid?: (x: number, y: number, z: number) => boolean): void;
+  /** Called as each foot lands while he walks or runs, with his ground speed, m/s. */
+  onFootfall(listener: (foot: 'left' | 'right', speed: number) => void): void;
+  /** Rocks the body away from a blow: `push` is the way it drives him (world, ground plane), `force` 1 for a solid cut. */
+  flinch(push: { x: number; z: number }, force: number): void;
+  /** Takes a landing at `impact` m/s in the knees. */
+  absorb(impact: number): void;
+  /** Turns his head and shoulders toward a point while he is free to look about; null: straight ahead. */
+  lookAt(point: { x: number; y: number; z: number } | null): void;
   update(dt: number): void;
 }
 
@@ -49,6 +70,8 @@ export type PlayerMode = 'ground' | 'air' | 'climb' | 'action' | 'dead';
 export interface Stance {
   /** Ground point to face while standing (the locked enemy), or null. */
   face: { x: number; z: number } | null;
+  /** Everyone fighting him (ground points), for the camera to keep in view. */
+  threats?: ReadonlyArray<{ x: number; z: number }>;
 }
 
 /** One frame of a scripted player move. */
@@ -60,6 +83,8 @@ export interface ActionStep {
   /** Facing to hold this frame (strikes turn onto their target). */
   face?: number;
   anim: AnimName;
+  /** How much his cut is turned onto the man in front of him (0..1, all the way at contact). */
+  aimed?: number;
   /** True once the move is over and normal control resumes. */
   done: boolean;
 }
@@ -76,6 +101,8 @@ export interface Player {
   readonly position: Vector3;
   /** Facing angle around Y; 0 faces +Z. */
   yaw: number;
+  /** The yaw the movement keys are read against: the mouse's, however far the lens has swung to see past a pier. */
+  readonly controlYaw: number;
   readonly mode: PlayerMode;
   readonly gait: Gait;
   /** True while standing on a building roof or plank. */

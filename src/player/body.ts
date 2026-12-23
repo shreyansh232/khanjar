@@ -4,7 +4,8 @@ import { Vector3 } from 'three';
 import type { Collider, CollisionWorld } from '../core/collision';
 import type { Surface } from '../core/events';
 import type { PlayerMode } from '../core/types';
-import { isRoof, surfaceUnder } from './climb';
+import { isRoof } from './climb';
+import { supportUnder, surfaceAt } from './footing';
 import { MOVE, type Vec2, approachVec } from './locomotion';
 
 /** Scratch: this frame's displacement (the collision world only reads it). */
@@ -38,8 +39,10 @@ export class PlayerBody {
     v.x = h.x;
     v.z = h.z;
     v.y -= MOVE.gravity * dt;
+    const { x, z } = this.position;
     const result = this.collision.move(this.position, STEP.copy(v).multiplyScalar(dt), RADIUS, HEIGHT);
     this.lastWall = result.wall;
+    if (result.wall) this.stopAgainstWall(x, z, dt);
     if (result.hitCeiling && v.y > 0) v.y = 0;
     let landing = 0;
     if (result.grounded) {
@@ -55,6 +58,15 @@ export class PlayerBody {
     }
     this.onRoof = result.grounded && this.standingOnRoof();
     return landing;
+  }
+
+  /** What a wall blocked is gone: only the speed the body really moved at is kept (it slides on, or stands). */
+  private stopAgainstWall(fromX: number, fromZ: number, dt: number): void {
+    if (dt <= 0) return;
+    const v = this.velocity;
+    const keep = (speed: number, moved: number): number => (moved * speed <= 0 ? 0 : Math.sign(speed) * Math.min(Math.abs(speed), Math.abs(moved)));
+    v.x = keep(v.x, (this.position.x - fromX) / dt);
+    v.z = keep(v.z, (this.position.z - fromZ) / dt);
   }
 
   launch(velocity: Vec2, up: number): void {
@@ -81,13 +93,15 @@ export class PlayerBody {
 
   /** What the feet are on: street, a roof, a plank or a prop (stall, cart, goods). */
   get surface(): Surface {
-    const under = surfaceUnder(this.collision.near(this.position.x, this.position.z, RADIUS), this.position, RADIUS);
-    if (!under) return 'street';
-    if (under.tag === 'plank') return 'plank';
-    return under.climbable ? 'roof' : 'prop';
+    return surfaceAt(this.collision, this.position);
+  }
+
+  /** Hay, straw or cloth underfoot: a fall onto it hurts nobody. */
+  get onSoftGround(): boolean {
+    return /hay|straw|awning/.test(supportUnder(this.collision, this.position)?.tag ?? '');
   }
 
   private standingOnRoof(): boolean {
-    return isRoof(surfaceUnder(this.collision.near(this.position.x, this.position.z, RADIUS), this.position, RADIUS));
+    return isRoof(supportUnder(this.collision, this.position));
   }
 }

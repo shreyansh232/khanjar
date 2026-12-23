@@ -7,7 +7,7 @@ import { facePoint, type LedgeFace } from '../world/ledges';
 
 export const RIG = {
   armReach: 0.46,
-  wristBelowGrip: 0.05,
+  wristBelowGrip: 0.065,
   wristIntoWall: 0,
   /** Ankle height above the sole. */
   ankle: 0.09,

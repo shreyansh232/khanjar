@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDodge, dodgeProtects, wantsSlowMo } from './rules';
+import { canBlock, canDodge, dodgeProtects, wantsSlowMo } from './rules';
 import { MOVES } from './tuning';
 
 const idle = { mode: 'ground', blocking: false, striking: false, committed: false, bladeLanded: false };
@@ -25,6 +25,15 @@ describe('canDodge', () => {
   it('does not work mid-air, climbing or while flinching', () => {
     expect(canDodge({ ...idle, mode: 'air' })).toBe(false);
     expect(canDodge({ ...idle, mode: 'action' })).toBe(false);
+  });
+});
+
+describe('canBlock', () => {
+  it('goes up from the stance or once a strike has landed, never mid-swing or while rocked', () => {
+    expect(canBlock(idle)).toBe(true);
+    expect(canBlock({ ...idle, mode: 'action', striking: true, bladeLanded: true })).toBe(true);
+    expect(canBlock({ ...idle, mode: 'action', striking: true })).toBe(false);
+    expect(canBlock({ ...idle, mode: 'action' })).toBe(false);
   });
 });
 

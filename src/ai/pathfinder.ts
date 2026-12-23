@@ -13,6 +13,8 @@ const REPLAN_DISTANCE = 1.5;
 /** Less than `STALL_PROGRESS` m in `STALL_SECONDS` counts as stuck. */
 const STALL_PROGRESS = 0.3;
 const STALL_SECONDS = 0.7;
+/** A body that holds still this long on a heading the planner had walked has found the two at odds, s. */
+const BALK_SECONDS = 2;
 /** A corner this close has been reached, m. */
 const WAYPOINT_REACHED = 0.25;
 /** Farther than this, do not bother checking for a clear straight line every frame, m. */
@@ -28,6 +30,8 @@ export function pathfinderFor(world: CollisionWorld): Pathfinder {
 
 export class Pathfinder {
   readonly grid: NavGrid;
+  /** Times a body had to be set back on the grid. Stays 0 while planner and bodies agree; tests assert it. */
+  balks = 0;
   private readonly queue = new Set<PathFollower>();
   private active: { follower: PathFollower; search: PathSearch; version: number } | null = null;
 
@@ -76,6 +80,9 @@ export class PathFollower {
   private answered = false;
   private partial = false;
   private stalledFor = 0;
+  /** The last heading was one the planner had walked: a body that will not take it is stuck, not waiting. */
+  private vouched = false;
+  private balkedFor = 0;
   private readonly mark = { x: 0, z: 0 };
 
   /** `position` is the body's live position. */
@@ -85,7 +92,8 @@ export class PathFollower {
   steer(finder: Pathfinder, goal: Goal, dt: number): P2 | null {
     finder.grid.refresh();
     const stalled = this.stalled(dt);
-    if (this.clear(finder.grid, goal)) {
+    this.vouched = this.clear(finder.grid, goal);
+    if (this.vouched) {
       this.reset();
       return goal;
     }
@@ -95,13 +103,25 @@ export class PathFollower {
       finder.request(this);
     }
     while (this.points.length && distanceXZ(this.position, this.points[0]) < WAYPOINT_REACHED) this.points.shift();
-    if (this.points.length) return this.points[0];
+    if (this.points.length) {
+      this.vouched = true;
+      return this.points[0];
+    }
     // The end of as far as one search could see: look again from here.
     if (this.partial) this.planned = null;
     if (!this.answered || !this.unreachable) return goal;
     // As near as he can get: standing here is not being stuck.
     this.stalledFor = 0;
     return null;
+  }
+
+  /** Call after each step along `steer`'s heading; true once the body has refused a sound one for too long. */
+  balked(held: boolean, dt: number): boolean {
+    this.balkedFor = held && this.vouched ? this.balkedFor + dt : 0;
+    if (this.balkedFor < BALK_SECONDS) return false;
+    this.balkedFor = 0;
+    this.reset();
+    return true;
   }
 
   /** The search for the latest goal, or null when it is no longer wanted. */

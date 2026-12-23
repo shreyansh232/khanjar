@@ -12,6 +12,32 @@ const counts = async () => (await audio()).playedCount;
 const sum = (c, prefix) => Object.entries(c).filter(([k]) => k.startsWith(prefix)).reduce((n, [, v]) => n + v, 0);
 const diff = (after, before) => Object.fromEntries(Object.entries(after).map(([k, v]) => [k, v - (before[k] ?? 0)]).filter(([, v]) => v));
 
+/** What is played in the 3 s of game time after `keys` set him going, counted in the page: a look from here comes late. */
+async function heardIn3s(keys) {
+  await game.teleport(0, 0, -30);
+  await game.waitGame(0.3);
+  const heard = run(() => new Promise((done) => {
+    const { player, audio } = window.__khanjar;
+    const from = player.position.z;
+    let before = null;
+    let start = 0;
+    window.__onFrame = () => {
+      if (!before) {
+        if (player.position.z - from < 0.2) return;
+        before = { ...audio.playedCount };
+        start = window.__gameTime;
+      }
+      if (window.__gameTime - start < 3) return;
+      window.__onFrame = undefined;
+      done([{ ...audio.playedCount }, before]);
+    };
+  }));
+  for (const k of keys) await page.keyboard.down(k);
+  const [after, before] = await heard;
+  for (const k of [...keys].reverse()) await page.keyboard.up(k);
+  return diff(after, before);
+}
+
 try {
   await game.begin();
   await page.waitForFunction(() => window.__khanjar.audio.contextState === 'running', null, { timeout: 5000 }).catch(() => {});
@@ -35,21 +61,10 @@ try {
   // Footstep cadence: walk vs run over 3 s of game time.
   await game.setInvulnerable(true);
   await game.freshStalk();
-  await game.teleport(0, 0, -30);
-  await game.waitGame(0.3);
-  let before = await counts();
-  await page.keyboard.down('KeyW');
-  await game.waitGame(3);
-  await page.keyboard.up('KeyW');
   /** Arman's own feet: a patrol walking by in mail is somebody else's. */
   const ownSteps = (delta) => sum(delta, 'step_') - (delta.step_guard ?? 0);
-  const walkSteps = ownSteps(diff(await counts(), before));
-  before = await counts();
-  await game.teleport(0, 0, -30);
-  await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW');
-  await game.waitGame(3);
-  await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
-  const runDelta = diff(await counts(), before);
+  const walkSteps = ownSteps(await heardIn3s(['KeyW']));
+  const runDelta = await heardIn3s(['ShiftLeft', 'KeyW']);
   const runSteps = ownSteps(runDelta);
   check('walking makes ~4 steps/s', walkSteps >= 6 && walkSteps <= 16, `${walkSteps} in 3 s`);
   check('running is faster than walking', runSteps >= 8 && runSteps <= 22, `${runSteps} in 3 s`);
@@ -60,7 +75,7 @@ try {
   await game.freshStalk();
   await game.teleport(-12, 7, -20);
   await game.waitGame(0.3);
-  before = await counts();
+  let before = await counts();
   await game.holdUntil(['ShiftLeft', 'KeyA'], (s) => s.x > -3, 4);
   const surfaces = diff(await counts(), before);
   check('roofs have their own duller step', (surfaces.step_roof ?? 0) > 0, surfaces);
@@ -226,7 +241,7 @@ try {
 
   // Pausing quiets the world, and it comes back.
   const loudness = () => run(async () => {
-    const { output } = window.__khanjar.audio;
+    const output = window.__khanjar.audio.taps.mix;
     const probe = output.context.createAnalyser();
     output.connect(probe);
     const samples = new Float32Array(probe.fftSize);

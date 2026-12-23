@@ -48,7 +48,7 @@ describe('SpringArmCamera in tight spaces', () => {
     ({ box: new Box3(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1)), climbable: false });
   const settle = (cam: SpringArmCamera, at: Vector3): void => {
     cam.snap(at);
-    for (let i = 0; i < 90; i++) cam.update(1 / 60, at, false);
+    for (let i = 0; i < 90; i++) cam.update(1 / 60, { feet: at, running: false });
   };
 
   it('never puts the lens inside a wall, and keeps the head in view past a corner', () => {
@@ -66,6 +66,24 @@ describe('SpringArmCamera in tight spaces', () => {
     const cam = new SpringArmCamera(three, [box(0.2, 0, -5, 3, 4, 5)], 0);
     settle(cam, new Vector3(0, 0, 0));
     expect(three.position.x).toBeLessThan(0);
+  });
+
+  it('slides along a ceiling right over his head instead of closing in on it', () => {
+    const three = new PerspectiveCamera();
+    const cam = new SpringArmCamera(three, [box(-9, 1.8, -9, 9, 3, 9)], 0);
+    settle(cam, new Vector3());
+    expect(Math.hypot(three.position.x, three.position.z)).toBeGreaterThan(3);
+    expect(three.position.y).toBeLessThan(1.8);
+  });
+
+  it('frames the man, not the point that trails above him, while he falls', () => {
+    const three = new PerspectiveCamera(60, 16 / 9);
+    const cam = new SpringArmCamera(three, [], 0);
+    const feet = new Vector3(0, 20, 0);
+    settle(cam, feet);
+    for (let speed = 0; feet.y > 2; speed += 22 / 60) cam.update(1 / 60, { feet: feet.setY(feet.y - speed / 60), running: false });
+    three.updateMatrixWorld();
+    for (const height of [1, 1.6]) expect(Math.abs(new Vector3(0, feet.y + height, 0).project(three).y)).toBeLessThan(0.9);
   });
 
   it('hides the model only when the lens is squeezed right against the head', () => {

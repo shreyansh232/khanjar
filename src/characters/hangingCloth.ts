@@ -9,11 +9,15 @@ const STEP = 1 / 90;
 const MAX_STEPS = 4;
 /** Farther than this (m) in one frame is a teleport: the cloth starts again from rest. */
 const JUMP = 1.5;
-/** Pull back to the cut shape (1/s²) and share of speed kept per step, by kind of cloth. */
+/**
+ * By kind of cloth: pull back to the cut shape (1/s²); share of its motion against the body kept per step; share of the
+ * body's own speed lost to the air per step; and how far it may swing from how it was cut, rad (a lifted leg may carry it
+ * further). A turban's tail hangs behind him: `ahead` is how far it may come forward of where it is sewn on, m (to the ear).
+ */
 const NATURE = {
-  skirt: { spring: 95, keep: 0.955 },
-  sash: { spring: 26, keep: 0.972 },
-  tail: { spring: 34, keep: 0.965 },
+  skirt: { spring: 95, keep: 0.93, air: 0.03, swing: 0.6, ahead: Infinity },
+  sash: { spring: 40, keep: 0.94, air: 0.02, swing: 0.7, ahead: Infinity },
+  tail: { spring: 45, keep: 0.93, air: 0.025, swing: 0.65, ahead: 0.08 },
 } as const;
 /** Legs in their cloth, metres, and how far down each skirt panel they are felt. */
 const THIGH = 0.105;
@@ -21,6 +25,10 @@ const SHIN = 0.085;
 /** Panels this much wider than the leg still feel it: cloth stretches across from one to the next. */
 const SPAN = 1.6;
 const FELT_AT = [0.35, 0.7, 1] as const;
+/** A leg felt nearer the belt than this moves the hem no more than one felt here, or a thigh would flip the whole panel. */
+const LEVER = 0.6;
+/** The farthest a lifted leg carries cloth from how it was cut, rad. */
+const CARRIED_BY_LEG = 1.2;
 
 interface Link {
   readonly bone: Object3D;
@@ -30,6 +38,8 @@ interface Link {
   readonly length: number;
   readonly at: Vector3;
   readonly before: Vector3;
+  /** Where it hung from last frame. */
+  readonly from: Vector3;
 }
 
 interface Chain {
@@ -52,7 +62,12 @@ const SCRATCH = new Quaternion();
 const SCALE = new Vector3();
 const OUT = new Vector3();
 const SIDE = new Vector3();
+const CARRIED = new Vector3();
+const TOP = new Vector3();
+const BACK = new Vector3();
+const CUT_WAY = new Vector3();
 const LOCAL = new Matrix4();
+const CUT = new Matrix4();
 const WORLD = new Matrix4();
 
 export class HangingCloth {
@@ -89,28 +104,45 @@ export class HangingCloth {
     this.owed = fresh ? 0 : Math.min(this.owed + dt, STEP * MAX_STEPS);
     const steps = Math.floor(this.owed / STEP);
     this.owed -= steps * STEP;
-    for (const chain of this.chains) this.swing(chain, steps, fresh);
+    for (const chain of this.chains) this.swing(chain, steps, fresh, dt);
   }
 
-  private swing({ kind, links, outward }: Chain, steps: number, fresh: boolean): void {
-    const { spring, keep } = NATURE[kind];
+  private swing({ kind, links, outward }: Chain, steps: number, fresh: boolean, dt: number): void {
+    const nature = NATURE[kind];
     const parent = links[0].bone.parent!;
     WORLD.copy(parent.matrixWorld);
+    CUT.copy(WORLD);
     OUT.copy(outward).transformDirection(WORLD);
+    BACK.copy(OUT).setY(0).normalize();
+    const top = TOP.copy(links[0].bone.position).applyMatrix4(WORLD);
     for (const l of links) {
       // Where the cut of the cloth would put this joint and the next, given the joint above.
       WORLD.multiply(LOCAL.compose(l.bone.position, l.rest, l.bone.scale));
+      CUT.multiply(LOCAL);
+      CUT_WAY.copy(l.offset).transformDirection(CUT);
       WORLD.decompose(ANCHOR, LINK_TURN, SCALE);
       TARGET.copy(l.offset).applyMatrix4(WORLD);
       const length = l.length * SCALE.y;
-      if (fresh) { l.at.copy(TARGET); l.before.copy(TARGET); }
+      if (fresh) { l.at.copy(TARGET); l.before.copy(TARGET); l.from.copy(ANCHOR); }
+      CARRIED.subVectors(ANCHOR, l.from).multiplyScalar(STEP / Math.max(dt, STEP / 2));
+      l.from.copy(ANCHOR);
       for (let i = 0; i < steps; i++) {
         KEPT.copy(l.at);
-        l.at.addScaledVector(TIP.subVectors(l.at, l.before), keep);
-        l.at.addScaledVector(TIP.subVectors(TARGET, l.at), Math.min(1, spring * STEP * STEP));
+        TIP.subVectors(l.at, l.before).sub(CARRIED);
+        l.at.addScaledVector(TIP, nature.keep).addScaledVector(CARRIED, 1 - nature.air);
+        l.at.addScaledVector(TIP.subVectors(TARGET, l.at), Math.min(1, nature.spring * STEP * STEP));
         l.at.y += GRAVITY * STEP * STEP;
         l.before.copy(KEPT);
-        if (kind !== 'tail') this.layOverLegs(ANCHOR, l.at);
+        holdBack(l.at, ANCHOR, CUT_WAY, nature.swing);
+        const ahead = -TIP.subVectors(l.at, top).dot(BACK) - nature.ahead;
+        if (ahead > 0) l.at.addScaledVector(BACK, ahead);
+        if (kind !== 'tail') {
+          KEPT.copy(l.at);
+          this.layOverLegs(ANCHOR, l.at);
+          // A leg carries cloth, it does not throw it.
+          holdBack(l.at, ANCHOR, CUT_WAY, CARRIED_BY_LEG);
+          l.before.add(KEPT.subVectors(l.at, KEPT));
+        }
         l.at.sub(ANCHOR).setLength(length).add(ANCHOR);
       }
       FROM.subVectors(TARGET, ANCHOR).normalize();
@@ -146,15 +178,25 @@ export class HangingCloth {
         const reach2 = (radius * SPAN) ** 2;
         if (beside2 > reach2) continue;
         const surface = radius * Math.sqrt(1 - beside2 / reach2);
-        if (above < surface) joint.addScaledVector(SIDE, (surface - above) / share);
+        if (above < surface) joint.addScaledVector(SIDE, (surface - above) / Math.max(share, LEVER));
       }
     }
   }
 }
 
+/** Turns `joint` about `anchor` until it is no more than `most` rad from the direction `way`. */
+function holdBack(joint: Vector3, anchor: Vector3, way: Vector3, most: number): void {
+  TIP.subVectors(joint, anchor);
+  const length = TIP.length();
+  const along = TIP.dot(way);
+  if (along >= length * Math.cos(most)) return;
+  TIP.addScaledVector(way, -along).normalize();
+  joint.copy(anchor).addScaledVector(way, length * Math.cos(most)).addScaledVector(TIP, length * Math.sin(most));
+}
+
 function link(bone: Object3D, next: Object3D): Link {
   return {
     bone, rest: bone.quaternion.clone(), offset: next.position.clone(), length: next.position.length(),
-    at: new Vector3(), before: new Vector3(),
+    at: new Vector3(), before: new Vector3(), from: new Vector3(),
   };
 }

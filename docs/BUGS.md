@@ -69,6 +69,13 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   frame (animationLod.ts, plugged into ai/body.ts) and characters beyond 20 m cast no shadow. Street 276 -> 159 draw
   calls, fight 530 -> 281, main-thread 6.4 -> 3.5 ms/frame, garbage 38 -> 18 MB/s. Left: ~15k triangles per character
   (boots are 9k of them); a decimated far mesh would be the next step.
+- [ ] C5 **Camera loses the player in the daftar** (fort records office). Scripted fights without a browser, 80 per place:
+  12 fail here (0.2 s or more without a clear view of him) against 3 at the hall plinth and 2 at the tents.
+  Eight of the 12 are on one spot, climbing the wall at about x -154.3, z 11.9-13.5: the lens picks its view first and
+  the stand-off from the climbed wall (`camera.standOff`) then pushes it out to x -152.7, where furniture or a pier
+  hides him; the search does not know about that push. Fix: apply the stand-off to each view before judging it.
+  The other four are on the floor near (-152.5, 12), three with the lens at 0.5-0.7 m and him hidden, one with it
+  jammed over his head in a jump; cause not established. A clear view existed in every bad frame examined.
 
 ## D. Lead's playtest of build d08ebf8 (owner: bug fixer)
 - [x] D1 **Guards cannot find their way inside the fort.** Only the bazaar's cross of streets is routed; elsewhere they
@@ -94,13 +101,25 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] D12 **One stuck prisoner freezes the whole breakout** (legs advance only when all arrive).
 - [x] D13 **Mukund walks through the player** (closest 0.35 m, inside both bodies): `stepAlongRoute` has no collision.
 - [x] D14 **Narrow window (700x1000):** the contract panel runs under the gaze meter and badges; mini-map crowds them.
-- [ ] D14b (to verify) An alerted archer's height dropped 6.8 m: posts are meant to hold their wall.
+- [x] D14b An alerted archer's height dropped 6.8 m: posts are meant to hold their wall. Not reproduced since the
+  firing-spot fix: hunted from 20 places round the fort, no archer went more than 0.4 m below his post.
 - [x] D15 **The player cannot tell why he was spotted or where the guards think he is** (INSPIRATION.md P3): one
   last-seen marker while they hunt blind or search, and the reason on the HUD.
 - [x] D16 `NavGrid.refresh` compared the collider count, so one door opening as another shut went unseen.
   `CollisionWorld.revision` counts every change.
 - [x] D17 The play check "X strikes" sampled the pad strike once and missed it under long frames; it now watches
   every frame.
+- [x] D18 A roused lookout stood for good beside a gate tower: two of the fort's boxes leave a 7 cm crack, the
+  planner stepped over it and the body saw a 14 m drop. Both now ask `NavGrid.footing`; a body that still refuses
+  a clear way for 2 s is set back on the grid and counted (`Pathfinder.balks`, asserted to stay 0).
+- [x] D19 A guard 14 m off with his back turned knew of a killing at once: witnesses needed only a clear line. They now
+  need it in their view cone, or to be within 2.5 m.
+- [x] D20 Guards stood off staring at a man who had climbed down, until he walked 3 m from where he had stood on the
+  roof. Coming down now ends the standoff.
+- [x] D21 "Restart contract" from the pause menu reopened the menu (5 of 10 tries): Chrome reports a free pointer
+  twice, and the second report read as a new loss. Only the loss of a held lock pauses now.
+- [x] D22 A roll took its direction from the drawn lens, walking from the mouse's yaw: with the lens swung round to see
+  past scenery, a roll pressed sideways went forward or back, into the arrow. Both now read `Player.controlYaw`.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
 quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.

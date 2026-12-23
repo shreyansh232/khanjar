@@ -7,7 +7,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useSharedUniforms } from '../render/shaderGlobals';
-import { LEAF_ALPHA, LEAF_LIGHT, LEAF_NORMAL, LEAF_SWAY } from '../render/shaders/leaves';
+import { LEAF_ALPHA, LEAF_LIGHT, LEAF_NORMAL, LEAF_PARS, LEAF_SWAY } from '../render/shaders/leaves';
 import { createRng, range } from './rand';
 import { TreeStand } from './treeStand';
 
@@ -114,18 +114,20 @@ function sparse(source: BufferGeometry, share: number, spread: number): BufferGe
 }
 
 function leafMaterial(species: Species): MeshStandardMaterial {
-  const defines = { KH_THROUGH: 1, KH_SWAY: (SWAY[species] ?? TREE_SWAY).toFixed(4), ...(BLADES.has(species) && { KH_BLADES: 1 }) };
+  const defines = { KH_THROUGH: 1, KH_SWAY: (SWAY[species] ?? TREE_SWAY).toFixed(4), ...(BLADES.has(species) && { KH_BLADES: 1 }), ...(!LOW.has(species) && { KH_CROWN: 1 }) };
   const kind = JSON.stringify(defines);
   let material = materials.get(kind);
   if (material) return material;
   material = new MeshStandardMaterial({ map: leafPicture, alphaTest: 0.42, side: DoubleSide, roughness: 0.62, vertexColors: true });
   material.name = 'leaves';
   material.defines = { ...material.defines, ...defines };
+  material.userData.thinsOut = !LOW.has(species); // the camera asks: a crown opens where it stands between the lens and the player
   material.onBeforeCompile = (shader) => {
     useSharedUniforms(shader);
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform float uTime;\nvoid main() {')
       .replace('#include <begin_vertex>', `#include <begin_vertex>${LEAF_SWAY}`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', LEAF_ALPHA)
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${LEAF_PARS}\nvoid main() {`)
+      .replace('#include <map_fragment>', LEAF_ALPHA)
       .replace('#include <normal_fragment_begin>', LEAF_NORMAL)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${LEAF_LIGHT}`);
   };

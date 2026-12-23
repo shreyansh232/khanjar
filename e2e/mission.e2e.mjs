@@ -74,21 +74,25 @@ try {
   check('the Restricted tag shows inside the fort walls only', !outside.r && !outside.shown && inside.r && inside.shown, { outside, inside });
   await game.shot('m01-restricted-tag.png');
 
-  // Suspicion fills about twice as fast inside: one sentry-type guard watching the player 8 m away in each place.
+  // Suspicion fills twice as fast inside: a sentry watching the player 8 m off, in each place. Each meter is read
+  // after the same half second of game time, stepped in the page from a fresh guard, so load cannot move it.
   const meter = async (px, pz, gx, gz) => {
     await fresh({ blind: false });
     await run(() => window.__khanjar.mission.guards.forEach((g, i) => { if (i !== 0) { g.__u ??= g.update; g.update = () => undefined; g.position.set(300 + i, 0, 300); } }));
     await at(px, 0, pz, NORTH);
-    await run(([gx, gz, px, pz]) => {
-      const g = window.__khanjar.mission.guards[0];
+    return run(([gx, gz, px, pz]) => {
+      const { mission, player } = window.__khanjar;
+      const g = mission.guards[0];
+      g.reset();
       g.position.set(gx, 0, gz); g.faceToward({ x: px, z: pz }, 100); g.act = () => undefined;
+      for (let step = 0; step < 30; step++) { player.update(1 / 60); mission.update(1 / 60); }
+      return g.detection;
     }, [gx, gz, px, pz]);
-    await game.waitGame(0.45);
-    return run(() => window.__khanjar.mission.guards[0].detection);
   };
   const open = await meter(-50, -40, -50, -32);
   const fort = await meter(-100, -3, -100, 5);
-  check('detection fills about twice as fast inside the restricted area', open > 0.05 && fort / open > 1.6 && fort / open < 2.6, { open, fort, ratio: fort / open });
+  const ratio = fort / open;
+  check('detection fills twice as fast inside the restricted area', open > 0.05 && open < 0.2 && ratio > 1.9 && ratio < 2.1, { open, fort, ratio });
 
   // --- Porters and blending ---------------------------------------------------------------------------------------------------
   await fresh();
@@ -262,13 +266,21 @@ try {
   await game.waitGame(0.2);
   await page.keyboard.press('KeyE');
   await game.waitState('escape', 4000);
-  await game.waitGame(0.4);
+  // Word has to travel: the men nearest the palace first, the far side of the bazaar last.
+  await run(() => { window.__khanjar.timeScale = 4; });
+  await page.waitForFunction(() => {
+    const woken = (window.__woken ??= new Set());
+    const live = window.__khanjar.mission.guards.filter((g) => g.alive);
+    for (const g of live) if (g.state === 'alert' || g.state === 'search') woken.add(g);
+    return live.every((g) => woken.has(g));
+  }, null, { timeout: 30_000, polling: 'raf' }).catch(() => undefined);
+  await run(() => { window.__khanjar.timeScale = 1; });
   const roused = await run(() => {
     const live = window.__khanjar.mission.guards.filter((g) => g.alive);
-    return { live: live.length, hunting: live.filter((g) => g.state === 'alert').length, state: window.__khanjar.mission.state, objective: document.querySelector('.kh-objective p').textContent };
+    return { live: live.length, hunting: live.filter((g) => window.__woken.has(g)).length, state: window.__khanjar.mission.state, objective: document.querySelector('.kh-objective p').textContent };
   });
   await game.shot('m08-roused.png');
-  check('the kill rouses the whole fort and sets the escape', roused.state === 'escape' && roused.hunting === roused.live && /safehouse/.test(roused.objective), roused);
+  check('the kill rouses the whole fort and sets the escape', roused.state === 'escape' && roused.hunting === roused.live && /Get out of the qila/.test(roused.objective), roused);
   await at(SAFEHOUSE.x, SAFEHOUSE.y + 0.2, SAFEHOUSE.z, NORTH);
   await game.waitGame(0.5);
   const complete = await game.waitState('complete', 4000);

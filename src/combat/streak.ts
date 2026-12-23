@@ -1,25 +1,33 @@
-// Pure kill streak: after a kill, an attack on another enemy close by and in front is an instant kill.
-// Each chained kill restarts the window; taking a hit breaks the streak.
+// Pure kill streak. It has to be earned: a counter-kill or a kill nobody saw coming opens it, then the next few
+// attacks on men close by and in front kill outright. A blow taken, or another guard starting his, ends it.
+import type { KillKind } from '../core/events';
 import { offAim } from './targeting';
 import { STREAK } from './tuning';
 
+const OPENS: ReadonlySet<KillKind> = new Set(['counter', 'stealth', 'drop']);
+
 export class KillStreak {
-  /** Kills in the current streak. */
+  /** Kills in the current chain, the one that opened it included. */
   count = 0;
   private left = 0;
+  private chained = 0;
 
   get active(): boolean {
     return this.left > 0;
   }
 
-  onKill(): void {
-    this.count++;
-    this.left = STREAK.window;
+  onKill(how: KillKind): void {
+    this.count = this.active ? this.count + 1 : 1;
+    if (OPENS.has(how)) this.chained = 0;
+    else if (how === 'streak') this.chained++;
+    else return;
+    this.left = this.chained < STREAK.chained ? STREAK.window : 0;
   }
 
   break(): void {
     this.count = 0;
     this.left = 0;
+    this.chained = 0;
   }
 
   tick(dt: number): void {

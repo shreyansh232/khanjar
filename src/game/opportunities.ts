@@ -18,6 +18,10 @@ const KEY_REACH = 1.7;
 
 export interface Opportunities {
   readonly interactions: Interaction[];
+  /** The ids of those taken, in order. */
+  readonly performed: readonly string[];
+  /** Takes them again (after `reset`): a checkpoint puts back what had been done. */
+  replay(ids: readonly string[]): void;
   /** Locks everything again (a restart). */
   reset(): void;
 }
@@ -119,22 +123,39 @@ export function buildOpportunities(d: OpportunityDeps): Opportunities {
 
   /** A marker only: the drain under the south wall is a way in that needs no key. */
   const culvert: Interaction = {
-    id: 'culvert',
+    id: 'drain',
     at: () => ({ x: FORT_PLAN.culvert.from[0], y: 0, z: FORT_PLAN.culvert.from[1] }),
-    label: 'Drain culvert',
+    label: 'The drain',
     reach: 0.01,
     discoverAt: 40,
     available: () => true,
     perform: () => undefined,
   };
 
+  const performed: string[] = [];
+  const interactions = [key, posternDoor, culvert, cellDoor, backDoor, ledger].map((i) => remembering(i, performed));
   return {
-    interactions: [key, posternDoor, culvert, cellDoor, backDoor, ledger],
+    interactions,
+    performed,
+    replay(ids) {
+      for (const id of ids) interactions.find((i) => i.id === id)?.perform();
+    },
     reset() {
+      performed.length = 0;
       d.collision.restore(removed);
       removed.length = 0;
       posternOpen = false;
       backDoorOpen = false;
     },
   };
+}
+
+/** The same interaction, noting its id in `performed` when it is done (labels and state stay live). */
+function remembering(interaction: Interaction, performed: string[]): Interaction {
+  const { perform } = interaction;
+  interaction.perform = () => {
+    perform();
+    performed.push(interaction.id);
+  };
+  return interaction;
 }

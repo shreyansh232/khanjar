@@ -5,6 +5,8 @@ import type { CutsceneId } from '../core/events';
 import type { AnimName, CharacterRole } from '../core/types';
 import type { CameraKey, Ease, Vec3 } from './keyframes';
 import type { Operator } from './operator';
+import type { Pin } from './pins';
+import type { Sheet } from './sheets';
 import type { Line } from './timeline';
 
 export type Vec2 = readonly [x: number, z: number];
@@ -58,8 +60,8 @@ export interface Card {
   readonly subtitle?: string;
 }
 
-/** `memory` washes the frame sepia for the flashback. */
-export type Grade = 'memory';
+/** `night`: filmed by day, printed dark and cold, the way old films made night. */
+export type Grade = 'night';
 
 export interface Shot {
   readonly duration: number;
@@ -74,6 +76,8 @@ export interface Shot {
   readonly follow?: string;
   /** The actor whose face stays sharp while the edges of the frame soften. */
   readonly focus?: string;
+  /** The actor the lamp is on when nobody is in focus. */
+  readonly lit?: string;
   readonly ease?: Ease;
   /** A point the camera rides along with, read every frame (e.g. a walking man). */
   readonly anchor?: () => Vec3;
@@ -86,13 +90,21 @@ export interface Shot {
   /** What is heard, and when: a bank of audio/banks.ts or `music:<phrase>`. */
   readonly sounds?: readonly SoundCue[];
   readonly lines?: readonly Line[];
+  /** Sheets of paper that fill the frame in place of the set. */
+  readonly sheets?: readonly Sheet[];
+  /** Names held against places in the picture. */
+  readonly pins?: readonly Pin[];
   readonly card?: Card;
   readonly grade?: Grade;
   /** Removes the staged actors of earlier shots before this shot's cast arrives. */
   readonly clearCast?: boolean;
   readonly cast?: readonly ActorCue[];
+  /** Nobody out but the actors: whoever is in the world today is hidden (needs the scene's `clearSet`). */
+  readonly emptyStreets?: boolean;
   /** How fast the world (crowd, patrols, the mark, staged actors) moves: 1 normal, 0.3 slow motion. */
   readonly worldSpeed?: number;
+  /** Nothing but black behind the card and the lines. */
+  readonly black?: boolean;
   /** Seconds fading up from black at the start / down to black at the end. */
   readonly fadeIn?: number;
   readonly fadeOut?: number;

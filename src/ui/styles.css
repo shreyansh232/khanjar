@@ -65,7 +65,8 @@
   box-shadow: 0 4px 0 #5a1a0c, 0 8px 18px rgba(0, 0, 0, 0.35); transition: transform 0.1s, filter 0.15s;
 }
 .kh-button:hover, .kh-button:focus-visible { filter: brightness(1.12); }
-.kh-button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 3px; }
+/* One focus ring for every control: inked, standing clear of it, so it reads on parchment and round a red button. */
+:is(.kh-button, .kh-choice, .kh-setting input, .kh-keys summary):focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
 .kh-button:active { transform: translateY(2px); box-shadow: 0 2px 0 #5a1a0c; }
 .kh-hint { margin: clamp(8px, 1.6vh, 14px) 0 0; font-size: 15px; font-style: italic; color: var(--ink-soft); }
 .kh-end-title { font-family: var(--caps); font-weight: 700; font-size: clamp(38px, 6vw, 58px); letter-spacing: 0.1em; margin: 0; }
