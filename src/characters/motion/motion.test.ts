@@ -110,6 +110,22 @@ describe('Animator', () => {
     expect(count(1.29)).toBeCloseTo(8, -1);
     expect(count(2)).toBeGreaterThan(count(1));
   });
+
+  it('turns his legs over as often as a real man does at each pace', () => {
+    const perSecond = (ahead: number): number => {
+      const landings: number[] = [];
+      let t = 0;
+      const a = new Animator(moves(), 1, () => { landings.push(t); });
+      a.play('walk', false, 0);
+      for (; t < 6; t += DT) a.update(DT, { ...STILL, ahead });
+      const steady = landings.filter((at) => at > 1);
+      return (steady.length - 1) / (steady[steady.length - 1] - steady[0]);
+    };
+    for (const [speed, least, most] of [[1.5, 1.6, 2.1], [4.8, 2.65, 2.95], [6.2, 3.05, 3.35]]) {
+      expect(perSecond(speed), `at ${speed} m/s`).toBeGreaterThan(least);
+      expect(perSecond(speed), `at ${speed} m/s`).toBeLessThan(most);
+    }
+  });
 });
 
 describe('Posture', () => {

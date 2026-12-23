@@ -35,6 +35,13 @@ export const GAIT_CLIPS: readonly ClipName[] = [JOG_SLOW, JOG, SPRINT, ...BACK, 
 
 /** Cycles per second the legs can turn over at, whatever the ground speed asks. */
 const CADENCE = { slowest: 0.45, fastest: 2.3 } as const;
+/**
+ * How often a runner's legs turn over at a speed, [m/s for the clip rig's legs, cycles per second]: about 2.8 steps a
+ * second at a jog, 3.2 flat out. The run clips bound along at 4.9 to 5.3 m a cycle, so their stride is cut down to this.
+ */
+const TURNOVER: ReadonlyArray<readonly [speed: number, cycles: number]> = [[2.6, 1.36], [4.5, 1.4], [5.8, 1.58], [6.4, 1.65]];
+/** The jog gives way to the sprint between these speeds, m/s. */
+const SPRINTS = { from: 4.6, full: 6 } as const;
 /** Below this speed he stands, above it he is fully stepping, m/s. */
 const STANDING = 0.12;
 const STEPPING = 0.6;
@@ -72,7 +79,7 @@ export class GaitBlend {
   private readonly forward: readonly GaitClip[];
 
   constructor(private readonly clips: (name: ClipName) => BakedClip, walk: ClipName, private readonly legRatio: number) {
-    this.forward = [WALKS[walk] ?? WALKS.Walk_Fwd!, JOG_SLOW, JOG, SPRINT];
+    this.forward = [WALKS[walk] ?? WALKS.Walk_Fwd!, JOG_SLOW];
   }
 
   /** Another move has the legs: when they step again they start at the pace of the moment (an inertial blend hides it). */
@@ -134,12 +141,28 @@ export class GaitBlend {
 
   private addDirection(gaits: readonly GaitClip[], weight: number, speed: number): void {
     if (weight < 0.02) return;
+    if (gaits === this.forward && speed > JOG_SLOW.speed) {
+      this.addRun(weight, speed);
+      return;
+    }
     let i = 0;
     while (i < gaits.length - 2 && speed > gaits[i + 1].speed) i++;
     const [slow, fast] = [gaits[i], gaits[i + 1]];
     const k = Math.min(1, Math.max(0, (speed - slow.speed) / (fast.speed - slow.speed)));
     if (k < 1) this.parts.push({ gait: slow, weight: weight * (1 - k) });
     if (k > 0) this.parts.push({ gait: fast, weight: weight * k });
+  }
+
+  /** A run: enough of the slow jog's short step in it that the legs turn over as a runner's do. */
+  private addRun(weight: number, speed: number): void {
+    const stride = (gait: GaitClip): number => gait.speed * this.clips(gait.clip).duration;
+    const sprint = smoothstep((speed - SPRINTS.from) / (SPRINTS.full - SPRINTS.from));
+    const long = stride(JOG) + (stride(SPRINT) - stride(JOG)) * sprint;
+    const short = stride(JOG_SLOW);
+    const k = Math.min(1, Math.max(0, (speed / turnover(speed) - short) / (long - short)));
+    for (const [gait, share] of [[JOG_SLOW, 1 - k], [JOG, k * (1 - sprint)], [SPRINT, k * sprint]] as const) {
+      if (share > 0) this.parts.push({ gait, weight: weight * share });
+    }
   }
 
   private advance(step: number, right: number, landed: (foot: Footfall) => void): void {
@@ -171,6 +194,13 @@ export class GaitBlend {
 }
 
 const PART = new Pose();
+
+function turnover(speed: number): number {
+  const next = TURNOVER.findIndex(([at]) => speed < at);
+  if (next <= 0) return TURNOVER[next < 0 ? TURNOVER.length - 1 : 0][1];
+  const [[from, slow], [to, fast]] = [TURNOVER[next - 1], TURNOVER[next]];
+  return slow + ((fast - slow) * (speed - from)) / (to - from);
+}
 
 export function smoothstep(t: number): number {
   const c = Math.min(1, Math.max(0, t));
