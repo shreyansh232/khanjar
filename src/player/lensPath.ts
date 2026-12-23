@@ -9,13 +9,12 @@ import type { LensGrid } from './lensGrid';
 export interface ArmChoice { swing: number; lift: number; side: number }
 
 export const PLAIN_ARM: Readonly<ArmChoice> = { swing: 0, lift: 0, side: 1 };
-/** An option with its score and the length of arm it leaves, m. */
-interface Judged { choice: ArmChoice; score: number; free: number }
+/** An option with its score, the length of arm it leaves (m), and whether something would still hide him. */
+interface Judged { choice: ArmChoice; score: number; free: number; hidden: boolean }
+type Judge = (choice: ArmChoice, toBeat?: number) => Judged;
 const SHOULDERS = [1, -1, 0] as const;
 /** His head may be inside the edge of drawn scenery (an awning, an arch) by this much without it cutting the arm, m. */
 const HEAD_ROOM = 0.45;
-/** The same for his chest, which has far less reason to touch anything. */
-const CHEST_ROOM = 0.15;
 
 const LENS = new Vector3();
 const CHEST = new Vector3();
@@ -55,17 +54,31 @@ function bestCase(swing: number, lift: number, side: number): number {
     - (side < 0 ? ARM_COST.leftShoulder : side === 0 ? ARM_COST.noShoulder : 0);
 }
 
+/** He is in view, and not just as a face pressed against the lens. */
+function showsHim({ hidden, free }: Judged): boolean {
+  return !hidden && free >= CAMERA.hemmedIn;
+}
+
 export class LensPath {
   /** Colliders within reach of the arm this frame (dozens of sweeps a frame; the world has ~1000 boxes). */
   private readonly near: Collider[] = [];
   /** The last sweep had to leave drawn scenery between the lens and the player. */
   private veiled = false;
+  /** He has been out of sight too long: until the usual choice would show him again, seeing him counts above all. */
+  lost = false;
+  private hidden = false;
   /** Length of arm the option last scored would have, m. */
   private free = 0;
+  /** Where he stands, and how far a fight leans the lens off the plain arm: options are judged with both. */
+  private readonly feet = new Vector3();
+  private readonly lean = new Vector3();
 
   constructor(private readonly world: readonly Collider[], private readonly drawn: LensGrid | null) {}
 
-  gather(pivot: Vector3, reach: number): void {
+  /** Before judging or sweeping this frame: collects what is within `reach` of `pivot`. */
+  gather(pivot: Vector3, reach: number, feet: Vector3, lean: Vector3): void {
+    this.feet.copy(feet);
+    this.lean.copy(lean);
     this.near.length = 0;
     for (const c of this.world) {
       if (pivot.x < c.box.min.x - reach || pivot.x > c.box.max.x + reach) continue;
@@ -103,61 +116,86 @@ export class LensPath {
     return this.drawn?.hit(from, dir, solid) ?? solid;
   }
 
-  /** Something stands between a lens at `lens` and the chest of the man whose head is at `pivot`. */
-  private chestHidden(pivot: Vector3, lens: Vector3): boolean {
-    CHEST.copy(pivot).setY(pivot.y - CAMERA.pivotHeight + CAMERA.chest);
+  /** Tells the path that the lens has not seen him for `seconds`. */
+  unseen(seconds: number): void {
+    if (seconds > CAMERA.patience) this.lost = true;
+  }
+
+  /** Something stands between a lens at `lens` and his chest (the pivot trails behind him, so it is no guide to that). */
+  chestHidden(lens: Vector3): boolean {
+    CHEST.copy(this.feet).setY(this.feet.y + CAMERA.chest);
     const distance = VIEW.subVectors(lens, CHEST).length();
     VIEW.divideScalar(distance);
     RAY.set(CHEST, VIEW);
     if (firstHitDistance(RAY, this.near, distance) < distance) return true;
-    return !!this.drawn && this.drawn.hit(CHEST, VIEW, distance, CHEST_ROOM) < distance;
+    return !!this.drawn && this.drawn.crosses(RAY, distance);
   }
 
-  /** Unit vector and length from the head to a lens at (`yaw`, `pitch`) round him, `length` back and `shoulder` m to his right. */
-  static toLens(yaw: number, pitch: number, length: number, shoulder: number, out: Vector3): number {
+  /** Unit vector and length from the head to a lens at (`yaw`, `pitch`) round him, `length` back and `shoulder` m to his right, in a fight moved by its lean. */
+  toLens(yaw: number, pitch: number, length: number, shoulder: number, out: Vector3): number {
     const flat = Math.cos(pitch) * length;
-    out.set(-Math.sin(yaw) * flat - Math.cos(yaw) * shoulder, Math.sin(pitch) * length, -Math.cos(yaw) * flat + Math.sin(yaw) * shoulder);
+    out.set(-Math.sin(yaw) * flat - Math.cos(yaw) * shoulder, Math.sin(pitch) * length, -Math.cos(yaw) * flat + Math.sin(yaw) * shoulder).add(this.lean);
     const distance = out.length();
     out.divideScalar(distance);
     return distance;
   }
 
-  /** 1 is a full arm with nothing in the way; see ARM_COST for what is taken off. */
-  score(pivot: Vector3, yaw: number, pitchOf: (lift: number) => number, choice: ArmChoice, wanted: number): number {
+  /**
+   * 1 is a full arm with nothing in the way; see ARM_COST for what is taken off. An option that cannot beat `toBeat`
+   * even in plain view is not worth the sight line, which costs most: it gets the score it would have if he were seen.
+   */
+  score(pivot: Vector3, yaw: number, pitchOf: (lift: number) => number, choice: ArmChoice, wanted: number, toBeat = -Infinity): number {
     const pitch = pitchOf(choice.lift);
-    const distance = LensPath.toLens(yaw + choice.swing, pitch, wanted, choice.side * CAMERA.shoulder, TO_LENS);
+    const distance = this.toLens(yaw + choice.swing, pitch, wanted, choice.side * CAMERA.shoulder, TO_LENS);
     const free = this.free = this.reach(pivot, TO_LENS, distance);
     LENS.copy(pivot).addScaledVector(TO_LENS, free);
-    const veil = this.veiled || this.chestHidden(pivot, LENS) ? ARM_COST.veiled : 0;
     const flat = Math.cos(pitch);
     VIEW.set(Math.sin(yaw + choice.swing) * flat, -Math.sin(pitch), Math.cos(yaw + choice.swing) * flat);
     const blocked = 1 - this.ahead(LENS, VIEW, free) / free;
-    return bestCase(choice.swing, choice.lift, choice.side) - (1 - free / distance) - veil
-      - blocked * ARM_COST.blockedView
-      - (free < ARM_COST.closeUpBelow ? ARM_COST.closeUp * (1 - free / ARM_COST.closeUpBelow) : 0);
+    const plainly = bestCase(choice.swing, choice.lift, choice.side) - (1 - free / distance);
+    // Once he is lost, showing him decides (a lens in his face does not); how clean the picture is comes after.
+    const clean = this.lost ? plainly - (free < CAMERA.hemmedIn ? ARM_COST.lost : blocked * ARM_COST.lostBlockedView)
+      : plainly - (this.veiled ? ARM_COST.veiled : 0) - blocked * ARM_COST.blockedView
+        - (free < ARM_COST.closeUpBelow ? ARM_COST.closeUp * (1 - free / ARM_COST.closeUpBelow) : 0);
+    this.hidden = clean > toBeat && this.chestHidden(LENS);
+    if (!this.hidden) return clean;
+    if (this.lost) return plainly - ARM_COST.lost;
+    return this.veiled ? clean : clean - ARM_COST.veiled;
   }
 
-  /** The best way round the player; the one in use stays unless another is clearly better. */
+  /** The best way round the player. Once he is lost, the usual choice is trusted again only when it would show him. */
   choose(pivot: Vector3, yaw: number, pitchOf: (lift: number) => number, current: ArmChoice, wanted: number): ArmChoice {
-    const judge = (choice: ArmChoice): number => this.score(pivot, yaw, pitchOf, choice, wanted);
+    const judge: Judge = (choice, toBeat) => {
+      const score = this.score(pivot, yaw, pitchOf, choice, wanted, toBeat);
+      return { choice, score, free: this.free, hidden: this.hidden };
+    };
+    if (this.lost) {
+      this.lost = false;
+      const usual = this.pick(judge, current);
+      if (showsHim(usual)) return usual.choice;
+      this.lost = true;
+    }
+    return this.pick(judge, current).choice;
+  }
+
+  /** The best option as things are judged now; the one in use stays unless another is clearly better. */
+  private pick(judge: Judge, current: ArmChoice): Judged {
     const inUse = judge(current);
     const plain = judge(PLAIN_ARM);
-    if (plain > 0.9) return PLAIN_ARM;
-    let best: Judged = { choice: PLAIN_ARM, score: plain, free: this.free };
-    best = this.search(ARM_OPTIONS, judge, best, inUse);
-    if (best.free < CAMERA.hemmedIn) best = this.search(LAST_RESORTS, judge, best, inUse);
-    return inUse >= best.score - ARM_COST.hysteresis ? current : best.choice;
+    if (plain.score > 0.9) return plain;
+    let best = this.search(ARM_OPTIONS, judge, plain, inUse.score);
+    if (best.free < CAMERA.hemmedIn || (this.lost && best.hidden)) best = this.search(LAST_RESORTS, judge, best, inUse.score);
+    return inUse.score >= best.score - ARM_COST.hysteresis ? inUse : best;
   }
 
   /** The best of `options` over either shoulder, if it beats `best`. */
-  private search(options: typeof ARM_OPTIONS, judge: (c: ArmChoice) => number, best: Judged, inUse: number): Judged {
+  private search(options: typeof ARM_OPTIONS, judge: Judge, best: Judged, inUse: number): Judged {
     for (const [swing, lift] of options) {
       for (const side of SHOULDERS) {
         // Most options cannot win however clear they are: only a real improvement is worth looking at.
         if (bestCase(swing, lift, side) <= Math.max(best.score, inUse + ARM_COST.hysteresis)) continue;
-        const choice = { swing, lift, side };
-        const score = judge(choice);
-        if (score > best.score) best = { choice, score, free: this.free };
+        const judged = judge({ swing, lift, side }, best.score);
+        if (judged.score > best.score) best = judged;
       }
     }
     return best;

@@ -1,7 +1,7 @@
 // What the lens must not end up behind that has no collider: awnings, tent cloth, arches, balconies. Built once
 // from whatever the world draws overhead, as a coarse grid of filled cells, so new scenery counts by itself.
 // Cells live in blocks that exist only where something hangs, so the grid grows with the scenery, not the map.
-import { type BufferGeometry, Matrix4, type Mesh, type Object3D, type Vector3 } from 'three';
+import { type BufferGeometry, Matrix4, type Mesh, type Object3D, type Ray, Vector3 } from 'three';
 
 /** Edge of a cell, m. */
 const CELL = 0.3;
@@ -23,6 +23,8 @@ interface Block {
   readonly filled: Uint8Array;
   /** Surface gathered so far in cells not yet filled, m². */
   readonly area: Float32Array;
+  /** Which triangles pass through each cell (numbers into `corners`). */
+  readonly triangles: Map<number, number[]>;
 }
 
 /** Whether a collider covers the point: the camera already stays clear of that. */
@@ -30,6 +32,8 @@ export type SolidTest = (x: number, y: number, z: number) => boolean;
 
 export class LensGrid {
   private readonly blocks = new Map<number, Block>();
+  /** Nine numbers for each triangle in the grid. */
+  private readonly corners: number[] = [];
 
   private constructor(private readonly solid: SolidTest) {}
 
@@ -88,17 +92,43 @@ export class LensGrid {
     return max;
   }
 
+  /** Something drawn really crosses `ray` within `max`: the cells say where to look, their own triangles decide. */
+  crosses(ray: Ray, max: number): boolean {
+    const { origin: o, direction: d } = ray;
+    let last: number[] | undefined;
+    for (let t = 0; t < max; t += CELL * 0.35) {
+      const found = this.trianglesAt(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t);
+      if (!found || found === last) continue;
+      last = found;
+      for (const n of found) {
+        const c = this.corners;
+        const i = n * 9;
+        const at = ray.intersectTriangle(A.set(c[i], c[i + 1], c[i + 2]), B.set(c[i + 3], c[i + 4], c[i + 5]), C.set(c[i + 6], c[i + 7], c[i + 8]), false, AT);
+        if (at && at.distanceTo(o) < max) return true;
+      }
+    }
+    return false;
+  }
+
+  /** The triangles in the filled cell holding the point. */
+  private trianglesAt(x: number, y: number, z: number): number[] | undefined {
+    if (!this.filled(x, y, z)) return undefined;
+    const [i, j, k] = [Math.floor(x / CELL), Math.floor((y - LOW) / CELL), Math.floor(z / CELL)];
+    return this.blocks.get(blockKey(i, k))?.triangles.get(cellIn(i, j, k));
+  }
+
   /** Fills the cells the triangle `p` (three corners in a row) passes through. */
   private addTriangle(p: Float64Array): void {
     const [ux, uy, uz] = [p[3] - p[0], p[4] - p[1], p[5] - p[2]];
     const [vx, vy, vz] = [p[6] - p[0], p[7] - p[1], p[8] - p[2]];
     const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
     const area = Math.hypot(nx, ny, nz) / 2;
+    if (area > MASSIVE && this.covered(p)) return;
+    for (const v of p) this.corners.push(v);
     if (area < LARGE) {
       this.addArea((p[0] + p[3] + p[6]) / 3, (p[1] + p[4] + p[7]) / 3, (p[2] + p[5] + p[8]) / 3, area);
       return;
     }
-    if (area > MASSIVE && this.covered(p)) return;
     const longest = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz));
     const steps = Math.ceil(longest / (CELL * 0.7));
     const each = area / (((steps + 1) * (steps + 2)) / 2);
@@ -126,17 +156,22 @@ export class LensGrid {
     let block = this.blocks.get(key);
     if (!block) {
       const size = BLOCK * BLOCK * LAYERS;
-      this.blocks.set(key, (block = { filled: new Uint8Array(size), area: new Float32Array(size) }));
+      this.blocks.set(key, (block = { filled: new Uint8Array(size), area: new Float32Array(size), triangles: new Map() }));
     }
     const cell = cellIn(i, j, k);
     block.area[cell] += area;
+    const triangle = this.corners.length / 9 - 1;
+    const here = block.triangles.get(cell);
+    if (!here) block.triangles.set(cell, [triangle]);
+    else if (here[here.length - 1] !== triangle) here.push(triangle);
     if (block.area[cell] >= MIN_AREA) block.filled[cell] = 1;
   }
 
   /** The area tallies are only needed while building. */
   private forgetAreas(): void {
-    for (const [key, { filled }] of this.blocks) {
-      if (filled.includes(1)) this.blocks.set(key, { filled, area: NO_AREA });
+    for (const [key, { filled, triangles }] of this.blocks) {
+      for (const cell of triangles.keys()) if (!filled[cell]) triangles.delete(cell);
+      if (triangles.size) this.blocks.set(key, { filled, area: NO_AREA, triangles });
       else this.blocks.delete(key);
     }
   }
@@ -145,6 +180,10 @@ export class LensGrid {
 /** Points of a triangle (as weights of its corners) that must all be covered: near each corner, and the middle. */
 const COVER_PROBES = [[0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8], [1 / 3, 1 / 3, 1 / 3]] as const;
 const NO_AREA = new Float32Array(0);
+const A = new Vector3();
+const B = new Vector3();
+const C = new Vector3();
+const AT = new Vector3();
 
 function blockKey(i: number, k: number): number {
   return (Math.floor(i / BLOCK) + SPAN / 2) * SPAN + Math.floor(k / BLOCK) + SPAN / 2;

@@ -45,6 +45,7 @@ export function clampPitch(pitch: number): number {
 
 const TARGET = new Vector3();
 const TO_LENS = new Vector3();
+const LENS = new Vector3();
 const VIEW = new Vector3();
 const AIM = new Vector3();
 const OFF = new Vector3();
@@ -65,6 +66,8 @@ export class SpringArmCamera {
   private shoulder: number = CAMERA.shoulder;
   private wanted: ArmChoice = PLAIN_ARM;
   private readonly path: LensPath;
+  /** Seconds something has stood between the lens and his chest. */
+  private unseenFor = 0;
 
   constructor(private readonly camera: PerspectiveCamera, world: readonly Collider[], yaw: number, drawn: LensGrid | null = null) {
     this.path = new LensPath(world, drawn);
@@ -122,6 +125,8 @@ export class SpringArmCamera {
     this.place(smoothing(CAMERA.armOutRate, dt), smoothing(CAMERA.swingRate, dt), smoothing(CAMERA.shoulderRate, dt));
     // Facade balconies and panels stand proud of the wall and are not in the collision boxes.
     if (wall) this.standOff(wall);
+    this.unseenFor = this.path.chestHidden(this.camera.position) ? this.unseenFor + dt : 0;
+    this.path.unseen(this.unseenFor);
   }
 
   /** Leans the pivot toward the enemies, turns an idle view onto the locked one, and returns how far back to stand. */
@@ -161,20 +166,27 @@ export class SpringArmCamera {
   /** Puts the lens at the end of the arm; the blends are how far each eased value moves this frame (1: all the way). */
   private place(outBlend: number, swingBlend: number, shoulderBlend: number): void {
     const wanted = this.wantedLength;
-    this.path.gather(this.pivot, wanted + 1.5);
+    this.path.gather(this.pivot, wanted + 1.5, this.feet, this.lean);
     this.pivot.y = this.path.underCeiling(this.pivot.x, this.feet.y + 0.6, this.pivot.z, this.pivot.y);
     this.viewSideNow += (this.viewSide - this.viewSideNow) * swingBlend;
     this.wanted = this.path.choose(this.pivot, this.yaw + this.viewSideNow, this.pitchFor, this.wanted, wanted);
     this.ease(swingBlend, shoulderBlend);
     let arm = this.stretch(wanted);
-    if (arm.allowed < arm.distance * CAMERA.cutBelow && !this.settled) {
+    // Easing toward a view that shows him must not drag him through more that do not.
+    const cuts = this.path.lost && this.hiddenAt(Math.min(arm.allowed, this.armLength));
+    if (!this.settled && (cuts || arm.allowed < arm.distance * CAMERA.cutBelow)) {
       this.ease(1, 1);
       arm = this.stretch(wanted);
     }
     // Pull in at once so nothing covers the player; ease back out.
-    this.armLength += (arm.allowed - this.armLength) * (arm.allowed < this.armLength ? 1 : outBlend);
+    this.armLength += (arm.allowed - this.armLength) * (cuts || arm.allowed < this.armLength ? 1 : outBlend);
     this.camera.position.copy(this.pivot).addScaledVector(TO_LENS, this.armLength);
     this.aim(arm.yaw, arm.pitch);
+  }
+
+  /** The lens would not see him from `along` the arm as it stands. */
+  private hiddenAt(along: number): boolean {
+    return this.path.chestHidden(LENS.copy(this.pivot).addScaledVector(TO_LENS, along));
   }
 
   /** Moves the arm in use toward the chosen option. */
@@ -194,9 +206,7 @@ export class SpringArmCamera {
   private stretch(wanted: number): { yaw: number; pitch: number; distance: number; allowed: number } {
     const yaw = this.yaw + this.viewSideNow + this.swing;
     const pitch = this.pitchFor(this.lift);
-    const length = LensPath.toLens(yaw, pitch, wanted, this.shoulder, TO_LENS);
-    const distance = TO_LENS.multiplyScalar(length).add(this.lean).length();
-    TO_LENS.divideScalar(distance);
+    const distance = this.path.toLens(yaw, pitch, wanted, this.shoulder, TO_LENS);
     return { yaw, pitch, distance, allowed: this.path.reach(this.pivot, TO_LENS, distance) };
   }
 

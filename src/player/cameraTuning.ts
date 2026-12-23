@@ -28,6 +28,8 @@ export const CAMERA = {
   hideBelow: 0.5,
   /** A best arm shorter than this is no view of him at all. */
   hemmedIn: 0.9,
+  /** Seconds he may be out of sight (he runs past a pier) before the lens goes to any lengths to find him. */
+  patience: 0.12,
   /** Drawn scenery without a collider may shorten the arm to this, no further. */
   sceneryYields: 1.6,
   /** With less than this share of the arm free on the way to a better side, the lens cuts there instead of easing. */
@@ -65,6 +67,9 @@ export const ARM_COST = {
   blockedView: 0.9,
   /** Cloth, an arch or a wall between the lens and his head or chest. */
   veiled: 0.7,
+  /** The same once he has been out of sight longer than `CAMERA.patience`. */
+  lost: 2.2,
+  lostBlockedView: 0.3,
   /** A lens nearer the player than this shows a close-up. */
   closeUp: 0.35,
   closeUpBelow: 1.3,
@@ -78,5 +83,9 @@ export const ARM_OPTIONS: ReadonlyArray<readonly [swing: number, lift: number]> 
   [1.2, 0], [-1.2, 0], [1.45, 0.12], [-1.45, 0.12],
 ];
 
-/** From the front quarter, tried only when no other way round leaves the arm `CAMERA.hemmedIn`: he stands in a slot between walls. */
-export const LAST_RESORTS: typeof ARM_OPTIONS = [[2.2, 0], [-2.2, 0], [2.2, 0.2], [-2.2, 0.2]];
+/**
+ * Tried only when nothing above shows him or leaves the arm `CAMERA.hemmedIn`: he stands in a slot between walls, or
+ * right behind the foot of an arch. All the way round him, from low (in under the arch) and from high.
+ */
+export const LAST_RESORTS: typeof ARM_OPTIONS = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.2, -2.2, 2.8, -2.8]
+  .flatMap((swing) => [[swing, -0.5], [swing, 0.2]] as const);
