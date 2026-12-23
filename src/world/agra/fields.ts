@@ -77,8 +77,8 @@ export function addFields(kit: CityKit): void {
 export function fieldPlants(): TreeSpec[] {
   const rng = createRng(1659);
   const plants: TreeSpec[] = [
-    { species: 'pipal', x: VILLAGE[0] + 1.6, z: VILLAGE[1] + 1.2, h: 11 }, { species: 'neem', x: 44, z: -86, h: 8 }, { species: 'palm', x: 75.5, z: -82, h: 10 },
-    { species: 'palm', x: 74.4, z: -83.6, h: 8.4 }, { species: 'neem', x: 93, z: -84, h: 8.5 }, { species: 'neem', x: 66, z: -108, h: 9 }, { species: 'neem', x: 91, z: -55, h: 7.5 },
+    { species: 'pipal', x: VILLAGE[0] + 1.6, z: VILLAGE[1] + 1.2, h: 11 }, { species: 'neem', x: 44, z: -86, h: 8 }, { species: 'palm', x: 80.4, z: -80.8, h: 10 },
+    { species: 'palm', x: 81.8, z: -82, h: 8.4 }, { species: 'neem', x: 93, z: -84, h: 8.5 }, { species: 'neem', x: 66, z: -108, h: 9 }, { species: 'neem', x: 91, z: -55, h: 7.5 },
   ];
   for (const { corners: [a, b, c, d], crop } of NEAR_FIELDS) {
     if (crop !== 'wheat' && crop !== 'mustard' && crop !== 'greens') continue;
@@ -102,14 +102,14 @@ function village(kit: CityKit): void {
   mudHut(kit, x + 7.6, z + 2.6, 3.6, 4.2, 'w');
   mudHut(kit, x + 6.4, z - 8.4, 4, 3.4, 'n');
   treeSeat(kit, x + 1.6, z + 1.2);
-  haystack(kit, x - 2.4, z + 8.4, 1.3, 2.9);
-  haystack(kit, x + 9.4, z - 4.4, 1.6, 3.5);
+  haystack(kit, x + 5.8, z + 9.6, 1.3, 2.9);
+  haystack(kit, x + 11.6, z - 9, 1.6, 3.5);
   bullockCart(kit, x + 4.6, z + 6, 'z', 1, 'empty');
-  kit.beast('zebu', x - 3.4, z + 4.8, 2.2);
-  kit.beast('zebu', x + 5.6, z - 1.4, 4.6);
+  kit.beast('zebu', x - 10.8, z + 1.4, 2.2);
+  kit.beast('zebu', x + 8.6, z + 6.8, 4.6);
   const rng = createRng(5);
-  fodder(kit, x - 3.2, z + 5.9, rng);
-  fodder(kit, x + 4.4, z - 2, rng);
+  fodder(kit, x - 10.4, z + 3, rng);
+  fodder(kit, x + 7.2, z + 6.6, rng);
   trough(kit, x - 2.4, z - 7.6, 'x', 2.4);
   fence(kit, [[x - 9, z + 6.4], [x - 9.6, z - 6.8], [x - 5.4, z - 9.4]], 1.05);
 }

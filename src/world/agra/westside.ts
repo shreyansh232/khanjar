@@ -30,12 +30,12 @@ const LEANERS: readonly House[] = [
 export const SARAI_HOUSES: readonly House[] = [...RANGES, ...LEANERS];
 
 export const SARAI_PATHS: readonly (readonly Vec2[])[] = [
-  [[27, 1], [44, 0.6], [54, 0], [66, 3], [78, 12]],
+  [[27, 1], [44, 0.6], [54, 0], [66, 3], [76.6, 6.4], [79.6, 11]],
   [[30, 38], [29.6, 15], [29.4, -16], [30, -40]],
-  [[58, -14], [72, -19], [77, -8], [92, -2], [95, 18]],
+  [[58, -14], [71.6, -18], [74.9, -14.6], [78, -8], [91.6, -2], [91.6, 6]],
 ];
 export const SARAI_GATHERINGS: readonly Gathering[] = [
-  { at: [43.8, 3.2], count: 3, radius: 0.75 }, { at: [57, 14], count: 4, radius: 0.85 }, { at: [70, -14.5], count: 3, radius: 0.8 }, { at: [79, 17.5], count: 3, radius: 0.75 },
+  { at: [43.8, 3.2], count: 3, radius: 0.75 }, { at: [57, 14], count: 4, radius: 0.85 }, { at: [66.4, -12.8], count: 3, radius: 0.8 }, { at: [79, 17.5], count: 3, radius: 0.75 },
 ];
 
 export const KATRA_HOUSES: readonly House[] = [
@@ -56,7 +56,7 @@ export const KATRA_HOUSES: readonly House[] = [
 
 export const KATRA_PATHS: readonly (readonly Vec2[])[] = [
   [[30.5, 60], [31, 63], [58, 62.3], [63.5, 66], [70, 66.8], [96, 66.8]],
-  [[62, 74.5], [66, 70], [57, 62.6]],
+  [[63.6, 74.5], [66, 70], [57, 62.6]],
 ];
 export const KATRA_GATHERINGS: readonly Gathering[] = [
   { at: [61, 63], count: 4, radius: 0.85 }, { at: [44, 63], count: 3, radius: 0.7 }, { at: [79, 66.7], count: 3, radius: 0.7 },
@@ -68,13 +68,13 @@ export const GARDEN_HOUSES: readonly House[] = [
   house('gd-lean2', [31.8, 117.6, 38.7, 128], 6.4, 'brick', { topping: 'loft', own: 'w' }),
 ];
 export const GARDEN_PATHS: readonly (readonly Vec2[])[] = [
-  [[30, 92], [29.6, 112], [43.5, 112], [43.5, 98.6], [60, 98.4]], [[33, 90], [56, 90], [76, 90.2]], [[29.6, 112], [29.6, 132], [58, 134]],
+  [[30, 92], [29.6, 112], [43.5, 112], [43.5, 98.6], [60, 98.4]], [[33, 90], [56, 90], [76, 90.2]], [[29.6, 112], [29.6, 132], [41, 134.6], [58, 134.6]],
 ];
 export const GARDEN_GATHERINGS: readonly Gathering[] = [{ at: [34.6, 109.6], count: 3, radius: 0.75 }];
 
 /** From the mohalla's last lane through the village to the fields; and up to the west road. */
 export const FIELD_PATHS: readonly (readonly Vec2[])[] = [
-  [[34.8, -61], [46, -64], [57, -73], [71, -78], [84, -96], [90, -118]],
-  [[57, -73], [64, -58], [69, -45]],
-  [[71, -78], [92, -74]],
+  [[34.8, -61], [46, -61.4], [53.8, -61.6], [54.2, -70], [57, -73.4], [71, -74], [74.6, -82], [75, -90], [84, -97], [90, -118]],
+  [[57, -73.4], [67.8, -70.4], [67.8, -58], [69, -45]],
+  [[71, -74], [92, -73]],
 ];

@@ -28,7 +28,7 @@ export const DISTRICTS: readonly District[] = [
   { ...NONE, id: 'sarai', name: 'The sarai', area: SARAI, houses: SARAI_HOUSES, paths: SARAI_PATHS, gatherings: SARAI_GATHERINGS },
   { ...NONE, id: 'katra', name: 'The cloth market', area: KATRA, houses: KATRA_HOUSES, paths: KATRA_PATHS, gatherings: KATRA_GATHERINGS },
   { ...NONE, id: 'garden', name: 'The walled garden', area: GARDEN, houses: GARDEN_HOUSES, paths: GARDEN_PATHS, gatherings: GARDEN_GATHERINGS },
-  { ...NONE, id: 'fields', name: 'The fields', area: FIELDS, paths: FIELD_PATHS, gatherings: [{ at: [60.6, -65.4], count: 4, radius: 0.9 }] },
+  { ...NONE, id: 'fields', name: 'The fields', area: FIELDS, paths: FIELD_PATHS, gatherings: [{ at: [58, -64.7], count: 4, radius: 0.85 }] },
 ];
 
 /** Every new house, courtyard houses broken into their wings. */
