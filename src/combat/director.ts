@@ -86,7 +86,7 @@ export class Combat implements CombatView {
   update(dt: number, live: boolean): void {
     this.arena.fighters = live ? this.setup.combatants.filter((c) => c.engaged) : [];
     this.updateFightState();
-    this.updateLock();
+    this.playerControl.choose(this.fighting);
     if (live) this.playerControl.update(dt, this.fighting);
     this.enemyControl.update(dt);
     this.rangedFire.update(dt);
@@ -96,13 +96,15 @@ export class Combat implements CombatView {
       ? { face: this.arena.lock?.position ?? null, threats: this.arena.fighters.map((f) => f.position) } : null;
     this.armory.show(this.grip());
     const lock = this.fighting ? this.arena.lock : null;
-    const marked = lock ?? (this.promptVictim?.alive ? this.promptVictim : null);
-    this.effects.lock(marked?.position ?? null, lock?.fighter.state === 'windup');
+    const { markMeant } = this.arena;
+    const marked = markMeant ?? lock ?? (this.promptVictim?.alive ? this.promptVictim : null);
+    this.effects.lock(marked?.position ?? null, !markMeant && lock?.fighter.state === 'windup');
     this.effects.update(dt, this.ctx.camera);
     this.hideNearCamera();
     this.promptIn -= dt;
     if (!live) this.promptVictim = null;
-    else if (this.promptIn <= 0) {
+    // In a fight the prompt names whoever the ring does, on the same frame.
+    else if (this.fighting || this.promptIn <= 0) {
       this.promptIn = PROMPT_INTERVAL;
       this.promptVictim = this.strikeable();
     }
@@ -118,7 +120,7 @@ export class Combat implements CombatView {
     }
   }
 
-  /** The strike prompt: someone in reach (or below) outside a fight, or the mark in one (refreshed ~10 times a second). */
+  /** The strike prompt: someone in reach (or below) outside a fight (checked ~10 times a second), or the mark in one. */
   strikeReady(): boolean {
     return this.promptVictim !== null;
   }
@@ -129,7 +131,7 @@ export class Combat implements CombatView {
    */
   private strikeable(): Victim | null {
     if (this.player.mode === 'dead') return null;
-    if (this.fighting) return this.player.mode === 'ground' ? this.playerControl.markInReach() : null;
+    if (this.fighting) return this.player.mode === 'ground' ? this.arena.markMeant : null;
     const living = this.setup.victims();
     const below = victimBelow(this.player, living, this.ctx.collision);
     if (below) return below;
@@ -168,13 +170,6 @@ export class Combat implements CombatView {
   private drawSword(): void {
     this.arena.weapon = 'sword';
     events.emit('weaponSwitch', { at: feet(this.player.position), weapon: 'sword', drawn: true });
-  }
-
-  /** The ring follows what the player means; while his blade is on its way it stays on the man it is meant for. */
-  private updateLock(): void {
-    const { lock } = this.arena;
-    if (this.playerControl.striking && lock?.alive && this.arena.fighters.includes(lock)) return;
-    if (!this.arena.lockNearest(this.playerControl.intent())) this.arena.lock = null;
   }
 
   private grip(): Grip {

@@ -332,6 +332,31 @@ try {
   check('a strike reaches the mark while the guards are far off', chased.inFight && /Strike/.test(chased.prompt) && struck, { ...chased, struck });
   await run(() => { const { guards, target } = window.__khanjar.mission; delete guards[0].update; delete target.update; });
 
+  // A guard at two metres does not take the strike from the mark a metre in front: prompt and E are both the mark's.
+  await fresh();
+  await faceOff(0, { passive: true });
+  const between = await run(() => new Promise((done) => {
+    const { player, mission } = window.__khanjar;
+    const guard = mission.guards[0];
+    for (const still of [guard, mission.target]) still.update = () => undefined;
+    player.teleport(0, 0, -32, 0);
+    mission.target.position.set(0, 0, -31);
+    const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' }));
+    const at = window.__gameTime + 0.15;
+    window.__onFrame = () => {
+      guard.position.set(0.3, 0, -30); // held at his two metres: the fight would walk him round
+      if (window.__gameTime < at) return;
+      const prompt = [...document.querySelectorAll('.kh-prompt:not(.kh-hidden)')].map((e) => e.textContent).join();
+      const seen = { prompt, inFight: mission.combat.inFight, lock: mission.combat.lockIndex };
+      key('keydown');
+      window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; done(seen); };
+    };
+  }));
+  const taken = await game.waitState('escape', 5000);
+  check('a guard at 2 m does not take the strike from the mark at 1 m', between.inFight && between.lock === 0
+    && /Strike/.test(between.prompt) && taken && (await guard(0)).alive, { ...between, taken });
+  await run(() => { const { guards, target } = window.__khanjar.mission; delete guards[0].update; delete target.update; });
+
   // Escaping: out of sight for ~5 s and the hunter gives up the chase.
   await fresh();
   await game.teleport(0, 0, -32);
