@@ -48,6 +48,7 @@ export function createPause(deps: PauseDeps): Pause {
   document.body.append(root, chip);
   const part = <T extends HTMLElement>(selector: string): T => root.querySelector(selector) as T;
   const resumeButton = part<HTMLButtonElement>('[data-act="resume"]');
+  const restartButton = part('[data-act="restart"]');
   const volume = part<HTMLInputElement>('[data-set="volume"]');
   const sensitivity = part<HTMLInputElement>('[data-set="sensitivity"]');
   const quality = part('[data-act="quality"] span');
@@ -63,6 +64,8 @@ export function createPause(deps: PauseDeps): Pause {
     volume.value = String(settings.values.volume);
     sensitivity.value = String(settings.values.sensitivity);
     quality.textContent = settings.values.quality;
+    // A scene would play on over the fresh start, so it cannot be restarted from under one.
+    restartButton.classList.toggle('kh-hidden', deps.cutscene());
   }
 
   function open(): void {
@@ -87,8 +90,9 @@ export function createPause(deps: PauseDeps): Pause {
   }
 
   function move(step: number): void {
-    const at = stops.indexOf(document.activeElement as HTMLElement);
-    stops[(Math.max(0, at) + step + stops.length) % stops.length].focus();
+    const shown = stops.filter((el) => !el.classList.contains('kh-hidden'));
+    const at = shown.indexOf(document.activeElement as HTMLElement);
+    shown[(Math.max(0, at) + step + shown.length) % shown.length].focus();
   }
 
   /** The focused slider moves by `steps`; anything else ignores it. */
@@ -153,7 +157,9 @@ export function createPause(deps: PauseDeps): Pause {
   return {
     update(): boolean {
       if (deps.cutscene()) cutsceneAt = performance.now();
-      chip.classList.toggle('kh-hidden', paused || !locked || !deps.playing() || document.pointerLockElement !== null);
+      // A controller needs no pointer, so it is never asked for a click.
+      const wanted = !paused && locked && !deps.input.usingPad && deps.playing() && document.pointerLockElement === null;
+      chip.classList.toggle('kh-hidden', !wanted);
       if (!paused) {
         if (!deps.input.wasPressed('KeyP') || !deps.playing()) return false;
         open();

@@ -34,6 +34,8 @@ export interface MarkerModel {
   points?: readonly { position: Vector3; label: string }[];
   /** The guard whose suspicion is highest (> 0), shown at the screen edge when off-screen so its direction reads. */
   watcher?: { position: Vector3; detection: number } | null;
+  /** Where the hunters believe the player is, while none of them can see him. */
+  lastSeen?: { x: number; y?: number; z: number } | null;
   /** Archers drawing a bow at the player: each is flagged on screen (at the edge when out of frame) for the draw. */
   shooters?: readonly Vector3[];
 }
@@ -91,6 +93,7 @@ export class Markers {
   private readonly guards: Marker[] = [];
   private readonly points: Marker[] = [];
   private readonly watcher: Marker;
+  private readonly lastSeen: Marker;
   private readonly shooters: Marker[] = [];
 
   constructor() {
@@ -98,6 +101,7 @@ export class Markers {
     this.target = new Marker(this.root, 'kh-target', '<div class="kh-star"></div>', '');
     this.safehouse = new Marker(this.root, 'kh-safehouse', '<div class="kh-star"></div>', '');
     this.watcher = new Marker(this.root, 'kh-watcher', '<div class="kh-eye"></div>', '');
+    this.lastSeen = new Marker(this.root, 'kh-lastseen', '<div class="kh-footprints"><i></i><i></i></div>', '');
     document.body.append(this.root);
   }
 
@@ -108,6 +112,8 @@ export class Markers {
     // Unused pool entries must be hidden, or they stay where the last guard left them.
     for (let i = m.guards.length; i < this.guards.length; i++) this.guards[i].place(m.camera, null, false);
     this.placeWatcher(m);
+    const at = m.lastSeen;
+    this.lastSeen.place(m.camera, at ? new Vector3(at.x, (at.y ?? 0) + 1, at.z) : null, true, 'Last seen');
     const shooters = m.shooters ?? [];
     shooters.forEach((p, i) => {
       const marker = (this.shooters[i] ??= new Marker(this.root, 'kh-shooter', '<div class="kh-bowmark"></div>', ''));
@@ -133,7 +139,7 @@ export class Markers {
 
   /** No label lies over another: the mark's and the safehouse's come first, then the nearest opportunity's. */
   private declutter(): void {
-    const labelled = [this.target, this.safehouse, ...this.points].filter((marker) => marker.labelAt !== null);
+    const labelled = [this.target, this.safehouse, this.lastSeen, ...this.points].filter((marker) => marker.labelAt !== null);
     const over = overlapping(labelled.map((marker) => marker.labelAt as { x: number; y: number }));
     labelled.forEach((marker, i) => { if (over[i]) marker.dropLabel(); });
   }

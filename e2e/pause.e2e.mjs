@@ -1,8 +1,9 @@
 // The pause menu and hold-to-restart, end to end. Run: node e2e/pause.e2e.mjs
 import { bootGame } from './harness.mjs';
 
-const game = await bootGame();
+const game = await bootGame({ limit: 90 });
 const { check, page, run } = game;
+page.setDefaultTimeout(10_000);
 let failed = 1;
 
 const paused = () => page.locator('.kh-pause').isVisible();
@@ -17,16 +18,23 @@ const frozen = async (ms = 1200) => {
   await page.waitForTimeout(ms);
   return before === (await world());
 };
-/** Headless Chromium holds no pointer lock, so the game is told it has one, then that it lost it. */
-const loseLock = () => run(() => {
+/**
+ * Tells the game it holds the pointer lock, then that it lost it; `key` is pressed in the same instant, as the
+ * Esc that lost it would be.
+ */
+const loseLock = (key) => run((key) => {
   const set = (element) => Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => element });
   set(document.querySelector('#game'));
   document.dispatchEvent(new Event('pointerlockchange'));
-  set(null);
+  delete document.pointerLockElement;
   document.dispatchEvent(new Event('pointerlockchange'));
-});
+  if (key) window.dispatchEvent(new KeyboardEvent('keydown', { code: key }));
+}, key);
 
 try {
+  // Headless Chromium sometimes grants a real lock on a click or key press, which would swallow Esc and the
+  // mouse clicks below: refuse every request, as a browser does for a second after Esc.
+  await run(() => { document.querySelector('#game').requestPointerLock = () => Promise.reject(new Error('refused')); });
   await game.begin();
   await game.setInvulnerable(true);
   await game.waitGame(0.5);
@@ -48,13 +56,11 @@ try {
     && Math.hypot(after.x - at.x, after.z - at.z) < 0.05 && after.mode === 'ground', { at, after });
   check('the world runs again', !(await frozen(600)));
 
-  await loseLock();
-  await page.waitForTimeout(100);
-  check('losing the pointer (Esc) pauses and stops the world', (await paused()) && (await frozen(600)));
+  await loseLock('Escape');
+  check('losing the pointer (Esc) pauses, and that same Esc does not close the menu', await paused());
+  check('the world stands still after a lost pointer', await frozen(700));
   await page.keyboard.press('Escape');
-  check('the Esc that opened it does not close it', await paused());
-  await page.waitForTimeout(700);
-  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
   check('a later Esc resumes', !(await paused()));
   check('with no pointer held after a pause, a click is asked for', await page.locator('.kh-relock').isVisible());
 
@@ -102,6 +108,18 @@ try {
   check('a controller opens, steps through and resumes without jumping', opened && down === 'restart' && !(await paused()) && jumped.mode === 'ground',
     { opened, down, mode: jumped.mode });
   await run(() => { navigator.getGamepads = () => []; });
+
+  // With a scene on screen the menu still pauses, but offers no restart from under it.
+  await run(() => {
+    const { story } = window.__khanjar;
+    window.__playing = Object.getOwnPropertyDescriptor(story, 'playing');
+    Object.defineProperty(story, 'playing', { configurable: true, get: () => 'target' });
+  });
+  await page.keyboard.press('KeyP');
+  const offered = await page.locator('.kh-pause [data-act="restart"]').isVisible();
+  check('no restart is offered from under a cutscene', (await paused()) && !offered);
+  await page.keyboard.press('KeyP');
+  await run(() => Object.defineProperty(window.__khanjar.story, 'playing', window.__playing));
 
   // Restart: from the menu, and by holding R. A tap does nothing.
   await game.teleport(0, 0, -20);

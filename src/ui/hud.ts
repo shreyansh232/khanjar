@@ -2,6 +2,7 @@
 // and Arman's vigour (health) with the blade in hand.
 import type { CombatView } from '../combat/director';
 import { RANGED } from '../combat/tuning';
+import { type AlertReason, events } from '../core/events';
 import type { MissionState } from '../core/types';
 import { element, loadTheme } from './theme';
 
@@ -39,6 +40,18 @@ const OBJECTIVES: Partial<Record<MissionState, string>> = {
   escape: 'The fort is roused. Get out and reach the safehouse roof.',
 };
 
+/** Why the hunt began, in a line. */
+const REASONS: Record<AlertReason | 'body', string> = {
+  seen: 'You were recognised',
+  running: 'Spotted: a running man draws the eye',
+  roof: 'Spotted on the rooftops',
+  climbing: 'Spotted climbing',
+  trespassing: 'Spotted on forbidden ground',
+  body: 'A body has been found',
+};
+/** One line for a hunt, not one for every man who joins it, ms. */
+const REASON_GAP_MS = 10_000;
+
 type GazeLevel = 'unseen' | 'watched' | 'hunted';
 const GAZE_LABELS: Record<GazeLevel, string> = { unseen: 'Unseen', watched: 'Watched', hunted: 'Hunted' };
 
@@ -66,6 +79,7 @@ export class Hud {
   private readonly knives = element('div', 'kh-knives');
   private readonly knifeKey = element('span', '');
   private readonly pips: HTMLElement[] = [];
+  private lastReason = -REASON_GAP_MS;
   private lastHealth = Infinity;
   private hurtTimer = 0;
   /** What each DOM write last set; the HUD touches the DOM only when a value changes. */
@@ -86,6 +100,7 @@ export class Hud {
     this.vigour.append(element('div', 'kh-vigour-label', 'Arman'), vigourBar, this.blade, this.knives);
     this.root.append(card, this.toastEl, this.gaze, this.action, this.prompt, this.vigour);
     document.body.append(this.root);
+    events.on('alert', ({ cause, reason }) => this.explain(cause === 'body' ? 'body' : reason));
   }
 
   /** True when `value` differs from what `key` last showed (and remembers it). */
@@ -141,6 +156,12 @@ export class Hud {
       this.pips.forEach((pip, i) => pip.classList.toggle('kh-spent', i >= knives));
       this.knives.dataset.count = String(knives);
     }
+  }
+
+  private explain(reason: keyof typeof REASONS | undefined): void {
+    if (!reason || performance.now() - this.lastReason < REASON_GAP_MS) return;
+    this.lastReason = performance.now();
+    this.toast(REASONS[reason]);
   }
 
   /** A short line of feedback in the manuscript style (a key lifted, a door unbarred), shown for a few seconds. */

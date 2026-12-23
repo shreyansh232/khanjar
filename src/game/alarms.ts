@@ -5,6 +5,7 @@ import { Corpses } from '../ai/corpses';
 import type { Crowd } from '../ai/crowd';
 import type { P2 } from '../ai/geometry';
 import type { Guard } from '../ai/guards';
+import { spottedReason } from '../ai/trail';
 import { events } from '../core/events';
 import type { Player } from '../core/types';
 import { KILL_WITNESS_RANGE } from './rules';
@@ -43,9 +44,9 @@ export class Alarms {
   }
 
   /** Call after the guards' update: turns what they noticed into shouts, alerts and lost trails. */
-  afterGuards(dt: number): void {
+  afterGuards(dt: number, restricted: boolean): void {
     for (const guard of this.guards) {
-      if (guard.change === 'spotted') this.shout(guard);
+      if (guard.change === 'spotted') this.shout(guard, restricted);
       else if (guard.change === 'lostTrail') events.emit('lostTrail', { at: head(guard.position) });
     }
     this.callOut(dt);
@@ -90,8 +91,10 @@ export class Alarms {
     this.scare(this.player.position, FIGHT_PANIC_RANGE);
   }
 
-  private shout(shouter: Guard): void {
-    events.emit('alert', { at: head(shouter.position), cause: 'sight' });
+  private shout(shouter: Guard, restricted: boolean): void {
+    const { mode, gait, onRoof } = this.player;
+    const reason = spottedReason({ mode, gait, onRoof, restricted });
+    events.emit('alert', { at: head(shouter.position), cause: 'sight', reason });
     events.emit('shout', { at: head(shouter.position) });
     const hearers = this.hearing(shouter);
     if (hearers.length) this.corpses.told(shouter);

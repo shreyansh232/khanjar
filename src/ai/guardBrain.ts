@@ -38,7 +38,11 @@ export type BrainChange = 'spotted' | 'lostTrail' | null;
 export class GuardBrain {
   state: GuardState = 'patrol';
   meter = 0;
-  private lastSeen: Goal = { x: 0, z: 0 };
+  /** Where the player was last seen or reported, and how long ago. */
+  lastSeen: Goal = { x: 0, z: 0 };
+  sinceSeen = 0;
+  /** Whether that is word of the player, not merely where a body lay. */
+  knowsHim = false;
   private unseenTime = 0;
   private searchTime = 0;
   private searchFor: number = GUARD_TUNING.searchSeconds;
@@ -46,6 +50,8 @@ export class GuardBrain {
   /** Starts hunting for someone unseen round `at` (a body found there, say). */
   search(at: Goal, seconds: number): void {
     this.lastSeen = { ...at };
+    this.sinceSeen = 0;
+    this.knowsHim = false;
     this.startSearch(seconds);
   }
 
@@ -55,12 +61,18 @@ export class GuardBrain {
     this.meter = 1;
     this.lastSeen = { ...at };
     this.unseenTime = 0;
+    this.sinceSeen = 0;
+    this.knowsHim = true;
   }
 
   /** Advances one frame. */
   step(dt: number, p: Perception): { intent: GuardIntent; change: BrainChange } {
     const sees = p.rate > 0;
-    if (sees) this.lastSeen = { ...p.playerPos };
+    if (sees) {
+      this.lastSeen = { ...p.playerPos };
+      this.knowsHim = true;
+    }
+    this.sinceSeen = sees ? 0 : this.sinceSeen + dt;
     if (this.state === 'alert') return this.stepAlert(dt, sees);
     this.meter = stepMeter(this.meter, p.rate, dt);
     if (this.meter >= 1) {
@@ -76,6 +88,7 @@ export class GuardBrain {
   reset(): void {
     this.state = 'patrol';
     this.meter = 0;
+    this.knowsHim = false;
     this.unseenTime = 0;
     this.searchTime = 0;
   }

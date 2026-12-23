@@ -9,6 +9,7 @@ import { BODY_SPACE, keepApart, PLAYER_SPACE } from '../ai/separation';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
 import type { Guard, GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
+import { huntTrail } from '../ai/trail';
 import { Target, type TargetView } from '../ai/target';
 import type { Victim } from '../combat/arena';
 import { Combat, type CombatView } from '../combat/director';
@@ -222,7 +223,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     const rateScale = suspicionScale(restricted);
     for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }], dt);
-    alarms.afterGuards(dt);
+    alarms.afterGuards(dt, restricted);
     target.update(dt, guards, player);
     clerk.update(dt);
     munshi.update(dt);
@@ -257,6 +258,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       guards: isLive(state) ? visibleGuards(realDt) : [],
       watcher: isLive(state) ? watcher() : null,
       shooters: isLive(state) ? guards.filter((g) => g.alive && g.drawing).map((g) => g.position) : [],
+      lastSeen: isLive(state) ? huntTrail(guards.map((g) => g.trail)) : null,
       points: found.map((i) => ({ position: new Vector3(i.at().x, i.at().y, i.at().z), label: i.label })),
     });
     updateMinimap(realDt, found.map((i) => ({ x: i.at().x, z: i.at().z, kind: 'objective' as const, id: i.id })));

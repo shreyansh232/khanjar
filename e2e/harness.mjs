@@ -5,8 +5,24 @@ import { openGame, startServer } from './browser.mjs';
 
 export const SHOTS = join(import.meta.dirname, 'shots');
 
-/** Cutscenes are off (`?nocutscenes`) unless a suite asks for them, so play checks start in play. */
-export async function bootGame({ cutscenes = false } = {}) {
+/** Throws once far more wall time has passed than `seconds` of game could need: the world has stopped. */
+function stallGuard(seconds) {
+  const deadline = Date.now() + 30_000 + seconds * 10_000;
+  return () => {
+    if (Date.now() > deadline) throw new Error(`game time stood still while waiting ${seconds} game seconds`);
+  };
+}
+
+/**
+ * Cutscenes are off (`?nocutscenes`) unless a suite asks for them, so play checks start in play. A suite given a
+ * `limit` in seconds is failed and ended when it runs past it, so a stuck one never sits on a browser slot.
+ */
+export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
+  const started = Date.now();
+  const watchdog = limit ? setTimeout(() => {
+    console.log(`FAIL suite ran past its ${limit} s limit`);
+    process.exit(1);
+  }, limit * 1000) : undefined;
   mkdirSync(SHOTS, { recursive: true });
   const server = await startServer({ watch: false });
   const { browser, page, errors } = await openGame(cutscenes ? server.url : `${server.url}?nocutscenes`);
@@ -45,13 +61,22 @@ export async function bootGame({ cutscenes = false } = {}) {
     gameTime: () => run(() => window.__gameTime),
     async waitGame(seconds) {
       const end = (await game.gameTime()) + seconds;
-      while ((await game.gameTime()) < end) await page.waitForTimeout(20);
+      const alive = stallGuard(seconds);
+      while ((await game.gameTime()) < end) {
+        alive();
+        await page.waitForTimeout(20);
+      }
     },
     /** Polls the player until `pred(state)` holds or `seconds` of game time pass; returns the last state. */
     async until(pred, seconds = 6) {
       const end = (await game.gameTime()) + seconds;
+      const alive = stallGuard(seconds);
       let s = await game.player();
-      while (!pred(s) && (await game.gameTime()) < end) { await page.waitForTimeout(20); s = await game.player(); }
+      while (!pred(s) && (await game.gameTime()) < end) {
+        alive();
+        await page.waitForTimeout(20);
+        s = await game.player();
+      }
       return s;
     },
     /** Holds `keys` together until `pred` holds (or times out); returns the last state. */
@@ -61,13 +86,13 @@ export async function bootGame({ cutscenes = false } = {}) {
       for (const k of [...keys].reverse()) await page.keyboard.up(k);
       return s;
     },
-    /** Presses R and waits until the restart has run (the state may already read 'stalk' before it). */
     /** R: one press on an end page, held in play. */
     async holdRestart() {
       await page.keyboard.down('KeyR');
       await game.waitGame(1);
       await page.keyboard.up('KeyR');
     },
+    /** Holds R and waits until the restart has run (the state may already read 'stalk' before it). */
     async restart() {
       await game.holdRestart();
       await game.waitState('stalk');
@@ -94,8 +119,9 @@ export async function bootGame({ cutscenes = false } = {}) {
     async finish() {
       await browser.close();
       await server.close();
+      clearTimeout(watchdog);
       const failed = results.filter((r) => !r.ok).length;
-      console.log(`\n${results.length - failed}/${results.length} checks passed — screenshots in e2e/shots/`);
+      console.log(`\n${results.length - failed}/${results.length} checks passed in ${Math.round((Date.now() - started) / 1000)} s — screenshots in e2e/shots/`);
       return failed;
     },
   };
