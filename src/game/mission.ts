@@ -4,6 +4,7 @@
 import { Vector3 } from 'three';
 import { Body } from '../ai/body';
 import { Crowd } from '../ai/crowd';
+import { keepApart, PLAYER_SPACE } from '../ai/separation';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
 import type { Guard, GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
@@ -209,7 +210,8 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
     for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale });
-    alarms.afterGuards();
+    keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }], dt);
+    alarms.afterGuards(dt);
     target.update(dt, guards, player);
     munshi.update(dt);
   }

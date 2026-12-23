@@ -22,6 +22,8 @@ export interface Perception {
   /** Meter fill per second; 0 when the guard cannot see the player. */
   rate: number;
   playerPos: Goal;
+  /** Overrides how long a lost trail is searched (a whole building takes longer than a corner). */
+  searchSeconds?: number;
 }
 
 export type GuardIntent =
@@ -58,7 +60,7 @@ export class GuardBrain {
       this.alert(p.playerPos);
       return { intent: { kind: 'chase', at: this.lastSeen }, change: 'spotted' };
     }
-    if (this.state === 'search') return { intent: this.stepSearch(dt), change: null };
+    if (this.state === 'search') return { intent: this.stepSearch(dt, p.searchSeconds ?? GUARD_TUNING.searchSeconds), change: null };
     this.state = this.meter >= GUARD_TUNING.suspiciousAt ? 'suspicious' : 'patrol';
     const intent: GuardIntent = this.state === 'suspicious' ? { kind: 'watch', at: this.lastSeen } : { kind: 'patrol' };
     return { intent, change: null };
@@ -82,9 +84,9 @@ export class GuardBrain {
     return { intent: { kind: 'search', at: this.lastSeen }, change: 'lostTrail' };
   }
 
-  private stepSearch(dt: number): GuardIntent {
+  private stepSearch(dt: number, seconds: number): GuardIntent {
     this.searchTime += dt;
-    if (this.searchTime < GUARD_TUNING.searchSeconds) return { kind: 'search', at: this.lastSeen };
+    if (this.searchTime < seconds) return { kind: 'search', at: this.lastSeen };
     this.state = 'patrol';
     this.meter = 0;
     return { kind: 'patrol' };

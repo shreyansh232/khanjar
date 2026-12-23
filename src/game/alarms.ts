@@ -14,20 +14,34 @@ const BODY_PANIC_RANGE = 12;
 const FIGHT_PANIC_RANGE = 9;
 const FIGHT_PANIC_EVERY = 1.5;
 const HEAD = 1.6;
+/** While hunters stand off from someone out of reach, one of them calls out at most this often, s. */
+const CALL_OUT_EVERY = 4;
 /** Height on the body a witness must see to notice the killing. */
 const BODY_HEIGHT = 0.5;
 
 export class Alarms {
   private sinceFightPanic = 0;
+  private sinceCallOut = CALL_OUT_EVERY;
 
   constructor(private readonly guards: readonly Guard[], private readonly crowd: Crowd, private readonly player: Player) {}
 
   /** Call after the guards' update: turns what they noticed into shouts, alerts and lost trails. */
-  afterGuards(): void {
+  afterGuards(dt: number): void {
     for (const guard of this.guards) {
       if (guard.change === 'spotted') this.shout(guard);
       else if (guard.change === 'lostTrail') events.emit('lostTrail', { at: head(guard.position) });
     }
+    this.callOut(dt);
+  }
+
+  /** Men who can see him but not reach him point him out now and then. */
+  private callOut(dt: number): void {
+    this.sinceCallOut += dt;
+    if (this.sinceCallOut < CALL_OUT_EVERY) return;
+    const caller = this.guards.find((g) => g.watchingAbove);
+    if (!caller) return;
+    this.sinceCallOut = 0;
+    events.emit('shout', { at: head(caller.position) });
   }
 
   /** Someone was killed at `body`: witnesses hunt the killer, civilians scatter. */

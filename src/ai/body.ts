@@ -85,6 +85,12 @@ export class Body {
     collision.move(this.position, STEP.set(dx, -0.02, dz), BODY_RADIUS, BODY_HEIGHT);
   }
 
+  /** Gives way to another body: through the world, but never over an edge. */
+  nudge(collision: CollisionWorld, dx: number, dz: number): void {
+    pathfinderFor(collision).grid.refresh();
+    if (!this.dropsAt(collision, { x: this.position.x + dx, z: this.position.z + dz })) this.push(collision, dx, dz);
+  }
+
   turnTo(heading: number, dt: number): void {
     this.facing = turnToward(this.facing, heading, TURN_RATE * dt);
   }
