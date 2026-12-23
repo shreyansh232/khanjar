@@ -6,7 +6,7 @@
 import { Box3, Group, InstancedMesh, LOD, Matrix4, Mesh, Sphere, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
 import { Batcher, byPlot, mergedMesh, type PieceOptions } from '../batch';
 import { farTownMaterial, type MaterialKey } from '../materials';
-import { drawFar, drawOwn, isPicture, NEVER_WELDED, plainer, type FarPiece } from './farPlot';
+import { drawFar, drawOwn, isPicture, NEVER_WELDED, plainer, type FarPiece, type PlainPiece } from './farPlot';
 import { FarTown, type FarPlot } from './farTown';
 
 /** From how far off (m, to the middle of the plot) a plot is drawn more simply, how close together (m) corners must be to be joined, and which pieces stay. */
@@ -74,13 +74,26 @@ export class FadingBatcher extends Plots {
   }
 }
 
-/** Scenery nobody can reach: simple shapes only, welded at `weld` metres, in one draw. */
+/** Scenery nobody can reach: simple shapes only, corners nearer than `weld` metres joined. */
 export class SceneryBatcher extends Plots {
-  buildSimple(parent: Object3D, weld: number, material: Material): void {
-    const pieces = this.take().flat();
-    const mesh = new Mesh(drawFar(pieces.map((p) => plainer(p, weld)), weld), material);
-    for (const { geometry } of pieces) geometry.dispose();
-    parent.add(mesh);
+  /** Everything painted into one draw, for what stands across the river. */
+  buildFar(parent: Object3D, weld: number, material: Material): void {
+    parent.add(new Mesh(drawFar(this.plain(weld), weld), material));
+  }
+
+  /** One draw for each material, for land that begins at the city's edge. */
+  buildOwn(parent: Object3D, weld: number, materials: Record<MaterialKey, Material>): void {
+    const pieces = this.plain(weld);
+    for (const key of new Set(pieces.map((p) => p.key))) parent.add(new Mesh(drawOwn(key, pieces.filter((p) => p.key === key)), materials[key]));
+    this.build(parent, materials, false);
+  }
+
+  private plain(weld: number): PlainPiece[] {
+    return this.take().flat().map((piece) => {
+      const simple = plainer(piece, weld);
+      piece.geometry.dispose();
+      return simple;
+    });
   }
 }
 

@@ -23,8 +23,8 @@ const TILE = new Color('#6f9a9c');
 const DIM = new Color('#ffffff');
 const DOME = domeGeometry(20);
 const ONION = onionDome(24);
-/** From the nearest bank this (m) is about a pixel: outlines stay, carving goes. */
-const SHORE_WELD = 0.3;
+/** From the city this (m) is about two pixels: outlines stay, carving goes. */
+const SHORE_WELD = 0.45;
 const ARCH = { w: 2.2, spring: 2 };
 const BAY = archPanel(ARCH.w, ARCH.spring);
 const FRAME = pishtaq(ARCH.w, ARCH.spring, 0.5, 0.15);
@@ -128,7 +128,7 @@ export async function farShore(bark: Material): Promise<Group> {
   merchantTown(batch);
   const group = new Group();
   group.name = 'world:far-shore';
-  batch.buildSimple(group, SHORE_WELD, thinHaze(await farTownMaterial()));
+  batch.buildFar(group, SHORE_WELD, thinHaze(await farTownMaterial()));
   group.add(plantFar(plantBank(), bark, thinHaze));
   return group;
 }

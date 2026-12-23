@@ -37,7 +37,7 @@ interface ModelPart { readonly shapes: readonly BufferGeometry[]; readonly part:
 type Part = 'leaves' | 'wood' | 'bloom';
 
 /** Side of the squares of ground whose low plants are drawn, or left out, together (m). */
-const PLOT = 20;
+const PLOT = 10;
 /** From each distance (m) on, a tree has this share of its leaves, each larger, and only its main boughs. */
 const STEPS = [
   { from: 0, leaves: 1, spread: 1, wood: 1 }, { from: 32, leaves: 0.55, spread: 1.3, wood: 0.6 },
@@ -45,8 +45,8 @@ const STEPS = [
   { from: 210, leaves: 0.025, spread: 5.4, wood: 0.02 },
 ] as const;
 /** The same for a plot of low plants, by the distance to its middle; beyond the last they are not drawn at all. */
-const LOW_STEPS = [{ from: 0, leaves: 1, spread: 1, wood: 1 }, { from: 24, leaves: 0.4, spread: 1.5, wood: 0.3 }] as const;
-const LOW_REACH = 36;
+const LOW_STEPS = [{ from: 0, leaves: 1, spread: 1, wood: 1 }, { from: 16, leaves: 0.4, spread: 1.5, wood: 0.3 }] as const;
+const LOW_REACH = 29;
 const RELUCTANCE = 0.08;
 const LOW: ReadonlySet<Species> = new Set<Species>(['grass', 'reed', 'marigold', 'rose', 'hedge']);
 const BLADES: ReadonlySet<Species> = new Set<Species>(['grass', 'reed']);
