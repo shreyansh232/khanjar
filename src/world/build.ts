@@ -44,6 +44,8 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
   await batch.buildFading(world, materials);
   await addAgra(world, materials);
   world.updateMatrixWorld(true);
+  // Nothing in it ever moves: spare the renderer a walk through its thousands of nodes every frame.
+  world.updateMatrixWorld = () => undefined;
   scene.add(world);
   atmosphere.still = gatherStillLight(world, collision.colliders, lampGlow());
   addFortLights(scene);
