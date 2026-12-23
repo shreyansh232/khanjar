@@ -29,11 +29,18 @@ export class CollisionWorld {
   /** Every collider, in the order added. Change it only through add, remove and restore. */
   readonly colliders: Collider[] = [];
   private readonly grid = new ColliderGrid();
+  private changes = 0;
+
+  /** Grows with every change to the colliders, so whatever is derived from them knows to rebuild. */
+  get revision(): number {
+    return this.changes;
+  }
 
   add(box: Box3, climbable = false, tag?: string): Collider {
     const collider = { box, climbable, tag };
     this.colliders.push(collider);
     this.grid.add(collider);
+    this.changes++;
     return collider;
   }
 
@@ -46,6 +53,7 @@ export class CollisionWorld {
     for (const c of taken) {
       this.colliders.splice(this.colliders.indexOf(c), 1);
       this.grid.remove(c);
+      this.changes++;
     }
     return taken;
   }
@@ -56,6 +64,7 @@ export class CollisionWorld {
       if (this.colliders.includes(c)) continue;
       this.colliders.push(c);
       this.grid.add(c);
+      this.changes++;
     }
   }
 

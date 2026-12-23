@@ -41,7 +41,7 @@ const DIAGONALS = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 export class NavGrid {
   /** Bumped whenever the colliders change (a door opens or shuts); paths planned before are stale. */
   version = 0;
-  private colliderCount = -1;
+  private revision = -1;
   private readonly buckets = new Map<number, Box3[]>();
   private readonly nodes = new Map<number, NavNode>();
 
@@ -49,10 +49,10 @@ export class NavGrid {
     this.refresh();
   }
 
-  /** Rebuilds the broadphase and forgets every node if colliders were removed or put back. */
+  /** Rebuilds the broadphase and forgets every node if the colliders have changed. */
   refresh(): void {
-    if (this.world.colliders.length === this.colliderCount) return;
-    this.colliderCount = this.world.colliders.length;
+    if (this.world.revision === this.revision) return;
+    this.revision = this.world.revision;
     this.version++;
     this.buckets.clear();
     this.nodes.clear();

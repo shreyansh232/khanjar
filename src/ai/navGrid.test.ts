@@ -60,6 +60,21 @@ describe('NavGrid', () => {
     expect(new NavGrid(world).walk({ x: 0, y: 0, z: 0 }, 5, 0)).toBeNull();
     expect(new NavGrid(world).walk({ x: 0, y: 0, z: -0.2 }, 5, -0.2)).toBe(0);
   });
+
+  it('sees one door shut and another open in the same moment', () => {
+    const world = new CollisionWorld();
+    world.add(box(2, 0, -1, 3, 3, 1), false, 'shut');
+    world.add(box(-3, 0, -1, -2, 3, 1), false, 'open');
+    const closed = world.remove('open');
+    const grid = new NavGrid(world);
+    expect(grid.walk({ x: 0, y: 0, z: 0 }, -5, 0)).toBe(0);
+    // As many colliders as before, but not the same ones.
+    world.remove('shut');
+    world.restore(closed);
+    grid.refresh();
+    expect(grid.walk({ x: 0, y: 0, z: 0 }, -5, 0)).toBeNull();
+    expect(grid.walk({ x: 0, y: 0, z: 0 }, 5, 0)).toBe(0);
+  });
 });
 
 describe('PathSearch', () => {
