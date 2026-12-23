@@ -1,6 +1,7 @@
 // Axis-aligned box collision for an upright body. The whole bazaar is boxes
 // (buildings, planks, stalls), so this replaces a physics engine.
 import { Box3, Ray, Vector3 } from 'three';
+import { ColliderGrid } from './colliderGrid';
 
 export interface Collider {
   readonly box: Box3;
@@ -25,11 +26,14 @@ const SIGHT_HIT = new Vector3();
 const SIGHT_RAY = new Ray();
 
 export class CollisionWorld {
+  /** Every collider, in the order added. Change it only through add, remove and restore. */
   readonly colliders: Collider[] = [];
+  private readonly grid = new ColliderGrid();
 
   add(box: Box3, climbable = false, tag?: string): Collider {
     const collider = { box, climbable, tag };
     this.colliders.push(collider);
+    this.grid.add(collider);
     return collider;
   }
 
@@ -39,19 +43,34 @@ export class CollisionWorld {
    */
   remove(tag: string): Collider[] {
     const taken = this.colliders.filter((c) => c.tag === tag);
-    for (const c of taken) this.colliders.splice(this.colliders.indexOf(c), 1);
+    for (const c of taken) {
+      this.colliders.splice(this.colliders.indexOf(c), 1);
+      this.grid.remove(c);
+    }
     return taken;
   }
 
   /** Puts colliders taken out by `remove` back (a restart). */
   restore(colliders: readonly Collider[]): void {
-    for (const c of colliders) if (!this.colliders.includes(c)) this.colliders.push(c);
+    for (const c of colliders) {
+      if (this.colliders.includes(c)) continue;
+      this.colliders.push(c);
+      this.grid.add(c);
+    }
+  }
+
+  /**
+   * The colliders that may touch the square of half-size `radius` round (x, z), in the order of `colliders`:
+   * climbing and vaulting take the first that fits.
+   */
+  near(x: number, z: number, radius: number): readonly Collider[] {
+    return this.grid.orderedAround(x, z, radius, 0).map((entry) => entry.collider);
   }
 
   /** Top of the highest surface under (x, z) that is at or below `y + STEP_HEIGHT`. Ground is 0. */
   groundAt(x: number, z: number, y: number, radius = 0): number {
     let best = 0;
-    for (const { box } of this.colliders) {
+    for (const { box } of this.grid.around(x, z, radius)) {
       if (!overlapsXZ(box, x, z, radius)) continue;
       const top = box.max.y;
       if (top <= y + STEP_HEIGHT && top > best) best = top;
@@ -93,7 +112,7 @@ export class CollisionWorld {
     if (dist < EPS) return true;
     SIGHT_RAY.origin.copy(a);
     SIGHT_RAY.direction.copy(SIGHT_DIR).divideScalar(dist);
-    for (const { box } of this.colliders) {
+    for (const { box } of this.grid.along(a.x, a.z, b.x, b.z)) {
       if (box.containsPoint(a) || box.containsPoint(b)) continue;
       if (SIGHT_RAY.intersectBox(box, SIGHT_HIT) && SIGHT_HIT.distanceTo(a) < dist) return false;
     }
@@ -105,13 +124,18 @@ export class CollisionWorld {
   ): void {
     if (amount === 0) return;
     pos[axis] += amount;
-    for (const collider of this.colliders) {
+    let blocks = this.grid.orderedAround(pos.x, pos.z, radius, 0);
+    for (let i = 0; i < blocks.length; i++) {
+      const { collider, order } = blocks[i];
       const { box } = collider;
       if (!overlapsXZ(box, pos.x, pos.z, radius)) continue;
       const bodyBottom = pos.y + STEP_HEIGHT;
       if (box.max.y <= bodyBottom || box.min.y >= pos.y + height) continue;
       pushOut(pos, box, radius);
       result.wall = collider;
+      // A deep push can carry the body among other boxes: look again where it stands now.
+      blocks = this.grid.orderedAround(pos.x, pos.z, radius, order);
+      i = -1;
     }
     // Step up onto low boxes we walked into.
     const floor = this.groundAt(pos.x, pos.z, pos.y, radius);
@@ -120,7 +144,7 @@ export class CollisionWorld {
 
   private ceilingAbove(pos: Vector3, radius: number, height: number): number {
     let lowest = Infinity;
-    for (const { box } of this.colliders) {
+    for (const { box } of this.grid.around(pos.x, pos.z, radius)) {
       if (!overlapsXZ(box, pos.x, pos.z, radius)) continue;
       if (box.min.y >= pos.y + height - EPS && box.min.y < lowest) lowest = box.min.y;
     }
