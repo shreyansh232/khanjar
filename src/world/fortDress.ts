@@ -5,7 +5,7 @@ import { Color, Vector3 } from 'three';
 import { jaliWindow, jharokha, type FacadePalette } from './facade';
 import { FacePainter, type Face } from './faces';
 import {
-  DOOR, NORMALS, SIDES, STOREY, UPPER_FLOOR, blockSpec, ceilingOf, interiorOf, sideTag, thickOf, wallRun,
+  DOOR, NORMALS, SIDES, STOREY, UPPER_FLOOR, ceilingOf, interiorOf, sideSpec, thickOf, wallRun,
   type Block, type SideKey,
 } from './fortBuild';
 import type { Kit } from './fortKit';
@@ -40,7 +40,7 @@ export function faceOf(b: Block, side: SideKey, inward = false): Face {
     else origin.z = (room.z0 + room.z1) / 2;
   }
   return {
-    building: blockSpec(b, sideTag(b, side)), origin, normal, along: new Vector3(normal.z, 0, -normal.x), width, kind: 'lane',
+    building: sideSpec(b, side), origin, normal, along: new Vector3(normal.z, 0, -normal.x), width, kind: 'lane',
   };
 }
 
@@ -97,7 +97,7 @@ function dressOutside(batch: Batcher, b: Block, side: SideKey, pal: FacadePalett
   p.box('sandstone', 0, b.h - 0.42, 0, [width + 0.12, 0.3, 0.1], pal.trim);
   if (b.mat === 'plaster') palaceRelief(p, b, width, doors.map((d) => d.u));
   const climb = b[side].climb;
-  const ledges = climb ? ledgeFace(blockSpec(b, sideTag(b, side)), NORMALS[side], width, climb) : null;
+  const ledges = climb ? ledgeFace(sideSpec(b, side), NORMALS[side], width, climb) : null;
   if (ledges) climbCourses(p, ledges, pal.trim);
   for (const d of doors) doorFrame(p, d.u, d.w ?? DOOR.w, d.y0 ?? 0, pal.trim, true, thickOf(b));
   const taken = doors.map((d) => d.u);

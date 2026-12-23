@@ -26,6 +26,8 @@ export interface Side {
   lined?: boolean;
   /** Carries string courses so the side can be climbed; 'street' also gets a jharokha. */
   climb?: 'lane' | 'street';
+  /** A stretch of it without handholds: something is built against the wall there (world X or Z). */
+  bare?: [from: number, to: number];
 }
 export interface Rect {
   x0: number;
@@ -82,6 +84,11 @@ export function sideTag(b: Block, side: SideKey): string {
 
 export function blockSpec(b: Block, id = b.id): BuildingSpec {
   return { id, x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, w: b.x1 - b.x0, d: b.z1 - b.z0, h: b.h, style: b.mat };
+}
+
+/** One side of the block, as the building its climbable face belongs to. */
+export function sideSpec(b: Block, side: SideKey): BuildingSpec {
+  return { ...blockSpec(b, sideTag(b, side)), bare: b[side].bare };
 }
 
 /** Ceiling height of a storey (underside of the slab above it). */
