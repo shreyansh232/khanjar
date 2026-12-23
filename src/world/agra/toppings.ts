@@ -45,6 +45,14 @@ function sleepingRoom(kit: CityKit, h: House, at: { x: number; z: number }, rng:
     batch.add('dark', DOOR, front.clone().multiply(place(0.4, 0.02, 0.012)));
     batch.add('sandstone', DOOR_FRAME, front.clone().multiply(place(0.4, 0, 0)), { color: colour(STONE.buff), worldUV: true });
     batch.add('dark', UNIT_BOX, front.clone().multiply(place(-1, 1.1, 0, 0, 0.45, 0.6, 0.02)));
+    // The night air has to pass through: pierced openings in the other three walls.
+    for (const [turn, half, width] of [[Math.PI, ROOM.d, ROOM.w], [Math.PI / 2, ROOM.w, ROOM.d], [-Math.PI / 2, ROOM.w, ROOM.d]] as const) {
+      const wall = place(at.x, h.h, at.z, turn + (toward > 0 ? 0 : Math.PI)).multiply(place(0, 0, half / 2));
+      for (const u of [-0.24, 0.24]) {
+        batch.add('sandstone', UNIT_BOX, wall.clone().multiply(place(u * width, 0.86, 0, 0, 0.74, 0.92, 0.06)), { color: colour(STONE.buff), worldUV: true });
+        batch.add('jali', UNIT_PLANE, wall.clone().multiply(place(u * width, 1.32, 0.036, 0, 0.56, 0.74)), { color: colour(STONE.cream) });
+      }
+    }
   });
 }
 
