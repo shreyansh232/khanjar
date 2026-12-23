@@ -43,10 +43,10 @@ export const OLD_GATE = { x: 0, z: 54, half: 2.5, soffit: 7.5 } as const;
 /** The tomb across the bend: seen, never reached. Scale is of the real monument, to look right at this distance. */
 export const TAJ = { x: -318, z: -200, scale: 0.42 } as const;
 
-/** Waterlines, north to south. The river runs south past the fort, then turns east past the tomb. */
+/** Waterlines, north to south, from haze to haze. The river runs south past the fort, then turns east past the tomb. */
 export const NEAR_BANK: readonly Vec2[] = [
-  [-187, 260], [-187, -60], [-190, -84], [-198, -106], [-212, -126], [-232, -145], [-255, -158], [-290, -166], [-520, -170],
+  [-216, 720], [-187, 260], [-187, -60], [-190, -84], [-198, -106], [-212, -126], [-232, -145], [-255, -158], [-290, -166], [-520, -170], [-900, -214],
 ];
 export const FAR_BANK: readonly Vec2[] = [
-  [-264, 260], [-262, -10], [-266, -40], [-278, -64], [-300, -82], [-335, -92], [-520, -100],
+  [-318, 720], [-264, 260], [-262, -10], [-266, -40], [-278, -64], [-300, -82], [-335, -92], [-520, -100], [-900, -128],
 ];

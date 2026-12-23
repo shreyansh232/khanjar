@@ -97,7 +97,7 @@ function earthBank(kit: CityKit, [ax, az]: readonly [number, number], [bx, bz]: 
   const length = Math.hypot(bx - ax, bz - az);
   const n = Math.max(2, Math.round(length / step));
   const [dx, dz] = [(bx - ax) / length, (bz - az) / length];
-  const profile = [[-0.5, -0.1], [-0.34, 0.45], [-0.16, 0.92], [0.04, 1], [0.26, 0.7], [0.5, -0.1]] as const;
+  const profile = [[-0.5, -0.3], [-0.34, 0.45], [-0.16, 0.92], [0.04, 1], [0.26, 0.7], [0.5, -0.3]] as const;
   const points: number[] = [];
   for (let i = 0; i <= n; i++) {
     const [x, z] = [ax + (bx - ax) * (i / n), az + (bz - az) * (i / n)];

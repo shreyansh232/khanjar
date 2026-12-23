@@ -3,9 +3,11 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { waterMaterial } from '../water';
 import { inland, WATER_LEVEL } from './river';
+import { lines } from './terrain';
 
-const X = [-620, -178, 5] as const;
-const Z = [-240, 320, 7] as const;
+/** Grid lines [from, to, step]: close together where the banks bend near the city. */
+const X = lines([[-900, -620, 20], [-620, -178, 5]]);
+const Z = lines([[-240, 320, 7], [320, 720, 25]]);
 const DEEP = [0.2, 0.25, 0.2] as const;
 const SILT = [0.46, 0.4, 0.28] as const;
 /** Current, metres a second: south past the fort. */
@@ -13,14 +15,14 @@ const FLOW = [-0.05, -0.4] as const;
 
 /** The water surface, trimmed to a little under both banks; clearer and browner where it is shallow. */
 function riverGeometry(): BufferGeometry {
-  const [cols, rows] = [X, Z].map(([from, to, step]) => Math.round((to - from) / step) + 1);
+  const [cols, rows] = [X.length, Z.length];
   const position = new Float32Array(cols * rows * 3);
   const colour = new Float32Array(cols * rows * 4);
   const uv = new Float32Array(cols * rows * 2);
   const depth = new Float32Array(cols * rows);
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
-      const [x, z, k] = [X[0] + i * X[2], Z[0] + j * Z[2], j * cols + i];
+      const [x, z, k] = [X[i], Z[j], j * cols + i];
       const d = (depth[k] = -inland(x, z));
       const t = Math.min(1, Math.max(0, d / 16));
       position.set([x, WATER_LEVEL, z], k * 3);
