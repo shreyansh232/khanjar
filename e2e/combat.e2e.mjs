@@ -88,8 +88,7 @@ const strikeFromBehind = () => run(() => new Promise((done) => {
  * his health and how often he rolled.
  */
 const dodgeWhenDue = (lead, left) => run(([lead, left]) => new Promise((done) => {
-  const { mission } = window.__khanjar;
-  const { fighter } = mission.guards[0];
+  const { combat, guards: [{ fighter }] } = window.__khanjar.mission;
   const giveUp = window.__gameTime + 6;
   const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space' }));
   const end = (told) => { window.__onFrame = undefined; done(told); };
@@ -105,7 +104,7 @@ const dodgeWhenDue = (lead, left) => run(([lead, left]) => new Promise((done) =>
     } else {
       key('keyup');
       if (now > pressed + 0.12) window.__khanjar.timeScale = 1;
-      if (now > pressed + 0.6) end({ due: true, health: mission.combat.health, dodged: window.__ev.filter((e) => e.name === 'dodge').length });
+      if (now > pressed + 0.6) end({ due: true, health: combat.health, dodged: window.__ev.filter((e) => e.name === 'dodge').length });
     }
   };
 }), [lead, left]);
