@@ -54,6 +54,17 @@ export class PlayerControl {
     return { aim: this.aim(), view: this.arena.player.controlYaw };
   }
 
+  /** Whom the ring, the prompt and the next strike are for; while the blade is on its way they stay with that man. */
+  choose(inFight: boolean): void {
+    const { lock, markMeant, fighters, player } = this.arena;
+    if (this.striking && (markMeant ? markMeant.alive : lock?.alive && fighters.includes(lock))) return;
+    const intent = this.intent();
+    if (!this.arena.lockNearest(intent)) this.arena.lock = null;
+    // With the block up the attack button counters a guard: it would not strike him.
+    const strikes = inFight && !this.arena.blocking;
+    this.arena.meanMark(intent, strikes ? victimInReach(player, this.marks(), this.ctx.collision) : null);
+  }
+
   update(dt: number, inFight: boolean): void {
     const { player } = this.arena;
     this.sinceDodge += dt;
@@ -175,6 +186,7 @@ export class PlayerControl {
     const { player } = this.arena;
     if (player.mode !== 'ground') return;
     const foe = this.arena.lockNearest(this.intent(), PLAYER.lungeRange);
+    this.arena.markMeant = null; // a shove is for a guard, and the ring goes with it
     this.strikeAt(foe, 'shove', MOVES.shove, () => {
       if (foe?.alive && this.arena.distanceTo(foe.position) <= MOVES.shove.contact + PLAYER.slack) this.shoveLands(foe);
     });
@@ -260,20 +272,10 @@ export class PlayerControl {
     this.blows.playerStrike(target, hit);
   }
 
-  /**
-   * Who a strike goes for. In a fight it is the locked man, and the lock moves to whoever that is; with no guard near
-   * enough it is the mark, but never a bystander by accident. Outside one, whoever is in arm's reach.
-   */
+  /** Who a strike goes for: in a fight the mark when he is meant, else the locked guard; outside one, whoever is in reach. */
   private pickTarget(inFight: boolean): Victim | null {
-    if (inFight) return this.arena.lockNearest(this.intent(), PLAYER.lungeRange) ?? this.markInReach();
-    return victimInReach(this.arena.player, this.victims(), this.ctx.collision);
-  }
-
-  /** The mark at arm's length, with every guard in the fight too far off to strike instead. */
-  markInReach(): Victim | null {
-    const { fighters, player } = this.arena;
-    if (fighters.some((f) => f.alive && this.arena.distanceTo(f.position) <= PLAYER.lungeRange)) return null;
-    return victimInReach(player, this.marks(), this.ctx.collision);
+    if (!inFight) return victimInReach(this.arena.player, this.victims(), this.ctx.collision);
+    return this.arena.markMeant?.alive ? this.arena.markMeant : this.arena.lockNearest(this.intent(), PLAYER.lungeRange);
   }
 
   /** During a streak: anyone close and in front, except a brute still standing firm. */

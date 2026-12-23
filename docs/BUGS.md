@@ -122,6 +122,9 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   past scenery, a roll pressed sideways went forward or back, into the arrow. Both now read `Player.controlYaw`.
 - [x] D23 The lock, the strike and the thrown knife also read the drawn lens: swung aside, they chose whoever it
   happened to face. All read `Player.controlYaw`. The minimap and markers stay with the lens, being about the screen.
+- [x] D24 In a fight, a guard within 3.4 m took every strike from the mark at arm's length: the prompt was lost and E
+  hit the guard. The mark is now chosen like one more man (`meansMark`); ring, prompt and blade name the same one.
+  Known consequence: during a streak, a nearer mark is chosen before a guard a chain kill would have felled.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
 quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.
