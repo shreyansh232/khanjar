@@ -121,3 +121,19 @@ describe('the spatial index', () => {
     expect(walked / indexed, `indexed ${indexed.toFixed(3)} ms, full walk ${walked.toFixed(2)} ms a frame`).toBeGreaterThan(20);
   });
 });
+
+describe('near', () => {
+  it('lists every box in reach, in the order a walk over all of them would meet it', () => {
+    const world = randomWorld(600, 80, 11);
+    world.restore(world.remove('t7'));
+    const r = randomSource(23);
+    for (let n = 0; n < 400; n++) {
+      const [x, z, radius] = [r(-40, 40), r(-40, 40), r(0.3, 5)];
+      const near = world.near(x, z, radius);
+      expect(near).toEqual(world.colliders.filter((c) => near.includes(c)));
+      const touching = world.colliders.filter(({ box }) =>
+        x + radius > box.min.x && x - radius < box.max.x && z + radius > box.min.z && z - radius < box.max.z);
+      expect(touching.every((c) => near.includes(c))).toBe(true);
+    }
+  });
+});

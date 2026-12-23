@@ -9,6 +9,7 @@ import { CROWD_TUNING, planChatters, planClusters, separate, type ChatterPlan, t
 import { distanceXZ, headingTo, type P2 } from './geometry';
 import { between, seededRandom } from './random';
 import { RouteCursor, stepToward } from './path';
+import { ScareLog } from './scares';
 
 const CROWD_SEED = 1656;
 /** Extra speed members use to catch up with their slot beside the leader, m/s. */
@@ -137,6 +138,7 @@ export class Crowd {
   private readonly chatters: Chatter[];
   private readonly bodies: Body[];
   private readonly flights: Flights = new Map();
+  private readonly scares = new ScareLog();
 
   constructor(private readonly ctx: GameContext) {
     this.clusters = planClusters(CROWD_SEED).map((plan) => new Cluster(ctx, plan, this.flights));
@@ -154,19 +156,18 @@ export class Crowd {
     return this.bodies.filter((b) => b.alive);
   }
 
-  /** Civilians within `radius` of `at` scream and run from it; one scream per scare. */
+  /** Civilians within `radius` of `at` run from it. Only the start of a commotion draws an outcry, from the nearest of them. */
   panic(at: P2, radius: number): void {
-    let screamer: Body | null = null;
+    let nearest: Body | null = null;
     for (const body of this.living) {
       const distance = distanceXZ(body.position, at);
       if (distance > radius) continue;
-      if (!this.flights.has(body) && (!screamer || distance < distanceXZ(screamer.position, at))) screamer = body;
+      if (!nearest || distance < distanceXZ(nearest.position, at)) nearest = body;
       this.flights.set(body, { from: { x: at.x, z: at.z }, left: FLEE_SECONDS });
     }
-    if (screamer) {
-      const p = screamer.position;
-      events.emit('civilianScream', { at: { x: p.x, y: p.y + 1.6, z: p.z } });
-    }
+    if (!nearest || !this.scares.startles(at)) return;
+    const p = nearest.position;
+    events.emit('civilianScream', { at: { x: p.x, y: p.y + 1.6, z: p.z } });
   }
 
   /** How many civilians are running from a scare (for tests and the HUD). */
@@ -176,6 +177,7 @@ export class Crowd {
 
   /** `obstacles` (player, guards, target) push civilians aside without being pushed. */
   update(dt: number, obstacles: readonly P2[]): void {
+    this.scares.tick(dt);
     this.flee(dt);
     for (const cluster of this.clusters) cluster.update(dt);
     for (const chatter of this.chatters) chatter.update(dt);
@@ -185,6 +187,7 @@ export class Crowd {
 
   reset(): void {
     this.flights.clear();
+    this.scares.clear();
     for (const cluster of this.clusters) cluster.reset();
     for (const chatter of this.chatters) chatter.reset();
   }

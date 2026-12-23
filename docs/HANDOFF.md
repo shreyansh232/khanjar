@@ -30,7 +30,29 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## In flight (2026-12-06) — mission 1 in the fort
+## In flight (2026-12-23) — round 4: realism, mechanics, story and sound, bugs, map
+Five agents work in git worktrees under `/Users/shreyanshpandey/khanjar-worktrees/<name>` on `agent/<name>`; the lead reviews and merges into
+`v1-browser`. Nothing from this round is pushed. `integration` and `integration-index` there are the lead's own test copies.
+
+The weekly usage limit stopped all five at 22:32 (it said: resets Dec 25, 00:30). Their unfinished work is saved as `wip: snapshot` commits on each
+branch, and they were resumed at 22:36. If they stop again, look for newer uncommitted work in each worktree first.
+
+| Branch | Owns | State at 22:36 |
+|---|---|---|
+| `agent/story` | sound, story, first level | Sound merged (no more crowd screams, layered blows). Scene cameras, score, drone: wip 021e6f1, 4 type errors |
+| `agent/mechanics` | movement, combat, falls, camera | Collision index merged. Camera 8b03acc **held back**: Arman hidden for 10 frames in the fight at the hall plinth (camera suite 6/7). wip 0c53be1 has 9 type errors. Then movement, combat, earned kill streak, corner-wrap drop |
+| `agent/bugs` | guards, HUD, pause, markers | Pathfinding (b25fb3d, 92182cd, b74361c) **held back**: wall archers stopped shooting (weapons suite). Fix in wip bf4ef1d with corpses, porters, prisoners |
+| `agent/visuals` | rendering, materials, people, weapons | Renderer 7549c50, materials wip 04f96bf. New Arman, cloth, brighter street: wip f6b7325 |
+| `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | River, far bank, edges, mohalla done; mosque, square, mansion, ghat wip 5fd470d; Nakhas, marble yard wip 015e77a. Merges last; contains visuals' commits |
+
+Merge order: camera, pathfinding once weapons and fort pass, story, visuals, map; then all suites and a play-through.
+Waiting for the user: the three "bigger ideas" from `docs/INSPIRATION.md` (guard hearing, joining the crowd, the Ghazanfar mission) and the map's
+slice 4 choices (ditch and river gate for the fort, breaking up the bazaar grid).
+Known test races on a busy machine, not game bugs: fort "outer curtain wall climbs" (he stands on top for 1.2 s and the poll misses it), play
+"X strikes" (one sample; not proven). A real one: parkour "corner wraps round" fails about half the time because he leaves the wall afterwards.
+Run browser jobs three at a time and unit tests with `--maxWorkers=3`. `git stash` is shared by all worktrees: avoid it.
+
+## Done (2026-12-06) — mission 1 in the fort
 Plan: `docs/FORT_MISSION.md`. Committed: 6869360 (fort rebuild, archers, knives, mini-map, climbing pose + free-run
 down), 29db4b8 (fort polish), e84299e (fort mission), 13de2e4 (playtest round 1 fixes), 85d36b6 (playtest round 2
 fixes: camera re-seat/doorways, archer telegraph, opportunity toasts, reframed scenes, dressed interiors).

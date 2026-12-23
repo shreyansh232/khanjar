@@ -59,9 +59,12 @@ export class CollisionWorld {
     }
   }
 
-  /** The colliders that may touch the square of half-size `radius` round (x, z). Valid until the next query. */
+  /**
+   * The colliders that may touch the square of half-size `radius` round (x, z), in the order of `colliders`:
+   * climbing and vaulting take the first that fits.
+   */
   near(x: number, z: number, radius: number): readonly Collider[] {
-    return this.grid.around(x, z, radius);
+    return this.grid.orderedAround(x, z, radius, 0).map((entry) => entry.collider);
   }
 
   /** Top of the highest surface under (x, z) that is at or below `y + STEP_HEIGHT`. Ground is 0. */
