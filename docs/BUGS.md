@@ -34,7 +34,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] A15 **Drop attack pressed mid-action**: phantom swing + yaw snap. performLeapStrike returns success.
 - [x] A16 Visible ledge ends run 0.25–0.4 m past grabbable spans near corners/balconies — align drawn bands with spans.
 - [x] A17 (hang-drop, small push; no lowering anim) Climb down from row 0 is a plain 1.35 m drop — hang-drop with a small landing.
-- [ ] A18 (feature) drop-to-hang from roof edges; corner wrap; climb-leap (up/side/back).
+- [x] A18 (feature) drop-to-hang from roof edges (Shift + C); corner wrap; climb-leap (side, back). A leap straight up is not
+  there: Shift + Space climbs hand over hand without a stop.
 
 ## B. Combat / AI / audio (owner: combat fixer)
 - [x] B1 **Late dodge (last ~0.1 s) ignored or doesn't avoid the blow** (playerControl.ts:176 mode/striking gate; i-frame

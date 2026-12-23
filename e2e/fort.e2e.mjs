@@ -75,6 +75,21 @@ await game.waitGame(0.3);
 const plinth = await game.holdUntil(['KeyW'], (s) => s.y > 0.85, 3);
 check('the hall plinth steps up', Math.abs(plinth.y - 0.88) < 0.05, plinth);
 
+// The daftar's roof is 1.7 m over the west wing's: running at it with Shift alone, he pulls himself up by its parapet.
+await at(-163.7, 6, 10.2, NORTH);
+await game.waitGame(0.3);
+await run(async () => {
+  const { events } = await import('/src/core/events.ts');
+  window.__grips = 0;
+  events.on('grip', () => { window.__grips++; });
+});
+const setOff = await game.noteSetOff();
+const higher = await game.holdUntil(['ShiftLeft', 'KeyW'], (s) => s.y > 7.65 && s.mode === 'ground', 5);
+const took = higher.t - (await setOff());
+check('a run at the next roof up, 1.7 m higher, goes on over its parapet by the hands', higher.onRoof && higher.z > 11 && took < 2.2,
+  { higher, took: took.toFixed(2) });
+check('both hands take the parapet', (await run(() => window.__grips)) === 2);
+
 // The open world is still walled in, beyond the fort.
 await at(-174, 0, 36, WEST);
 await game.waitGame(0.3);
