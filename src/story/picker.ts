@@ -53,6 +53,8 @@ export interface Surroundings {
   readonly aspect: number;
   /** How far the lens stays from everyone, m; `ELBOW_ROOM` when absent. */
   readonly berth?: number;
+  /** Where someone is about to come down, and from where: the lens stays as far from that as from people. */
+  readonly fall?: Pick<Limb, 'a' | 'b'>;
   /** Toward the sun; absent when there is none. */
   readonly sun?: Vector3;
   /** Whether there is nothing but sky from a point in a direction; absent under a roof. */
@@ -88,6 +90,16 @@ const TURNS = 24;
 const DRIFT = 0.07;
 /** How far in the view is checked again, as a share of the camera's distance. */
 const CREEP = 0.08;
+/** People breathe and shift during a shot: a view passes everyone but its subject with this much to spare, m. */
+const SPARE = 0.05;
+/** The edge of a head as the lens sees it, from the middle of the face, m; and what a view is worth with all of it covered. */
+const RIM = 0.1;
+/** A face that looks up this steeply belongs to a man on his back. He is seen from the side of his feet by this much more, degrees. */
+const TO_THE_SKY = 0.5;
+const FROM_THE_FEET = 20;
+/** What such a view is still worth when the face of the man bending over him is turned away. */
+const BENT_OVER = 0.4;
+const GRAZED = 0.2;
 
 /** One face, close or medium. */
 export function pickSingle(brief: SingleBrief, around: Surroundings): Picked {
@@ -121,7 +133,7 @@ export function pickTwo(brief: TwoBrief, around: Surroundings): Picked {
       for (const [height, level] of HEIGHTS) {
         for (let i = 0; i < TURNS; i++) {
           const pos = orbit(middle, distance, (i / TURNS) * Math.PI * 2, height);
-          const faces = Math.sqrt(facing(a, pos) * facing(b, pos));
+          const faces = facingBoth(a, b, pos);
           // A little headroom: the pair sits just above the middle of the frame.
           const look = middle.clone().addScaledVector(UP, -distance * Math.tan(MathUtils.degToRad(fov / 2)) * 0.14);
           candidates.push({ pos, look, fov, prior: lens * sizing * level * faces * keepsLine(line, pos) });
@@ -143,13 +155,14 @@ function best(candidates: Candidate[], subjects: readonly Face[], around: Surrou
     for (const c of candidates) {
       if (c.prior * worth <= score) break;
       if (c.pos.y < around.floor + 0.2 || !subjects.every((s) => framed(s, c, around.aspect, DRIFT))) continue;
-      const seen = Math.min(...subjects.map((s) => visibility(s, c.pos, around)));
+      const seen = Math.min(...subjects.map((s) => visibility(s, c.pos, around, SPARE)));
       if (c.prior * worth * seen ** 3 <= score) continue;
       // The camera creeps in during the shot: the view must hold at the end of the move as well.
-      const later = Math.min(seen, ...subjects.map((s) => visibility(s, CREPT.copy(c.pos).lerp(c.look, CREEP), around)));
+      const later = Math.min(seen, ...subjects.map((s) => visibility(s, CREPT.copy(c.pos).lerp(c.look, CREEP), around, SPARE)));
       const unlit = Math.max(...subjects.map((s, i) => shadeOn(s, c.pos, around, sunlit[i])));
       const intruded = around.without?.some((f) => pictured(f, c, around.aspect));
-      const worthHere = c.prior * worth * later ** 3 * (1 - unlit) * (intruded ? INTRUDER : 1);
+      const rim = Math.min(...subjects.map((s) => rimClear(s, c.pos, around.space)));
+      const worthHere = c.prior * worth * later ** 3 * (1 - unlit) * (intruded ? INTRUDER : 1) * (GRAZED + (1 - GRAZED) * rim);
       if (worthHere <= score || crowded(c.pos, around) || !around.space.fits(c.pos, room)) continue;
       chosen = c;
       score = worthHere;
@@ -160,13 +173,24 @@ function best(candidates: Candidate[], subjects: readonly Face[], around: Surrou
   return { pos: chosen.pos, look: chosen.look, fov: chosen.fov, score, side: line ? sideOf(line, chosen.pos) : 0, shade };
 }
 
-/** 0..1: how much of a face can be seen from `eye`, tested at its middle, brow, chin and both cheeks. */
-export function visibility(face: Face, eye: Vector3, around: Surroundings): number {
+/**
+ * 0..1: how much of a face can be seen from `eye`, tested at its middle, brow, chin and both cheeks. Everyone else must
+ * be `spare` out of the way, m.
+ */
+export function visibility(face: Face, eye: Vector3, around: Surroundings, spare = 0): number {
   const across = new Vector3().crossVectors(face.up, face.dir).normalize();
   const points = [[0, 0], [0, 0.08], [0, -0.08], [0.055, 0], [-0.055, 0]]
     .map(([x, y]) => face.at.clone().addScaledVector(across, x).addScaledVector(face.up, y).addScaledVector(face.dir, 0.03));
-  const seen = points.filter((p) => around.space.clear(eye, p) && !blockedByPeople(face, eye, p, around.people));
+  const seen = points.filter((p) => around.space.clear(eye, p) && !blockedByPeople(face, eye, p, around.people, spare));
   return seen.length / points.length;
+}
+
+/** 0..1: how much of the rim of a head is clear of the set. A view that skims the edge of a bed loses the face as the camera drifts. */
+function rimClear(face: Face, eye: Vector3, space: Space): number {
+  const right = new Vector3().subVectors(face.at, eye).cross(UP).setLength(RIM);
+  const up = new Vector3().crossVectors(right, new Vector3().subVectors(face.at, eye)).setLength(RIM);
+  const rim = [right, up, right.clone().negate(), up.clone().negate()].map((off) => face.at.clone().add(off));
+  return rim.filter((p) => space.clear(eye, p)).length / rim.length;
 }
 
 /** 0 with the light on the side of the face the lens sees, up to 1 for a black shape against a bright sky. */
@@ -183,15 +207,16 @@ function pictured(face: Face, placing: Placing, aspect: number): boolean {
   return depth > 0 && Math.abs(x) < 1.1 && Math.abs(y) < 1.1;
 }
 
-function crowded(eye: Vector3, { people, berth = ELBOW_ROOM }: Surroundings): boolean {
+function crowded(eye: Vector3, { people, fall, berth = ELBOW_ROOM }: Surroundings): boolean {
+  if (fall && segmentDistance(eye, eye, fall.a, fall.b) < berth) return true;
   return [...people.values()].some((limbs) => limbs.some((l) => segmentDistance(eye, eye, l.a, l.b) < l.radius + berth));
 }
 
-function blockedByPeople(face: Face, eye: Vector3, point: Vector3, people: Surroundings['people']): boolean {
+function blockedByPeople(face: Face, eye: Vector3, point: Vector3, people: Surroundings['people'], spare: number): boolean {
   for (const [owner, limbs] of people) {
     for (const limb of limbs) {
       if (owner === face && limb.head) continue;
-      if (segmentDistance(eye, point, limb.a, limb.b) < limb.radius) return true;
+      if (segmentDistance(eye, point, limb.a, limb.b) < limb.radius + (owner === face ? 0 : spare)) return true;
     }
   }
   return false;
@@ -204,7 +229,16 @@ function blockedByPeople(face: Face, eye: Vector3, point: Vector3, people: Surro
 export function facing(face: Face, eye: Vector3): number {
   const to = TO_EYE.subVectors(eye, face.at).normalize();
   const over = MathUtils.radToDeg(Math.asin(MathUtils.clamp(to.dot(face.up), -1, 1)));
-  return turned(MathUtils.radToDeg(face.dir.angleTo(to))) * brow(over);
+  return turned(MathUtils.radToDeg(face.dir.angleTo(to))) * brow(over + (onHisBack(face) ? FROM_THE_FEET : 0));
+}
+
+export const onHisBack = (face: Face): boolean => face.dir.y > TO_THE_SKY;
+
+/** Whoever bends over a man on the floor looks away from any lens that sees that man's face: the picture is the fallen man's. */
+function facingBoth(a: Face, b: Face, eye: Vector3): number {
+  const [first, second] = onHisBack(b) ? [b, a] : [a, b];
+  if (!onHisBack(first)) return Math.sqrt(facing(a, eye) * facing(b, eye));
+  return facing(first, eye) * MathUtils.lerp(BENT_OVER, 1, facing(second, eye));
 }
 
 function turned(angle: number): number {
