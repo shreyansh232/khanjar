@@ -9,6 +9,8 @@ import type { ActorCue, Vec2 } from './types';
 
 /** Living bodies a scene may borrow instead of creating someone, by the cue id that asks for them. */
 export interface Borrowed { readonly arman: Character; readonly mark: Character }
+/** At a cut everyone takes up his new pose in one short step, s: in no time at all nobody would move. */
+const AT_THE_CUT = 1 / 120;
 /** Long enough for any one-shot clip to finish. */
 const SETTLE_SECONDS = 10;
 
@@ -27,6 +29,8 @@ interface Actor {
   started: number;
   /** Where he looks, kept until a cue changes it. */
   look: ActorCue['look'];
+  /** Lies on his back with his head raised, kept until a cue changes it. */
+  headUp: boolean;
 }
 
 export class Stage {
@@ -47,6 +51,7 @@ export class Stage {
       actor.started = 0;
       if (cue.grip) actor.grip = cue.grip;
       if (cue.look !== undefined) actor.look = cue.look;
+      if (cue.headUp !== undefined) actor.headUp = cue.headUp;
       const root = actor.character.root;
       if (cue.at) root.position.set(cue.at[0], cue.y ?? 0, cue.at[1]);
       if (cue.facing !== undefined) root.rotation.y = cue.facing;
@@ -54,8 +59,8 @@ export class Stage {
       this.startAnims(actor, cue, 0, 0);
     }
     // The cut hides everyone taking up his pose; the operator then frames them as they will be seen.
-    this.pose(0, 0);
-    this.pose(0, 0);
+    this.pose(AT_THE_CUT, 0);
+    this.pose(AT_THE_CUT, 0);
   }
 
   /** Advances cues `local` seconds into the shot, then every actor's animation by `dt`. */
@@ -73,7 +78,7 @@ export class Stage {
       if (actor.spear && actor.grip === 'talwar') actor.spear.visible = false;
     }
     const looks = [...this.actors.values()].map((actor) => [actor, this.lookPoint(actor.look)] as const);
-    for (const [actor, point] of looks) actor.performer.lookAt(point, ease);
+    for (const [actor, point] of looks) actor.performer.lookAt(point, ease, actor.headUp);
   }
 
   private lookPoint(look: ActorCue['look']): Vector3 | null {
@@ -99,7 +104,7 @@ export class Stage {
     if (!living) this.ctx.scene.add(character.root);
     const actor: Actor = {
       character, performer: new Performer(character.root), armory: new Armory(character.root),
-      spear: character.root.getObjectByName(SPEAR_ON_BACK), borrowed: living !== null, grip: 'none', cue, started: 0, look: null,
+      spear: character.root.getObjectByName(SPEAR_ON_BACK), borrowed: living !== null, grip: 'none', cue, started: 0, look: null, headUp: false,
     };
     // A skinned mesh is culled by the bounds of the pose it was first drawn in: a man lying down would lose his head
     // in a close-up of the floor.
