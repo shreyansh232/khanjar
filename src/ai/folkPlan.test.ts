@@ -13,10 +13,10 @@ const SHOULDER = 0.2;
 const STEP = 0.45;
 
 /** What a walker at (x, z) would push through, or stand above or below. */
-function obstruction([x, z]: Vec2): string | null {
+function obstruction([x, z]: Vec2, level = 0): string | null {
   for (const { box, tag } of world.colliders) {
     if (x < box.min.x - SHOULDER || x > box.max.x + SHOULDER || z < box.min.z - SHOULDER || z > box.max.z + SHOULDER) continue;
-    if (box.max.y > STEP && box.min.y < 1.7) return tag ?? 'something';
+    if (box.max.y > level + STEP && box.min.y < level + 1.7) return tag ?? 'something';
   }
   return null;
 }
@@ -58,5 +58,15 @@ describe.each(DISTRICTS.filter((d) => d.paths.length > 0))('$name', (d) => {
       return what ? [`${x.toFixed(1)}, ${z.toFixed(1)}: ${what}`] : [];
     });
     expect(blocked.join('; ')).toBe('');
+  });
+});
+
+describe.each(DISTRICTS.filter((d) => d.rounds.length > 0))('The watch: $name', (d) => {
+  it('walks its beats on firm ground with nothing in the way', () => {
+    const wrong = d.rounds.flatMap(({ points, level }) => along(points, 0.5).flatMap(([x, z]) => {
+      const what = obstruction([x, z], level) ?? (Math.abs(world.groundAt(x, z, level + STEP, 0.1) - level) > STEP ? 'no floor' : null);
+      return what ? [`${x.toFixed(1)}, ${z.toFixed(1)}: ${what}`] : [];
+    }));
+    expect(wrong.join('; ')).toBe('');
   });
 });

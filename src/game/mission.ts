@@ -33,7 +33,10 @@ import { isLive, onSafehouseRoof, transition, type MissionEvent } from './rules'
 /** Mission plus read-only handles for the HUD and e2e tests. */
 export interface KhanjarMission extends Mission {
   readonly target: TargetView;
+  /** The bazaar's street guards and the fort's garrison. */
   readonly guards: readonly GuardView[];
+  /** Guards of the other quarters. */
+  readonly watch: readonly GuardView[];
   readonly combat: CombatView;
   /** The mini-map, so the mission (and tests) can set objective markers and read redraws. */
   readonly minimap: Minimap;
@@ -92,11 +95,12 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, FORT_PLAN.targetRoute, REFUGE, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', 500);
-  const { guards, havildar } = buildGarrison(ctx, ctx.collision);
+  const { guards: garrison, watch, havildar } = buildGarrison(ctx, ctx.collision);
+  const guards = [...garrison, ...watch];
   const doors = new Doors(ctx.scene);
   const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, BREAKOUT_ROUTE);
   const done = new Set<Optional>();
-  const opportunities = buildOpportunities({ collision: ctx.collision, doors, prisoners, guards, havildar, done });
+  const opportunities = buildOpportunities({ collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done });
   const interactions = new Interactions(opportunities.interactions);
   const alarms = new Alarms(guards, crowd, player);
   const combat = new Combat(ctx, player, {
@@ -170,7 +174,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   /** The mark is dead: everyone alive in the fort hunts the killer, and archers will shoot. */
   function rouseFort(): void {
     const at = { x: player.position.x, z: player.position.z };
-    for (const guard of guards) {
+    for (const guard of garrison) {
       if (!guard.alive || guard.aware) continue;
       guard.alert(at);
       events.emit('alert', { at: { x: guard.position.x, y: guard.position.y + 1.6, z: guard.position.z }, cause: 'shout' });
@@ -301,7 +305,8 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     get ledger() { return done.has('ledger'); },
     get done() { return optionalLines(done); },
     target,
-    guards,
+    guards: garrison,
+    watch,
     combat,
     minimap,
     get porters() { return porters.positions; },

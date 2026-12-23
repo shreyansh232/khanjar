@@ -1,7 +1,7 @@
 // Houses west of the bazaar: the sarai with the shops and dwellings that lean on it, and the blocks that make the cloth
 // market's two lanes. What stands in their courts: sarai.ts and katra.ts. Compass: see types.ts.
 import type { Vec2 } from '../layout';
-import { house, type Gathering, type House, type Rect } from './types';
+import { house, type Gathering, type House, type Rect, type Round } from './types';
 
 /** Roof height of the sarai's ranges. */
 export const RANGE = 5.6;
@@ -37,6 +37,8 @@ export const SARAI_PATHS: readonly (readonly Vec2[])[] = [
 export const SARAI_GATHERINGS: readonly Gathering[] = [
   { at: [43.8, 3.2], count: 3, radius: 0.75 }, { at: [57, 14], count: 4, radius: 0.85 }, { at: [66.4, -12.8], count: 3, radius: 0.8 }, { at: [79, 17.5], count: 3, radius: 0.75 },
 ];
+/** The gatekeeper: arms are taken in at dusk, and he walks between gate and well to see that they are. */
+export const SARAI_ROUNDS: readonly Round[] = [{ points: [[29.6, 3], [44, 0.6], [54, 0]], level: 0 }];
 
 export const KATRA_HOUSES: readonly House[] = [
   // The east lane.
@@ -61,6 +63,7 @@ export const KATRA_PATHS: readonly (readonly Vec2[])[] = [
 export const KATRA_GATHERINGS: readonly Gathering[] = [
   { at: [61, 63], count: 4, radius: 0.85 }, { at: [44, 63], count: 3, radius: 0.7 }, { at: [79, 66.7], count: 3, radius: 0.7 },
 ];
+export const KATRA_ROUNDS: readonly Round[] = [{ points: [[31, 63], [58, 62.3]], level: 0 }];
 
 /** Two houses that lean on the walled garden either side of its gate. */
 export const GARDEN_HOUSES: readonly House[] = [
@@ -78,3 +81,5 @@ export const FIELD_PATHS: readonly (readonly Vec2[])[] = [
   [[57, -73.4], [67.8, -70.4], [67.8, -58], [69, -45]],
   [[71, -74], [92, -73]],
 ];
+/** The toll clerk's man, up and down before the bar. */
+export const TOLL_ROUNDS: readonly Round[] = [{ points: [[91, -44.6], [91, -39.4]], level: 0 }];

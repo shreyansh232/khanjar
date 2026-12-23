@@ -65,6 +65,13 @@ export interface Gathering {
   readonly radius: number;
 }
 
+/** A watchman's beat: `level` is the floor he walks on; most carry a talwar and nothing more. */
+export interface Round {
+  readonly points: readonly Vec2[];
+  readonly level: number;
+  readonly who?: 'regular' | 'brute' | 'agile';
+}
+
 /** Everything the game needs to know about one quarter of the city. Built geometry comes from its `build` in registry.ts. */
 export interface District {
   readonly id: string;
@@ -76,6 +83,5 @@ export interface District {
   /** Ways people walk, both directions. */
   readonly paths: readonly (readonly Vec2[])[];
   readonly gatherings: readonly Gathering[];
-  /** Guard rounds: `level` is the floor they walk on. */
-  readonly rounds: readonly { readonly points: readonly Vec2[]; readonly level: number }[];
+  readonly rounds: readonly Round[];
 }

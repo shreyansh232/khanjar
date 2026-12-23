@@ -15,7 +15,11 @@ export const SQUARE_LIFE: Life = {
     { at: [-86, 101.9], count: 6, radius: 2.2 }, { at: [-74, 65.4], count: 3, radius: 0.7 }, { at: [-101.5, 61.5], count: 4, radius: 0.9 },
     { at: [-94, 106.4], count: 3, radius: 0.8 }, { at: [-61.5, 86], count: 3, radius: 0.8 },
   ],
-  rounds: [],
+  // The kotwal's men: one under the three-arched gate, one round the market.
+  rounds: [
+    { points: [[-74, 50], [-74, 36]], level: 0 },
+    { points: [[-84, 56], [-94, 71], [-94, 84], [-78, 93], [-66, 80], [-66, 73]], level: 0, who: 'brute' },
+  ],
 };
 
 const [E, S, W, N] = MANSION;
@@ -25,7 +29,7 @@ export const MANSION_LIFE: Life = {
   gatherings: [],
   rounds: [
     { points: [[W - 8, AXIS - 6], [W - 8, S + 6], [RIVERSIDE, S + 6], [RIVERSIDE, AXIS - 6]], level: 0 },
-    { points: [[W - 8, AXIS + 6], [W - 8, N - 6], [RIVERSIDE, N - 6], [RIVERSIDE, AXIS + 6]], level: 0 },
+    { points: [[W - 8, AXIS + 6], [W - 8, N - 6], [RIVERSIDE, N - 6], [RIVERSIDE, AXIS + 6]], level: 0, who: 'agile' },
     { points: [[E + 2.4, S + 8], [E + 2.4, N - 12]], level: RIVER_TERRACE },
     { points: [[W + 2.5, AXIS - 3.2], [W + 2.5, AXIS + 3.2]], level: 0 },
   ],
