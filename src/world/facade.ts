@@ -13,7 +13,7 @@ export interface FacadePalette {
   wood: Color;
 }
 
-import { GROUND_STOREY } from './ledges';
+import { GROUND_STOREY } from './ledgeRows';
 
 export { GROUND_STOREY };
 

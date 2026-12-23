@@ -2,13 +2,12 @@
 // file is the authority on what the player can stand on and bump into.
 import { Box3, Vector3 } from 'three';
 import type { CollisionWorld } from '../core/collision';
+import { addAgraColliders } from './agra/registry';
 import { addFortColliders } from './fortColliders';
-import { BUILDINGS, PLANKS, WORLD_BOUNDS } from './layout';
+import { BUILDINGS, PLANKS } from './layout';
 
 const PLANK_WIDTH = 1.2;
 const PLANK_THICKNESS = 0.15;
-/** Invisible walls keep the player inside the open world. */
-const BOUNDS_HEIGHT = 30;
 
 export function addLayoutColliders(world: CollisionWorld): void {
   for (const b of BUILDINGS) {
@@ -33,13 +32,5 @@ export function addLayoutColliders(world: CollisionWorld): void {
     );
   }
   addFortColliders(world);
-  const { west, east, north, south } = WORLD_BOUNDS;
-  const h = BOUNDS_HEIGHT;
-  const walls: Array<[Vector3, Vector3]> = [
-    [new Vector3(west - 1, 0, south), new Vector3(west, h, north)],
-    [new Vector3(east, 0, south), new Vector3(east + 1, h, north)],
-    [new Vector3(west, 0, south - 1), new Vector3(east, h, south)],
-    [new Vector3(west, 0, north), new Vector3(east, h, north + 1)],
-  ];
-  for (const [min, max] of walls) world.add(new Box3(min, max), false, 'bounds');
+  addAgraColliders(world);
 }

@@ -1,20 +1,16 @@
 // Streets: red sandstone slabs on the main bazaar street, packed earth everywhere
-// else (cross lane, alleys, beyond), with drifts of dust to soften the joins.
+// else (cross lane, alleys, beyond), with drifts of dust to soften the joins. The land itself is agra/terrain.ts.
 import { Color } from 'three';
 import { place, type Batcher } from './batch';
 import { BUILDINGS } from './layout';
 import { createRng, range } from './rand';
 import { UNIT_BOX, UNIT_GROUND } from './shapes';
 
-const EARTH_SIZE = 420;
 const STREET = { halfWidth: 4, halfLength: 50 };
 const DUST_PATCHES = 240;
 
 export function addGround(batch: Batcher): void {
-  batch.add('dirt', UNIT_GROUND, place(0, 0, 0, 0, EARTH_SIZE, 1, EARTH_SIZE), {
-    color: new Color('#d8a878'), worldUV: true,
-  });
-  batch.add('paving', UNIT_GROUND, place(0, 0.006, 0, 0, STREET.halfWidth * 2, 1, STREET.halfLength * 2), {
+  batch.add('paving', UNIT_GROUND, place(0, 0.012, 0, 0, STREET.halfWidth * 2, 1, STREET.halfLength * 2), {
     color: new Color('#d39a78'), worldUV: true,
   });
   for (const side of [-1, 1]) {
@@ -35,7 +31,7 @@ function addDust(batch: Batcher): void {
     if (insideBuilding(x, z)) continue;
     const size = range(rng, 1.2, 4.5);
     const tone = new Color('#ffffff').multiplyScalar(range(rng, 0.75, 1.1));
-    batch.add('dust', UNIT_GROUND, place(x, 0.012 + placed * 0.00005, z, rng() * Math.PI, size, 1, size * range(rng, 0.6, 1.4)), {
+    batch.add('dust', UNIT_GROUND, place(x, 0.02 + placed * 0.00005, z, rng() * Math.PI, size, 1, size * range(rng, 0.6, 1.4)), {
       color: tone,
     });
     placed++;

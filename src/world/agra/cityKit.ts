@@ -1,0 +1,68 @@
+// The fort's kit (one list of pieces for what is seen and what is solid), extended with climbable masonry: a mass
+// registered here gets the same rows of handholds as a bazaar house, drawn as stone courses exactly as long as they grip.
+import { Color, Vector3 } from 'three';
+import { chhajja, type FacadePalette } from '../facade';
+import { FacePainter, type Face } from '../faces';
+import { Kit, colour } from '../fortKit';
+import type { BoxSpec } from '../fortLayout';
+import type { BuildingSpec } from '../layout';
+import { BAND_DEPTH } from '../ledgeRows';
+import { CHHAJJA_DEPTH, ledgeFace, type LedgeFace } from '../ledgeFace';
+import type { MaterialKey } from '../materials';
+import { OUTWARD, type Dir, type Side } from './types';
+
+/** Red Fatehpur sandstone, the buff stone used for trim, lime plaster and white marble. */
+export const STONE = { red: '#b0593b', deep: '#96462f', buff: '#dcb890', cream: '#ecdcbf', white: '#f6f0e4', lime: '#ead9b6' } as const;
+
+export interface ClimbFace {
+  readonly spec: BuildingSpec;
+  readonly normal: Dir;
+  readonly width: number;
+  readonly kind: 'street' | 'lane';
+}
+
+export function specOf(id: string, [x0, , z0, x1, y1, z1]: BoxSpec): BuildingSpec {
+  return { id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: y1, style: 'sandstone' };
+}
+
+/** A building's wall as a frame to place facade pieces in. */
+export function faceOf(b: BuildingSpec, side: Side, kind: Face['kind']): Face {
+  const n = OUTWARD[side];
+  return {
+    building: b, kind, width: n.x !== 0 ? b.d : b.w,
+    origin: new Vector3(b.x + (n.x * b.w) / 2, 0, b.z + (n.z * b.d) / 2),
+    normal: new Vector3(n.x, 0, n.z),
+    along: new Vector3(n.z, 0, -n.x),
+  };
+}
+
+export class CityKit extends Kit {
+  readonly climbs: ClimbFace[] = [];
+
+  /** Solid masonry from the ground up whose `sides` can be climbed and whose top is a roof. */
+  climbable(id: string, box: BoxSpec, mat: MaterialKey, color: string, sides: string, trim: string = STONE.buff): void {
+    this.mass(box, mat, color, id);
+    for (const side of [...sides] as Side[]) this.handholds(specOf(id, box), side, trim);
+  }
+
+  /** Handholds up one side of a mass already added under the tag `spec.id`. */
+  handholds(spec: BuildingSpec, side: Side, trim: string = STONE.buff, kind: ClimbFace['kind'] = 'lane'): void {
+    const width = OUTWARD[side].x !== 0 ? spec.d : spec.w;
+    this.climbs.push({ spec, normal: OUTWARD[side], width, kind });
+    this.deco((batch) => {
+      const painter = new FacePainter(batch, faceOf(spec, side, kind));
+      drawHandholds(painter, ledgeFace(spec, OUTWARD[side], width, kind), { trim: colour(trim) } as FacadePalette);
+    });
+  }
+}
+
+/** The sunshade and the string courses above it. */
+export function drawHandholds(p: FacePainter, face: LedgeFace, palette: FacadePalette): void {
+  chhajja(p, face.rows[0].y, CHHAJJA_DEPTH[face.kind], palette);
+  for (const row of face.rows) {
+    if (row.shelf || row.y >= face.top - 0.2) continue;
+    for (const [from, to] of row.spans) p.box('sandstone', (from + to) / 2, row.y - 0.1, 0, [to - from, 0.1, BAND_DEPTH], palette.trim);
+  }
+}
+
+export const tint = (hex: string, by: number): Color => new Color(hex).multiplyScalar(by);

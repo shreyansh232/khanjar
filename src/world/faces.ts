@@ -1,6 +1,7 @@
 // A building's four walls as "faces" with a local frame (u along the wall, y up,
 // out away from it), so facade pieces can be placed without per-side maths.
 import { Color, Euler, Matrix4, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { AGRA_HOUSES } from './agra/districts';
 import type { Batcher } from './batch';
 import { BUILDINGS, type BuildingSpec } from './layout';
 import type { MaterialKey } from './materials';
@@ -44,7 +45,7 @@ function classify(gap: number): FaceKind {
 /** Open distance from this wall to the next building it faces. */
 function gapInFront(b: BuildingSpec, nx: number, nz: number): number {
   let best = Infinity;
-  for (const o of BUILDINGS) {
+  for (const o of [...BUILDINGS, ...AGRA_HOUSES]) {
     if (o === b) continue;
     if (nx !== 0) {
       const overlaps = Math.abs(o.z - b.z) < (o.d + b.d) / 2;

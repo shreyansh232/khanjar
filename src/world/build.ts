@@ -3,7 +3,7 @@
 import { Group, type Scene } from 'three';
 import type { CollisionWorld } from '../core/collision';
 import { addAtmosphere } from '../render/atmosphere';
-import { addBackdrop } from './backdrop';
+import { addAgra } from './agra';
 import { Batcher } from './batch';
 import { addBuildings } from './buildings';
 import { addFort } from './fort';
@@ -31,13 +31,11 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
   addStalls(batch, collision);
   addStreetLife(batch, collision);
   addFort(batch);
-  const scenery = new Batcher();
-  addBackdrop(scenery);
 
   const world = new Group();
   world.name = 'world';
   batch.build(world, materials, true);
-  scenery.build(world, materials, false);
+  addAgra(world, materials);
   world.updateMatrixWorld(true);
   scene.add(world);
   addFortLights(scene);

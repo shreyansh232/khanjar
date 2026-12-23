@@ -1,6 +1,6 @@
 import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CollisionWorld } from '../core/collision';
+import { CollisionWorld, type Collider } from '../core/collision';
 import { addLayoutColliders } from './colliders';
 import { BLOCKS, STAIRS } from './fortBlocks';
 import { DOOR, NORMALS, SIDES, sideTag, thickOf } from './fortBuild';
@@ -24,8 +24,11 @@ function world(): CollisionWorld {
   return w;
 }
 
+/** The part of the fort and its surroundings the walk below covers: x -180..-50, z -40..40. */
+const WALKED = new Box3(new Vector3(-181, BODY.step, -41), new Vector3(-49, BODY.height, 41));
+
 /** Tags of the solids a standing body at (x, z) on the ground would overlap. */
-function blockers(w: CollisionWorld, x: number, z: number, open = true): string[] {
+function blockers(w: { colliders: readonly Collider[] }, x: number, z: number, open = true): string[] {
   return w.colliders
     .filter(({ box, tag }) =>
       !(open && tag && OPENABLE.has(tag)) && x + BODY.radius > box.min.x && x - BODY.radius < box.max.x
@@ -33,10 +36,11 @@ function blockers(w: CollisionWorld, x: number, z: number, open = true): string[
     .map((c) => `${c.tag}@${c.box.min.x.toFixed(1)},${c.box.min.z.toFixed(1)}`);
 }
 
-const standable = (w: CollisionWorld, x: number, z: number): boolean => blockers(w, x, z).length === 0;
+const standable = (w: { colliders: readonly Collider[] }, x: number, z: number): boolean => blockers(w, x, z).length === 0;
 
 /** Cells reachable on foot from (x0, z0) over a 0.5 m grid of the whole fort and its surroundings. */
-function reachable(w: CollisionWorld, from: [number, number]): Set<string> {
+function reachable(whole: CollisionWorld, from: [number, number]): Set<string> {
+  const w = { colliders: whole.colliders.filter((c) => c.box.intersectsBox(WALKED)) };
   const key = (i: number, j: number) => `${i},${j}`;
   const seen = new Set<string>([key(Math.round(from[0] * 2), Math.round(from[1] * 2))]);
   const queue: Array<[number, number]> = [[Math.round(from[0] * 2), Math.round(from[1] * 2)]];
