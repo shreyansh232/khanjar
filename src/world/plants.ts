@@ -8,6 +8,7 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useSharedUniforms } from '../render/shaderGlobals';
 import { CROWN_GAP, LEAF_ALPHA, LEAF_LIGHT, LEAF_NORMAL, LEAF_PARS, LEAF_SWAY, WOOD_PARS, WOOD_VERTEX } from '../render/shaders/leaves';
+import { markBoughs } from './boughs';
 import { createRng, range } from './rand';
 import { TreeStand } from './treeStand';
 
@@ -87,7 +88,10 @@ export async function loadPlants(): Promise<void> {
   for (const node of scene.children) {
     const [species, part] = node.name.split('_') as [Species, Part];
     const { geometry } = node as Mesh;
-    if (part === 'wood' && !LOW.has(species)) boughs.set(species, markBoughs(geometry, ALL_TRUNK.has(species) ? 1 : BOUGHS));
+    if (part === 'wood' && !LOW.has(species)) {
+      boughs.set(species, firstShare(geometry, ALL_TRUNK.has(species) ? 1 : BOUGHS));
+      markBoughs(geometry, boughs.get(species)!);
+    }
     const thinned = (LOW.has(species) ? LOW_STEPS : STEPS).slice(1).map(({ leaves, spread, wood }) => (part === 'wood' ? firstShare(geometry, wood) : sparse(geometry, leaves, spread)));
     parts.set(species, [...(parts.get(species) ?? []), { shapes: [geometry, ...thinned], part }]);
   }
@@ -101,15 +105,6 @@ function firstShare(source: BufferGeometry, share: number): BufferGeometry {
   const count = Math.ceil((index.count * share) / 3) * 3;
   out.setIndex(new BufferAttribute(index.array.slice(0, count), 1));
   return out;
-}
-
-/** Marks the first `share` of the wood as boughs (attribute `bough`), and returns them as a shape of their own. */
-function markBoughs(wood: BufferGeometry, share: number): BufferGeometry {
-  const boughs = firstShare(wood, share);
-  const marks = new Float32Array(wood.getAttribute('position').count);
-  for (const corner of boughs.getIndex()!.array) marks[corner] = 1;
-  wood.setAttribute('bough', new BufferAttribute(marks, 1));
-  return boughs;
 }
 
 /** A crown of fewer cards, each grown about its middle to cover the same sky. Cards are four corners, in random order; tufts of grass are single blades and only lose some. */
