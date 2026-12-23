@@ -1,6 +1,6 @@
 // River craft: the broad lighters that carried stone, salt and grain to Agra (Mundy), high at the stern with a thatched
 // cabin and one great square sail, and the flat ferries and dugouts among them. Hulls are lofted; decks can be stood on.
-import { BufferAttribute, BufferGeometry, Matrix4, PlaneGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import { place } from '../batch';
 import { colour, cs } from '../fortKit';
 import { createRng, range } from '../rand';
@@ -32,6 +32,10 @@ const HULLS: Record<BoatSpec['kind'], Hull> = {
 };
 const DECK_DROP = 0.35;
 
+/** Half the beam at `t` along the hull (-1 stern, 1 bow), and the height of its gunwale there. */
+const halfBeam = (h: Hull, t: number): number => (h.beam / 2) * Math.pow(1 - Math.pow(Math.abs(t), 2.3), 0.72);
+const sheer = (h: Hull, t: number): number => h.side + (t > 0 ? h.bow : h.stern) * Math.pow(Math.abs(t), 2.4);
+
 /** Outer skin of a hull along Z, bow at +Z, waterline at y = 0. */
 function hullGeometry(h: Hull): BufferGeometry {
   const [stations, ribs] = [14, 7];
@@ -39,11 +43,10 @@ function hullGeometry(h: Hull): BufferGeometry {
   const uv: number[] = [];
   for (let i = 0; i <= stations; i++) {
     const t = (i / stations) * 2 - 1;
-    const half = (h.beam / 2) * Math.pow(1 - Math.pow(Math.abs(t), 2.6), 0.62);
-    const rise = (t > 0 ? h.bow : h.stern) * Math.pow(Math.abs(t), 2.4);
+    const half = halfBeam(h, t);
     for (let j = 0; j < ribs; j++) {
       const s = (j / (ribs - 1)) * 2 - 1;
-      const y = -0.5 * (1 - Math.pow(Math.abs(s), 2.2)) * (1 - Math.abs(t) * 0.7) + (h.side + rise) * Math.pow(Math.abs(s), 2.2);
+      const y = -0.5 * (1 - Math.pow(Math.abs(s), 2.2)) * (1 - Math.abs(t) * 0.7) + sheer(h, t) * Math.pow(Math.abs(s), 2.2);
       points.push(half * Math.sign(s) * Math.pow(Math.abs(s), 0.7), y, (t * h.length) / 2);
       uv.push(((t + 1) * h.length) / 4, s * h.beam * 0.5);
     }
@@ -82,18 +85,25 @@ export function addBoat(kit: CityKit, b: BoatSpec): void {
   const tar = colour(['#7a5a40', '#6b4d36', '#86664a'][Math.abs(Math.round(b.z)) % 3]);
   kit.deco((batch) => {
     batch.add('wood', SHAPES[b.kind], base, { color: tar });
-    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
-      // Rubbing strake, following the hull's plan in short straight lengths.
-      const t = -0.62 + i * 0.25;
-      const half = (h.beam / 2) * Math.pow(1 - Math.pow(Math.abs(t), 2.6), 0.62);
-      batch.add('wood', UNIT_BOX, base.clone().multiply(place(s * half, h.side - 0.12, (t * h.length) / 2, 0, 0.14, 0.14, h.length / 7.6)), { color: colour('#4e3a2a') });
+    // A thick rail along each gunwale, laid in short straight lengths, and ribs showing inside below it.
+    const N = 12;
+    for (const s of [-1, 1]) for (let i = 0; i < N; i++) {
+      const [t0, t1] = [i, i + 1].map((k) => (k / N) * 1.94 - 0.97);
+      const [from, to] = [t0, t1].map((t) => new Vector3(s * halfBeam(h, t), sheer(h, t), (t * h.length) / 2));
+      const run = to.clone().sub(from);
+      const lie = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), run.clone().normalize());
+      const rail = new Matrix4().compose(from.add(to).multiplyScalar(0.5), lie, new Vector3(0.13, 0.12, run.length() + 0.08));
+      batch.add('wood', UNIT_BOX, base.clone().multiply(rail), { color: colour('#4e3a2a') });
+      if (i % 2) batch.add('wood', UNIT_BOX, base.clone().multiply(place(s * (halfBeam(h, t0) - 0.09), sheer(h, t0) - DECK_DROP - 0.1, (t0 * h.length) / 2, 0, 0.09, DECK_DROP + 0.06, 0.12)), { color: colour('#5d4633') });
     }
   });
   // Decks step in with the hull, so nobody stands on air beside the bow.
   for (const [share, z0, z1] of [[0.86, -0.34, 0.34], [0.62, -0.42, -0.34], [0.62, 0.34, 0.42]] as const) {
     const flip = b.turned ? -1 : 1;
     const [za, zb] = [b.z + flip * z0 * h.length, b.z + flip * z1 * h.length];
-    kit.solid([b.x - (h.beam * share) / 2, 0, Math.min(za, zb), b.x + (h.beam * share) / 2, deck, Math.max(za, zb)], 'wood', '#a5835f', { tag: 'boat' });
+    const [x0, x1, low, high] = [b.x - (h.beam * share) / 2, b.x + (h.beam * share) / 2, Math.min(za, zb), Math.max(za, zb)];
+    kit.collide([x0, 0, low, x1, deck, high], 'boat');
+    kit.skin([x0, deck - 0.07, low, x1, deck, high], 'wood', '#a5835f');
   }
   if (b.kind === 'lighter') rigging(kit, b, h, base, deck, rng);
   if (b.kind === 'ferry') cargo(kit, b.x, deck, b.z, rng, 3);
