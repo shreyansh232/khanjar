@@ -239,6 +239,7 @@ export class LedgeClimb {
   /** `turning`: how far he is still turned away from this wall, radians; his trunk turns with him. */
   private targets(frame: Frame, turning: number): LimbTargets | null {
     const { feet, wrists, pin, step } = frame;
+    if (step) this.plant.stand(1, step);
     if (pin === 'none') return step ? { footR: step } : null;
     const u = uOf(this.face, feet);
     const hands = { handL: wrists.L, handR: wrists.R };

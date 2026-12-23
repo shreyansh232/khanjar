@@ -24,6 +24,8 @@ export type Footing = 'standing' | 'none';
 const STRIDE: ReadonlySet<AnimName> = new Set(['idle', 'walk', 'run']);
 const GAITS: ReadonlySet<AnimName> = new Set([...STRIDE, 'guard']);
 const AIRBORNE: ReadonlySet<AnimName> = new Set(['jump', 'fall']);
+/** How fast his pose in the air follows how fast he rises or drops, 1/s: a hand on a ledge stops his fall in one frame, his legs take longer. */
+const RISE_FOLLOW = 22;
 const OFF_HIS_FEET: ReadonlySet<AnimName> = new Set(['jump', 'fall', 'roll', 'dodge', 'die', 'knockback', 'climb', 'hang']);
 /** An inertial blend reads as long as a crossfade when it is given this much more time. */
 const BLEND_PER_FADE = 1.5;
@@ -50,6 +52,8 @@ export class Animator {
   private once = false;
   private moment: number | null = null;
   /** The stance asked for while a blow's recovery still plays. */
+  /** How fast he rises (or drops) as his pose in the air shows it, m/s; null before he is in the air. */
+  private rise: number | null = null;
   private waiting: { name: AnimName; fade: number } | null = null;
   /** Seconds the change made since the last frame blends over; null when nothing changed. */
   private change: number | null = 0;
@@ -107,6 +111,7 @@ export class Animator {
 
   private start(name: AnimName, once: boolean, fade: number): void {
     const strideOn = STRIDE.has(this.current) && STRIDE.has(name);
+    if (!AIRBORNE.has(this.current)) this.rise = null;
     this.current = name;
     this.once = once;
     if (strideOn) return;
@@ -141,7 +146,9 @@ export class Animator {
   }
 
   /** The jump clip read by how fast he rises or drops: gathered at the push, tucked at the top, reaching for the ground. */
-  private fly({ up, left, ahead }: Travel, dt: number): void {
+  private fly({ up: now, left, ahead }: Travel, dt: number): void {
+    const up = this.rise === null ? now : this.rise + (now - this.rise) * (1 - Math.exp(-RISE_FOLLOW * dt));
+    this.rise = up;
     const at = JUMP_ARC.findIndex(([speed]) => up >= speed);
     const to = at < 0 ? JUMP_ARC.length - 1 : Math.max(1, at);
     const [[u0, t0], [u1, t1]] = [JUMP_ARC[to - 1], JUMP_ARC[to]];

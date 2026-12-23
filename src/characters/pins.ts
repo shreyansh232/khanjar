@@ -36,6 +36,8 @@ const PELVIS = new Vector3();
 const CHEST = new Vector3();
 const POLE = new Vector3();
 const HOLD = new Vector3();
+const JOINT = new Vector3();
+const WALL_BEND = new Vector3();
 
 const NOWHERE = [0, 0] as const;
 
@@ -114,13 +116,16 @@ export class LimbPins {
       if (!limb || grip.on <= 0) continue;
       if (target) root.worldToLocal(grip.at.copy(target));
       const hold = root.localToWorld(HOLD.copy(grip.at));
-      solveTwoBone(limb, limb.end.getWorldPosition(TARGET).lerp(hold, grip.on), this.bendOf(key, limb, ahead));
+      solveTwoBone(limb, limb.end.getWorldPosition(TARGET).lerp(hold, grip.on), this.bendOf(key, limb, ahead, grip.on));
       if (targets?.palm) this.palms[key]?.lay(targets.palm, ahead, grip.on);
     }
   }
 
-  /** The point its joint bends toward: elbows back and down, knees ahead; on a wall both go out to the side. */
-  private bendOf(key: LimbKey, limb: Limb, ahead: Vector3): Vector3 {
+  /**
+   * The point its joint bends toward: elbows back and down, knees ahead; on a wall both go out to the side, as far as the
+   * limb is `on` its hold, or the knee would jump there while the foot is still on its way.
+   */
+  private bendOf(key: LimbKey, limb: Limb, ahead: Vector3, on: number): Vector3 {
     const arm = key === 'handL' || key === 'handR';
     if (this.bodyWeight <= 0) {
       limb.mid.getWorldPosition(POLE).addScaledVector(ahead, arm ? -0.4 : 0.5).y += arm ? -0.3 : 0.1;
@@ -128,10 +133,12 @@ export class LimbPins {
     }
     const way = arm ? ON_A_WALL.elbow : ON_A_WALL.knee;
     const out = key === 'handL' || key === 'footL' ? way.out : -way.out;
-    limb.root.getWorldPosition(POLE).addScaledVector(ahead, way.ahead);
-    POLE.x += ahead.z * out;
-    POLE.z -= ahead.x * out;
-    POLE.y += way.up;
-    return POLE;
+    limb.root.getWorldPosition(JOINT);
+    WALL_BEND.copy(ahead).multiplyScalar(way.ahead);
+    WALL_BEND.x += ahead.z * out;
+    WALL_BEND.z -= ahead.x * out;
+    WALL_BEND.y += way.up;
+    const own = limb.mid.getWorldPosition(POLE).sub(JOINT).normalize();
+    return own.lerp(WALL_BEND.normalize(), on).add(JOINT);
   }
 }

@@ -99,6 +99,22 @@ describe('Animator', () => {
     }
   });
 
+  it('does not snap from falling to tucked when a hand on a ledge stops his fall', () => {
+    const clips = moves();
+    const arc = clip('jump', 1, 1);
+    const a = new Animator({ ...clips, clip: (name) => (name === 'jump' as ClipName ? arc : clips.clip(name)) }, 1, () => undefined);
+    a.play('jump', true, 0);
+    for (let t = 0; t < 1; t += DT) a.update(DT, { ...STILL, up: -6 });
+    let last = nodOf(a.pose);
+    const falling = last;
+    for (let t = 0; t < 0.4; t += DT) {
+      a.update(DT, STILL);
+      expect(Math.abs(nodOf(a.pose) - last)).toBeLessThan(0.2);
+      last = nodOf(a.pose);
+    }
+    expect(falling - last).toBeGreaterThan(0.4);
+  });
+
   it('steps as fast as he travels, a footfall for each foot', () => {
     const count = (ahead: number): number => {
       let steps = 0;
