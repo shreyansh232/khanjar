@@ -126,5 +126,5 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   hit the guard. The mark is now chosen like one more man (`meansMark`); ring, prompt and blade name the same one.
   Known consequence: during a streak, a nearer mark is chosen before a guard a chain kill would have felled.
 
-Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
-quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.
+Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
+apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
