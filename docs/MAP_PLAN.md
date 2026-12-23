@@ -65,7 +65,8 @@ The real city is compressed about 8 to 1, unevenly: near things keep their size,
 - Long lanes are broken by covered ways (`coveredWays.ts`: a room across the lane, walked under and run over), houses set forward, and sheds against the foot of the walls (`sheds.ts`: a step up to the first handhold).
 - Buildings use the existing makers (facade, jharokha, chhatri, props), so better materials and parts from the visual work arrive here by themselves.
 - Budget: static pieces are cut into 20 m plots that are drawn more simply with distance (`fading.ts`, `weld.ts`, `farPlot.ts`): the full shape, the same with its fine edges joined from about 25 m, and from 56 m (32 m for small pieces) one
-  painted shape a plot, all of them in a single draw (`farTown.ts`). Small pieces are not drawn beyond 56 m. A frame holds 0.6 to 1.0 million triangles, shadows and people included.
+  painted shape a plot, all of them in a single draw (`farTown.ts`). Small pieces are not drawn beyond 56 m. The scene holds
+  no object for a plot, bed or herd that shows nothing of its own (`inSteps.ts`): in the street the script once spent more time visiting such objects than drawing. A frame holds 0.6 to 1.0 million triangles, shadows and people included.
 - People: 64 bodies are lent to the places near the camera, only where nobody sees them arrive (`districtFolk.ts`), so a larger city costs no more people. 30 are there from the start and the rest join one by one; when fewer pixels do
   not help a slow machine, the number goes back to 30. Nine watchmen walk fixed beats. Target: 60 frames a second with the picture at 80 % or more, load under 10 s.
 
