@@ -1,5 +1,6 @@
 // Everything that grows: neem, pipal, fig, mango, palm, cypress, flowers and grass. Each kind is one grown model
-// (plants.glb) drawn as instances, a plot of ground at a time, with fewer and larger leaves when far away.
+// (plants.glb): trees in stands (treeStand.ts) with fewer and larger leaves the farther off they are, low plants as
+// instances, a plot of ground at a time, and only near by.
 import {
   BufferAttribute, Color, DoubleSide, Group, InstancedMesh, LOD, Matrix4, MeshStandardMaterial, Quaternion, SRGBColorSpace, TextureLoader,
   Vector3, type BufferGeometry, type Material, type Mesh,
@@ -7,8 +8,8 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useSharedUniforms } from '../render/shaderGlobals';
 import { LEAF_ALPHA, LEAF_LIGHT, LEAF_NORMAL, LEAF_SWAY } from '../render/shaders/leaves';
-import { plantStand } from './plantStands';
 import { createRng, range } from './rand';
+import { TreeStand } from './treeStand';
 
 export type Species = 'neem' | 'neem2' | 'pipal' | 'fig' | 'mango' | 'palm' | 'cypress' | 'rose' | 'marigold' | 'hedge' | 'grass' | 'reed';
 
@@ -29,20 +30,19 @@ export interface Plant {
 }
 
 interface Model {
-  /** Low plants have no `sparse` and `sparsest` shapes: they are not drawn from afar. */
   readonly parts: readonly ModelPart[];
 }
-interface ModelPart { readonly geometry: BufferGeometry; readonly sparse?: BufferGeometry; readonly sparsest?: BufferGeometry; readonly part: Part }
+/** `shapes`: one for each step of `STEPS`; low plants have only the first. */
+interface ModelPart { readonly shapes: readonly BufferGeometry[]; readonly part: Part }
 type Part = 'leaves' | 'wood' | 'bloom';
 
-/** Side of the squares of ground whose plants are drawn, or left out, together (m). */
+/** Side of the squares of ground whose low plants are drawn, or left out, together (m). */
 const PLOT = 40;
-/** From this far off (m) a tree is drawn with a smaller share of its leaves, each larger, and only its main boughs. */
-const SPARSE = { from: 55, leaves: 0.3, spread: 1.7, wood: 0.35 } as const;
-/** Farther still, all the trees on a stretch of ground at least `side` wide are drawn together, whatever their kind. */
-const SPARSEST = { from: 160, side: 80, leaves: 0.1, spread: 2.9, wood: 0.06 } as const;
-/** A step changes back only this share of its distance nearer, so standing on the line does not make it flicker. */
-const RELUCTANCE = 0.08;
+/** From each distance (m) on, a tree has this share of its leaves, each larger, and only its main boughs. */
+const STEPS = [
+  { from: 0, leaves: 1, spread: 1, wood: 1 }, { from: 32, leaves: 0.55, spread: 1.3, wood: 0.6 },
+  { from: 60, leaves: 0.3, spread: 1.7, wood: 0.35 }, { from: 130, leaves: 0.1, spread: 2.9, wood: 0.06 },
+] as const;
 /** Low plants are not drawn at all beyond this (m). */
 const LOW_REACH = 48;
 const LOW: ReadonlySet<Species> = new Set<Species>(['grass', 'reed', 'marigold', 'rose', 'hedge']);
@@ -58,10 +58,12 @@ const TINTS: Partial<Record<Species, readonly number[]>> = {
 const LEAF_TINTS = [0xffffff, 0xf2eed0, 0xe6f0d8, 0xfaf2dc] as const;
 const BARK_TINTS = [0x9a8069, 0x86705c, 0xa68d74] as const;
 const UP = new Vector3(0, 1, 0);
+const ORIGIN = new Vector3();
 
 const models = new Map<Species, Model>();
 let leafPicture: MeshStandardMaterial['map'] = null;
-const materials = new Map<Species, MeshStandardMaterial>();
+/** Leaves that sway alike share a material, so that they can share a draw. */
+const materials = new Map<string, MeshStandardMaterial>();
 
 /** Loads the grown models once; planting before that plants nothing, which is all a test without files needs. */
 export async function loadPlants(): Promise<void> {
@@ -75,9 +77,8 @@ export async function loadPlants(): Promise<void> {
   for (const node of scene.children) {
     const [species, part] = node.name.split('_') as [Species, Part];
     const { geometry } = node as Mesh;
-    const thinned = ({ leaves, spread, wood }: typeof SPARSE | typeof SPARSEST) => (part === 'wood' ? firstShare(geometry, wood) : sparse(geometry, leaves, spread));
-    const own = LOW.has(species) ? { geometry, part } : { geometry, part, sparse: thinned(SPARSE), sparsest: thinned(SPARSEST) };
-    parts.set(species, [...(parts.get(species) ?? []), own]);
+    const thinned = STEPS.slice(1).map(({ leaves, spread, wood }) => (part === 'wood' ? firstShare(geometry, wood) : sparse(geometry, leaves, spread)));
+    parts.set(species, [...(parts.get(species) ?? []), { shapes: LOW.has(species) ? [geometry] : [geometry, ...thinned], part }]);
   }
   for (const [species, list] of parts) models.set(species, { parts: list });
 }
@@ -110,11 +111,13 @@ function sparse(source: BufferGeometry, share: number, spread: number): BufferGe
 }
 
 function leafMaterial(species: Species): MeshStandardMaterial {
-  let material = materials.get(species);
+  const defines = { KH_THROUGH: 1, KH_SWAY: (SWAY[species] ?? TREE_SWAY).toFixed(4), ...(BLADES.has(species) && { KH_BLADES: 1 }) };
+  const kind = JSON.stringify(defines);
+  let material = materials.get(kind);
   if (material) return material;
   material = new MeshStandardMaterial({ map: leafPicture, alphaTest: 0.42, side: DoubleSide, roughness: 0.62, vertexColors: true });
   material.name = 'leaves';
-  material.defines = { ...material.defines, KH_THROUGH: 1, KH_SWAY: (SWAY[species] ?? TREE_SWAY).toFixed(4), ...(BLADES.has(species) && { KH_BLADES: 1 }) };
+  material.defines = { ...material.defines, ...defines };
   material.onBeforeCompile = (shader) => {
     useSharedUniforms(shader);
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform float uTime;\nvoid main() {')
@@ -124,98 +127,62 @@ function leafMaterial(species: Species): MeshStandardMaterial {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${LEAF_LIGHT}`);
   };
   material.customProgramCacheKey = () => 'leaves';
-  materials.set(species, material);
+  materials.set(kind, material);
   return material;
 }
 
-/** Plants standing near one another, those of each `kind` apart. */
-function byPlot(plants: readonly Plant[], side: number, kind: (p: Plant) => string = () => ''): Plant[][] {
-  const plots = new Map<string, Plant[]>();
+/** Plants that belong together, by the key each is given. */
+function grouped<K>(plants: readonly Plant[], key: (p: Plant) => K): Map<K, Plant[]> {
+  const groups = new Map<K, Plant[]>();
   for (const p of plants) {
-    const key = `${kind(p)}:${Math.floor(p.x / side)}:${Math.floor(p.z / side)}`;
-    const plot = plots.get(key);
-    if (plot) plot.push(p);
-    else plots.set(key, [p]);
+    const own = groups.get(key(p));
+    if (own) own.push(p);
+    else groups.set(key(p), [p]);
   }
-  return [...plots.values()];
+  return groups;
 }
 
-/** Grown plants as instances. `patch` adapts the materials, for example to a thinner haze over far country; far country also wants larger plots. */
-export function plantAll(
-  plants: readonly Plant[], bark: Material, shadows: boolean, patch: (m: MeshStandardMaterial) => Material = (m) => m,
-  plot = PLOT,
-): Group {
+/** Grown plants under one group. `patch` adapts the materials, for example to a thinner haze over far country. */
+export function plantAll(plants: readonly Plant[], bark: Material, shadows: boolean, patch: (m: MeshStandardMaterial) => Material = (m) => m): Group {
   const group = new Group();
   group.name = 'world:plants';
   const known = plants.filter((p) => models.has(p.species));
   const wood = patch(bark as MeshStandardMaterial);
-  const material = (species: Species, part: Part) => (part === 'wood' ? wood : patched(leafMaterial(species), patch));
-  for (const stretch of byPlot(known, Math.max(SPARSEST.side, plot))) {
-    const plots = byPlot(stretch, plot, (p) => p.species).map((own) => plotOf(own, material, shadows));
-    const trees = stretch.filter((p) => !LOW.has(p.species));
-    if (trees.length === 0) {
-      group.add(...plots);
-      continue;
-    }
-    const lod = new LOD();
-    lod.position.copy(middleOf(stretch));
-    const near = new Group();
-    near.position.copy(lod.position).negate();
-    near.add(...plots);
-    lod.addLevel(near, 0);
-    lod.addLevel(standOf(trees, lod.position, material), SPARSEST.from, RELUCTANCE);
-    group.add(lod);
-  }
+  const trees = known.filter((p) => !LOW.has(p.species));
+  if (trees.length) group.add(standOf(trees, 'wood', wood, shadows));
+  for (const [leaves, own] of grouped(trees, (p) => leafMaterial(p.species))) group.add(standOf(own, 'leaves', patch(leaves), shadows));
+  const plots = grouped(known.filter((p) => LOW.has(p.species)), (p) => `${p.species}:${Math.floor(p.x / PLOT)}:${Math.floor(p.z / PLOT)}`);
+  for (const own of plots.values()) group.add(lowPlot(own, wood, patch(leafMaterial(own[0].species)), shadows));
   return group;
 }
 
-type MaterialOf = (species: Species, part: Part) => Material;
-
-/** `patch` makes a new material each time, and one for each kind of leaf is enough. */
-const patches = new Map<unknown, Map<MeshStandardMaterial, Material>>();
-function patched(leaves: MeshStandardMaterial, patch: (m: MeshStandardMaterial) => Material): Material {
-  const known = patches.get(patch) ?? new Map<MeshStandardMaterial, Material>();
-  patches.set(patch, known);
-  if (!known.has(leaves)) known.set(leaves, patch(leaves));
-  return known.get(leaves)!;
-}
-
-const middleOf = (own: readonly Plant[]): Vector3 => own.reduce((sum, p) => sum.add(new Vector3(p.x, p.y ?? 0, p.z)), new Vector3()).divideScalar(own.length);
-
-/** Plants of one kind on one plot: whole near by, with fewer leaves farther off; low ones then not at all. */
-function plotOf(own: readonly Plant[], material: MaterialOf, shadows: boolean): LOD {
-  const { species } = own[0];
-  const lod = new LOD();
-  lod.position.copy(middleOf(own));
-  const [near, far] = [new Group(), new Group()];
-  for (const { geometry, sparse: thin, part } of models.get(species)!.parts) {
-    near.add(instances(geometry, material(species, part), own, lod.position, part, shadows));
-    if (thin) far.add(instances(thin, material(species, part), own, lod.position, part, shadows));
-  }
-  lod.addLevel(near, 0);
-  lod.addLevel(far, LOW.has(species) ? LOW_REACH : SPARSE.from, RELUCTANCE);
-  return lod;
-}
-
-/** All trees of a stretch of ground in two draws, one for leaves and one for wood. They sway as the broad trees do. */
-function standOf(trees: readonly Plant[], centre: Vector3, material: MaterialOf): Group {
-  const stand = new Group();
-  for (const part of ['leaves', 'wood'] as const) {
-    const shapes = trees.flatMap((p) => models.get(p.species)!.parts.filter((m) => m.part === part).map((m) => ({ geometry: m.sparsest!, matrix: standing(p, centre), color: tintOf(p, part) })));
-    stand.add(plantStand(shapes, material('neem', part)));
-  }
+/** The leaves, or the wood, of many trees. */
+function standOf(trees: readonly Plant[], part: Part, material: Material, shadows: boolean): TreeStand {
+  const standing = trees.flatMap((p) => models.get(p.species)!.parts.filter((m) => m.part === part).map(({ shapes }) => ({ shapes, matrix: placed(p), color: tintOf(p, part) })));
+  const stand = new TreeStand(standing, STEPS.map((s) => s.from), material);
+  stand.castShadow = stand.receiveShadow = shadows;
   return stand;
+}
+
+/** Low plants of one kind on one plot, drawn near by only. */
+function lowPlot(own: readonly Plant[], wood: Material, leaves: Material, shadows: boolean): LOD {
+  const lod = new LOD();
+  lod.position.copy(own.reduce((sum, p) => sum.add(new Vector3(p.x, p.y ?? 0, p.z)), new Vector3()).divideScalar(own.length));
+  const near = new Group();
+  for (const { shapes, part } of models.get(own[0].species)!.parts) near.add(instances(shapes[0], part === 'wood' ? wood : leaves, own, lod.position, part, shadows));
+  lod.addLevel(near, 0);
+  lod.addLevel(new Group(), LOW_REACH, 0.08);
+  return lod;
 }
 
 /** One part of every plant in a plot. */
 function instances(geometry: BufferGeometry, material: Material, own: readonly Plant[], centre: Vector3, part: Part, shadows: boolean): InstancedMesh {
   const mesh = new InstancedMesh(geometry, material, own.length);
   own.forEach((p, i) => {
-    mesh.setMatrixAt(i, standing(p, centre));
+    mesh.setMatrixAt(i, placed(p, centre));
     mesh.setColorAt(i, tintOf(p, part));
   });
   mesh.computeBoundingSphere();
-  mesh.castShadow = shadows && !LOW.has(own[0].species);
   mesh.receiveShadow = shadows;
   return mesh;
 }
@@ -227,7 +194,7 @@ function chances(p: Plant): { turn: number; wide: number; pick: number; shade: n
   return { wide, turn: p.turn ?? rng() * Math.PI * 2, pick: rng(), shade: range(rng, 0.9, 1.1) };
 }
 
-function standing(p: Plant, centre: Vector3): Matrix4 {
+function placed(p: Plant, centre = ORIGIN): Matrix4 {
   const { wide, turn } = chances(p);
   const across = p.h * (p.girth ?? 1) * wide;
   return new Matrix4().compose(

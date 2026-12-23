@@ -5,6 +5,8 @@ export const LEAF_SWAY = /* glsl */`
 	{
 		#ifdef USE_INSTANCING
 			vec2 khRoot = instanceMatrix[ 3 ].xz + modelMatrix[ 3 ].xz;
+		#elif defined( USE_BATCHING )
+			vec2 khRoot = batchingMatrix[ 3 ].xz + modelMatrix[ 3 ].xz;
 		#else
 			vec2 khRoot = modelMatrix[ 3 ].xz;
 		#endif
