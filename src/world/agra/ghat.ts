@@ -49,7 +49,7 @@ function umbrella(kit: CityKit, x: number, y: number, z: number): void {
   kit.solid(cs(x, y, z, 1.5, 0.3, 1.1), 'wood', '#9a7656', { tag: 'ghat' });
   kit.deco((batch) => {
     batch.add('wood', UNIT_CYLINDER, place(x + 0.7, y, z, 0, 0.07, 2.35, 0.07), { color: colour('#8a6a4c') });
-    batch.add('cloth', UMBRELLA, place(x + 0.7, y + 2.25, z, 0, 1.5, 1.2, 1.5), { color: colour('#c9ad6c') });
+    batch.add('thatch', UMBRELLA, place(x + 0.7, y + 2.25, z, 0, 1.5, 1.2, 1.5), { color: colour('#c9ad6c') });
   });
 }
 

@@ -5,7 +5,8 @@ import { pavilion, banner } from './fortDetail';
 import { bolster, brazier, dais, hangingLamp, lampStand, rug } from './fortFurnish';
 import { colour, cs, type Kit } from './fortKit';
 import { stairRun } from './fortBuild';
-import { archHeight, cuspedPishtaq } from './shapes';
+import { cuspedArch } from './arches';
+import { archHeight } from './shapes';
 
 export const HALL = { x: -112, z: 0, w: 12, d: 9, plinth: 0.88, columnTop: 6.2, roof: 0.6, column: 0.6 } as const;
 const ARCH_TOP = 4.85;
@@ -71,13 +72,19 @@ function addArches(kit: Kit): void {
     for (const [[ax, az], [bx, bz], bays] of sides) {
       const bay = Math.hypot(bx - ax, bz - az) / bays;
       const opening = bay - column;
-      const arch = cuspedPishtaq(opening, ARCH_TOP - 0.05 - plinth - archHeight(opening, 0), 0.03, 0.2);
+      const arch = cuspedArch(opening, ARCH_TOP - 0.05 - plinth - archHeight(opening, 0), 0.03, 0.2);
       const ry = Math.abs(bx - ax) > 0 ? 0 : Math.PI / 2;
       for (let i = 0; i < bays; i++) {
         const t = (i + 0.5) / bays;
         const base = place(ax + (bx - ax) * t, plinth, az + (bz - az) * t, ry).multiply(place(0, 0, -0.1));
         batch.add('marble', arch.frame, base, { color: colour('#f4ede2') });
-        batch.add('plain', arch.inlay, base, { color: colour('#a9553a') });
+        batch.add('marble', arch.rib, base.clone().multiply(place(0, 0, -0.03 / 2)), { color: colour('#f4ede2') });
+        for (const side of [-1, 1]) {
+          for (const face of [0, Math.PI]) {
+            const at = place(side * (opening / 2 - 0.3), ARCH_TOP - plinth - 0.34, 0.1, face).multiply(place(0, 0, 0.095, 0, 0.42, 0.42, 0.5));
+            batch.add('marble', arch.flower, base.clone().multiply(at), { color: colour('#c9785c') });
+          }
+        }
       }
     }
   });

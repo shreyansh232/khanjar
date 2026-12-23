@@ -19,8 +19,9 @@ const CLOISTER = { top: FLOOR + 5.4, deep: 5 } as const;
 const HALL = { front: -7, back: W - 1.5, half: 24, top: FLOOR + 11.5 } as const;
 const PORTAL = { half: 7.2, top: FLOOR + 18.5, arch: 9.6 } as const;
 const GATE = { half: 6.5, out: E - 1.6, back: E + 6, top: FLOOR + 13, arch: 5 } as const;
-/** Unseen lid over the holy ground, so no leap from a roof lands in it. */
+/** Unseen lid over the holy ground, from its walls up, so no leap from a roof lands in it. */
 const LID = 40;
+const LIDDED = 'bounds';
 
 const DOME = ribbedDome();
 const MERLON = merlonGeometry().translate(0, 0, -0.5);
@@ -31,8 +32,11 @@ export function addMosque(kit: CityKit): void {
   prayerHall(kit);
   eastGate(kit);
   court(kit);
-  kit.collide([E, 0, S, W, LID, N], TAG);
-  kit.collide([GATE.out, 0, AXIS - GATE.half, E, LID, AXIS + GATE.half], TAG);
+  kit.collide([E, 0, S, W, CLOISTER.top, N], TAG);
+  kit.collide([E, CLOISTER.top, S, W, LID, N], LIDDED);
+  kit.collide([HALL.front, CLOISTER.top, AXIS - HALL.half, HALL.back, HALL.top, AXIS + HALL.half], TAG);
+  kit.collide([GATE.out, 0, AXIS - GATE.half, GATE.back, GATE.top, AXIS + GATE.half], TAG);
+  kit.collide([GATE.out, GATE.top, AXIS - GATE.half, GATE.back, LID, AXIS + GATE.half], LIDDED);
 }
 
 /** Red podium with a moulded foot and lip, lined with the small vaulted shops whose rent pays for the lamps. */
@@ -91,7 +95,8 @@ function cornerTower(kit: CityKit, x: number, z: number): void {
     batch.add('sandstone', OCTAGON, place(x, 0, z, 0, 4.6, top, 4.6), { color: colour(STONE.red), worldUV: true, grime: 0.6 });
     for (const y of [FLOOR - 0.3, CLOISTER.top - 0.5, top - 0.4]) batch.add('sandstone', OCTAGON, place(x, y, z, 0, 5.2, 0.4, 5.2), { color: colour(STONE.buff), worldUV: true });
   });
-  kit.collide(cs(x, 0, z, 4.2, LID, 4.2), TAG);
+  kit.collide(cs(x, 0, z, 4.2, top, 4.2), TAG);
+  kit.collide(cs(x, top, z, 4.2, LID - top, 4.2), LIDDED);
   lantern(kit, x, top, z, 1.9);
 }
 

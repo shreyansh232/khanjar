@@ -165,7 +165,7 @@ function garden(kit: CityKit): void {
 }
 
 function quarter(kit: CityKit, x0: number, z0: number, x1: number, z1: number, rng: () => number): void {
-  floor(kit, [x0, z0, x1, z1], 0.02, 'dirt', pick(rng, BED_TONES));
+  floor(kit, [x0, z0, x1, z1], 0.02, 'turf', pick(rng, BED_TONES));
   for (const [bx0, bz0, bx1, bz1] of [[x0, z0, x1, z0 + 0.3], [x0, z1 - 0.3, x1, z1], [x0, z0, x0 + 0.3, z1], [x1 - 0.3, z0, x1, z1]]) kit.skin([bx0, 0, bz0, bx1, 0.14, bz1], 'sandstone', STONE.buff);
   for (let i = 0; i < 150; i++) {
     const edge = rng() < 0.7;

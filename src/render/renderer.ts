@@ -1,87 +1,129 @@
-// WebGL renderer: ACES filmic tone mapping, sRGB output, soft sun shadows that
-// follow the camera, and an environment map baked once from the sky.
+// Draws a frame: the world in linear light into a floating-point picture, then contact shading and light shafts,
+// glow, and development to the screen. Also bakes, once, the light that never changes.
 import {
-  ACESFilmicToneMapping, Matrix4, Mesh, PCFSoftShadowMap, PMREMGenerator, SRGBColorSpace, Scene, Vector3, WebGLRenderer,
-  type DirectionalLight, type Object3D, type PerspectiveCamera,
+  DepthFormat, DepthTexture, HalfFloatType, LinearFilter, NoToneMapping, PCFShadowMap, PMREMGenerator, SRGBColorSpace, Scene, UnsignedIntType,
+  WebGLRenderer, WebGLRenderTarget, type PerspectiveCamera,
 } from 'three';
+import { settings } from '../core/settings';
 import type { Renderer } from '../core/types';
-import { SKY_NAME, SUN_DIRECTION, SUN_NAME } from './atmosphere';
+import { atmosphereOf, type Atmosphere } from './atmosphere';
+import { BloomPass } from './passes/bloom';
+import { DevelopPass } from './passes/develop';
+import { SurroundPass } from './passes/surround';
+import { QUALITY, ResolutionGovernor, type QualityLevel } from './quality';
+import { installShaderGlobals, sharedUniforms } from './shaderGlobals';
+import { bakeSkyVolume } from './skyVolume';
 
-const MAX_PIXEL_RATIO = 1.5;
-/** Distance from the shadow focus point to the sun's shadow camera. */
-const SUN_DISTANCE = 110;
-/** How far ahead of the camera the shadowed area is centred. */
-const SHADOW_LEAD = 14;
-/** Rotation into the sun's view space (and back), for texel snapping. */
-const LIGHT_BASIS = new Matrix4().lookAt(SUN_DIRECTION, new Vector3(), new Vector3(0, 1, 0));
-const LIGHT_INVERSE = LIGHT_BASIS.clone().invert();
+const EXPOSURE = 0.8;
+const SKY_LIGHT = 3.5;
+
+class FrameRenderer implements Renderer {
+  readonly renderer: WebGLRenderer;
+  private level: QualityLevel = QUALITY[settings.values.quality];
+  private readonly governor = new ResolutionGovernor();
+  private picture = pictureTarget(this.level.samples);
+  private surround = new SurroundPass(this.level);
+  private readonly bloom = new BloomPass();
+  private readonly develop = new DevelopPass();
+  private size = { w: 1, h: 1 };
+  private lastFrame = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    installShaderGlobals();
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.toneMapping = NoToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.info.autoReset = false; // one frame is several draws; the counters should show their sum
+    this.develop.exposure = EXPOSURE;
+    settings.onChange(({ quality }) => this.setLevel(QUALITY[quality]));
+  }
+
+  render(scene: Scene, camera: PerspectiveCamera): void {
+    const atmosphere = atmosphereOf(scene);
+    if (!atmosphere) return;
+    this.renderer.info.reset();
+    this.governResolution();
+    sharedUniforms.uTime.value = performance.now() / 1000;
+    this.bakeStillLight(scene, atmosphere);
+    atmosphere.dome.position.copy(camera.position);
+    atmosphere.sun.setNearMapSize(this.level.shadowMap);
+    atmosphere.sun.follow(camera);
+    if (atmosphere.still) atmosphere.sun.renewFar(this.renderer, scene, atmosphere.still.world, camera);
+    this.drawPicture(scene, camera);
+    const depth = this.picture.depthTexture as DepthTexture;
+    if (this.level.occlusion) this.surround.render(this.renderer, depth, camera, atmosphere.sun);
+    this.bloom.render(this.renderer, this.picture);
+    this.develop.render(this.renderer, {
+      scene: this.picture.texture, depth, surround: this.level.occlusion ? this.surround.texture : null, bloom: this.bloom.texture,
+      near: camera.near, far: camera.far,
+    });
+  }
+
+  resize(w: number, h: number): void {
+    this.size = { w, h };
+    this.applySize();
+  }
+
+  private drawPicture(scene: Scene, camera: PerspectiveCamera): void {
+    this.renderer.setRenderTarget(this.picture);
+    this.renderer.render(scene, camera);
+  }
+
+  /** Sky reflections at once; how much sky and bounced light reaches every corner as soon as it is worked out. */
+  private bakeStillLight(scene: Scene, atmosphere: Atmosphere): void {
+    if (!scene.environment) {
+      const pmrem = new PMREMGenerator(this.renderer);
+      const sky = new Scene();
+      sky.add(atmosphere.domeForLight);
+      scene.environment = pmrem.fromScene(sky, 0, 1, 1000).texture;
+      scene.environmentIntensity = SKY_LIGHT;
+      pmrem.dispose();
+    }
+    const still = atmosphere.still;
+    if (!still?.bounce) return;
+    bakeSkyVolume(this.renderer, still.world, still.bounce);
+    still.bounce = null; // it lives on the graphics card now
+  }
+
+  private governResolution(): void {
+    const now = performance.now();
+    if (this.lastFrame && this.governor.frame(now - this.lastFrame)) this.applySize();
+    this.lastFrame = now;
+  }
+
+  private setLevel(level: QualityLevel): void {
+    if (level === this.level) return;
+    this.level = level;
+    this.picture.dispose();
+    this.picture = pictureTarget(level.samples);
+    this.surround.dispose();
+    this.surround = new SurroundPass(level);
+    this.applySize();
+  }
+
+  private applySize(): void {
+    const ratio = Math.min(window.devicePixelRatio, this.level.maxPixelRatio) * this.governor.scale;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(this.size.w, this.size.h, false);
+    const w = this.renderer.domElement.width;
+    const h = this.renderer.domElement.height;
+    for (const part of [this.picture, this.surround, this.bloom, this.develop] as const) {
+      if (part instanceof WebGLRenderTarget) part.setSize(w, h);
+      else part.resize(w, h);
+    }
+  }
+}
+
+function pictureTarget(samples: number): WebGLRenderTarget {
+  const depthTexture = new DepthTexture(1, 1, UnsignedIntType);
+  depthTexture.format = DepthFormat;
+  return new WebGLRenderTarget(1, 1, {
+    type: HalfFloatType, samples, minFilter: LinearFilter, magFilter: LinearFilter, depthTexture, stencilBuffer: false,
+  });
+}
 
 export function createRenderer(canvas: HTMLCanvasElement): Renderer {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
-  renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.7;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFSoftShadowMap;
-
-  let environmentReady = false;
-  const focus = new Vector3();
-  const forward = new Vector3();
-
-  return {
-    renderer,
-    render(scene, camera) {
-      if (!environmentReady) environmentReady = bakeEnvironment(renderer, scene);
-      scene.getObjectByName(SKY_NAME)?.position.copy(camera.position);
-      const sun = scene.getObjectByName(SUN_NAME) as DirectionalLight | undefined;
-      if (sun) followCamera(sun, camera, focus, forward);
-      renderer.render(scene, camera);
-    },
-    resize: (w, h) => renderer.setSize(w, h, false),
-  };
-}
-
-/** Renders the sky into a prefiltered environment map for image-based lighting. */
-function bakeEnvironment(renderer: WebGLRenderer, scene: Scene): boolean {
-  const sky = scene.getObjectByName(SKY_NAME) as Mesh | undefined;
-  if (!sky) return false;
-  const skyScene = new Scene();
-  skyScene.add(new Mesh(sky.geometry, sky.material));
-  skyScene.children[0].scale.setScalar(100);
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(skyScene, 0, 0.1, 200).texture;
-  scene.environmentIntensity = 0.6;
-  pmrem.dispose();
-  return true;
-}
-
-/**
- * Centres the shadow camera a little ahead of the view, snapped to whole shadow
- * texels so shadow edges don't shimmer as the camera moves.
- */
-function followCamera(sun: DirectionalLight, camera: PerspectiveCamera, focus: Vector3, forward: Vector3): void {
-  camera.getWorldDirection(forward);
-  forward.y = 0;
-  forward.normalize();
-  focus.copy(camera.position).addScaledVector(forward, SHADOW_LEAD);
-  focus.y = 0;
-  snapToShadowTexels(sun, focus);
-  setPosition(sun.target, focus);
-  sun.position.copy(focus).addScaledVector(SUN_DIRECTION, SUN_DISTANCE);
-}
-
-/** Rounds `p` to the shadow map grid in light space. */
-function snapToShadowTexels(sun: DirectionalLight, p: Vector3): void {
-  const cam = sun.shadow.camera;
-  const texel = (cam.right - cam.left) / sun.shadow.mapSize.x;
-  p.applyMatrix4(LIGHT_INVERSE);
-  p.x = Math.round(p.x / texel) * texel;
-  p.y = Math.round(p.y / texel) * texel;
-  p.applyMatrix4(LIGHT_BASIS);
-}
-
-function setPosition(object: Object3D, p: Vector3): void {
-  object.position.copy(p);
-  object.updateMatrixWorld();
+  return new FrameRenderer(canvas);
 }

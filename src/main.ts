@@ -23,7 +23,7 @@ async function main(): Promise<void> {
 
   const view = createRenderer(canvas);
   const scene = new Scene();
-  const camera = new PerspectiveCamera(60, 1, 0.1, 700);
+  const camera = new PerspectiveCamera(60, 1, 0.1, 1500);
   const collision = new CollisionWorld();
   addLayoutColliders(collision);
 

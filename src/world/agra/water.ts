@@ -4,6 +4,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, type IUniform,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { useSharedUniforms } from '../../render/shaderGlobals';
 import { inland, WATER_LEVEL } from './river';
 import type { Rect } from './types';
 
@@ -45,6 +46,7 @@ function riverMaterial(time: IUniform<number>): MeshStandardMaterial {
     normalMap: rippleTexture(), roughness: 0.16, metalness: 0, vertexColors: true, transparent: true, envMapIntensity: 1.15,
   });
   material.onBeforeCompile = (shader) => {
+    useSharedUniforms(shader);
     shader.uniforms.uRiverTime = time;
     shader.fragmentShader = `uniform float uRiverTime;\n${shader.fragmentShader}`.replace(
       '#include <normal_fragment_maps>',

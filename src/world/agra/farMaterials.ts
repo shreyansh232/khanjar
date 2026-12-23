@@ -3,7 +3,7 @@
 import type { Material, MeshStandardMaterial } from 'three';
 import type { MaterialKey } from '../materials';
 
-const MOST_HAZE = 0.0033;
+const MOST_HAZE = 0.0018;
 
 export function farMaterials(near: Record<MaterialKey, Material>): Record<MaterialKey, Material> {
   return Object.fromEntries(Object.entries(near).map(([key, m]) => [key, thinHaze(m as MeshStandardMaterial)])) as Record<MaterialKey, Material>;

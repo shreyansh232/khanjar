@@ -6,6 +6,9 @@ import { fortKit } from './fortModel';
 const COUNT = 4;
 const REACH = 24;
 const MERGE = 2.5;
+/** An oil lamp's pool of light: it falls off with the square of distance and is gone by LAMP_RANGE metres. */
+const LAMP_CANDELA = 5;
+const LAMP_RANGE = 10;
 const WARM = 0xffa458;
 
 /** Distinct lamp positions: glow pieces closer than MERGE metres count as one lamp. */
@@ -28,7 +31,7 @@ export function lampPositions(): Lamp[] {
 export function addFortLights(scene: Scene): void {
   const lamps = lampPositions();
   const lights = Array.from({ length: COUNT }, () => {
-    const light = new PointLight(WARM, 0, 13, 1.6);
+    const light = new PointLight(WARM, 0, LAMP_RANGE, 2);
     scene.add(light);
     return light;
   });
@@ -47,7 +50,7 @@ function assign(lights: PointLight[], lamps: Lamp[], eye: Vector3): void {
     .slice(0, COUNT);
   lights.forEach((light, i) => {
     const lamp = near[i];
-    light.intensity = lamp ? 14 * (1 - lamp.d / REACH) : 0;
+    light.intensity = lamp ? LAMP_CANDELA * Math.min(1, 2 * (1 - lamp.d / REACH)) : 0;
     if (lamp) {
       light.position.copy(lamp.at);
       light.color.copy(lamp.color);

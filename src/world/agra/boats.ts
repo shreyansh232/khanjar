@@ -106,7 +106,7 @@ function rigging(kit: CityKit, b: BoatSpec, h: Hull, base: Matrix4, deck: number
   kit.solid(cs(b.x, deck, cabin, 2.9, 1.5, 4), 'wood', '#b79a6c', { tag: 'boat-cabin' });
   kit.deco((batch) => {
     const roof = place(b.x, deck + 1.45, cabin, 0).multiply(new Matrix4().makeRotationX(Math.PI / 2)).multiply(place(0, -2.2, 0, 0, 3.4, 4.4, 1.5));
-    batch.add('cloth', UNIT_CYLINDER, roof, { color: colour('#b39a62') });
+    batch.add('thatch', UNIT_CYLINDER, roof, { color: colour('#b39a62') });
     const mast = base.clone().multiply(place(0, 0.4, h.length * 0.12));
     batch.add('wood', UNIT_CYLINDER, mast.clone().multiply(place(0, 0, 0, 0, 0.22, 9.5, 0.22)), { color: colour('#8a6a4c') });
     batch.add('wood', UNIT_BOX, mast.clone().multiply(place(0, b.sail ? 8.4 : 3.2, 0.15, 0, 6.2, 0.14, 0.14)), { color: colour('#8a6a4c') });
@@ -127,7 +127,7 @@ function rigging(kit: CityKit, b: BoatSpec, h: Hull, base: Matrix4, deck: number
 function cargo(kit: CityKit, x: number, y: number, z: number, rng: () => number, count: number): void {
   for (let i = 0; i < count; i++) {
     const s = range(rng, 0.45, 0.75);
-    kit.skin(cs(x + range(rng, -0.8, 0.8), y, z + range(rng, -1.1, 1.1), s, s * 0.7, s * 1.2), 'plain', ['#c2a77a', '#b6986a', '#a98a5c'][i % 3]);
+    kit.skin(cs(x + range(rng, -0.8, 0.8), y, z + range(rng, -1.1, 1.1), s, s * 0.7, s * 1.2), 'sacking', ['#c2a77a', '#b6986a', '#a98a5c'][i % 3]);
   }
 }
 
