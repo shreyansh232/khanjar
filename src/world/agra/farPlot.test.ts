@@ -52,6 +52,14 @@ describe('a plot seen from afar', () => {
   });
 });
 
+describe('a thin piece', () => {
+  it('keeps the height of its upper side at every distance', () => {
+    const cover = far('cloth', UNIT_BOX, place(0, 0.36, 0, 0, 0.8, 0.03, 1.8));
+    expect(bounds(cover).max.y).toBeCloseTo(0.39, 4);
+    expect(bounds(cover).min.y).toBeCloseTo(0.36, 4);
+  });
+});
+
 describe('a plot seen from across the street', () => {
   const plain = (key: MaterialKey, shape: BufferGeometry, at: Matrix4): BufferGeometry => {
     const batch = new Open();

@@ -15,6 +15,8 @@ const CELLS = 4096;
 const FEW = 64;
 /** How far (m) inside a block's edge the mean of its dressed corner can lie. */
 const DRESSED = 0.02;
+/** Thinner than this (m) a piece is a sheet. */
+const THINNEST = 0.012;
 /** Where a triangle faces nearly as its corner does on average, the surface is round there and is lit as such. */
 const ROUND = 0.8;
 
@@ -45,7 +47,12 @@ export function shapeOf(geometry: BufferGeometry): Shape {
 export function simplify({ corners: from, count: total, index }: Shape, size: number): Shape {
   const [low, high] = boundsOf(from, total);
   // The grid is fitted to the piece, so its far edges fall on a line as its near ones do, and a dressed edge never straddles two cells.
-  const [sx, sy, sz] = [0, 1, 2].map((k) => (high[k] > low[k] ? Math.round((high[k] - low[k]) / size) / (high[k] - low[k]) : 0));
+  const [sx, sy, sz] = [0, 1, 2].map((k) => {
+    const side = high[k] - low[k];
+    // What lies flat keeps its thickness, or the cover of a bed would sink into the bed; a flattened trim still stands before its wall.
+    const least = k === 1 ? 1 : 0;
+    return side < THINNEST ? 0 : Math.max(least, Math.round(side / size)) / side;
+  });
   const corners = new Float32Array(total * STRIDE);
   const own = new Uint32Array(total);
   const cells: number[] = [];
