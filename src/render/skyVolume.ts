@@ -146,9 +146,11 @@ function skyDirections(): Vector3[] {
 }
 
 function volumeTarget(w: number, h: number, layers: number): WebGL3DRenderTarget {
-  return new WebGL3DRenderTarget(w, h, layers, {
-    type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false,
-  });
+  const target = new WebGL3DRenderTarget(w, h, layers, { depthBuffer: false });
+  // Three makes the 3D texture itself and does not pass it any options. Left at bytes, the counts stop at one direction
+  // out of forty-eight and the whole world reads as if it saw no sky.
+  Object.assign(target.texture, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter });
+  return target;
 }
 
 function bounceTexture({ spec, data }: BounceVolume): Data3DTexture {
