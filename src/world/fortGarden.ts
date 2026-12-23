@@ -1,16 +1,17 @@
 // Planting and ground wear: flower beds and clipped hedges round the lawns, cypresses and fruit trees,
 // gravel walks, worn earth round the well and gates, puddles by the troughs and straw scattered by the stable.
 // All of it is flat or low enough to step over; trunks collide.
-import { ConeGeometry, IcosahedronGeometry } from 'three';
 import { place, type Batcher } from './batch';
 import { colour, cs, type Kit } from './fortKit';
 import { createRng, pick, range } from './rand';
 import { UNIT_BOX, UNIT_GROUND } from './shapes';
 
-const CYPRESS = new ConeGeometry(0.5, 1, 8).translate(0, 0.5, 0);
-const BLOOM = new IcosahedronGeometry(0.5, 0);
-const FLOWERS = ['#d8453a', '#e8b030', '#f2ebe0', '#c04a8a', '#e87a2a'].map(colour);
-const LEAF = ['#55703a', '#66803f', '#4c6232'];
+/** Roses red, white and pink, marigolds gold and orange. */
+const FLOWERS = [
+  { species: 'rose', bloom: 0xb23028 }, { species: 'marigold', bloom: 0xe0a62a }, { species: 'rose', bloom: 0xe9dfd2 },
+  { species: 'rose', bloom: 0xb8597f }, { species: 'marigold', bloom: 0xd9701f },
+] as const;
+const HEDGE_LEAF = '#3a4a26';
 
 /** Garden centre lines and the palace court (see fortCourt.ts). */
 const CHARBAGH = { x: -96.5, length: 13, across: 26 };
@@ -41,25 +42,44 @@ const GROUND: Array<[number, number, number, number, string]> = [
 
 function ground(batch: Batcher, x: number, z: number, w: number, d: number, c: string): void {
   const puddle = c === '#4d6670';
-  batch.add(puddle ? 'plain' : 'dirt', UNIT_GROUND, place(x, 0.02 + (puddle ? 0.004 : 0), z, 0, w, 1, d), { color: colour(c), worldUV: true });
+  batch.add(puddle ? 'water' : 'dirt', UNIT_GROUND, place(x, 0.02 + (puddle ? 0.004 : 0), z, 0, w, 1, d), { color: colour(c), worldUV: true });
 }
 
 /** A lawn's border: a clipped hedge round the edge and rows of flowers just inside it. */
 function bed(batch: Batcher, cx: number, cz: number, w: number, d: number, rng: () => number): void {
-  for (const [sx, sz, len, alongX] of [[0, -1, w, true], [0, 1, w, true], [-1, 0, d, false], [1, 0, d, false]] as const) {
-    const x = cx + sx * (w / 2 + 0.2);
-    const z = cz + sz * (d / 2 + 0.2);
-    batch.add('foliage', UNIT_BOX, place(x, 0, z, 0, alongX ? len + 0.4 : 0.4, 0.5, alongX ? 0.4 : len + 0.4), { color: colour(pick(rng, LEAF)) });
+  for (const s of [-1, 1]) {
+    hedge(batch, cx, cz + s * (d / 2 + 0.2), w + 0.4, true, 0.5);
+    hedge(batch, cx + s * (w / 2 + 0.2), cz, d + 0.4, false, 0.5);
   }
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 34; i++) {
     const onX = i % 2 === 0;
     const t = range(rng, -0.5, 0.5);
-    const x = onX ? cx + t * (w - 0.6) : cx + (i % 4 === 1 ? -1 : 1) * (w / 2 - 0.7);
-    const z = onX ? cz + (i % 4 === 0 ? -1 : 1) * (d / 2 - 0.7) : cz + t * (d - 0.6);
-    const s = range(rng, 0.13, 0.2);
-    batch.add('foliage', BLOOM, place(x, 0.05, z, rng() * 6, s, s * 0.8, s), { color: pick(rng, FLOWERS) });
+    const x = onX ? cx + t * (w - 0.6) : cx + (i % 4 === 1 ? -1 : 1) * (w / 2 - 0.6);
+    const z = onX ? cz + (i % 4 === 0 ? -1 : 1) * (d / 2 - 0.6) : cz + t * (d - 0.6);
+    batch.plant({ ...pick(rng, FLOWERS), x, z, h: range(rng, 0.32, 0.46) });
   }
 }
+
+/** A clipped hedge `length` long: a dark heart with leaves all over it. */
+export function hedge(batch: Batcher, x: number, z: number, length: number, alongX: boolean, h: number): void {
+  const [w, d] = alongX ? [length, h * 0.7] : [h * 0.7, length];
+  batch.add('foliage', UNIT_BOX, place(x, 0, z, 0, w, h * 0.86, d), { color: colour(HEDGE_LEAF) });
+  const count = Math.ceil(length / (h * 0.95));
+  for (let i = 0; i < count; i++) {
+    const at = ((i + 0.5) / count - 0.5) * length;
+    batch.plant({ species: 'hedge', x: alongX ? x + at : x, z: alongX ? z : z + at, h, turn: alongX ? 0 : Math.PI / 2 });
+  }
+}
+
+/** Tufts of real blades over a lawn `w` by `d`. */
+export function lawn(batch: Batcher, x: number, z: number, w: number, d: number): void {
+  const rng = createRng(Math.floor(Math.abs(x * 7 + z * 13)) + 5);
+  for (let i = 0; i < w * d * TUFTS; i++) {
+    batch.plant({ species: 'grass', x: x + range(rng, -0.5, 0.5) * w, z: z + range(rng, -0.5, 0.5) * d, h: range(rng, 0.09, 0.16), girth: 2.4 });
+  }
+}
+/** Tufts to the square metre. */
+const TUFTS = 9;
 
 /** Concentric rings of flowers in alternating colours round a bright centre, in a palace bed. */
 function parterre(batch: Batcher, cx: number, cz: number, w: number, d: number, rng: () => number): void {
@@ -67,17 +87,16 @@ function parterre(batch: Batcher, cx: number, cz: number, w: number, d: number, 
   for (let k = 0; k < 4; k++) {
     const s = half - k * 0.62;
     if (s < 0.3) break;
-    const n = Math.max(4, Math.floor((8 * s) / 0.3));
+    const n = Math.max(4, Math.floor((8 * s) / 0.36));
     for (let i = 0; i < n; i++) {
       const t = (i / n) * 4;
       const side = Math.floor(t);
       const f = (t - side) * 2 - 1;
       const [x, z] = side === 0 ? [f * s, -s] : side === 1 ? [s, f * s] : side === 2 ? [-f * s, s] : [-s, -f * s];
-      const r = range(rng, 0.11, 0.16);
-      batch.add('foliage', BLOOM, place(cx + x, 0.04, cz + z, rng() * 6, r, r * 0.8, r), { color: FLOWERS[(k * 2 + (i % 2)) % FLOWERS.length] });
+      batch.plant({ ...FLOWERS[(k * 2 + (i % 2)) % FLOWERS.length], x: cx + x, z: cz + z, h: range(rng, 0.26, 0.36) });
     }
   }
-  batch.add('foliage', BLOOM, place(cx, 0.1, cz, 0, 0.55, 0.45, 0.55), { color: FLOWERS[1] });
+  batch.plant({ ...FLOWERS[0], x: cx, z: cz, h: 0.8 });
   for (const [sx, sz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) batch.add('plain', UNIT_BOX, place(cx + sx * (half + 0.3), 0.025, cz + sz * (half + 0.3), 0, sz ? 0.3 : 0.4, 0.01, sz ? 0.4 : 0.3), { color: colour('#e8dcc0') });
 }
 
@@ -98,20 +117,10 @@ const CYPRESSES: Array<[number, number, number]> = [
 const FRUIT_TREES: Array<[number, number, number]> = [[-153, 8, 1], [-153, -8, 0.9], [-136, 8, 0.9], [-136, -8, 1.05]];
 const LAMPS: Array<[number, number]> = [[-152.2, 1.8], [-152.2, -1.8], [-134.5, 1.8], [-134.5, -1.8], [-130.4, 6], [-130.4, -6]];
 
-/** A mango: a short trunk and a heavy, rounded crown of dark lobes dotted with ripe fruit. */
+/** A mango with a heavy, rounded crown. */
 function fruitTree(kit: Kit, x: number, z: number, s: number): void {
   kit.collide(cs(x, 0, z, 0.5, 4, 0.5), 'tree');
-  kit.skin(cs(x, 0, z, 0.5 * s, 2.4 * s, 0.5 * s), 'wood', '#a07c58', { round: true });
-  kit.deco((batch) => {
-    const rng = createRng(Math.floor(Math.abs(x * 31 + z * 17)));
-    for (let k = 0; k < 7; k++) {
-      const r = range(rng, 1.1, 1.7) * s;
-      batch.add('foliage', BLOOM, place(x + range(rng, -1.3, 1.3) * s, (2.6 + range(rng, 0, 1.4)) * s, z + range(rng, -1.3, 1.3) * s, rng() * 6, r * 2, r * 1.5, r * 2), { color: colour(pick(rng, ['#3f5a2e', '#4a6a34', '#365028'])) });
-    }
-    for (let k = 0; k < 9; k++) {
-      batch.add('foliage', BLOOM, place(x + range(rng, -1.8, 1.8) * s, (2.4 + range(rng, 0, 1.8)) * s, z + range(rng, -1.8, 1.8) * s, 0, 0.22, 0.22, 0.22), { color: colour(pick(rng, ['#e8a030', '#d8602a', '#c8402a'])) });
-    }
-  });
+  kit.deco((batch) => batch.plant({ species: 'mango', x, z, h: 5.6 * s }));
 }
 
 /** A marble lamp pillar with a glowing lantern. */
@@ -125,9 +134,5 @@ function courtLamp(kit: Kit, x: number, z: number): void {
 
 function cypress(kit: Kit, x: number, z: number, s: number): void {
   kit.collide(cs(x, 0, z, 0.4, 3, 0.4), 'tree');
-  kit.skin(cs(x, 0, z, 0.2, 0.8, 0.2), 'wood', '#a07c58', { round: true });
-  kit.deco((batch) => {
-    batch.add('foliage', CYPRESS, place(x, 0.5, z, 0, 1.1 * s, 5 * s, 1.1 * s), { color: colour('#34502e') });
-    batch.add('foliage', CYPRESS, place(x, 0.5, z, 0.4, 0.85 * s, 5.4 * s, 0.85 * s), { color: colour('#3f6035') });
-  });
+  kit.deco((batch) => batch.plant({ species: 'cypress', x, z, h: 6 * s }));
 }

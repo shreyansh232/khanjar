@@ -2,7 +2,7 @@
 // ours once at start-up (sun shadows, haze, baked sky light), and the uniforms they read live here as one set of
 // shared objects, so changing a value here changes it everywhere.
 import {
-  Data3DTexture, LinearFilter, Material, MeshStandardMaterial, RGBAFormat, ShaderChunk, ShaderLib, UnsignedByteType, Vector3, Vector4,
+  Data3DTexture, LinearFilter, Material, MeshStandardMaterial, RGBAFormat, ShaderChunk, ShaderLib, UnsignedByteType, Vector2, Vector3, Vector4,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { FOG_FRAGMENT, FOG_PARS_FRAGMENT, FOG_PARS_VERTEX, FOG_VERTEX } from './shaders/haze';
@@ -23,6 +23,7 @@ export const sharedUniforms = {
   /** Seconds since start, for wind and water. */
   uTime: { value: 0 },
   uSunRange: { value: new Vector4(1, 1, 1, 1) },
+  uMovingRange: { value: new Vector2(1, 1) },
   uSkyVolume: { value: plainVolume([0, 0, 0, 255]) },
   uBounceVolume: { value: plainVolume([0, 0, 0, 0]) },
   uVolumeMin: { value: new Vector3() },

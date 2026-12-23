@@ -3,6 +3,7 @@
 // as `deco` closures that draw into the batch and never collide.
 import { Color } from 'three';
 import { place, type Batcher } from './batch';
+import type { Flame } from './flames';
 import type { BoxSpec } from './fortLayout';
 import type { MaterialKey } from './materials';
 import { UNIT_BOX, UNIT_CYLINDER } from './shapes';
@@ -53,6 +54,7 @@ export const FITTINGS_SUFFIX = '.fittings';
 export class Kit {
   readonly pieces: Piece[] = [];
   readonly decos: Array<(batch: Batcher) => void> = [];
+  readonly flames: Flame[] = [];
 
   add(box: BoxSpec, mat: MaterialKey | null, color: string | Color, opts: PieceOptions = {}): void {
     const c = typeof color === 'string' ? colour(color) : color;
@@ -81,10 +83,20 @@ export class Kit {
     this.add(box, null, '#ffffff', { hit, tag });
   }
 
+  /** Open fire standing on (x, y, z); drawn by flames.ts. */
+  flame(x: number, y: number, z: number, height: number, smokes = false): void {
+    this.flames.push({ at: [x, y, z], height, smokes });
+  }
+
   /** Runs `build` with everything it adds raised by `dy` (furnishing an upper floor). */
   lift(dy: number, build: () => void): void {
     const start = this.pieces.length;
+    const lit = this.flames.length;
     build();
+    for (let i = lit; i < this.flames.length; i++) {
+      const { at: [x, y, z], ...rest } = this.flames[i];
+      this.flames[i] = { at: [x, y + dy, z], ...rest };
+    }
     for (let i = start; i < this.pieces.length; i++) {
       const p = this.pieces[i];
       const [a, b, c, d, e, f] = p.box;

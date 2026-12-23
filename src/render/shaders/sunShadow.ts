@@ -1,11 +1,13 @@
-// GLSL for the sun's shadow: a sharp map that follows the camera, a second one that covers the whole world and is
-// drawn once, and a penumbra that widens with the distance to whatever blocks the light (hard at a man's feet,
+// GLSL for the sun's shadow: a sharp map of the still world round the camera, a wide one of the same, a small one of
+// everything that moves, and a penumbra that widens with the distance to whatever blocks the light (hard at a man's feet,
 // soft under a high parapet).
 export const SUN_SHADOW_PARS = /* glsl */`
-#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
 
 	/** Depth range (m) and width (m) of each shadow camera: x, y near map; z, w far map. */
 	uniform vec4 uSunRange;
+	/** The same for the map of what moves. */
+	uniform vec2 uMovingRange;
 
 	float khIgn( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 
@@ -32,10 +34,10 @@ export const SUN_SHADOW_PARS = /* glsl */`
 		float gap = ( z - depthSum / blockers ) * depthRange;
 		float radius = clamp( gap * 0.024, minTexels * width / mapSize, 0.36 ) / width;
 		float lit = 0.0;
-		for ( int i = 0; i < 16; i ++ ) {
-			lit += step( z, unpackRGBAToDepth( texture2D( map, c.xy + khVogel( i, 16, spin ) * radius ) ) );
+		for ( int i = 0; i < 12; i ++ ) {
+			lit += step( z, unpackRGBAToDepth( texture2D( map, c.xy + khVogel( i, 12, spin ) * radius ) ) );
 		}
-		return lit / 16.0;
+		return lit / 12.0;
 	}
 
 	float khSunVisibility() {
@@ -52,19 +54,29 @@ export const SUN_SHADOW_PARS = /* glsl */`
 			lit += outside * ( inside ? khSunMap( directionalShadowMap[ 1 ], far, uSunRange.z, uSunRange.w,
 				directionalLightShadows[ 1 ].shadowBias, 1.2, directionalLightShadows[ 1 ].shadowMapSize.x ) : 1.0 );
 		}
+		if ( lit <= 0.0 ) return 0.0;
+		vec3 moving = vDirectionalShadowCoord[ 2 ].xyz / vDirectionalShadowCoord[ 2 ].w;
+		if ( all( lessThan( abs( moving * 2.0 - 1.0 ), vec3( 0.99 ) ) ) ) lit *= khSunMap( directionalShadowMap[ 2 ], moving, uMovingRange.x,
+			uMovingRange.y, directionalLightShadows[ 2 ].shadowBias, 1.2, directionalLightShadows[ 2 ].shadowMapSize.x );
 		return lit;
 	}
 
 #endif
 `;
 
-/** Stands in for three's directional-light loop: the two "suns" are one light with two shadow maps. */
+/**
+ * Stands in for three's directional-light loop: the three "suns" are one light with three shadow maps. A surface turned
+ * away from the sun needs none of them, unless light comes through it (KH_THROUGH: skin, leaves).
+ */
 export const SUN_LIGHT_LOOP = /* glsl */`
-	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
+	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
 
 		getDirectionalLightInfo( directionalLights[ 0 ], directLight );
-		float khSun = receiveShadow ? khSunVisibility() : 1.0;
-		directLight.color *= khSun;
+		#ifndef KH_THROUGH
+			if ( dot( geometryNormal, directLight.direction ) <= 0.0 ) directLight.color = vec3( 0.0 );
+			else
+		#endif
+		{ if ( receiveShadow ) directLight.color *= khSunVisibility(); }
 		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 
 	#else

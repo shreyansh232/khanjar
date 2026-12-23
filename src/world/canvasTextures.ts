@@ -101,3 +101,28 @@ function addNoise(ctx: CanvasRenderingContext2D, size: number, amount: number, c
   }
   ctx.putImageData(image, 0, 0);
 }
+
+/** One pane of a brass lantern: smoky glass, brightest low down where the wick burns, in a frame with a cusped head. */
+export function lanternTexture(): Texture {
+  const size = 128;
+  const [canvas, ctx] = canvas2d(size);
+  ctx.fillStyle = '#120a05';
+  ctx.fillRect(0, 0, size, size);
+  const light = ctx.createRadialGradient(size / 2, size * 0.62, 2, size / 2, size * 0.58, size * 0.52);
+  light.addColorStop(0, '#ffffff');
+  light.addColorStop(0.16, '#f3e6d6');
+  light.addColorStop(0.45, '#9c8068');
+  light.addColorStop(1, '#4a3426');
+  ctx.fillStyle = light;
+  for (const left of [0.09, 0.53]) {
+    const [x, w, top] = [left * size, 0.38 * size, 0.3 * size];
+    ctx.beginPath();
+    ctx.moveTo(x, size * 0.92);
+    ctx.lineTo(x, top);
+    ctx.quadraticCurveTo(x + w * 0.1, size * 0.14, x + w / 2, size * 0.08);
+    ctx.quadraticCurveTo(x + w * 0.9, size * 0.14, x + w, top);
+    ctx.lineTo(x + w, size * 0.92);
+    ctx.fill();
+  }
+  return finish(canvas, true);
+}

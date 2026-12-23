@@ -8,25 +8,28 @@ import type { GlowSource } from '../render/bounceGrid';
 import { gatherStillLight } from '../render/stillLight';
 import { Batcher } from './batch';
 import { addBuildings } from './buildings';
+import { flameMesh } from './flames';
 import { addFort } from './fort';
+import { fortKit } from './fortModel';
 import { addGround } from './ground';
 import { addFortLights, lampPositions } from './fortLights';
 import { addCellBars } from './fortCellBars';
 import { createMaterials } from './materials';
+import { loadPlants } from './plants';
 import { addRoofs } from './roofs';
 import { addSafehouse } from './safehouse';
 import { addStalls } from './stalls';
 import { addStreetLife } from './streetlife';
 
 /** Strength of the glow a lamp leaves in the air around it, beside its direct light. */
-const LAMP_FILL = 14;
+const LAMP_FILL = 48;
 
 /**
  * Building and plank colliders already exist (colliders.ts); this only adds
  * colliders for props (stalls, carts).
  */
 export async function buildWorld(scene: Scene, collision: CollisionWorld): Promise<void> {
-  const [atmosphere, materials] = await Promise.all([addAtmosphere(scene), createMaterials()]);
+  const [atmosphere, materials] = await Promise.all([addAtmosphere(scene), createMaterials(), loadPlants()]);
   const batch = new Batcher();
   addGround(batch);
   addBuildings(batch);
@@ -44,6 +47,7 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
   scene.add(world);
   atmosphere.still = gatherStillLight(world, collision.colliders, lampGlow());
   addFortLights(scene);
+  scene.add(flameMesh(fortKit().flames));
   addCellBars(scene, materials);
 }
 

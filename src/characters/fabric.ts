@@ -38,10 +38,11 @@ export async function loadFabric(skins: readonly string[]): Promise<Fabric> {
     '#include <lights_fragment_end>': `#include <lights_fragment_end>\n${GARMENT_LIGHT}`,
   }, { side: DoubleSide });
   const hair = personMaterial('hair', weave, { '#include <map_fragment>': HAIR_COLOR, '#include <color_fragment>': '' }, { map: strands, side: DoubleSide, roughness: 0.55 });
+  hair.alphaToCoverage = true;
   const skins_ = new Map(skins.map((name, i) => [name, personMaterial('skin', weave, {
     '#include <map_fragment>': SKIN_COLOR, '#include <color_fragment>': '', '#include <roughnessmap_fragment>': SKIN_ROUGHNESS,
     '#include <lights_fragment_end>': `#include <lights_fragment_end>\n${SKIN_LIGHT}`,
-  }, { map: faces[i] })]));
+  }, { map: faces[i], defines: { KH_THROUGH: 1 } })]));
   const shadowOnly = new MeshStandardMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
   return {
     garment, hair, shadowOnly,
@@ -54,9 +55,10 @@ export async function loadFabric(skins: readonly string[]): Promise<Fabric> {
 }
 
 function personMaterial(
-  name: string, weave: Texture, swaps: Readonly<Record<string, string>>, look: { map?: Texture; side?: Side; roughness?: number },
+  name: string, weave: Texture, swaps: Readonly<Record<string, string>>, { defines, ...look }: { map?: Texture; side?: Side; roughness?: number; defines?: Record<string, number> },
 ): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ vertexColors: true, ...look });
+  Object.assign(material.defines!, defines);
   material.name = name;
   material.onBeforeCompile = (shader) => {
     useSharedUniforms(shader);

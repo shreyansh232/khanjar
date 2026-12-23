@@ -15,9 +15,8 @@ import { QUALITY, ResolutionGovernor, type QualityLevel } from './quality';
 import { installShaderGlobals, sharedUniforms } from './shaderGlobals';
 import { bakeSkyVolume } from './skyVolume';
 
-const EXPOSURE = 0.82;
-/** Brightness of the photographed sky as a light, against the sun's: by this hour open shade gets about a fifth of what sunlit ground does. */
-const SKY_LIGHT = 2.4;
+/** Brightness of the photographed sky as a light, against the sun's: by this hour open shade gets about a tenth of what sunlit ground does. */
+const SKY_LIGHT = 1.7;
 
 class FrameRenderer implements Renderer {
   readonly renderer: WebGLRenderer;
@@ -38,7 +37,6 @@ class FrameRenderer implements Renderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.info.autoReset = false; // one frame is several draws; the counters should show their sum
-    this.develop.exposure = EXPOSURE;
     settings.onChange(({ quality }) => this.setLevel(QUALITY[quality]));
   }
 
@@ -50,12 +48,12 @@ class FrameRenderer implements Renderer {
     sharedUniforms.uTime.value = performance.now() / 1000;
     this.bakeStillLight(scene, atmosphere);
     atmosphere.dome.position.copy(camera.position);
-    atmosphere.sun.setNearMapSize(this.level.shadowMap);
-    atmosphere.sun.follow(camera);
-    if (atmosphere.still) atmosphere.sun.renewFar(this.renderer, scene, atmosphere.still.world, camera);
+    atmosphere.sun.setQuality(this.level.shadowMap);
     // Cloth swings from where the bodies have got to, so everything is placed first and once.
     scene.updateMatrixWorld();
+    camera.updateMatrixWorld();
     attend(camera);
+    atmosphere.sun.follow(this.renderer, scene, camera, atmosphere.still?.world);
     this.drawPicture(scene, camera);
     const depth = this.picture.depthTexture as DepthTexture;
     if (this.level.occlusion) this.surround.render(this.renderer, depth, camera, atmosphere.sun);

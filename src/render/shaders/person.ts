@@ -113,16 +113,26 @@ export const SKIN_LIGHT = /* glsl */`
 	reflectedLight.indirectDiffuse *= vLook.g * vec3( 1.04, 0.99, 0.96 );
 	// Lids and brows hide most of the sky from an eye; without this it mirrors nothing but white.
 	reflectedLight.indirectSpecular *= vLook.g * ( vLook.b < 0.2 ? 0.22 : 0.6 );
-	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
+	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
 		float khRound = dot( normal, directLight.direction );
 		float khThrough = smoothstep( - 0.35, 0.1, khRound ) * smoothstep( 0.45, 0.05, khRound );
-		reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 0.30, 0.075, 0.035 ) * khThrough * RECIPROCAL_PI;
+		reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 0.13, 0.03, 0.014 ) * khThrough * RECIPROCAL_PI;
 	#endif
 `;
 
-/** Strands: the picture's alpha ranks them, and each vertex says how many are left at that length. */
+/**
+ * Strands: the picture's alpha ranks them, and each vertex says how many are left at that length. What is left becomes
+ * the share of the pixel covered (alpha to coverage), so a beard ends in hairs, and from further off in a soft edge.
+ */
 export const HAIR_COLOR = /* glsl */`
 	vec4 khStrand = texture2D( map, vMapUv );
-	if ( khStrand.a < vLook.b ) discard;
-	diffuseColor.rgb = vColor.rgb * khStrand.rgb * ( 0.5 + 0.5 * vLook.g );
+	float khCover = clamp( ( khStrand.a - vLook.b ) / max( fwidth( khStrand.a ), 0.05 ) + 0.5, 0.0, 1.0 );
+	if ( vMapUv.y > 0.26 ) {
+		// Below the brows and lashes in the picture lies loose hair. Where its strands are too fine to see one by one,
+		// only their number counts.
+		vec2 khTexels = fwidth( vMapUv ) * vec2( textureSize( map, 0 ) );
+		khCover = mix( khCover, 1.0 - vLook.b, clamp( log2( max( khTexels.x, khTexels.y ) ) * 0.6, 0.0, 1.0 ) );
+	}
+	if ( khCover < 0.12 ) discard;
+	diffuseColor = vec4( vColor.rgb * khStrand.rgb * ( 0.5 + 0.5 * vLook.g ), khCover );
 `;

@@ -9,8 +9,8 @@ import type { StillWorld } from './stillLight';
 import { SunRig } from './sunRig';
 
 export const SKY_NAME = 'sky';
-/** Haze per metre at street level. */
-const HAZE_DENSITY = 0.0032;
+/** Haze per metre at street level, once it has set in (see khHazeAmount). */
+const HAZE_DENSITY = 0.0024;
 /** Turn of the panorama that brings its bright quarter round to our sun. */
 const SKY_TURN = 0;
 /** The panorama is stored log-encoded (tools: see public/assets/world/ATTRIBUTION.md): value = log2(1 + 8x) / LOG_MAX. */

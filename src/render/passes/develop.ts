@@ -8,7 +8,6 @@ uniform sampler2D scene;
 uniform sampler2D surround;
 uniform sampler2D bloom;
 uniform float hasSurround;
-uniform float exposure;
 
 /** The half-size pass read back at full size, using only the texels at this pixel's own depth. */
 vec2 surroundAt( float ownDepth ) {
@@ -36,6 +35,12 @@ float distanceAt( vec2 uv ) {
 	return 2.0 * nearFar.x * nearFar.y / ( nearFar.y + nearFar.x - z * ( nearFar.y - nearFar.x ) );
 }
 
+const float CONTRAST = 1.5;
+const float SATURATION = 1.1;
+/** Where the darkest half per cent and the brightest of sunlit gameplay pictures land before they are stretched to black and white. */
+const float BLACK = 0.012;
+const float WHITE = 0.92;
+
 /** AgX tone curve (after Troy Sobotka's transform): bright colours fade to white as film does, never to neon. */
 vec3 filmCurve( vec3 c ) {
 	const mat3 IN = mat3( 0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772,
@@ -46,11 +51,10 @@ vec3 filmCurve( vec3 c ) {
 	c = clamp( ( log2( max( c, 1e-10 ) ) + 12.47393 ) / 16.5, 0.0, 1.0 );
 	vec3 x2 = c * c; vec3 x4 = x2 * x2;
 	c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
-	// The look: more contrast through the middle, colour kept honest.
-	float luma = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-	c = pow( max( c, 0.0 ), vec3( 1.22 ) ) * 1.06;
-	c = mix( vec3( pow( luma, 1.22 ) * 1.06 ), c, 1.06 );
-	return clamp( OUT * c, 0.0, 1.0 );
+	// The look: a hard, late sun. More contrast through the middle, and dyes and red stone kept rich.
+	float luma = pow( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), CONTRAST );
+	c = mix( vec3( luma ), pow( max( c, 0.0 ), vec3( CONTRAST ) ), SATURATION ) * 1.12;
+	return clamp( ( OUT * c - BLACK ) / ( WHITE - BLACK ), 0.0, 1.0 );
 }
 
 void main() {
@@ -59,14 +63,10 @@ void main() {
 	if ( hasSurround > 0.5 ) {
 		vec2 around = surroundAt( distanceAt( vUv ) );
 		c *= mix( 1.0, around.x, clamp( s.a * 0.9 + 0.1, 0.0, 1.0 ) );
-		c += vec3( 1.0, 0.76, 0.5 ) * around.y * 0.0036;
+		c += vec3( 1.0, 0.76, 0.5 ) * around.y * 0.0013;
 	}
 	c += texture( bloom, vUv ).rgb * 0.055;
-	c = filmCurve( c * exposure );
-	// Grade in display space: cool, slightly lifted shade against warm light.
-	float luma = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-	c += ( 1.0 - smoothstep( 0.0, 0.45, luma ) ) * vec3( - 0.004, 0.002, 0.010 );
-	c *= mix( vec3( 1.0 ), vec3( 1.02, 1.0, 0.965 ), smoothstep( 0.35, 0.9, luma ) );
+	c = filmCurve( c );
 	vec2 v = ( vUv - 0.5 ) * vec2( 1.0, 0.8 );
 	c *= 1.0 - 0.55 * dot( v, v );
 	result = vec4( c, dot( c, vec3( 0.299, 0.587, 0.114 ) ) );
@@ -116,11 +116,10 @@ export interface DevelopInput {
 }
 
 export class DevelopPass {
-  exposure = 1;
   private readonly developed = new WebGLRenderTarget(1, 1, { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   private readonly develop = new ScreenPass({
     scene: { value: null as Texture | null }, surround: { value: null as Texture | null }, bloom: { value: null as Texture | null },
-    depthMap: { value: null as Texture | null }, hasSurround: { value: 0 }, exposure: { value: 1 }, nearFar: { value: new Vector2() },
+    depthMap: { value: null as Texture | null }, hasSurround: { value: 0 }, nearFar: { value: new Vector2() },
   }, DEVELOP);
   private readonly finish = new ScreenPass({
     source: { value: this.developed.texture }, texel: { value: new Vector2() }, sharpness: { value: 0.75 },
@@ -138,7 +137,6 @@ export class DevelopPass {
     u.surround.value = input.surround;
     u.hasSurround.value = input.surround ? 1 : 0;
     u.bloom.value = input.bloom;
-    u.exposure.value = this.exposure;
     u.nearFar.value.set(input.near, input.far);
     this.develop.render(renderer, this.developed);
     this.finish.render(renderer, null);

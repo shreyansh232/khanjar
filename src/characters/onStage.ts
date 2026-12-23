@@ -4,6 +4,7 @@ import type { Object3D, PerspectiveCamera, SkinnedMesh } from 'three';
 import { Vector3 } from 'three';
 import { HangingCloth } from './hangingCloth';
 import type { Fabric } from './fabric';
+import { contactBones, placeContacts } from '../render/contacts';
 
 /** Within the first distance (m) people are drawn in full; past the second they are stand-ins again. */
 const DETAIL_ON = 13;
@@ -12,12 +13,16 @@ const DETAIL_OFF = 15;
 const OWN_SHADOW = 6;
 /** Cloth is worth moving out to here (m); beyond it hangs as it was cut. */
 const CLOTH_REACH = 26;
+/** Out to here (m) people darken the ground they stand on. */
+const CONTACT_REACH = 28;
 
 interface Player {
   readonly root: Object3D;
   readonly near: readonly SkinnedMesh[];
   readonly far: SkinnedMesh;
   readonly cloth: HangingCloth;
+  readonly contacts: readonly Object3D[];
+  distance: number;
   detailed: boolean;
 }
 
@@ -38,7 +43,7 @@ export function wear(f: Fabric): void {
 /** Starts looking after a character. `near` and `far` are its meshes; `far` begins as the drawn one. */
 export function enter(root: Object3D, near: readonly SkinnedMesh[], far: SkinnedMesh): void {
   for (const mesh of near) mesh.visible = false;
-  cast.add({ root, near, far, cloth: new HangingCloth(root), detailed: false });
+  cast.add({ root, near, far, cloth: new HangingCloth(root), contacts: contactBones(root), distance: Infinity, detailed: false });
 }
 
 /** Call once a frame, after everyone has been posed and world matrices are up to date. */
@@ -49,16 +54,20 @@ export function attend(camera: PerspectiveCamera): void {
   last = now;
   // Zooming in brings people nearer in every way that matters.
   const zoom = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((60 * Math.PI) / 360);
+  const touching: Player[] = [];
   for (const p of cast) {
     if (!p.root.visible || !p.root.parent) continue;
-    const distance = AT.setFromMatrixPosition(p.root.matrixWorld).distanceTo(camera.position) * zoom;
+    const distance = p.distance = AT.setFromMatrixPosition(p.root.matrixWorld).distanceTo(camera.position) * zoom;
     const detailed = distance < (p.detailed ? DETAIL_OFF : DETAIL_ON);
     if (detailed !== p.detailed) show(p, detailed, fabric);
     if (distance < CLOTH_REACH) p.cloth.update(dt);
+    if (distance < CONTACT_REACH) touching.push(p);
     const own = distance < OWN_SHADOW;
     for (const mesh of p.near) mesh.castShadow = own && mesh.name !== HAIR;
     p.far.castShadow = !own && distance < SHADOW_REACH;
   }
+  touching.sort((a, b) => a.distance - b.distance);
+  placeContacts(touching.map((p) => p.contacts), camera);
 }
 
 function show(p: Player, detailed: boolean, fabric: Fabric): void {

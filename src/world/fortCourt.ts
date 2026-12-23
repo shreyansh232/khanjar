@@ -1,10 +1,10 @@
 // The ground of the fort: the paved royal road to the gate, the outer ward's paving and charbagh garden,
 // the stairs to the walk, the palace courtyard with its fountain, and the shade trees.
 import type { Matrix4 } from 'three';
-import { neemTree } from './backdrop';
 import { place, type Batcher } from './batch';
 import { cs, colour, type Kit } from './fortKit';
 import { FORT_BOUNDS, GATE, INNER_WALL, TREES } from './fortLayout';
+import { hedge, lawn } from './fortGarden';
 import { addNorthStair } from './fortStair';
 import { piece } from './props';
 import { createRng, range } from './rand';
@@ -12,10 +12,12 @@ import { UNIT_BOX, UNIT_GROUND } from './shapes';
 
 const WHITE = '#f4ede2';
 const WATER = '#3f5f63';
+const JET = '#a9bfc4';
 const LAWN = '#7c8146';
-const HEDGE = '#55623a';
 const PAVING = '#f2cca4';
 const TRUNK = 0.5;
+/** What gives the shade, and how tall it stands (m). */
+const SHADE = [['neem', 9], ['neem2', 9.5], ['mango', 7.5], ['neem2', 8.5], ['pipal', 12]] as const;
 /** The road leaves the bazaar's cross lane here and runs to the gate. */
 const ROAD = { from: -28, half: 3 } as const;
 const GARDEN = { x: -96.5, length: 13, across: 26 } as const;
@@ -28,7 +30,10 @@ export function addCourt(kit: Kit): void {
   addNorthStair(kit);
   const rng = createRng(1648);
   kit.deco((batch) => {
-    for (const [x, z] of TREES) neemTree(batch, x, z, range(rng, 0.85, 1.1), rng);
+    for (const [i, [x, z]] of TREES.entries()) {
+      const [species, height] = SHADE[i % SHADE.length];
+      batch.plant({ species, x, z, h: height * range(rng, 0.9, 1.1) });
+    }
   });
   for (const [x, z] of TREES) kit.collide([x - TRUNK / 2, 0, z - TRUNK / 2, x + TRUNK / 2, 4, z + TRUNK / 2], 'tree');
   addFountain(kit);
@@ -66,9 +71,8 @@ function addGarden(batch: Batcher): void {
       const qx = cx + sx * (length / 4 + 0.3);
       const qz = sz * (across / 4 + 0.6);
       ground(batch, 'plain', qx, qz, length / 2 - 1.4, across / 2 - 2.4, LAWN, 0.012);
-      for (const ez of [-1, 1]) {
-        batch.add('foliage', UNIT_BOX, place(qx, 0, qz + ez * (across / 4 - 1.3), 0, length / 2 - 1.4, 0.4, 0.4), { color: colour(HEDGE) });
-      }
+      for (const ez of [-1, 1]) hedge(batch, qx, qz + ez * (across / 4 - 1.3), length / 2 - 1.4, true, 0.4);
+      lawn(batch, qx, qz, length / 2 - 1.6, across / 2 - 2.6);
     }
   }
   channel(batch, place(cx, 0, 0), length + 1, 1.2);
@@ -122,11 +126,11 @@ function addFountain(kit: Kit): void {
   ring(1.9, 1.9, 0.18, 'marble', WHITE, false);
   ring(1.6, 2.08, 0.1, 'water', WATER, false);
   ring(0.4, 2.0, 0.9, 'marble', WHITE, false);
-  ring(0.12, 2.9, 1.5, 'plain', '#cfe6ea', false);
+  ring(0.09, 2.9, 1.5, 'water', JET, false);
   ring(0.26, 4.4, 0.12, 'brass', '#ffffff', false);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    kit.skin(cs(cx + Math.cos(a) * 1.15, 1.7, Math.sin(a) * 1.15, 0.1, 0.5, 0.1), 'plain', '#cfe6ea', { round: true });
-    kit.skin(cs(cx + Math.cos(a) * 0.55, 2.7, Math.sin(a) * 0.55, 0.08, 0.7, 0.08), 'plain', '#cfe6ea', { round: true });
+    kit.skin(cs(cx + Math.cos(a) * 1.15, 1.7, Math.sin(a) * 1.15, 0.06, 0.5, 0.06), 'water', JET, { round: true });
+    kit.skin(cs(cx + Math.cos(a) * 0.55, 2.7, Math.sin(a) * 0.55, 0.05, 0.7, 0.05), 'water', JET, { round: true });
   }
 }

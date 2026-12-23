@@ -7,9 +7,9 @@ const COUNT = 4;
 const REACH = 24;
 const MERGE = 2.5;
 /** An oil lamp's pool of light: it falls off with the square of distance and is gone by LAMP_RANGE metres. */
-const LAMP_CANDELA = 5;
+const LAMP_CANDELA = 15;
 const LAMP_RANGE = 10;
-const WARM = 0xffa458;
+const WARM = 0xffb06a;
 
 /** Distinct lamp positions: glow pieces closer than MERGE metres count as one lamp. */
 export interface Lamp {
@@ -42,6 +42,12 @@ export function addFortLights(scene: Scene): void {
   };
 }
 
+/** Burning oil wavers: a little, and each lamp in its own time. */
+function flicker(at: Vector3): number {
+  const t = performance.now() / 1000 + at.x * 3.1 + at.z * 1.7;
+  return 0.93 + 0.05 * Math.sin(t * 9.1) * Math.sin(t * 5.3) + 0.02 * Math.sin(t * 23);
+}
+
 function assign(lights: PointLight[], lamps: Lamp[], eye: Vector3): void {
   const near = lamps
     .map((lamp) => ({ ...lamp, d: lamp.at.distanceTo(eye) }))
@@ -50,7 +56,7 @@ function assign(lights: PointLight[], lamps: Lamp[], eye: Vector3): void {
     .slice(0, COUNT);
   lights.forEach((light, i) => {
     const lamp = near[i];
-    light.intensity = lamp ? LAMP_CANDELA * Math.min(1, 2 * (1 - lamp.d / REACH)) : 0;
+    light.intensity = lamp ? LAMP_CANDELA * Math.min(1, 2 * (1 - lamp.d / REACH)) * flicker(lamp.at) : 0;
     if (lamp) {
       light.position.copy(lamp.at);
       light.color.copy(lamp.color);
