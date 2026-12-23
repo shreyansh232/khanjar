@@ -3,7 +3,7 @@
 import type { AnimName } from '../../core/types';
 import type { ClipName } from '../variants';
 import type { BakedClip } from './bakedClip';
-import { PLAYBACK, rateAt, STANCE, UPPER_BODY } from './clipTable';
+import { PLAYBACK, type Playback, rateAt, STANCE, UPPER_BODY } from './clipTable';
 import { type Footfall, GaitBlend, smoothstep } from './gaits';
 import { Inertia } from './inertia';
 import { Pose } from './pose';
@@ -65,6 +65,9 @@ export class Animator {
 
   /** Free to look about: he is not in the middle of a move that needs his whole body. */
   get atEase(): boolean { return GAITS.has(this.current) || PLAYBACK[this.current]?.overLegs === true; }
+
+  /** How far the move's cut turns onto a man, if it does. */
+  get aim(): Playback['aim'] { return PLAYBACK[this.current]?.aim; }
 
   play(name: AnimName, once: boolean, fade: number): void {
     if (!once && name === this.current) {

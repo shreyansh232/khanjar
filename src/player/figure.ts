@@ -20,8 +20,8 @@ export class PlayerFigure {
   /** Last animation started; null forces the next one to play from the start. */
   private anim: AnimName | null = 'idle';
   private readonly wallHand: WallHand;
-  /** Where this frame of a blow draws his blade. */
-  private blade: ActionStep['blade'];
+  /** How much this frame of a blow is turned onto its man. */
+  private aimed: ActionStep['aimed'];
 
   constructor(private readonly ctx: GameContext, private readonly body: PlayerBody) {
     this.character = ctx.characters.create('player', 0);
@@ -67,15 +67,15 @@ export class PlayerFigure {
     // On a climb his hands belong to the ledges.
     if (this.body.mode !== 'climb') {
       const hand = this.wallHand.update(dt, this.body, stance === null);
-      this.character.setLimbTargets(this.blade ? { ...hand, blade: this.blade } : hand);
+      this.character.setLimbTargets(this.aimed ? { ...hand, aimed: this.aimed } : hand);
     }
-    this.blade = undefined;
+    this.aimed = undefined;
     this.character.update(dt);
   }
 
-  /** For the coming frame only: a blow draws his blade to where it lands. */
-  cut(blade: ActionStep['blade']): void {
-    this.blade = blade;
+  /** For the coming frame only: a blow is turned onto the man it is meant for. */
+  aim(aimed: ActionStep['aimed']): void {
+    this.aimed = aimed;
   }
 
   follow(): void {

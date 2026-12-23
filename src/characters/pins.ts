@@ -4,6 +4,7 @@ import type { LimbTargets } from '../core/types';
 import { findTorso, leanSpine, placePelvis, type Torso } from './bodyPose';
 import { BladeArm } from './bladeArm';
 import { type Limb, solveTwoBone } from './ik';
+import type { Playback } from './motion/clipTable';
 import { Palm } from './palm';
 
 /** How fast the climber's torso pose blends in (when a hold is taken) and out (over the parapet: slower, so he straightens up rather than pops), per second. */
@@ -23,6 +24,8 @@ const TARGET = new Vector3();
 const PELVIS = new Vector3();
 const CHEST = new Vector3();
 const POLE = new Vector3();
+
+const NOWHERE = [0, 0] as const;
 
 export class LimbPins {
   targets: LimbTargets | null = null;
@@ -51,15 +54,18 @@ export class LimbPins {
     return this.bodyWeight > 0 || !!(this.targets?.footL || this.targets?.footR || this.targets?.pelvis);
   }
 
-  /** Bends the posed skeleton to the targets. `atEase` is false while a move has his sword arm. */
-  apply(dt: number, atEase: boolean): void {
+  /**
+   * Bends the posed skeleton to the targets. `atEase` is false while a move has his sword arm; `aim` is how far that
+   * move's cut turns to land.
+   */
+  apply(dt: number, atEase: boolean, aim?: Playback['aim']): void {
     this.sword?.bear(this.root, atEase && !this.targets?.handR, dt);
     const goal = this.targets?.pelvis && this.targets.chest && this.torso ? 1 : 0;
     const rate = goal > this.bodyWeight ? BODY_POSE_IN : BODY_POSE_OUT;
     this.bodyWeight += Math.sign(goal - this.bodyWeight) * Math.min(Math.abs(goal - this.bodyWeight), rate * dt);
     this.hangTorso();
     if (this.targets) this.pinLimbs(this.targets);
-    if (this.targets?.blade) this.sword?.carry(this.targets.blade.at, this.targets.blade.weight);
+    this.sword?.turn(this.root, aim ?? NOWHERE, this.targets?.aimed ?? 0, dt);
   }
 
   /**

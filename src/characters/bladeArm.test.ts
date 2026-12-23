@@ -1,10 +1,10 @@
-import { Object3D, Quaternion, Vector3 } from 'three';
+import { Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BladeArm } from './bladeArm';
 import { TALWAR_IN_HAND } from './template';
 
 /** A right arm held out forward (+Z) from the shoulder at 1.4 m, elbow a little bent, the blade standing up from the fist. */
-function arm(): { hand: Object3D; blade: BladeArm; nearest: (p: Vector3) => number } {
+function arm(): { body: Object3D; hand: Object3D; blade: BladeArm; tip: () => Vector3 } {
   const [root, mid, end, middle, index, pinky] = ['upperarm_r', 'lowerarm_r', 'hand_r', 'middle_01_r', 'index_01_r', 'pinky_01_r'].map((name) => {
     const bone = new Object3D();
     bone.name = name;
@@ -20,34 +20,56 @@ function arm(): { hand: Object3D; blade: BladeArm; nearest: (p: Vector3) => numb
   index.position.set(0, 0.03, 0.1);
   pinky.position.set(0, -0.03, 0.1);
   root.add(mid.add(end.add(middle, index, pinky)));
-  root.updateMatrixWorld(true);
+  const body = new Object3D();
+  body.add(root);
+  body.updateMatrixWorld(true);
   const blade = BladeArm.of({ root, mid, end })!;
-  const nearest = (p: Vector3): number => {
-    const grip = end.getWorldPosition(new Vector3()).lerp(middle.getWorldPosition(new Vector3()), 0.6);
+  const tip = (): Vector3 => {
     const along = index.getWorldPosition(new Vector3()).sub(pinky.getWorldPosition(new Vector3())).normalize();
-    const reach = Math.min(0.83, Math.max(0.05, p.clone().sub(grip).dot(along)));
-    return grip.addScaledVector(along, reach).distanceTo(p);
+    return middle.getWorldPosition(new Vector3()).addScaledVector(along, 0.8);
   };
-  return { hand: end, blade, nearest };
+  return { body, hand: end, blade, tip };
 }
 
 describe('BladeArm', () => {
-  it('brings the blade onto the body it is meant for, and keeps the line of the cut', () => {
-    const { hand, blade, nearest } = arm();
-    const mark = new Vector3(0.3, 1.45, 0.45);
-    const before = hand.getWorldQuaternion(new Quaternion());
-    expect(nearest(mark)).toBeGreaterThan(0.25);
-    blade.carry(mark, 1);
-    expect(nearest(mark)).toBeCloseTo(0.14, 2);
-    expect(hand.getWorldQuaternion(new Quaternion()).angleTo(before)).toBeCloseTo(0, 3);
+  it('turns a cut by the whole arm, in his own frame: elbow and grip stay as the clip has them', () => {
+    for (const facing of [0, 2]) {
+      const { body, hand, blade, tip } = arm();
+      body.rotation.y = facing;
+      body.updateMatrixWorld(true);
+      const [elbow, grip] = [hand.parent!.quaternion.clone(), hand.quaternion.clone()];
+      const from = body.worldToLocal(tip());
+      blade.turn(body, [0.3, 0.2], 1, 1 / 60);
+      const to = body.worldToLocal(tip());
+      expect(to.x).toBeGreaterThan(from.x + 0.1);
+      expect(to.y).toBeLessThan(from.y - 0.05);
+      expect(hand.parent!.quaternion.angleTo(elbow)).toBeCloseTo(0, 6);
+      expect(hand.quaternion.angleTo(grip)).toBeCloseTo(0, 6);
+    }
   });
 
-  it('leaves a blade that already touches him, and one that is not drawn yet, where the clip has them', () => {
-    const { hand, blade } = arm();
-    const at = hand.getWorldPosition(new Vector3());
-    blade.carry(at.clone().add(new Vector3(0, 0.4, 0.1)), 1);
-    blade.carry(new Vector3(0.3, 1.45, 0.45), 0);
-    expect(hand.getWorldPosition(new Vector3()).distanceTo(at)).toBeLessThan(1e-3);
+  it('leaves the arm where the clip has it before the cut turns', () => {
+    const { body, blade, tip } = arm();
+    const from = tip();
+    blade.turn(body, [0.3, 0.2], 0, 1 / 60);
+    expect(tip().distanceTo(from)).toBeLessThan(1e-6);
+  });
+
+  it('lets go of a cut that is broken off over a few frames, not in one', () => {
+    const { body, hand, blade, tip } = arm();
+    const shoulder = hand.parent!.parent!;
+    const clip = shoulder.quaternion.clone();
+    const from = tip();
+    const frame = (weight: number): number => {
+      const before = shoulder.quaternion.clone();
+      shoulder.quaternion.copy(clip);
+      body.updateMatrixWorld(true);
+      blade.turn(body, weight ? [-0.35, 0.52] : [0, 0], weight, 1 / 60);
+      return shoulder.quaternion.angleTo(before);
+    };
+    frame(1);
+    for (let i = 0; i < 12; i++) expect(frame(0)).toBeLessThan(0.11);
+    expect(tip().distanceTo(from)).toBeLessThan(1e-6);
   });
 
   it('turns a drawn sword that hangs across his legs until it points ahead, and leaves an empty hand alone', () => {

@@ -1,7 +1,6 @@
 // Scripted melee moves for the player's body: strikes (footwork that brings him to blade's length as the blow
 // lands), the held block, the dodge roll and being driven back. Each is a PlayerAction; the combat system decides
 // when to start them.
-import type { Vector3 } from 'three';
 import type { ActionStep, AnimName, PlayerAction } from '../core/types';
 
 /** The front foot is down this long before the blade arrives, s. */
@@ -23,17 +22,17 @@ export interface StrikeSpec {
   /** Runs in this long at `runSpeed` before the swing starts, s. */
   runIn?: number;
   runSpeed?: number;
-  /** The point on his body that a cut is meant for, or null when there is nobody. */
-  mark?: () => Vector3 | null;
+  /** There is a man in front of him for the blade to land on. */
+  aimed?: boolean;
   onHit: () => void;
 }
 
-/** The sword arm is drawn to the mark over the last `rise` s before contact, stays `hold` s and lets go over `fall` s. */
-const DRAWN = { rise: 0.08, hold: 0.05, fall: 0.18 } as const;
+/** A cut turns onto its man over the last `rise` s before contact, stays `hold` s and lets go over `fall` s. */
+const AIM = { rise: 0.08, hold: 0.05, fall: 0.18 } as const;
 
-/** How much the blade is drawn to its mark `since` s after contact (negative: before). */
-export function drawnToMark(since: number): number {
-  const k = since < 0 ? 1 + since / DRAWN.rise : 1 - (since - DRAWN.hold) / DRAWN.fall;
+/** How much a cut is turned onto its man `since` s after contact (negative: before). */
+export function aimedAt(since: number): number {
+  const k = since < 0 ? 1 + since / AIM.rise : 1 - (since - AIM.hold) / AIM.fall;
   const t = Math.min(1, Math.max(0, k));
   return t * t * (3 - 2 * t);
 }
@@ -54,10 +53,8 @@ export function strike(spec: StrikeSpec): PlayerAction {
       }
       const running = time < 0;
       const speed = running ? runSpeed : pending ? stepSpeed(spec.gap(), spec.hitAt - time, spec.stepSpeed) : 0;
-      const weight = drawnToMark(time - spec.hitAt);
-      const at = weight > 0 ? spec.mark?.() : null;
-      const blade = at ? { at, weight } : undefined;
-      return { position: null, drive: along(face, speed), face, anim: running ? 'run' : spec.anim, blade, done: time >= spec.duration };
+      const aimed = spec.aimed ? aimedAt(time - spec.hitAt) : 0;
+      return { position: null, drive: along(face, speed), face, anim: running ? 'run' : spec.anim, aimed, done: time >= spec.duration };
     },
   };
 }

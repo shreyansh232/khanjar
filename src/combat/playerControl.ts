@@ -27,9 +27,6 @@ const COUNTER_REACH = 3;
 const KILL_DAMAGE = 1000;
 /** An attack pressed during another move (shove, finisher, flinch) is kept this long and fires when it ends, s. */
 const ATTACK_BUFFER = 0.45;
-/** A cut is meant for the chest: this high on a man, m. */
-const CHEST_HEIGHT = 1.15;
-const MARK = new Vector3();
 
 export class PlayerControl {
   /** A strike move of ours is playing (the khanjar shows in hand). */
@@ -254,10 +251,7 @@ export class PlayerControl {
     const { lungeSpeed: stepSpeed, runInSpeed: runSpeed } = PLAYER;
     const runIn = Math.max(0, gap() - stepSpeed * move.hitAt * 0.8) / runSpeed;
     const { hitAt, duration } = move;
-    // The talwar's cuts are drawn onto the man; a thrust or a shove goes where he faces.
-    const cuts = this.arena.weapon === 'sword' && anim !== 'shove';
-    const mark = (): Vector3 | null => (target && cuts ? MARK.copy(target.position).setY(target.position.y + CHEST_HEIGHT) : null);
-    if (!player.perform(strike({ anim, hitAt, duration, face, gap, stepSpeed, runIn, runSpeed, mark, onHit: landed }), true)) return;
+    if (!player.perform(strike({ anim, hitAt, duration, face, gap, stepSpeed, runIn, runSpeed, aimed: target !== null, onHit: landed }), true)) return;
     this.arena.chain.extend(runIn);
     this.striking = true;
     this.committed = committed;

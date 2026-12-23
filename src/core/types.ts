@@ -31,8 +31,8 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   palm?: Vector3;
   /** How far the limbs are on their way from the animated pose to their targets, 0..1; missing: all the way. */
   ease?: number;
-  /** The blade in his right hand is carried this much (0..1) of the way to a point: a cut that lands. */
-  blade?: { at: Vector3; weight: number };
+  /** A cut that lands is turned this much (0..1) onto the man in front of him. */
+  aimed?: number;
 };
 
 export interface Character {
@@ -83,8 +83,8 @@ export interface ActionStep {
   /** Facing to hold this frame (strikes turn onto their target). */
   face?: number;
   anim: AnimName;
-  /** Where his blade is to land, and how much it is drawn there (0..1, all the way at contact). */
-  blade?: { at: Vector3; weight: number };
+  /** How much his cut is turned onto the man in front of him (0..1, all the way at contact). */
+  aimed?: number;
   /** True once the move is over and normal control resumes. */
   done: boolean;
 }
