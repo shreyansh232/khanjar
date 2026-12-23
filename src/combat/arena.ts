@@ -42,6 +42,8 @@ export class Arena {
   lock: Combatant | null = null;
   /** The mark, while he is meant over every guard: the ring, the strike prompt and the blade go to him. */
   markMeant: Victim | null = null;
+  /** Outside a fight: whom a strike would hit from where he stands. */
+  atHand: Victim | null = null;
   /** The player's defence this frame, set by the player's controls. */
   blocking = false;
   invulnerable = false;
@@ -125,7 +127,7 @@ export class Arena {
     this.streak.break();
     this.chain.break();
     this.fighters = [];
-    this.lock = this.markMeant = null;
+    this.lock = this.markMeant = this.atHand = null;
     this.blocking = false;
     this.invulnerable = this.rocked = false;
     this.blockedFor = this.shaken = this.strain = 0;

@@ -10,7 +10,7 @@ import type { Blows, PlayerStrike } from './blows';
 import type { Combatant } from './combatant';
 import type { Ranged } from './ranged';
 import { canBlock, canDodge, dodgeProtects } from './rules';
-import { victimBelow, victimInReach } from './reach';
+import { victimAtHand, victimBelow, victimInReach } from './reach';
 import type { Intent } from './targeting';
 import { CHAIN, FEEL, MOVES, PLAYER, STREAK, type PlayerWeapon } from './tuning';
 
@@ -63,6 +63,8 @@ export class PlayerControl {
     // With the block up the attack button counters a guard: it would not strike him.
     const strikes = inFight && !this.arena.blocking;
     this.arena.meanMark(intent, strikes ? victimInReach(player, this.marks(), this.ctx.collision) : null);
+    this.arena.atHand = inFight
+      ? null : victimAtHand(player, this.victims(), this.marks(), this.ctx.collision, intent, this.arena.atHand);
   }
 
   update(dt: number, inFight: boolean): void {
@@ -272,9 +274,9 @@ export class PlayerControl {
     this.blows.playerStrike(target, hit);
   }
 
-  /** Who a strike goes for: in a fight the mark when he is meant, else the locked guard; outside one, whoever is in reach. */
+  /** Who a strike goes for: in a fight the mark when he is meant, else the locked guard; outside one, the man at hand. */
   private pickTarget(inFight: boolean): Victim | null {
-    if (!inFight) return victimInReach(this.arena.player, this.victims(), this.ctx.collision);
+    if (!inFight) return this.arena.atHand?.alive ? this.arena.atHand : null;
     return this.arena.markMeant?.alive ? this.arena.markMeant : this.arena.lockNearest(this.intent(), PLAYER.lungeRange);
   }
 

@@ -3,7 +3,6 @@
 import type { Vector3 } from 'three';
 import { events } from '../core/events';
 import type { GameContext, Player } from '../core/types';
-import { STRIKE_RANGE } from '../game/rules';
 import { fallHurt } from '../player/locomotion';
 import { Arena, feet, type Victim } from './arena';
 import { Armory, type Grip } from './armory';
@@ -12,17 +11,13 @@ import type { Combatant } from './combatant';
 import { Effects } from './effects';
 import { EnemyControl } from './enemyControl';
 import { PlayerControl } from './playerControl';
-import { victimAhead, victimBelow } from './reach';
+import { victimBelow } from './reach';
 import { Ranged, type RangedView } from './ranged';
 import { timeWarp } from './timeWarp';
 import type { PlayerWeapon } from './tuning';
 
 /** Bodies closer than this to the camera (ground plane) are hidden so they don't fill the screen, m. */
 const CAMERA_CLEARANCE = 0.9;
-/** The strike prompt is re-evaluated this often (line-of-sight checks against every victim), s. */
-const PROMPT_INTERVAL = 0.1;
-/** A civilian is only offered as a strike target this close, m. */
-const CIVILIAN_REACH = 1.3;
 
 /** Read-only snapshot for the HUD and e2e tests. */
 export interface CombatView {
@@ -53,7 +48,6 @@ export class Combat implements CombatView {
   private readonly enemyControl: EnemyControl;
   private readonly rangedFire: Ranged;
   private fighting = false;
-  private promptIn = 0;
   /** Who the strike prompt is about (highlighted with a ring), or null. */
   private promptVictim: Victim | null = null;
 
@@ -101,13 +95,8 @@ export class Combat implements CombatView {
     this.effects.lock(marked?.position ?? null, !markMeant && lock?.fighter.state === 'windup');
     this.effects.update(dt, this.ctx.camera);
     this.hideNearCamera();
-    this.promptIn -= dt;
-    if (!live) this.promptVictim = null;
-    // In a fight the prompt names whoever the ring does, on the same frame.
-    else if (this.fighting || this.promptIn <= 0) {
-      this.promptIn = PROMPT_INTERVAL;
-      this.promptVictim = this.strikeable();
-    }
+    // Every frame: the prompt and the ring never name anyone but whom a press would strike.
+    this.promptVictim = live ? this.strikeable() : null;
   }
 
   /** Enemies circling behind the player can stand where the camera is; hide whoever it is inside. */
@@ -120,24 +109,18 @@ export class Combat implements CombatView {
     }
   }
 
-  /** The strike prompt: someone in reach (or below) outside a fight (checked ~10 times a second), or the mark in one. */
+  /** The strike prompt: the man at hand (or below) outside a fight, or the mark in one. */
   strikeReady(): boolean {
     return this.promptVictim !== null;
   }
 
-  /**
-   * Who a strike would land on right now: someone below to drop onto, or someone in front within arm's reach.
-   * Civilians only count when Arman is facing them closely (a crowd is not a target list).
-   */
+  /** Who a strike would land on right now: someone below to drop onto, else the man at arm's length. */
   private strikeable(): Victim | null {
     if (this.player.mode === 'dead') return null;
     if (this.fighting) return this.player.mode === 'ground' ? this.arena.markMeant : null;
-    const living = this.setup.victims();
-    const below = victimBelow(this.player, living, this.ctx.collision);
+    const below = victimBelow(this.player, this.setup.victims(), this.ctx.collision);
     if (below) return below;
-    if (this.player.mode !== 'ground') return null;
-    const reachOf = (v: Victim): number => (this.setup.kindOf(v) === 'civilian' ? CIVILIAN_REACH : STRIKE_RANGE);
-    return victimAhead(this.player, living, this.ctx.collision, reachOf);
+    return this.player.mode === 'ground' && this.arena.atHand?.alive ? this.arena.atHand : null;
   }
 
   reset(): void {
