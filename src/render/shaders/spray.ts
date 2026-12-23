@@ -69,7 +69,13 @@ export const POOL_COLOR = /* glsl */`
 	diffuseColor.rgb = mix( mix( vec3( 0.115, 0.006, 0.005 ), vec3( 0.030, 0.0015, 0.0015 ), smoothstep( 0.0, 0.10, khDeep ) ), vec3( 0.040, 0.013, 0.008 ), khDry );
 	diffuseColor.a = smoothstep( 0.0, 0.012, khDeep ) * mix( 0.96, 0.80, khDry );
 `;
-export const POOL_ROUGHNESS = /* glsl */`float roughnessFactor = mix( 0.07, 0.72, khDry );`;
+export const POOL_ROUGHNESS = /* glsl */`float roughnessFactor = mix( 0.2, 0.72, khDry );`;
+/** A film on rough stone never turns into the full mirror a deep liquid is from a flat angle: it would be a puddle of sky. */
+export const POOL_SHINE = /* glsl */`
+	#include <lights_physical_fragment>
+	material.specularColor = vec3( 0.040, 0.018, 0.016 );
+	material.specularF90 = 0.16;
+`;
 /** The skin of the liquid curves down at its edge, which is what catches the light. */
 export const POOL_NORMAL = /* glsl */`
 	{
