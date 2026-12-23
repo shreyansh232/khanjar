@@ -9,7 +9,7 @@ let failed = 1;
 
 /** Restarts the mission, un-parks guards, and logs ranged events into window.__ev. */
 async function fresh() {
-  await page.keyboard.press('KeyR');
+  await game.holdRestart();
   await game.waitState('stalk', 5000);
   await game.waitGame(0.2);
   await run(async () => {

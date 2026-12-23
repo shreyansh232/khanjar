@@ -11,12 +11,13 @@ function buttons(...down: number[]): PadButton[] {
 describe('readPad', () => {
   it('maps Xbox buttons onto keyboard codes', () => {
     const { held } = readPad(buttons(0, 2, 9), [0, 0, 0, 0]);
-    expect([...held].sort()).toEqual(['Enter', 'KeyE', 'Space']);
+    // Menu both confirms a screen (Enter) and pauses play (KeyP).
+    expect([...held].sort()).toEqual(['Enter', 'KeyE', 'KeyP', 'Space']);
   });
 
   it('maps the fight buttons: Y / D-pad up switch, LB blocks, B breaks guard', () => {
     expect([...readPad(buttons(3), [0, 0, 0, 0]).held]).toEqual(['KeyQ']);
-    expect([...readPad(buttons(12), [0, 0, 0, 0]).held]).toEqual(['KeyQ']);
+    expect([...readPad(buttons(12), [0, 0, 0, 0]).held]).toEqual(['KeyQ', 'PadUp']);
     expect([...readPad(buttons(4), [0, 0, 0, 0]).held]).toEqual(['KeyF']);
     expect([...readPad(buttons(5), [0, 0, 0, 0]).held]).toEqual(['KeyT']);
     expect([...readPad(buttons(1), [0, 0, 0, 0]).held].sort()).toEqual(['KeyC', 'KeyG']);

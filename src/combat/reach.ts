@@ -15,6 +15,9 @@ const CHEST = 1.2;
 /** Bodies more than this far apart vertically are out of arm's reach (a plank above the street), m. */
 const MAX_REACH_HEIGHT = 1;
 
+/** How far ahead of his feet the drop has to be for Arman to count as standing at an edge, m. */
+const EDGE = 1;
+
 /** Scratch points: these run every frame. */
 const EYE = new Vector3();
 const CHEST_POINT = new Vector3();
@@ -78,12 +81,21 @@ export function victimBelow(player: Player, living: readonly Victim[], collision
     const drop = player.position.y - v.position.y;
     if (drop < LEAP.minDrop || drop > LEAP.maxDrop) continue;
     const distance = Math.hypot(v.position.x - player.position.x, v.position.z - player.position.z);
-    if (distance > bestDistance) continue;
+    if (distance > bestDistance || (v.bystander && !perchedOver(player, v.position, collision))) continue;
     if (!collision.lineOfSight(eye, CHEST_POINT.copy(v.position).setY(v.position.y + CHEST))) continue;
     best = v;
     bestDistance = distance;
   }
   return best;
+}
+
+/** Stood (not leaping past) at the edge on the side `below` is on. */
+function perchedOver(player: Player, below: Vector3, collision: CollisionWorld): boolean {
+  if (player.mode !== 'ground' || !player.onRoof) return false;
+  const { x, y, z } = player.position;
+  const gap = Math.hypot(below.x - x, below.z - z) || 1;
+  const ahead = collision.groundAt(x + ((below.x - x) / gap) * EDGE, z + ((below.z - z) / gap) * EDGE, y);
+  return y - ahead >= LEAP.minDrop;
 }
 
 function inFront(player: Player, point: Vector3): boolean {

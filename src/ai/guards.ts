@@ -17,6 +17,7 @@ import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type P
 import { GuardDuty } from './guardDuty';
 import type { Goal } from './pathSearch';
 import { Posse } from './standoff';
+import type { Trail } from './trail';
 
 const EYE_HEIGHT = 1.6;
 const PLAYER_CHEST = 1.2;
@@ -39,6 +40,8 @@ export interface GuardView {
   readonly archetype: Archetype;
   readonly engaged: boolean;
   readonly fighter: EnemyFighter;
+  /** What he knows of the player while hunting him, or null. */
+  readonly trail: Trail | null;
 }
 
 export interface PlayerSighting {
@@ -122,6 +125,12 @@ export class Guard implements GuardView, Combatant, Watchman {
   get hasKey(): boolean { return this.holdsKey; }
   /** Stood back from a player he cannot reach, with eyes on him: he can call the others. */
   get watchingAbove(): boolean { return this.alive && this.aware && this.sees && this.duty.standoff.quarry !== null; }
+
+  get trail(): Trail | null {
+    const { state, lastSeen, sinceSeen, knowsHim } = this.brain;
+    if (!this.alive || !knowsHim || (state !== 'alert' && state !== 'search')) return null;
+    return { at: lastSeen, age: sinceSeen, sighted: this.sees };
+  }
 
   /** Lifts the key (true once); a dead or living holder alike. */
   takeKey(): boolean {

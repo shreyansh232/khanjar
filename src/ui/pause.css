@@ -1,0 +1,30 @@
+/* The pause folio borrows the title page's parchment; this is only what a menu adds. */
+.kh-pause { z-index: 30; }
+.kh-pause-folio { display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 1.4vh, 12px); }
+.kh-pause-folio .kh-button { min-width: 260px; font-size: 19px; }
+.kh-setting {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; width: min(340px, 100%);
+  font-family: var(--serif); font-size: 18px; font-weight: 600; color: var(--ink);
+}
+.kh-setting input { flex: 0 0 190px; accent-color: var(--vermilion); }
+.kh-setting input:focus-visible, .kh-choice:focus-visible { outline: 2px solid var(--lapis); outline-offset: 3px; }
+.kh-choice { background: none; border: 1px solid var(--gold); padding: 6px 12px; cursor: pointer; }
+.kh-choice span { text-transform: capitalize; }
+.kh-pause-folio .kh-controls { margin: 4px auto 0; }
+.kh-relock {
+  position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); z-index: 15; pointer-events: none;
+  padding: 6px 18px; font-family: var(--caps); font-size: 17px; letter-spacing: 0.12em; white-space: nowrap;
+  color: var(--paper); background: rgba(35, 22, 13, 0.82); border: 1px solid var(--gold);
+}
+
+/* Hold-to-restart: a label over a filling gold rule. */
+.kh-hold {
+  position: fixed; left: 50%; top: 58%; transform: translateX(-50%); z-index: 15; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 18px 10px;
+  font-family: var(--caps); font-size: 16px; letter-spacing: 0.14em; white-space: nowrap;
+  color: var(--paper); background: rgba(35, 22, 13, 0.82); border: 1px solid var(--gold);
+}
+.kh-hold i {
+  width: 170px; height: 5px;
+  background: linear-gradient(90deg, var(--gold-bright) calc(var(--fill, 0) * 100%), rgba(242, 230, 201, 0.25) 0);
+}

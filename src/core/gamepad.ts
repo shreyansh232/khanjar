@@ -14,7 +14,12 @@ const BUTTON_CODES: ReadonlyArray<readonly [button: number, code: string]> = [
   [5, 'KeyT'], // RB — throw a knife
   [7, 'ShiftLeft'], // RT — run
   [8, 'KeyR'], // View — restart
-  [9, 'Enter'], // Menu — begin / restart from a screen
+  [9, 'Enter'], // Menu — begin / restart from a screen…
+  [9, 'KeyP'], // …and pause in play
+  [12, 'PadUp'], // the D-pad also steps through menus
+  [13, 'PadDown'],
+  [14, 'PadLeft'],
+  [15, 'PadRight'],
 ];
 
 /** Sticks inside this radius read as centred (worn sticks drift). */
