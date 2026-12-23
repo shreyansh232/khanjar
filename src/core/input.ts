@@ -13,9 +13,12 @@ export class Input {
   private mouseX = 0;
   private mouseY = 0;
   private pad: PadState = NO_PAD;
+  /** Whether the controller was touched more recently than the keyboard or mouse: prompts show its buttons. */
+  usingPad = false;
 
   constructor(private readonly target: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      this.usingPad = false;
       if (!this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);
     });
@@ -24,6 +27,7 @@ export class Input {
     // Mouse buttons arrive as codes 'Mouse0' (left) / 'Mouse2' (right), only while the pointer is captured,
     // so the click that captures it doesn't also count.
     window.addEventListener('mousedown', (e) => {
+      this.usingPad = false;
       if (document.pointerLockElement !== this.target) return;
       const code = `Mouse${e.button}`;
       if (!this.down.has(code)) this.pressed.add(code);
@@ -33,6 +37,7 @@ export class Input {
     target.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== this.target) return;
+      this.usingPad = false;
       this.mouseX += e.movementX;
       this.mouseY += e.movementY;
     });
@@ -44,6 +49,8 @@ export class Input {
     const previous = this.pad.held;
     this.pad = gamepad ? readPad(gamepad.buttons, gamepad.axes) : NO_PAD;
     for (const code of this.pad.held) if (!previous.has(code)) this.pressed.add(code);
+    const { held, move, look } = this.pad;
+    if (held.size || move.forward || move.strafe || look.x || look.y) this.usingPad = true;
     this.mouseX += this.pad.look.x * STICK_LOOK_SPEED * dt;
     this.mouseY += this.pad.look.y * STICK_LOOK_SPEED * dt;
   }

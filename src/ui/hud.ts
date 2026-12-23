@@ -20,7 +20,13 @@ export interface HudModel {
   action: string | null;
   /** Optional objectives finished so far, listed under the contract. */
   notes: readonly string[];
+  /** The controller was used last: prompts show its buttons. */
+  pad: boolean;
 }
+
+/** The button for each prompt, on the keys and on a controller. */
+const GLYPHS = { strike: ['E', 'X'], blade: ['Q', 'Y'], knife: ['T', 'RB'] } as const;
+const glyph = (of: keyof typeof GLYPHS, pad: boolean): string => `<span class="kh-key">${GLYPHS[of][Number(pad)]}</span>`;
 
 const BLADE_NAMES = { sword: 'Talwar', khanjar: 'Khanjar' } as const;
 /** How long the vigour bar flashes after a blow, ms. */
@@ -53,11 +59,12 @@ export class Hud {
   private readonly toastEl = element('div', 'kh-toast kh-hidden');
   private readonly notes = element('ul', 'kh-notes');
   private toastTimer = 0;
-  private readonly prompt = element('div', 'kh-prompt kh-hidden', '<span class="kh-key">E</span><span class="kh-key">X</span>Strike');
+  private readonly prompt = element('div', 'kh-prompt kh-hidden');
   private readonly vigour = element('div', 'kh-vigour');
   private readonly vigourFill = element('div', 'kh-vigour-fill');
   private readonly blade = element('div', 'kh-blade');
-  private readonly knives = element('div', 'kh-knives', '<span class="kh-key">T</span>');
+  private readonly knives = element('div', 'kh-knives');
+  private readonly knifeKey = element('span', '');
   private readonly pips: HTMLElement[] = [];
   private lastHealth = Infinity;
   private hurtTimer = 0;
@@ -74,7 +81,7 @@ export class Hud {
     const vigourBar = element('div', 'kh-vigour-bar');
     vigourBar.append(this.vigourFill);
     for (let i = 0; i < RANGED.knife.max; i++) this.pips.push(element('i', 'kh-pip'));
-    this.knives.append(...this.pips);
+    this.knives.append(this.knifeKey, ...this.pips);
     this.knives.title = 'Throwing knives';
     this.vigour.append(element('div', 'kh-vigour-label', 'Arman'), vigourBar, this.blade, this.knives);
     this.root.append(card, this.toastEl, this.gaze, this.action, this.prompt, this.vigour);
@@ -104,16 +111,20 @@ export class Hud {
     if (this.changed('width', width)) this.gazeFill.style.width = width;
     if (this.changed('blended', m.blended)) this.blended.classList.toggle('kh-hidden', !m.blended);
     if (this.changed('restricted', m.restricted)) this.restricted.classList.toggle('kh-hidden', !m.restricted);
-    const action = m.action ?? '';
+    const action = m.action ? `${glyph('strike', m.pad)}${m.action}` : '';
     if (this.changed('action', action)) {
       this.action.classList.toggle('kh-hidden', !m.action);
-      this.action.innerHTML = m.action ? `<span class="kh-key">E</span>${m.action}` : '';
+      this.action.innerHTML = action;
+    }
+    if (this.changed('device', m.pad)) {
+      this.prompt.innerHTML = `${glyph('strike', m.pad)}Strike`;
+      this.knifeKey.innerHTML = glyph('knife', m.pad);
     }
     if (this.changed('prompt', m.strikeReady && !m.action)) this.prompt.classList.toggle('kh-hidden', !m.strikeReady);
-    this.updateVigour(m.combat);
+    this.updateVigour(m.combat, m.pad);
   }
 
-  private updateVigour(c: CombatView): void {
+  private updateVigour(c: CombatView, pad: boolean): void {
     const share = Math.max(0, c.health / c.maxHealth);
     const fill = `${(share * 100).toFixed(1)}%`;
     if (this.changed('fill', fill)) this.vigourFill.style.width = fill;
@@ -123,8 +134,8 @@ export class Hud {
     if (this.changed('fight', fight)) this.vigour.dataset.fight = fight;
     if (c.health < this.lastHealth - 0.5) this.flashHurt();
     this.lastHealth = c.health;
-    const blade = BLADE_NAMES[c.weapon];
-    if (this.changed('blade', blade)) this.blade.innerHTML = `<span class="kh-key">Q</span>${blade}`;
+    const blade = `${glyph('blade', pad)}${BLADE_NAMES[c.weapon]}`;
+    if (this.changed('blade', blade)) this.blade.innerHTML = blade;
     const { knives } = c.ranged;
     if (this.changed('knives', String(knives))) {
       this.pips.forEach((pip, i) => pip.classList.toggle('kh-spent', i >= knives));

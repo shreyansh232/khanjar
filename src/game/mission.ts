@@ -247,6 +247,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       restricted: isLive(state) && restricted,
       action: interactions.prompt?.label ?? null,
       notes: optionalLines(done),
+      pad: ctx.input.usingPad,
     });
     markers.update({
       camera: ctx.camera,
