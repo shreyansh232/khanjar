@@ -6,3 +6,16 @@
 .kh-keys[open] summary::after { content: ' −'; }
 .kh-keys .kh-controls { margin: 12px auto 0; }
 .kh-keys .kh-hint { margin: 12px 0 0; }
+
+/* How far the game has come behind the title: a gold rule that fills under Begin, and what it is waiting for. */
+.kh-readying { width: 220px; height: 2px; margin: 16px auto 0; background: rgba(35, 22, 13, 0.18); transition: opacity 0.4s; }
+.kh-readying i { display: block; height: 100%; background: var(--gold); transform: scaleX(var(--ready, 0)); transform-origin: left; transition: transform 0.4s ease-out; }
+.kh-status { height: 1.3em; margin: 6px 0 0; font-size: 17px; font-style: italic; line-height: 1.3; color: var(--ink-soft); }
+.kh-status + .kh-keys { margin-top: 4px; }
+.kh-is-ready .kh-readying { opacity: 0; }
+.kh-is-asked .kh-button { cursor: progress; filter: saturate(0.5) brightness(0.92); transform: translateY(2px); box-shadow: 0 2px 0 #5a1a0c; }
+.kh-is-asked .kh-readying { animation: kh-breathe 1.6s ease-in-out infinite; }
+.kh-has-failed .kh-readying { visibility: hidden; }
+.kh-has-failed .kh-status { height: auto; color: var(--vermilion); font-weight: 600; }
+@keyframes kh-breathe { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .kh-is-asked .kh-readying { animation: none; } }

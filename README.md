@@ -87,13 +87,15 @@ bastions are bare.
 npm run typecheck  # TypeScript
 npm test           # unit tests (Vitest)
 npm run test:e2e   # full game loop in headless Chromium (Playwright), screenshots in e2e/shots/
+node e2e/arrival.e2e.mjs               # a first visit to a production build over a slow line, and one whose line breaks
 node e2e/combat.e2e.mjs                # melee checks
 node e2e/fort.e2e.mjs                  # the fort road, walls, rampart, stairs and garrison
 node e2e/tools/tour.mjs [outDir]       # fixed-camera screenshots of the world for visual review
 node e2e/tools/filmstrip.mjs fight-counter 24 0.08   # slow-motion contact sheet of a move (see scenarios.mjs)
+node e2e/tools/coldstart.mjs dist      # what a first visit over 20 Mbit/s fetches, how long it waits, and what the graphics card holds
 npm run build      # static build in dist/ — deploy anywhere (Vercel, Netlify, itch.io)
 ```
 
-Code map: `src/core` (contracts, collision, input) · `src/world` (map layout + visuals) ·
+Code map: `src/open.ts` (the way in: title page first, then the game) · `src/core` (contracts, collision, input) · `src/world` (map layout + visuals) ·
 `src/render` · `src/characters` · `src/player` · `src/ai` · `src/game` · `src/ui`.
-Design: [DESIGN.md](DESIGN.md). Asset licenses: `public/assets/*/ATTRIBUTION.md`.
+Design: [DESIGN.md](DESIGN.md). Asset licenses: `public/assets/*/ATTRIBUTION.md`, `src/ui/fonts/ATTRIBUTION.md`.

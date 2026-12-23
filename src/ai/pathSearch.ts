@@ -19,6 +19,8 @@ export interface PathResult {
 export const MAX_NODES = 60_000;
 /** A search that ran out has still got somewhere if it ends this much nearer than it began, m. */
 const WORTHWHILE = 3;
+/** How far a goal inside something is moved to find floor, in cells: enough to get out of the thickest wall. */
+const GOAL_RINGS = 8;
 /** A cell this close to the goal, on its level, has arrived. */
 const ARRIVE = 0.5;
 export const LEVEL_TOLERANCE = 1.2;
@@ -39,7 +41,7 @@ export class PathSearch {
   private readonly target: Goal;
 
   constructor(private readonly grid: NavGrid, private readonly from: NavPoint, goal: Goal, private readonly budget = MAX_NODES) {
-    this.target = standable(grid, goal);
+    this.target = standable(grid, goal, from.y);
     this.startGap = this.gap(from);
     for (const node of grid.near(from, true)) this.reach(node, null, Math.hypot(node.x - from.x, node.z - from.z));
   }
@@ -94,15 +96,21 @@ export class PathSearch {
   }
 }
 
-/** `goal`, or the nearest cell at its height when a body cannot stand exactly there. */
-function standable(grid: NavGrid, goal: Goal): Goal {
-  const { x, y, z } = goal;
-  if (y === undefined || grid.step(x, z, y) !== null) return goal;
+/**
+ * `goal`, or the nearest floor to it when a body cannot stand exactly there. A goal inside something that names no
+ * height means the walker's own: left open, the closest place to it is as often as not on top of the thing.
+ */
+function standable(grid: NavGrid, goal: Goal, own: number): Goal {
+  const { x, z } = goal;
+  const y = goal.y ?? own;
+  if (grid.step(x, z, y) !== null) return goal;
+  // No height asked and open ground under it: only a drop from where he stands, nothing in the way.
+  if (goal.y === undefined && grid.step(x, z, 0) !== null) return goal;
   let best: NavNode | null = null;
-  for (const node of grid.near({ x, y, z }, false)) {
+  for (const node of grid.near({ x, y, z }, false, GOAL_RINGS)) {
     if (!best || Math.hypot(node.x - x, node.z - z) < Math.hypot(best.x - x, best.z - z)) best = node;
   }
-  return best ?? goal;
+  return best ?? { x, y, z };
 }
 
 /** String pull: walks on past every cell the body can reach in a straight line with room on both sides. */

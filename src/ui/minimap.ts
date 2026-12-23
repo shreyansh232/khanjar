@@ -4,7 +4,7 @@
 import type { GuardState } from '../ai/guardBrain';
 import { BASE_SCALE, type BaseMap, renderBase } from './minimapBase';
 import { boundsOf, type Footprint, mapAngle, pinToRim, toMap } from './minimapMath';
-import { element, loadTheme } from './theme';
+import { element } from './theme';
 
 /** Dial size in CSS pixels and metres seen from the centre to the rim. */
 const SIZE = 196;
@@ -60,7 +60,6 @@ export class Minimap {
   redraws = 0;
 
   constructor(footprints: readonly Footprint[]) {
-    loadTheme();
     this.base = renderBase(footprints, boundsOf(footprints, MARGIN));
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.canvas.width = this.canvas.height = Math.round(SIZE * dpr);

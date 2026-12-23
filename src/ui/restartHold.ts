@@ -1,5 +1,5 @@
 // R sits among the combat keys, so in play a restart takes a deliberate hold; a bar shows it filling.
-import { element, loadTheme } from './theme';
+import { element } from './theme';
 import './pause.css';
 
 export const HOLD_SECONDS = 0.8;
@@ -13,7 +13,6 @@ export class HoldToRestart {
   /** `show` draws the bar; tests run without a page. */
   constructor(show = typeof document !== 'undefined') {
     if (!show) return;
-    loadTheme();
     this.root = element('div', 'kh-hold kh-hidden', 'Hold to restart<i></i>');
     document.body.append(this.root);
   }
