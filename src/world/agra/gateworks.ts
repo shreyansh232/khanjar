@@ -44,6 +44,7 @@ function boxAt(g: GateSpec, u0: number, u1: number, v0: number, v1: number, y0: 
 }
 
 export function greatGate(kit: CityKit, g: GateSpec): void {
+  kit.gates.push([g.x, g.z]);
   const [mat, color, trim] = [g.mat ?? 'sandstone', g.color ?? STONE.red, g.trim ?? STONE.buff];
   const half = g.width / 2;
   const v = g.depth / 2;

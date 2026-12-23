@@ -103,6 +103,11 @@ export function vacant(kit: CityKit, r: Rect): boolean {
     && d.rounds.every(({ points }) => points.every((b, i) => i === 0 || offLine(middle, points[i - 1], b) > WALKWAY + reach * 0.6)));
 }
 
+/** Distance (m) from a place to the nearest way that people walk. */
+export function fromWays(at: Vec2): number {
+  return Math.min(...DISTRICTS.flatMap((d) => d.paths.flatMap((path) => path.slice(1).map((b, i) => offLine(at, path[i], b)))));
+}
+
 function offLine([x, z]: Vec2, [ax, az]: Vec2, [bx, bz]: Vec2): number {
   const [dx, dz] = [bx - ax, bz - az];
   const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));

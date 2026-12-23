@@ -6,7 +6,7 @@ import { chhajja, type FacadePalette } from '../facade';
 import { FacePainter, type Face } from '../faces';
 import { Kit, colour } from '../fortKit';
 import type { BoxSpec } from '../fortLayout';
-import type { BuildingSpec } from '../layout';
+import type { BuildingSpec, Vec2 } from '../layout';
 import { BAND_DEPTH } from '../ledgeRows';
 import { CHHAJJA_DEPTH, ledgeFace, type LedgeFace } from '../ledgeFace';
 import type { MaterialKey } from '../materials';
@@ -51,6 +51,8 @@ export class CityKit extends Kit {
   readonly beasts: BeastSpec[] = [];
   /** Trees and flowers inside the city. */
   readonly plants: Plant[] = [];
+  /** Where the great gates stand, so that nothing is planted in front of one. */
+  readonly gates: Vec2[] = [];
 
   /** Solid masonry from the ground up whose `sides` can be climbed and whose top is a roof. */
   climbable(id: string, box: BoxSpec, mat: MaterialKey, color: string, sides: string, trim: string = STONE.buff): void {

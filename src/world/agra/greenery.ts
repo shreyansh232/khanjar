@@ -8,7 +8,7 @@ import { FIELD_TREES } from './fields';
 import { gardenTrees } from './garden';
 import { GHAT_PIPAL } from './ghat';
 import { KATRA_TREES } from './katra';
-import { LANE_PIPAL, vacant } from './lanes';
+import { fromWays, LANE_PIPAL, vacant } from './lanes';
 import { mansionPlants } from './mansion';
 import { MARBLE_TREES } from './marbleYard';
 import { NAKHAS_TREES } from './nakhas';
@@ -24,7 +24,11 @@ const WORKED: readonly Rect[] = [[-128, -124, -62, -46], [-168, -122, -129, -46]
 /** A tree wants this much free ground each way, and a wall or a neighbour's shed no farther off than this. */
 const ROOM = 1.3;
 const SHELTER = 3.1;
-const APART = { lived: 9.5, worked: 17 } as const;
+const APART = { lived: 13, worked: 17 } as const;
+/** Crowns reach about this far: nearer to a way than this they would roof it over and leave the lane in the dark. */
+const CROWN = 4.8;
+/** A great gate is seen whole from this far off. */
+const IN_VIEW = 15;
 /** Plants lower than this are flowers and hedges: anyone can walk through them. */
 const TREE = 4;
 
@@ -47,7 +51,8 @@ function trunk(kit: CityKit, { species, x, z, h }: TreeSpec): void {
 function yardTrees(kit: CityKit, grounds: readonly Rect[], apart: number, others: readonly TreeSpec[]): TreeSpec[] {
   const rng = createRng(1656);
   const found: TreeSpec[] = [];
-  const far = (x: number, z: number): boolean => [...others, ...found].every((t) => t.h < TREE || Math.hypot(t.x - x, t.z - z) > apart);
+  const far = (x: number, z: number): boolean => [...others, ...found].every((t) => t.h < TREE || Math.hypot(t.x - x, t.z - z) > apart)
+    && fromWays([x, z]) > CROWN && kit.gates.every(([gx, gz]) => Math.hypot(gx - x, gz - z) > IN_VIEW);
   const around = (x: number, z: number, r: number): Rect => [x - r, z - r, x + r, z + r];
   for (const [x0, z0, x1, z1] of grounds) for (let gx = x0 + 1.5; gx < x1; gx += 2.4) for (let gz = z0 + 1.5; gz < z1; gz += 2.4) {
     const [x, z] = [gx + range(rng, -0.8, 0.8), gz + range(rng, -0.8, 0.8)];
