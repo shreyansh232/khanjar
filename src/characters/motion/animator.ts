@@ -20,7 +20,9 @@ export interface MoveSet {
 /** What a body is doing with its feet: on them, or thrown about by the clip (a roll, a fall, a climb). */
 export type Footing = 'standing' | 'none';
 
-const GAITS: ReadonlySet<AnimName> = new Set(['idle', 'walk', 'run', 'guard']);
+/** One motion under three names: a standing body with as much of the stride laid over it as he travels. */
+const STRIDE: ReadonlySet<AnimName> = new Set(['idle', 'walk', 'run']);
+const GAITS: ReadonlySet<AnimName> = new Set([...STRIDE, 'guard']);
 const AIRBORNE: ReadonlySet<AnimName> = new Set(['jump', 'fall']);
 const OFF_HIS_FEET: ReadonlySet<AnimName> = new Set(['jump', 'fall', 'roll', 'dodge', 'die', 'knockback', 'climb', 'hang']);
 /** An inertial blend reads as long as a crossfade when it is given this much more time. */
@@ -90,8 +92,10 @@ export class Animator {
   }
 
   private start(name: AnimName, once: boolean, fade: number): void {
+    const strideOn = STRIDE.has(this.current) && STRIDE.has(name);
     this.current = name;
     this.once = once;
+    if (strideOn) return;
     this.clip = this.moves.clip(this.moves.of(name));
     this.time = PLAYBACK[name]?.from ?? 0;
     this.waiting = null;
@@ -110,12 +114,12 @@ export class Animator {
     }
     const overLegs = PLAYBACK[this.current]?.overLegs;
     const held = Math.min(this.time, PLAYBACK[this.current]?.to ?? Infinity);
-    this.clip.sample(held, !this.once, next);
+    const base = STRIDE.has(this.current) ? this.moves.clip(this.moves.of('idle')) : this.clip;
+    base.sample(held, !this.once, next);
     if (!GAITS.has(this.current) && !overLegs) {
       this.gait.rest();
       return;
     }
-    if (this.current === 'walk' || this.current === 'run') this.moves.clip(this.moves.of('idle')).sample(this.time, true, next);
     layer.copy(next);
     this.gait.apply(next, travel.left, travel.ahead, dt, this.footfall);
     if (overLegs) next.blend(layer, 1, UPPER_BODY);
