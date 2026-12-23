@@ -43,6 +43,12 @@ const advance = (seconds) => run((seconds) => {
   const { player, mission } = window.__khanjar;
   for (let t = 0; t < seconds; t += 1 / 30) { player.update(1 / 30); mission.update(1 / 30); }
 }, seconds);
+/** Restarting in play takes a held R. */
+async function holdRestart() {
+  await page.keyboard.down('KeyR');
+  await advance(1);
+  await page.keyboard.up('KeyR');
+}
 /** Guards can't end the movement checks early while this is on: the player can't die and guards ignore him. */
 const setInvulnerable = (on) => run((on) => {
   const { player: p, mission } = window.__khanjar;
@@ -152,8 +158,7 @@ try {
   await page.keyboard.press('KeyE');
   await advance(1);
   check('E kills a guard', !(await run(() => window.__khanjar.mission.guards[2].alive)));
-  await page.keyboard.press('KeyR');
-  await advance(0.1);
+  await holdRestart();
   check('restart revives the guard', await run(() => window.__khanjar.mission.guards[2].alive));
 
   // Xbox controller (Gamepad API stubbed): left stick walks, X strikes. Guards ignore the player here:
@@ -192,8 +197,7 @@ try {
   await run(() => { navigator.getGamepads = () => []; });
   await setInvulnerable(false);
   await waitGame(1);
-  await page.keyboard.press('KeyR');
-  await advance(0.1);
+  await holdRestart();
 
   // Blending in a chatting group.
   await teleport(-3.5, 0, 13);
@@ -234,8 +238,10 @@ try {
   await shot('09-fight.png');
 
   await page.keyboard.press('KeyR');
-  await waitGame(0.2);
-  check('R restarts and ends the fight', await waitState('stalk', 5000) && !(await run(() => window.__khanjar.mission.combat.inFight)));
+  await advance(0.3);
+  check('a tap of R does not restart', (await run(() => window.__khanjar.mission.combat.inFight)));
+  await holdRestart();
+  check('held R restarts and ends the fight', await waitState('stalk', 5000) && !(await run(() => window.__khanjar.mission.combat.inFight)));
 
   // A body left lying is found: the finder cries out and searches round it, without knowing where the killer is.
   await run(async () => {
@@ -243,9 +249,8 @@ try {
     window.__causes = [];
     events.on('alert', ({ cause }) => window.__causes.push(cause));
     const { player, mission } = window.__khanjar;
-    // Only the victim and the finder stay about.
-    mission.guards.forEach((g, i) => { if (i > 2) { g.position.set(300 + i * 3, 0, 300); g.update = () => undefined; } });
-    mission.guards[1].position.set(320, 0, 320);
+    // Nobody but the victim about, so no one sees him fall.
+    mission.guards.forEach((g, i) => { if (i !== 2) { g.position.set(300 + i * 3, 0, 300); g.__real ??= g.update; g.update = () => undefined; } });
     const g = mission.guards[2];
     player.teleport(g.position.x - Math.sin(g.facing) * 0.9, 0, g.position.z - Math.cos(g.facing) * 0.9);
     player.yaw = g.facing;
@@ -258,6 +263,8 @@ try {
     const { collision, mission } = window.__khanjar;
     const body = mission.guards[2].position;
     const finder = mission.guards[1];
+    finder.update = finder.__real;
+    window.__causes.length = 0;
     const eye = body.clone();
     for (let i = 0; i < 16; i++) {
       const angle = (i / 16) * Math.PI * 2;
@@ -268,7 +275,11 @@ try {
       if (!indoors && collision.lineOfSight(eye, body.clone().setY(0.5))) break;
     }
     finder.faceToward(body, 100);
+    // He stands a moment, or he can turn back to his round before anyone has looked for him.
+    finder.act = () => undefined;
   });
+  await advance(0.6);
+  await run(() => delete window.__khanjar.mission.guards[1].act);
   const reported = await page.waitForFunction(() => window.__causes.includes('body'), null, { timeout: 60_000 }).then(() => true, () => false);
   const found = await run(() => {
     const { guards } = window.__khanjar.mission;

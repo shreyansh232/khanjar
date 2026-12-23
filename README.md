@@ -64,6 +64,9 @@ turns red). In the last fifth of a second he is committed: step aside and he mis
 away; one raised just before it lands (0.2 s) is a **perfect parry** that leaves him reeling and open to a counter for
 longer. You can dodge out of a swing at any time and block once your blade has landed. Guards who keep their blade up
 are battered down by blow after blow, or opened at once with a shove. Weakened guards die to a finisher.
+They also learn: cut after cut without a pause and, when others stand beside him, a man soon blocks nearly all of them and
+answers each block with a quick cut of his own. Strike in short strings, then wait for his blow. Your own guard is not
+endless either: the third blow in a row you merely hold off, without a parry, breaks it.
 
 **Kill streaks are earned:** a counter-kill or a kill nobody saw coming opens one, and then your next two strikes on men
 close by and in front kill outright. It ends after 3 s, when you are hit, or when another guard starts his attack. The

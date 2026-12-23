@@ -9,7 +9,7 @@ let failed = 1;
 
 /** Restarts the mission and starts logging combat events into window.__ev. */
 async function fresh() {
-  await page.keyboard.press('KeyR');
+  await game.holdRestart();
   await game.waitState('stalk', 5000);
   await game.waitGame(0.2);
   await run(async () => {
@@ -327,7 +327,7 @@ try {
   check('the player dies under their blows -> mission failed', fallen, await combat());
   await game.waitGame(0.5);
   await game.shot('c10-fallen.png');
-  await page.keyboard.press('KeyR');
+  await game.holdRestart();
   check('restart after death', await game.waitState('stalk', 5000) && (await combat()).health === 100);
 
   check('no page errors', game.errors.length === 0, game.errors.slice(0, 3));

@@ -22,6 +22,7 @@ describe('noticesBody', () => {
 describe('Corpses', () => {
   class Man implements Watchman {
     readonly facing = 0;
+    alive = true;
     idle = true;
     goal: Vector3 | null = null;
     constructor(readonly position: Vector3) {}
@@ -68,6 +69,31 @@ describe('Corpses', () => {
     b.idle = true;
     run(10);
     expect(raised).toEqual([b]);
+  });
+
+  it('is found after all when the only witness falls before telling anyone', () => {
+    const witness = new Man(at(0, 1));
+    const other = new Man(at(0, 0));
+    const { corpses, run, raised } = setup(witness, other);
+    witness.idle = false;
+    corpses.add(at(0, 6), [witness]);
+    run(12);
+    expect(raised).toHaveLength(0);
+    witness.alive = false;
+    run(12);
+    expect(raised).toEqual([other]);
+  });
+
+  it('stays known once a witness has told others, whatever befalls him', () => {
+    const witness = new Man(at(0, 1));
+    const other = new Man(at(0, 0));
+    const { corpses, run, raised } = setup(witness, other);
+    witness.idle = false;
+    corpses.add(at(0, 6), [witness]);
+    corpses.told(witness);
+    witness.alive = false;
+    run(12);
+    expect(raised).toHaveLength(0);
   });
 
   it('is not found by the far, and is forgotten on restart', () => {

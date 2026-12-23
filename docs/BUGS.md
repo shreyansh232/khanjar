@@ -82,20 +82,32 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   head straight for the goal and press against walls (roused garrison: most moved under 7 m in 15 s).
   Fixed: A* over 0.5 m cells (`ai/navGrid.ts`, `pathSearch.ts`, `pathfinder.ts`), sliding along ledges, wall archers
   keep to their walls. Left: the south-wall lookout's only way down is the long way round (> 40 s).
-- [ ] D2 **Hunting guards stack inside each other** (three at exactly the same spot below a roof).
-- [ ] D3 **A player on a roof is unbeatable:** guards press the wall under the eaves and give up after 5 s.
-- [ ] D4 **No pause:** Esc / lost focus frees the pointer but the world keeps running.
-- [ ] D5 **One press of R restarts the whole mission**, next to the combat keys.
-- [ ] D6 **Opportunity markers never go away** (seen once, floats over the bazaar from 168 m through every wall);
-  the current objective's marker stays at any range.
-- [ ] D7 **Strike prompt shows both E and X**, and appears over civilians Arman merely jumps past.
+- [x] D2 **Hunting guards stack inside each other** (three at exactly the same spot below a roof).
+  Living guards keep a body's width apart and each hunter makes for his own spot (`ai/separation.ts`).
+- [x] D3 **A player on a roof is unbeatable:** guards press the wall under the eaves and give up after 5 s.
+  Hunters who cannot walk to him stand off where they can see him and call; archers take firing spots.
+- [x] D4 **No pause:** Esc / lost focus frees the pointer but the world keeps running.
+  Pause menu (`ui/pause.ts`) on Esc, P, pad Menu, lost focus or hidden tab; the world stops.
+- [x] D5 **One press of R restarts the whole mission**, next to the combat keys. R is held for 0.8 s in play.
+- [x] D6 **Opportunity markers never go away** (seen once, floats over the bazaar from 168 m through every wall);
+  the current objective's marker stays at any range. Opportunities show within 35 m, on your level, unstacked.
+- [x] D7 **Strike prompt shows both E and X**, and appears over civilians Arman merely jumps past.
+  One glyph for the device last used; a drop on a civilian needs a perch above them.
 - [ ] D8 Hunt for more across every system.
-- [ ] D9 **Guards ignore corpses** (a patrol walked 0.03 m from a dead guard and stayed calm).
-- [ ] D10 **Porters walk through the player** and everything else (closest distance 0 m).
-- [ ] D11 **Porters ignore violence** beside them; munshi and cell prisoners likewise.
-- [ ] D12 **One stuck prisoner freezes the whole breakout** (legs advance only when all arrive).
-- [ ] D13 **Mukund walks through the player** (closest 0.35 m, inside both bodies): `stepAlongRoute` has no collision.
-- [ ] D14 **Narrow window (700x1000):** the contract panel runs under the gaze meter and badges; mini-map crowds them.
+- [x] D9 **Guards ignore corpses** (a patrol walked 0.03 m from a dead guard and stayed calm).
+  Calm guards find bodies, raise the alarm and search; a witness who lives to tell it brings others (`ai/corpses.ts`).
+- [x] D10 **Porters walk through the player** and everything else (closest distance 0 m).
+- [x] D11 **Porters ignore violence** beside them; munshi and cell prisoners likewise.
+- [x] D12 **One stuck prisoner freezes the whole breakout** (legs advance only when all arrive).
+- [x] D13 **Mukund walks through the player** (closest 0.35 m, inside both bodies): `stepAlongRoute` has no collision.
+- [x] D14 **Narrow window (700x1000):** the contract panel runs under the gaze meter and badges; mini-map crowds them.
 - [ ] D14b (to verify) An alerted archer's height dropped 6.8 m: posts are meant to hold their wall.
-- [ ] D15 **The player cannot tell why he was spotted or where the guards think he is** (INSPIRATION.md P3): one
+- [x] D15 **The player cannot tell why he was spotted or where the guards think he is** (INSPIRATION.md P3): one
   last-seen marker while they hunt blind or search, and the reason on the HUD.
+- [x] D16 `NavGrid.refresh` compared the collider count, so one door opening as another shut went unseen.
+  `CollisionWorld.revision` counts every change.
+- [x] D17 The play check "X strikes" sampled the pad strike once and missed it under long frames; it now watches
+  every frame.
+
+Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
+quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.

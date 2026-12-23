@@ -79,7 +79,7 @@
   border-left: 3px solid var(--gold); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 .kh-objective h2 { margin: 0 0 2px; font-family: var(--caps); font-size: 14px; letter-spacing: 0.2em; color: var(--vermilion); }
-.kh-objective p { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 600; }
+.kh-objective p { margin: 0; font-size: clamp(15px, 2.4vw, 18px); line-height: 1.25; font-weight: 600; }
 
 .kh-gaze { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .kh-gaze-label {
@@ -190,6 +190,11 @@
   width: 26px; height: 16px; border-radius: 50% / 100%; background: radial-gradient(circle, var(--ink) 0 22%, var(--paper) 24% 100%);
   border: 2px solid var(--vermilion); box-shadow: 0 0 0 1.5px var(--ink), 0 0 calc(4px + var(--fill, 0) * 14px) rgba(176, 55, 31, 0.9);
 }
+/* Where the hunt thinks you are: two inked footprints. */
+.kh-footprints { display: flex; gap: 4px; transform: scale(var(--s, 1)); filter: drop-shadow(0 0 3px var(--paper)) drop-shadow(0 0 6px var(--paper)); }
+.kh-footprints i { width: 9px; height: 19px; border-radius: 50% 50% 45% 45% / 40% 40% 60% 60%; background: var(--ink); }
+.kh-footprints i:first-child { transform: translateY(-5px) rotate(-8deg); }
+.kh-footprints i:last-child { transform: translateY(5px) rotate(8deg); }
 .kh-shooter { z-index: 3; }
 .kh-bowmark {
   width: 34px; height: 34px; transform: rotate(var(--angle, 3.14rad)) scale(1.25); background: var(--vermilion);
@@ -218,7 +223,6 @@
 @media (max-width: 640px) {
   .kh-folio { padding: 32px 22px 26px; }
   .kh-controls { grid-template-columns: repeat(2, 1fr); }
-  .kh-gaze { top: auto; bottom: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .kh-screen, .kh-prompt, .kh-gaze-bar, .kh-ring { animation: none !important; }
@@ -230,4 +234,13 @@
   border-radius: 50%; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
 }
 .kh-minimap canvas { display: block; }
-@media (max-width: 640px) { .kh-minimap { transform: scale(0.72); transform-origin: top right; } }
+
+/* Narrow windows: no room for three things abreast. The contract keeps the left to itself (and the space below
+   it); the gaze meter and badges go under the smaller mini-map; news moves down the screen. */
+@media (max-width: 1000px) {
+  .kh-minimap { transform: scale(0.72); transform-origin: top right; }
+  .kh-objective { max-width: min(300px, calc(100vw - 210px)); }
+  .kh-gaze { left: auto; right: 16px; top: 166px; transform: none; width: 141px; }
+  .kh-gaze-bar { width: 128px; }
+  .kh-toast { top: auto; bottom: 27%; max-width: 86vw; width: max-content; }
+}

@@ -38,17 +38,18 @@ The login expired at 23:47 and stopped all five; unfinished work was saved as `w
 map 1e9aed3). Mechanics and bugs were resumed; visuals, story and map were replaced by new agents, each given its predecessor's own summary.
 Shared tools, briefs and those summaries: `/private/tmp/claude-501/s/328198929104/scratchpad` (`bin/slot`, `bin/quiet`, `briefs/`, `handover/`).
 
-| Branch | Owns | State at 00:20, Dec 24 |
+| Branch | Owns | State at 00:50, Dec 24 |
 |---|---|---|
 | `agent/story` | sound, story, first level | Sound, score, scene cameras merged. Level flow, guard waves, prologue and ending written, not yet verified in a browser |
-| `agent/mechanics` | movement, combat, falls, camera | Collision index merged. Camera candidate on `agent/mechanics-camera`, waits for its suites. Movement and combat are wip, unseen in a browser |
-| `agent/bugs` | guards, HUD, pause, markers | Merged up to 42f2c85. Pause and hold-to-restart next to merge. D18: a guard freezes at a 7 cm crack by the gate tower (fort suite 21/22 on some runs) |
+| `agent/mechanics` | movement, combat, falls, camera | Camera candidate e3c3fdb under test in `integration-index`; it also carries new strike targeting and falls that hurt. Movement and combat are wip, unseen in a browser |
+| `agent/bugs` | guards, HUD, pause, markers | Merged up to 216eb16: Esc/P pause, hold R to restart, why he was spotted, last seen marker. D18 (guard frozen at a crack by the gate tower) fixed in b5c5994, waits for its browser runs |
 | `agent/visuals` | rendering, materials, people, weapons | Not merged (33e7e40). New Arman, people, light, trees done; picture washed out, no contact shadow, frame cost a third too high |
 | `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | All districts built, not yet looked at closely; merges last; contains visuals' commits |
 
-Merge order: pause, camera, level flow, movement and combat, visuals, map; then all suites and a play-through.
+Merge order: D18, camera, level flow, movement and combat, visuals, map; then all suites and a play-through.
 Waiting for the user: the three "bigger ideas" from `docs/INSPIRATION.md` (guard hearing, joining the crowd, the Ghazanfar mission) and the map's
-slice 4 choices (ditch and river gate for the fort, breaking up the bazaar grid).
+ditch and river gate for the fort. Decided on Dec 24: the old bazaar is rebuilt with crooked lanes and courtyards, after the current
+branches are merged; the map agent writes the plan first (`docs/MAP_PLAN.md`), because missions, patrols and tests use today's streets.
 Test runs beside other browsers fail falsely (load above about 20). The lead's `quiet` helper reserves all browser slots for merge checks.
 `lineOfSight` ignores boxes the eye is inside: never stage a guard inside a house. Run browser jobs three at a time and unit tests with `--maxWorkers=3`. `git stash` is shared by all worktrees: avoid it.
 
