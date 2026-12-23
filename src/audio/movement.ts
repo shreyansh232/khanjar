@@ -1,36 +1,19 @@
-// Player movement sounds: footsteps paced by distance travelled, plus jump, land, roll, vault,
-// grip and mantle events. All of it is the player's own sound, so none of it is positional.
+// The player's own body: jumping, landing, rolling, hands on stone, and the breath that running and climbing cost him.
+// None of it is positional. His feet are in steps.ts.
 import { events } from '../core/events';
 import type { Player } from '../core/types';
-import { footstepFor, landingFor } from './banks';
-import { StrideTracker } from './cadence';
-import type { AudioEngine } from './engine';
+import { landingFor } from './banks';
+import type { AudioEngine, Loop } from './engine';
 import { landGain } from './mix';
 
-const WALK_GAIN = 0.35;
-const RUN_GAIN = 0.75;
-const RUN_RUSTLE_CHANCE = 0.5;
 /** Every this-many hand placements while climbing, the player breathes with effort. */
 const GRIPS_PER_BREATH = 4;
-/** A per-frame jump this long is a teleport, not walking. */
-const TELEPORT_DISTANCE = 2;
-
-export function startFootsteps(engine: AudioEngine, player: Player): () => void {
-  const stride = new StrideTracker();
-  let lastX = player.position.x;
-  let lastZ = player.position.z;
-  return () => {
-    const moved = Math.hypot(player.position.x - lastX, player.position.z - lastZ);
-    lastX = player.position.x;
-    lastZ = player.position.z;
-    const gait = player.mode === 'ground' && moved < TELEPORT_DISTANCE ? player.gait : 'idle';
-    if (stride.advance(moved, gait) === 0) return;
-    const tone = footstepFor(player.surface);
-    const running = gait === 'run';
-    engine.play(tone.bank, { rate: tone.rate, gain: tone.gain * (running ? RUN_GAIN : WALK_GAIN) });
-    if (running && Math.random() < RUN_RUSTLE_CHANCE) engine.play('cloth', { gain: 0.3 });
-  };
-}
+/** Seconds of running until he is winded, and of rest until he has his breath back. */
+const WINDED_SECONDS = 9;
+const REST_SECONDS = 7;
+/** Breath is only heard past this much exertion. */
+const AUDIBLE = 0.45;
+const BREATH_LEVEL = 0.22;
 
 export function listenMovement(engine: AudioEngine): void {
   let grips = 0;
@@ -58,4 +41,19 @@ export function listenMovement(engine: AudioEngine): void {
     engine.play('effort', { gain: 0.6 });
     engine.play('scrape', { gain: 0.5 });
   });
+}
+
+/** Breath that rises with running and climbing and settles at rest. Returns the per-frame update. */
+export async function startBreath(engine: AudioEngine, player: Player): Promise<(dt: number) => void> {
+  await engine.decode('breath', 'sfx/breath');
+  const loop: Loop | null = engine.loop('breath', 'sfx');
+  let exertion = 0;
+  return (dt) => {
+    const working = player.gait === 'run' || player.mode === 'climb';
+    exertion = Math.min(1, Math.max(0, exertion + (working ? dt / WINDED_SECONDS : -dt / REST_SECONDS)));
+    // While he runs the wind and his feet cover it: he is heard when he stops.
+    const level = Math.max(0, exertion - AUDIBLE) / (1 - AUDIBLE) * BREATH_LEVEL * (working ? 0.5 : 1);
+    engine.debug.levels.breath = level;
+    loop?.fader.gain.setTargetAtTime(level, engine.context.currentTime, 0.3);
+  };
 }

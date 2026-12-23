@@ -53,9 +53,9 @@ export interface KhanjarMission extends Mission {
   readonly prisoners: Prisoners;
   /**
    * Cutscene time: the crowd, patrols and the mark keep moving at `dt`, but nobody watches the player and no
-   * rule fires; guards stay blind for a moment after the scene too.
+   * rule fires; guards stay blind for a moment after the scene too. `markHeld`: the scene has borrowed the mark.
    */
-  ambient(dt: number): void;
+  ambient(dt: number, markHeld?: boolean): void;
 }
 
 /** Seconds an end screen shows before Space / Enter / A can restart. */
@@ -204,7 +204,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     return isBlended({ mode: player.mode, gait: player.gait, onRoof: player.onRoof, neighbours });
   }
 
-  function updateActors(dt: number, watching: boolean): void {
+  function updateActors(dt: number, watching: boolean, markHeld = false): void {
     const obstacles = [player.position, target.position, ...guards.map((g) => g.position)];
     crowd.update(dt, obstacles);
     porters.update(dt, [
@@ -217,7 +217,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }], dt);
     alarms.afterGuards(dt);
-    target.update(dt, guards, player);
+    if (!markHeld) target.update(dt, guards, player);
     clerk.update(dt);
     munshi.update(dt);
   }
@@ -330,9 +330,9 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       updateOverlay(realDt);
       timeWarp.tick(realDt);
     },
-    ambient(dt: number) {
+    ambient(dt: number, markHeld = false) {
       blindTime = WATCH_GRACE;
-      updateActors(dt, false);
+      updateActors(dt, false, markHeld);
     },
   };
 }
