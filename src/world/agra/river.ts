@@ -7,7 +7,7 @@ import { CITY, FAR_BANK, NEAR_BANK } from './sites';
 
 export const WATER_LEVEL = 0.32;
 /** How far out from the waterline the bed stays shallow enough to stand. */
-export const WADE = 7;
+const WADE = 7;
 /** Bank profile: metres inland from the waterline, and height. Out in the river the bed falls away. */
 const PROFILE: readonly Vec2[] = [[-40, -3], [-WADE, -0.6], [-2.4, 0], [0, WATER_LEVEL], [3.2, 0.62], [5, 0.62], [9, 0]];
 

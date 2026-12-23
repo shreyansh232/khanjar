@@ -40,7 +40,7 @@ export function steps(kit: CityKit, f: Flight, tag = 'steps'): void {
 }
 
 /** A wall's frame: +Z out of the wall, x to the right seen from outside, origin at (x, y, z). */
-export function wallFrame(side: Side, x: number, y: number, z: number): Matrix4 {
+function wallFrame(side: Side, x: number, y: number, z: number): Matrix4 {
   const n = OUTWARD[side];
   return place(x, y, z, Math.atan2(n.x, n.z));
 }

@@ -11,7 +11,7 @@ import type { TreeSpec } from './trees';
 import { bullockCart, fence, fodder, haystack, openShed, trough, type Shed } from './yard';
 
 /** Pens as open polygons: the gap left between first and last point is the way in. */
-export const PENS: readonly (readonly Vec2[])[] = [
+const PENS: readonly (readonly Vec2[])[] = [
   [[-84, -52], [-72, -50.5], [-69.5, -62], [-81, -65.5], [-86, -56]],
   [[-90, -70], [-77, -72.5], [-79, -84], [-92, -82.5], [-93, -74]],
   [[-101, -53], [-112, -49.5], [-120, -57], [-114, -67], [-103, -65]],
@@ -19,7 +19,7 @@ export const PENS: readonly (readonly Vec2[])[] = [
 ];
 
 /** Elephant lines: a stout stake and chain each. Animals are placed on these by beasts.ts. */
-export const ELEPHANT_STAKES: readonly Vec2[] = [[-117, -78], [-124.5, -86], [-114, -91]];
+const ELEPHANT_STAKES: readonly Vec2[] = [[-117, -78], [-124.5, -86], [-114, -91]];
 
 const SHEDS: readonly Shed[] = [
   [-104.5, -80, -96.5, -68, 2.5], [-72, -91, -64.5, -76, 2.6], [-126, -73, -119, -61.5, 2.5], [-75.5, -112, -62, -104.5, 2.6],

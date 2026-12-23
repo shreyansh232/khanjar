@@ -4,7 +4,7 @@ import type { BoxSpec } from '../fortLayout';
 import { house, type Haveli, type House, type Rect, type Side, type Topping } from './types';
 
 /** The passage: wide enough for a laden bullock, low enough for a room over it. */
-export const PASSAGE = { width: 2.4, height: 3 } as const;
+const PASSAGE = { width: 2.4, height: 3 } as const;
 
 interface Wing {
   side: Side;

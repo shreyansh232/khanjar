@@ -16,7 +16,7 @@ const GUARD = 30;
 /** The road north out of the city, through a gate that is shut at this hour. */
 const NORTH_ROAD = { from: -62, to: -54 } as const;
 /** The Fatehpur road, west between the inn and the fields, stopped by the toll post (tollgate.ts). */
-export const WEST_ROAD = { from: -47, to: -36 } as const;
+const WEST_ROAD = { from: -47, to: -36 } as const;
 /** South of the city the walls give way to ravines east of this line. */
 const RAVINE_FROM = -64;
 

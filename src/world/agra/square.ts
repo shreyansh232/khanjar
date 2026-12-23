@@ -70,7 +70,7 @@ function carriers(kit: CityKit): void {
 }
 
 /** A row of open-fronted shops: flat stone roof to walk on, handholds up the front, goods on the threshold. */
-export function shopRange(kit: CityKit, id: string, [x0, z0, x1, z1]: Rect, front: 'n' | 's' | 'e' | 'w', h = SHOP_ROOF, color: string = STONE.red): void {
+function shopRange(kit: CityKit, id: string, [x0, z0, x1, z1]: Rect, front: 'n' | 's' | 'e' | 'w', h = SHOP_ROOF, color: string = STONE.red): void {
   kit.climbable(id, [x0, 0, z0, x1, h, z1], 'sandstone', color, front);
   const along = front === 'n' || front === 's';
   const line = { n: z1, s: z0, w: x1, e: x0 }[front];
