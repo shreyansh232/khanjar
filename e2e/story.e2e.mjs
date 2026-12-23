@@ -70,10 +70,11 @@ try {
   await toMark();
   check('target intro plays when near the mark', await waitPlaying('target', 3000), await story());
   await page.waitForTimeout(1500);
-  check('target intro is subtitled by Rai Mukund', (await overlay()).speaker === 'Rai Mukund');
+  check('the clerk speaks first, Rai Mukund answers him', (await overlay()).speaker === 'The clerk'
+    && await page.waitForFunction(() => document.querySelector('.kh-speaker')?.textContent === 'Rai Mukund', null, { timeout: 12_000 }).then(() => true, () => false));
   await shot('s02-target-intro.png');
   check('target intro ends on its own',
-    await page.waitForFunction(() => window.__khanjar.story.playing === null, null, { timeout: 15_000 }).then(() => true, () => false));
+    await page.waitForFunction(() => window.__khanjar.story.playing === null, null, { timeout: 30_000 }).then(() => true, () => false));
   await toMark();
   await page.waitForTimeout(800);
   const again = await story();

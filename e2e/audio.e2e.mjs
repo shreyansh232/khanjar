@@ -18,17 +18,19 @@ try {
   let a = await audio();
   check('AudioContext is running after Begin', a.contextState === 'running', a.contextState);
 
-  await page.waitForFunction(() => Object.keys(window.__khanjar.audio.durations).length >= 69, null, { timeout: 15_000 }).catch(() => {});
+  await page.waitForFunction(() => Object.keys(window.__khanjar.audio.durations).length >= 120 && !!window.__khanjar.audio.durations.combat, null, { timeout: 15_000 }).catch(() => {});
   a = await audio();
   const lengths = Object.values(a.durations);
-  check('every asset decodes', a.failed.length === 0 && lengths.length >= 69, `${lengths.length} loaded, failed: ${a.failed}`);
+  check('every asset decodes', a.failed.length === 0 && lengths.length >= 120, `${lengths.length} loaded, failed: ${a.failed}`);
   check('decoded durations are sane', lengths.every((d) => d > 0.05 && d < 40), `${Math.min(...lengths).toFixed(2)}..${Math.max(...lengths).toFixed(2)} s`);
-  const streams = await run(() => Promise.all(['bazaar', 'tanpura'].map((n) => new Promise((res) => {
+  const streams = await run(() => Promise.all(['bazaar', ...['calm_1', 'calm_2', 'after', 'grief', 'struck', 'seal', 'done', 'fallen'].map((n) => `music/${n}`)].map((n) => new Promise((res) => {
     const el = new Audio(`/assets/audio/${n}.mp3`);
     el.addEventListener('loadedmetadata', () => res(el.duration));
     el.addEventListener('error', () => res(0));
   }))));
-  check('streamed beds load', streams.every((d) => d > 10), streams);
+  check('the streamed bed and every phrase of the score load', streams.every((d) => d > 8), streams);
+  const loops = [a.durations.hunt, a.durations.combat];
+  check('the hunt and the fight are cut to the same eight bars', loops.every((d) => Math.abs(d - 19.2) < 0.08), loops);
 
   // Footstep cadence: walk vs run over 3 s of game time.
   await game.setInvulnerable(true);
@@ -39,18 +41,20 @@ try {
   await page.keyboard.down('KeyW');
   await game.waitGame(3);
   await page.keyboard.up('KeyW');
-  const walkSteps = sum(diff(await counts(), before), 'step_');
+  /** Arman's own feet: a patrol walking by in mail is somebody else's. */
+  const ownSteps = (delta) => sum(delta, 'step_') - (delta.step_guard ?? 0);
+  const walkSteps = ownSteps(diff(await counts(), before));
   before = await counts();
   await game.teleport(0, 0, -30);
   await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW');
   await game.waitGame(3);
   await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
   const runDelta = diff(await counts(), before);
-  const runSteps = sum(runDelta, 'step_');
+  const runSteps = ownSteps(runDelta);
   check('walking makes ~4 steps/s', walkSteps >= 6 && walkSteps <= 16, `${walkSteps} in 3 s`);
   check('running is faster than walking', runSteps >= 8 && runSteps <= 22, `${runSteps} in 3 s`);
   check('running adds cloth rustle', (runDelta.cloth ?? 0) > 0, runDelta);
-  check('street footsteps use the stone bank', (runDelta.step_stone ?? 0) === runSteps, runDelta);
+  check('the bazaar street is packed earth underfoot', (runDelta.step_dirt ?? 0) > 0 && !runDelta.step_stone, runDelta);
 
   // Roof, then plank: building b11 roof (y 7) leads onto the plank at x = -4.
   await game.freshStalk();
@@ -59,7 +63,7 @@ try {
   before = await counts();
   await game.holdUntil(['ShiftLeft', 'KeyA'], (s) => s.x > -3, 4);
   const surfaces = diff(await counts(), before);
-  check('roof footsteps use the soft bank', (surfaces.step_soft ?? 0) > 0, surfaces);
+  check('roofs have their own duller step', (surfaces.step_roof ?? 0) > 0, surfaces);
   check('plank footsteps use the wood bank', (surfaces.step_wood ?? 0) > 0, surfaces);
 
   // Climbing: catch the ledge and keep climbing.
@@ -84,8 +88,23 @@ try {
   await game.waitGame(0.5);
   const streetLevels = (await audio()).levels;
   check('crowd is louder on the street than the roof', streetLevels.crowd > roofLevels.crowd * 2, { street: streetLevels.crowd, roof: roofLevels.crowd });
-  check('wind and birds are louder on the roof', roofLevels.wind > streetLevels.wind && roofLevels.birds > streetLevels.birds, { roof: roofLevels, street: streetLevels });
-  check('no drums outside combat', streetLevels.drums === 0, streetLevels.drums);
+  check('the evening is louder on the roof: wind, and birds going over', roofLevels.wind > streetLevels.wind * 2 && roofLevels.dusk > streetLevels.dusk, { roof: roofLevels, street: streetLevels });
+  check('no fight music outside a fight', !streetLevels.combat, streetLevels);
+
+  // Every space has its own echo, the fort its own sounds, and the counting-room goes quiet.
+  const heardAt = async (x, y, z) => {
+    await game.teleport(x, y, z);
+    await page.waitForTimeout(700);
+    return audio();
+  };
+  const street = await heardAt(0, 0, -30);
+  const ward = await heardAt(-100, 0, 4);
+  const desk = await heardAt(-156, 0, 19);
+  check('street, ward and counting-room each sound like themselves', new Set([street.space, ward.space, desk.space]).size === 3, [street.space, ward.space, desk.space]);
+  check('the bazaar fades and the garrison rises inside the fort', ward.levels.garrison > 0.1 && ward.levels.crowd < street.levels.crowd * 0.2, { street: street.levels, ward: ward.levels });
+  check('the counting-room is hushed', desk.levels.garrison < ward.levels.garrison * 0.3 && desk.mood === 'silence', { ward: ward.levels, desk: desk.levels, mood: desk.mood });
+  const court = await heardAt(-143.5, 0, 5);
+  check('the fountain is heard in the palace court and not from the bazaar', court.levels.fountain > 0.1 && street.levels.fountain < 0.05, { court: court.levels.fountain, street: street.levels.fountain });
 
   // Jump and land.
   await game.freshStalk();
@@ -141,8 +160,9 @@ try {
   await page.waitForTimeout(300);
   const synthetic = diff(await counts(), before);
   const expected = ['swing_light', 'swing_blade', 'hit_cut', 'hit_body', 'body_fall', 'clash', 'parry', 'hurt',
-    'knife_draw', 'sword_draw', 'shout', 'startle', 'guard_hurt', 'stinger_complete'];
+    'knife_draw', 'sword_draw', 'shout', 'startle', 'guard_hurt'];
   const missing = expected.filter((b) => !synthetic[b]);
+  check('finishing the contract has its phrase', (await audio()).phrase === 'done', (await audio()).phrase);
   check(`${emitted} synthetic combat events all sound`, missing.length === 0, { missing });
 
   // A fight in a busy street: the crowd cries out once, not at every blow; the men who are struck are the ones heard.
@@ -184,16 +204,64 @@ try {
   await page.waitForTimeout(150);
   check('a wind-up plays a cue', (diff(await counts(), before).sword_draw ?? 0) > 0, diff(await counts(), before));
 
-  // Drums fade in only during open combat.
-  const drumLevel = () => audio().then((a) => a.levels.drums);
+  // Suspicion has a sound of its own that rises with the highest meter, and a guard who wonders says so.
+  await game.setInvulnerable(true, { blind: false });
+  await game.restart();
+  await game.teleport(-50, 0, -40); // nobody about to be taken for
+  await page.waitForTimeout(400);
+  before = await counts();
+  const calm = (await audio()).levels.drone;
+  await run(() => {
+    const g = window.__khanjar.mission.guards[0];
+    g.position.set(-50, 0, -31);
+    g.faceToward({ x: -50, z: -40 }, 100);
+    g.__act = g.act;
+    g.act = () => undefined; // he stands and looks
+  });
+  const noticed = await page.waitForFunction(() => window.__khanjar.audio.levels.drone > 0.02, null, { timeout: 8000 }).then(() => true, () => false);
+  const wondered = await page.waitForFunction((n) => (window.__khanjar.audio.playedCount.guard_huh ?? 0) > n, before.guard_huh ?? 0, { timeout: 4000 }).then(() => true, () => false);
+  check('suspicion is heard: a drone that is silent at rest, and a guard who wonders aloud', calm === 0 && noticed && wondered, { calm, noticed, wondered });
+  await run(() => { const g = window.__khanjar.mission.guards[0]; g.act = g.__act; });
+  await game.setInvulnerable(false);
+
+  // Pausing quiets the world, and it comes back.
+  const loudness = () => run(async () => {
+    const { output } = window.__khanjar.audio;
+    const probe = output.context.createAnalyser();
+    output.connect(probe);
+    const samples = new Float32Array(probe.fftSize);
+    let energy = 0;
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 40));
+      probe.getFloatTimeDomainData(samples);
+      energy += samples.reduce((e, x) => e + x * x, 0) / samples.length;
+    }
+    output.disconnect(probe);
+    return Math.sqrt(energy / 20);
+  });
+  const pause = async (paused) => {
+    await run(async (p) => (await import('/src/core/events.ts')).events.emit('pause', { paused: p }), paused);
+    await page.waitForTimeout(700);
+  };
+  await game.restart();
+  await game.teleport(0, 0, -30);
+  await page.waitForTimeout(2500);
+  const playing = await loudness();
+  await pause(true);
+  const paused = await loudness();
+  await pause(false);
+  check('pausing quiets the world and resuming brings it back', playing > 0.003 && paused < playing * 0.4 && (await loudness()) > playing * 0.4, { playing, paused });
+
+  // The fight music comes in only during open combat.
+  const drumLevel = () => audio().then((a) => a.levels.combat ?? 0);
   await run(async () => (await import('/src/core/events.ts')).events.emit('combatStart', {}));
   await page.waitForTimeout(200);
   const during = await drumLevel();
   await run(async () => (await import('/src/core/events.ts')).events.emit('combatEnd', {}));
   await page.waitForTimeout(200);
-  check('drums play only during combat', during > 0 && (await drumLevel()) === 0, { during });
+  check('the fight has its music, and only the fight', during > 0 && (await drumLevel()) === 0, { during });
 
-  // Restarting mid-fight silences the drums (the director ends the fight it was in).
+  // Restarting mid-fight silences the fight music (the director ends the fight it was in).
   await game.restart();
   await game.teleport(0, 0, -32);
   await run(() => {
@@ -204,10 +272,10 @@ try {
   await page.waitForFunction(() => window.__khanjar.mission.combat.inFight, null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(1500);
   const fighting = await drumLevel();
-  await page.keyboard.press('KeyR');
+  await game.holdRestart();
   await game.waitState('stalk', 5000);
   await page.waitForTimeout(300);
-  check('restart mid-fight turns the drums off', fighting > 0 && (await drumLevel()) === 0, { fighting });
+  check('restart mid-fight turns the fight music off', fighting > 0 && (await drumLevel()) === 0, { fighting });
 
   check('no page errors', game.errors.length === 0, game.errors);
   console.log('recent files:', (await audio()).recent.join(' '));

@@ -67,3 +67,14 @@ export function turnBy(offset: Vec3, yaw: number): Vec3 {
   const s = Math.sin(yaw);
   return [offset[0] * c + offset[2] * s, offset[1], -offset[0] * s + offset[2] * c];
 }
+
+/** How far a camera on a shoulder drifts, m, and the slow rhythms that make the drift. */
+const SWAY = 0.011;
+const RHYTHMS = [[0.31, 1], [0.73, 0.45], [1.37, 0.18]] as const;
+
+/** The drift of a hand-held camera `t` seconds in: never still, never a shake, different for every `seed`. */
+export function sway(t: number, seed: number, amount = 1): Vec3 {
+  const axis = (k: number): number =>
+    RHYTHMS.reduce((sum, [hz, weight], i) => sum + weight * Math.sin(t * hz * Math.PI * 2 + seed * 2.4 + k * 1.9 + i * 0.8), 0);
+  return [axis(0) * SWAY * amount, axis(1) * SWAY * 0.7 * amount, axis(2) * SWAY * amount];
+}

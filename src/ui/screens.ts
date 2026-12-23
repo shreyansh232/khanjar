@@ -1,30 +1,37 @@
 // Full-screen folios: the title page and the two endings.
 import { element, loadTheme } from './theme';
+import './screens.css';
 
 const ORNAMENT = '<div class="kh-rule"><span>&#10022;</span></div>';
 
-const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
+export const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['WASD', 'Move'], ['Mouse', 'Look'], ['Shift', 'Run'],
   ['Shift + Space', 'Free-run'], ['Space', 'Jump · climb · dodge'], ['E / LMB', 'Strike'],
   ['F / RMB', 'Block'], ['F + E', 'Counter'], ['G', 'Break a guard'],
   ['Q', 'Khanjar ↔ talwar'], ['T', 'Throw knife'], ['V', 'Roll from arrows'],
-  ['C', 'Let go'], ['R', 'Restart'],
+  ['C', 'Let go'], ['Hold R', 'Restart'], ['P', 'Pause'],
 ];
 
-const PAD_HINT = 'Controller: left stick move · right stick look · RT run · A jump/climb/dodge · X strike · LB block · '
-  + 'B break guard · Y switch blade · RB throw knife · D-pad down roll · View restart';
+const PAD_CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
+  ['Left stick', 'Move'], ['Right stick', 'Look'], ['RT', 'Run'],
+  ['RT + A', 'Free-run'], ['A', 'Jump · climb · dodge'], ['X', 'Strike'],
+  ['LB', 'Block'], ['B', 'Break a guard'], ['Y', 'Khanjar ↔ talwar'],
+  ['RB', 'Throw knife'], ['D-pad down', 'Roll'], ['Menu', 'Pause'], ['Hold View', 'Restart'],
+];
 
+const keyRows = (rows: typeof CONTROLS): string =>
+  `<div class="kh-controls">${rows.map(([k, a]) => `<div><span class="kh-key">${k}</span>${a}</div>`).join('')}</div>`;
+
+/** The controls are taught in play; the full list waits behind a fold for whoever wants it first. */
 const TITLE_HTML = `
   <h1 class="kh-title">Khanjar</h1>
   <p class="kh-sub">Agra, 1656</p>
   ${ORNAMENT}
-  <p class="kh-premise">Shah Jahan is old, and four sons wait for his throne. Three months ago your father, the
-  subahdar of Agra, was cut down outside the durbar — and the kotwal blamed a Rajput feud. The Qasid have given you
-  the first true name: <em>Rai Mukund</em>, the Iron Hand’s purse, who is inside the qila today. Find a way past its
-  archers — the gate, the wall, the postern, the drain — strike him unseen, and escape to the safehouse roof.</p>
-  <div class="kh-controls">${CONTROLS.map(([k, a]) => `<div><span class="kh-key">${k}</span>${a}</div>`).join('')}</div>
-  <p class="kh-hint">${PAD_HINT}</p>
-  <button class="kh-button" id="start" type="button">Begin</button>`;
+  <p class="kh-premise">The Emperor is old, and he has four sons. Three months ago your father, who kept this city for
+  him, was killed on the walk home. The watch wrote that a Rajput did it. The couriers above the bazaar have another
+  name for you.</p>
+  <button class="kh-button" id="start" type="button">Begin</button>
+  <details class="kh-keys"><summary>Controls</summary>${keyRows(CONTROLS)}<p class="kh-hint">With a controller</p>${keyRows(PAD_CONTROLS)}</details>`;
 
 const ENDINGS = {
   complete: {

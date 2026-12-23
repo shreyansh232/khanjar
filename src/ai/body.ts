@@ -5,25 +5,26 @@ import { STEP_HEIGHT, type CollisionWorld } from '../core/collision';
 import type { AnimName, Character, CharacterRole, GameContext } from '../core/types';
 import { castsShadow, type LodState, lodStep, newLodState } from '../characters/animationLod';
 import { distanceXZ, headingTo, turnToward, type P2 } from './geometry';
-import { detourWaypoint } from './navigation';
 import { stepToward } from './path';
+import { PathFollower, pathfinderFor } from './pathfinder';
+import { type Goal, LEVEL_TOLERANCE } from './pathSearch';
 
 const BODY_RADIUS = 0.3;
 const BODY_HEIGHT = 1.8;
 const TURN_RATE = 6;
 const ARRIVE_DISTANCE = 0.35;
-/** Height above the feet of the line used to decide if the way ahead is open. */
-const KNEE_HEIGHT = 1;
 /** Falling bodies accelerate at this rate, m/s². */
 const GRAVITY = 20;
 /** Footprint used to look for a drop ahead (small, so a guard can walk right to an edge). */
 const EDGE_PROBE = 0.1;
+/** Tolerance on a step's height, so floats cannot turn a step into a drop. */
+const STEP_REACH = STEP_HEIGHT + 1e-3;
+/** A footprint can hold a body this high over the stair its centre is going down; any more is a real drop. */
+const HOP = 1.2;
 /** How quickly the measured ground speed follows actual movement, 1/s. */
 const SPEED_SMOOTHING = 8;
-/** Scratch vectors for per-frame movement and sight checks. */
+/** Scratch vector for per-frame movement. */
 const STEP = new Vector3();
-const FROM = new Vector3();
-const TO = new Vector3();
 /** Bounding sphere (about the waist) used to decide whether a character is on screen. */
 const BOUNDS = new Sphere(new Vector3(), 1.6);
 const VIEW_FRUSTUM = new Frustum();
@@ -31,6 +32,8 @@ const VIEW_MATRIX = new Matrix4();
 const WAIST_HEIGHT = 0.9;
 
 export class Body {
+  /** A plain body in the world is a passer-by; guards and the mark wrap one of their own. */
+  readonly bystander = true;
   readonly character: Character;
   facing = 0;
   private anim: AnimName | null = null;
@@ -41,13 +44,17 @@ export class Body {
   private readonly lod: LodState;
   private readonly camera: Camera;
   private casting = true;
+  private readonly path: PathFollower;
+  private readonly world: CollisionWorld;
   /** Set for characters that must animate every frame (fighting guards, the target); the dead always do. */
   priority = false;
 
   constructor(ctx: GameContext, role: Exclude<CharacterRole, 'player'>, seed: number) {
     this.camera = ctx.camera;
+    this.world = ctx.collision;
     this.lod = newLodState(seed % 4);
     this.character = ctx.characters.create(role, seed);
+    this.path = new PathFollower(this.character.root.position);
     ctx.scene.add(this.character.root);
   }
 
@@ -57,6 +64,11 @@ export class Body {
 
   get alive(): boolean {
     return this.living;
+  }
+
+  /** The goal being walked to cannot be reached: the body waits as near as it can get. */
+  get unreachable(): boolean {
+    return this.path.unreachable;
   }
 
   /** Struck down: plays the death (or `fall`, e.g. thrown back) once and stays down until `place` revives it. */
@@ -77,6 +89,12 @@ export class Body {
     collision.move(this.position, STEP.set(dx, -0.02, dz), BODY_RADIUS, BODY_HEIGHT);
   }
 
+  /** Gives way to another body: through the world, but never over an edge. */
+  nudge(dx: number, dz: number): void {
+    pathfinderFor(this.world).grid.refresh();
+    if (!this.dropsAt(this.world, { x: this.position.x + dx, z: this.position.z + dz })) this.push(this.world, dx, dz);
+  }
+
   turnTo(heading: number, dt: number): void {
     this.facing = turnToward(this.facing, heading, TURN_RATE * dt);
   }
@@ -88,6 +106,7 @@ export class Body {
     this.facing = facing;
     this.anim = null;
     this.living = true;
+    this.path.reset();
     this.lastPosition.copy(this.position);
     this.groundSpeed = 0;
   }
@@ -146,23 +165,41 @@ export class Body {
     this.position.y = Math.max(floor, y - this.fallSpeed * dt);
   }
 
-  /**
-   * Moves towards `goal` along the streets, sliding along walls. Never steps off a drop: a guard on a
-   * wall walk stops at its edge rather than walking off. True on arrival.
-   */
-  navigate(collision: CollisionWorld, goal: P2, speed: number, dt: number): boolean {
-    if (distanceXZ(this.position, goal) <= ARRIVE_DISTANCE) return true;
-    const waypoint = this.canWalkStraight(collision, goal) ? goal : detourWaypoint(this.position, goal);
-    const next = stepToward(this.position, waypoint, speed * dt);
-    this.turnTo(headingTo(this.position, waypoint), dt);
-    if (this.position.y - collision.groundAt(next.x, next.z, this.position.y, EDGE_PROBE) > STEP_HEIGHT) return false;
-    const delta = STEP.set(next.x - this.position.x, -0.5 * dt, next.z - this.position.z);
-    collision.move(this.position, delta, BODY_RADIUS, BODY_HEIGHT);
-    return distanceXZ(this.position, goal) <= ARRIVE_DISTANCE;
+  /** Walks to `goal`, round walls and up and down stairs (see pathfinder.ts). True on arrival. */
+  navigate(collision: CollisionWorld, goal: Goal, speed: number, dt: number): boolean {
+    if (this.arrived(goal)) return true;
+    const next = this.path.steer(pathfinderFor(collision), goal, dt);
+    if (next) this.dash(collision, next, speed, dt);
+    return this.arrived(goal);
   }
 
-  private canWalkStraight(collision: CollisionWorld, goal: P2): boolean {
-    const knee = this.position.y + KNEE_HEIGHT;
-    return collision.lineOfSight(FROM.set(this.position.x, knee, this.position.z), TO.set(goal.x, knee, goal.z));
+  /**
+   * One step straight towards `goal`, sliding along walls and edges and never off a drop (a guard on a wall walk
+   * stops at its edge). For short moves and blind flight, where a search would be wasted.
+   */
+  dash(collision: CollisionWorld, goal: P2, speed: number, dt: number): void {
+    pathfinderFor(collision).grid.refresh();
+    const next = stepToward(this.position, goal, speed * dt);
+    this.turnTo(headingTo(this.position, goal), dt);
+    const { x, z } = this.position;
+    let to: P2 = next;
+    if (this.dropsAt(collision, to)) to = { x: next.x, z };
+    if (this.dropsAt(collision, to)) to = { x, z: next.z };
+    if (this.dropsAt(collision, to)) return;
+    collision.move(this.position, STEP.set(to.x - x, -0.5 * dt, to.z - z), BODY_RADIUS, BODY_HEIGHT);
+  }
+
+  private dropsAt(collision: CollisionWorld, next: P2): boolean {
+    const { x, y, z } = this.position;
+    const { grid } = pathfinderFor(collision);
+    const ahead = grid.ground(next.x, next.z, y, EDGE_PROBE);
+    if (y - ahead <= STEP_REACH) return false;
+    // Still held up by the lip he is leaving: fine while the ground under his centre only goes down a step at a time.
+    return y - ahead > HOP || grid.ground(x, z, y, EDGE_PROBE) - ahead > STEP_REACH;
+  }
+
+  private arrived(goal: Goal): boolean {
+    return distanceXZ(this.position, goal) <= ARRIVE_DISTANCE
+      && (goal.y === undefined || Math.abs(goal.y - this.position.y) <= LEVEL_TOLERANCE);
   }
 }

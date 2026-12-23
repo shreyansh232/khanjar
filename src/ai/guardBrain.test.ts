@@ -71,6 +71,18 @@ describe('GuardBrain', () => {
     expect(GUARD_TUNING.chaseSpeed).toBeLessThan(MOVE.runSpeed);
   });
 
+  it('has word of the player after seeing him, none when it only searches round a body', () => {
+    const brain = new GuardBrain();
+    brain.search({ x: 4, z: 4 }, 5);
+    expect(brain.knowsHim).toBe(false);
+    run(brain, seen(2), 1);
+    expect(brain.knowsHim).toBe(true);
+    run(brain, seen(0), 6);
+    expect(brain.state).toBe('search');
+    expect(brain.knowsHim).toBe(true);
+    expect(brain.sinceSeen).toBeGreaterThan(5);
+  });
+
   it('reset returns to a calm patrol', () => {
     const brain = new GuardBrain();
     brain.alert({ x: 0, z: 0 });

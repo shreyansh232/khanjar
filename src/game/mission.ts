@@ -3,10 +3,13 @@
 // porters, garrison, target, opportunities and the melee system to the mission rules and the overlay.
 import { Vector3 } from 'three';
 import { Body } from '../ai/body';
+import { Bystander } from '../ai/bystander';
 import { Crowd } from '../ai/crowd';
+import { BODY_SPACE, keepApart, PLAYER_SPACE } from '../ai/separation';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
 import type { Guard, GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
+import { huntTrail } from '../ai/trail';
 import { Target, type TargetView } from '../ai/target';
 import type { Victim } from '../combat/arena';
 import { Combat, type CombatView } from '../combat/director';
@@ -16,6 +19,7 @@ import type { GameContext, Mission, MissionState, Player } from '../core/types';
 import { FORT_PLAN } from '../world/fortPlan';
 import { PLAYER_SPAWN, SAFEHOUSE, type Vec2 } from '../world/layout';
 import { Hud } from '../ui/hud';
+import { HoldToRestart } from '../ui/restartHold';
 import { Markers } from '../ui/markers';
 import { type MapFrame, type MapMarker, Minimap } from '../ui/minimap';
 import { footprintsOf } from '../ui/minimapMath';
@@ -51,9 +55,11 @@ export interface KhanjarMission extends Mission {
   readonly prisoners: Prisoners;
   /**
    * Cutscene time: the crowd, patrols and the mark keep moving at `dt`, but nobody watches the player and no
-   * rule fires; guards stay blind for a moment after the scene too.
+   * rule fires; guards stay blind for a moment after the scene too. `markHeld`: the scene has borrowed the mark.
    */
-  ambient(dt: number): void;
+  ambient(dt: number, markHeld?: boolean): void;
+  /** Starts the contract over. */
+  restart(): void;
 }
 
 /** Seconds an end screen shows before Space / Enter / A can restart. */
@@ -98,7 +104,8 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   const done = new Set<Optional>();
   const opportunities = buildOpportunities({ collision: ctx.collision, doors, prisoners, guards, havildar, done });
   const interactions = new Interactions(opportunities.interactions);
-  const alarms = new Alarms(guards, crowd, player);
+  const clerk = new Bystander(ctx, munshi, 'talk');
+  const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk]);
   const combat = new Combat(ctx, player, {
     combatants: guards,
     victims: () => [target, ...guards, ...crowd.living, ...porters.living, ...(munshi.alive ? [munshi] : [])].filter((v) => v.alive),
@@ -126,6 +133,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   let restricted = false;
   /** End screens ignore input briefly, so a mashed jump doesn't skip them. */
   let screenTime = 0;
+  const restartHold = new HoldToRestart();
   /** Seconds left before guards may notice the player again (after a cutscene). */
   let blindTime = 0;
   placeMunshi();
@@ -137,8 +145,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
 
   function placeMunshi(): void {
     const [dx, dz] = FORT_PLAN.daftar.desk;
-    munshi.place(dx + MUNSHI_OFFSET, dz, Math.PI / 2);
-    munshi.animate('talk');
+    clerk.settle(dx + MUNSHI_OFFSET, dz, Math.PI / 2);
   }
 
   /** Enter or Space (A / Menu on a controller) confirms the title and end pages. */
@@ -147,10 +154,12 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     return ready && (ctx.input.wasPressed('Enter') || ctx.input.wasPressed('Space'));
   }
 
-  function handleScreens(): void {
+  /** End pages restart on one press; in play R has to be held. */
+  function handleScreens(dt: number): void {
+    const over = state === 'complete' || state === 'failed';
+    const held = restartHold.update(dt, ctx.input.isDown('KeyR'), isLive(state));
     if (state === 'title' && confirmPressed()) titleScreen.begin();
-    else if ((state === 'complete' || state === 'failed') && confirmPressed()) restart();
-    else if (state !== 'title' && ctx.input.wasPressed('KeyR')) restart();
+    else if (held || (over && (confirmPressed() || ctx.input.wasPressed('KeyR')))) restart();
   }
 
   function dispatch(event: MissionEvent): void {
@@ -169,7 +178,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
 
   /** The mark is dead: everyone alive in the fort hunts the killer, and archers will shoot. */
   function rouseFort(): void {
-    const at = { x: player.position.x, z: player.position.z };
+    const at = { x: player.position.x, y: player.position.y, z: player.position.z };
     for (const guard of guards) {
       if (!guard.alive || guard.aware) continue;
       guard.alert(at);
@@ -191,6 +200,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     done.clear();
     placeMunshi();
     combat.reset();
+    alarms.reset();
     ctx.input.lockPointer();
     dispatch('restart');
   }
@@ -201,16 +211,21 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     return isBlended({ mode: player.mode, gait: player.gait, onRoof: player.onRoof, neighbours });
   }
 
-  function updateActors(dt: number, watching: boolean): void {
+  function updateActors(dt: number, watching: boolean, markHeld = false): void {
     const obstacles = [player.position, target.position, ...guards.map((g) => g.position)];
     crowd.update(dt, obstacles);
-    porters.update(dt);
+    porters.update(dt, [
+      { position: player.position, space: PLAYER_SPACE },
+      ...guards.filter((g) => g.alive).map((g) => ({ position: g.position, space: BODY_SPACE })),
+    ]);
     prisoners.update(dt);
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
     for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale });
-    alarms.afterGuards();
-    target.update(dt, guards, player);
+    keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }], dt);
+    alarms.afterGuards(dt, restricted);
+    if (!markHeld) target.update(dt, guards, player);
+    clerk.update(dt);
     munshi.update(dt);
   }
 
@@ -233,14 +248,17 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       restricted: isLive(state) && restricted,
       action: interactions.prompt?.label ?? null,
       notes: optionalLines(done),
+      pad: ctx.input.usingPad,
     });
     markers.update({
       camera: ctx.camera,
+      viewer: player.position,
       target: state === 'stalk' && target.alive ? target.position : null,
       safehouse: state === 'escape' ? SAFEHOUSE_MARKER : null,
       guards: isLive(state) ? visibleGuards(realDt) : [],
       watcher: isLive(state) ? watcher() : null,
       shooters: isLive(state) ? guards.filter((g) => g.alive && g.drawing).map((g) => g.position) : [],
+      lastSeen: isLive(state) ? huntTrail(guards.map((g) => g.trail)) : null,
       points: found.map((i) => ({ position: new Vector3(i.at().x, i.at().y, i.at().z), label: i.label })),
     });
     updateMinimap(realDt, found.map((i) => ({ x: i.at().x, z: i.at().z, kind: 'objective' as const, id: i.id })));
@@ -309,7 +327,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     update(realDt: number) {
       const dt = realDt * timeWarp.factor;
       screenTime = state === 'complete' || state === 'failed' ? screenTime + realDt : 0;
-      handleScreens();
+      handleScreens(realDt);
       restricted = inRestricted(player.position, FORT_PLAN.restricted);
       blended = isLive(state) && playerBlended();
       blindTime = Math.max(0, blindTime - realDt);
@@ -322,10 +340,11 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       updateOverlay(realDt);
       timeWarp.tick(realDt);
     },
-    ambient(dt: number) {
+    ambient(dt: number, markHeld = false) {
       blindTime = WATCH_GRACE;
-      updateActors(dt, false);
+      updateActors(dt, false, markHeld);
     },
+    restart,
   };
 }
 

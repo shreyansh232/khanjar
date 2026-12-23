@@ -8,6 +8,7 @@ export const SPEAKER = {
   arman: 'Arman',
   elder: 'Dayaram',
   mark: 'Rai Mukund',
+  clerk: 'The clerk',
   deputy: 'The naib-kotwal',
 } as const;
 
@@ -23,6 +24,8 @@ export const SEED = {
   killerB: 8,
   deputy: 1,
   watchman: 6,
+  /** Turmeric coat: the clerk who keeps Rai Mukund's book. */
+  clerk: 12,
 } as const;
 
 /** Facing (rotation about Y) from `from` toward `to`; 0 faces +Z. */

@@ -31,3 +31,19 @@ export function turnToward(current: number, goal: number, maxStep: number): numb
   if (Math.abs(delta) <= maxStep) return goal;
   return current + Math.sign(delta) * maxStep;
 }
+
+/** The point of the polyline through `points` nearest to `p`. */
+export function closestOnRoute(points: readonly Vec2[], p: P2): P2 {
+  let best = p2(points[0]);
+  for (let i = 1; i < points.length; i++) {
+    const a = p2(points[i - 1]);
+    const [bx, bz] = points[i];
+    const dx = bx - a.x;
+    const dz = bz - a.z;
+    const length = dx * dx + dz * dz;
+    const t = length ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / length)) : 0;
+    const on = { x: a.x + dx * t, z: a.z + dz * t };
+    if (distanceXZ(on, p) < distanceXZ(best, p)) best = on;
+  }
+  return best;
+}

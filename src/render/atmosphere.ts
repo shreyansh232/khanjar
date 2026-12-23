@@ -9,6 +9,8 @@ import type { StillWorld } from './stillLight';
 import { SunRig } from './sunRig';
 
 export const SKY_NAME = 'sky';
+/** A light by this name points from the sun to its target; the scenes' camera asks it where the sun stands. */
+export const SUN_NAME = 'sun';
 /** Haze per metre at street level, once it has set in (see khHazeAmount). */
 const HAZE_DENSITY = 0.0024;
 /** Turn of the panorama that brings its bright quarter round to our sun. */
@@ -85,6 +87,7 @@ export async function addAtmosphere(scene: Scene): Promise<Atmosphere> {
   scene.add(dome);
   scene.fog = new FogExp2(0xffffff, HAZE_DENSITY);
   const sun = new SunRig(scene);
+  sun.moving.name = SUN_NAME;
   const atmosphere: Atmosphere = { sun, dome, domeForLight: new Mesh(geometry, domeMaterial(sky, 0)) };
   scene.userData.atmosphere = atmosphere;
   return atmosphere;
