@@ -31,7 +31,8 @@ export function torch(kit: Kit, x: number, y: number, z: number, nx: number, nz:
   const pz = z + nz * 0.2;
   kit.skin(cs(x + nx * 0.1, y, z + nz * 0.1, nz ? 0.06 : 0.22, 0.06, nx ? 0.06 : 0.22), 'brass', FLAME);
   kit.skin(cs(px, y - 0.2, pz, 0.16, 0.22, 0.16), 'brass', FLAME);
-  kit.skin(cs(px, y + 0.02, pz, 0.1, 0.3, 0.1), 'glow', FLAME);
+  kit.skin(cs(px, y + 0.01, pz, 0.12, 0.03, 0.12), 'glow', FLAME);
+  kit.flame(px, y + 0.02, pz, 0.42);
 }
 
 /** A hanging banner on a cross-pole, in the plane facing (nx, nz). */

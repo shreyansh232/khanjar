@@ -4,7 +4,7 @@ import {
   Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping,
   type Material, type Texture,
 } from 'three';
-import { carpetTexture, dustTexture, jaliTexture } from './canvasTextures';
+import { carpetTexture, dustTexture, jaliTexture, lanternTexture } from './canvasTextures';
 import { surfaceMaterial, type Surface } from './surfaces';
 import { waterMaterial } from './water';
 
@@ -67,7 +67,7 @@ export async function createMaterials(): Promise<Record<MaterialKey, Material>> 
     water,
     dark: new MeshStandardMaterial({ color: 0x140d0a, roughness: 1, vertexColors: true }),
     interior: new MeshStandardMaterial({ color: 0x2a1a12, emissive: 0x1c0c04, roughness: 1, vertexColors: true }),
-    glow: new MeshBasicMaterial({ color: new Color(6.0, 2.6, 0.8), vertexColors: true }),
+    glow: new MeshBasicMaterial({ map: lanternTexture(), color: new Color(9.0, 4.3, 1.5), vertexColors: true }),
     jali: new MeshStandardMaterial({
       map: repeating(jaliTexture()), alphaTest: 0.5, side: DoubleSide, roughness: 0.9, vertexColors: true,
     }),

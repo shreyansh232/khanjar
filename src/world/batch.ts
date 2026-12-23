@@ -6,6 +6,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dressedBox } from './box';
 import { NO_SHADOW, type MaterialKey } from './materials';
+import { plantAll, type Plant } from './plants';
 import { UNIT_BOX } from './shapes';
 
 const WHITE = new Color(1, 1, 1);
@@ -30,6 +31,7 @@ export interface PieceOptions {
 
 export class Batcher {
   private readonly parts = new Map<MaterialKey, BufferGeometry[]>();
+  private readonly plants: Plant[] = [];
 
   add(key: MaterialKey, source: BufferGeometry, matrix: Matrix4, opts: PieceOptions = {}): void {
     const metric = !PICTURES.has(key);
@@ -40,6 +42,11 @@ export class Batcher {
     const list = this.parts.get(key) ?? [];
     list.push(geom);
     this.parts.set(key, list);
+  }
+
+  /** Something that grows: drawn as an instance beside the merged pieces. */
+  plant(plant: Plant): void {
+    this.plants.push(plant);
   }
 
   /** Merges everything into meshes under `parent`. `shadows: false` suits distant scenery. */
@@ -58,6 +65,7 @@ export class Batcher {
       for (const g of list) g.dispose();
     }
     this.parts.clear();
+    if (this.plants.length) parent.add(plantAll(this.plants.splice(0), materials.bark, shadows));
   }
 }
 

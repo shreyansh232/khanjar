@@ -159,8 +159,8 @@ export function brazier(kit: Kit, x: number, z: number, y = 0): void {
   for (const [dx, dz] of [[-0.22, -0.22], [0.22, -0.22], [0, 0.26]]) kit.skin(cs(x + dx, y, z + dz, 0.07, 0.5, 0.07), 'dark', '#8a8a8a');
   kit.add(cs(x, y + 0.3, z, 0.72, 0.1, 0.72), 'brass', '#5a4a30', { hit: 'prop', tag: 'fort-brazier', round: true });
   kit.add(cs(x, y + 0.5, z, 0.78, 0.2, 0.78), 'brass', '#7a6038', { hit: 'prop', tag: 'fort-brazier', round: true });
-  kit.add(cs(x, y + 0.66, z, 0.6, 0.05, 0.6), 'glow', '#ff7a2a', { round: true });
-  kit.skin(cs(x, y + 0.68, z, 0.3, 0.12, 0.3), 'glow', '#ffc060');
+  kit.add(cs(x, y + 0.66, z, 0.5, 0.05, 0.5), 'glow', '#ff7a2a', { round: true });
+  kit.flame(x, y + 0.68, z, 0.4);
 }
 
 /** A floor lamp: a brass stand carrying a glowing oil lamp. */

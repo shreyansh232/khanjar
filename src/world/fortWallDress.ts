@@ -97,7 +97,8 @@ function lampBetween(kit: Kit, at: (u: number, out: number) => [number, number],
   if (!niches.some((m) => Math.abs(m - (u + NICHE.pitch / 2)) < 0.01)) return;
   const [x, z] = at(u, 0.2);
   kit.skin(cs(x, 2.3, z, 0.12, 0.06, 0.12), 'brass', GLOW);
-  kit.skin(cs(x, 2.45, z, 0.1, 0.28, 0.1), 'glow', GLOW);
+  kit.skin(cs(x, 2.36, z, 0.1, 0.03, 0.1), 'glow', GLOW);
+  kit.flame(x, 2.37, z, 0.38);
 }
 
 /** A squat buttress rising the full height of a face that nobody climbs. */
