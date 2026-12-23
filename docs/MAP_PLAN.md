@@ -64,7 +64,7 @@ The real city is compressed about 8 to 1, unevenly: near things keep their size,
   gathering in the way. Every trunk is solid.
 - Long lanes are broken by covered ways (`coveredWays.ts`: a room across the lane, walked under and run over), houses set forward, and sheds against the foot of the walls (`sheds.ts`: a step up to the first handhold).
 - Buildings use the existing makers (facade, jharokha, chhatri, props), so better materials and parts from the visual work arrive here by themselves.
-- Budget: static pieces are cut into 40 m plots and drawn in two layers. Small pieces (under about a metre) vanish beyond 88 m, masses stay. People of the new quarters are a company of 30 who take
+- Budget: static pieces are cut into 40 m plots and drawn in two layers. Small pieces (under about a metre) vanish beyond 88 m, masses stay. Beyond 130 m each plot is one welded mesh (`farPlot.ts`). People of the new quarters are a company of 64 who take
   places near the camera, only where nobody sees them arrive, so a larger city costs no more people. Nine watchmen walk fixed beats. Target 60 fps at every spot in `e2e/tools/perf.mjs`, load under 10 s.
 
 ## Where today's layout contradicts the real city
@@ -80,6 +80,64 @@ Nothing below is changed yet: other work depends on these positions. Costs assum
 | The city gate at (0, 54) stood alone in the haze | Keep it: Finch says Akbar's old gates "now stand in the middle of the city". It becomes real: you walk through it to the mosque | - | Done in slice 2 |
 | The hazy mosque had two tall minarets | The real one has none; replaced by the real form in its real place, facing the fort | - | Done in slice 3 |
 | Ground cannot go below 0, so the river lies level with the streets behind a low bank | Accept: a 0.6 m bank and 0.3 m of water to wade in | Let the collision world take a ground height below 0 (`groundAt` and the path grid): small change, two owners; would allow a real 5 m river cliff and swimming | A now, B worth doing |
+
+## Bazaar: the old quarter laid out again
+
+Decided by the user, not yet agreed with story, bugs and mechanics; no code exists. Drawing, to scale: [bazaar-plan.svg](bazaar-plan.svg). Every gap and rise on it was checked by script: no two houses overlap or stand
+closer than 1.45 m, and all roofs but the tower house A2 are joined to `b11` by jumps and planks (A2 is climbed).
+
+**What it is.** The street leaves the start northward, swings past `b11`, opens on a small square (a well, a pipal, 12 by 12 m), turns east, bends round a three-storey house and passes under a covered stretch. The fort gate
+comes into view 38 m off; today it is seen from the crossing, 70 m off. Side lanes are 1.5 to 2.2 m wide, the street 5 to 8. Three courts can be cut through: the grain merchant's, the dyers' and the poet's. No two neighbours share
+a height or a front line; each house has shops below, rooms above, and a notched corner, a jutting upper storey or a yard wall, so none reads as a box. The drawing shows plots, not yet those outlines.
+
+**Three ways from the start to the gate**
+
+| Way | Route | What it asks of the player |
+|---|---|---|
+| The street | square, covered stretch, road | Crowd to hide in at the stalls, the well and under the cover; two guards walk it |
+| Back lanes | behind `b11`, dyers' court, along B14 to the maidan | Quiet, one guard, two blind corners; the court can be shut off at one door |
+| Roofs | `b11`, B6, B8, B9, B13, `w11` | Jumps of 1.5, 2.2, 1.8 and 1.6 m; rises of at most 1.4 m; one drop of 1.1 m |
+
+Jumps are drawn for today's limits (2.6 m across, 1.5 m up), so all can be done now. **Mechanics to confirm** at his new 6.2 m/s: longest running jump, highest rise he catches, and whether 1.5 m still asks for a jump or is stepped over.
+
+**What depends on today's streets**
+
+| Thing | File | Stays, moves or redone |
+|---|---|---|
+| Start (0, -38), safehouse and its loft (22, 34) | `world/layout.ts`, `safehouse.ts`, `audio/places.ts` | Stay |
+| Houses `b11`, `b13`, `b25`, `b35`, `w10` to `w13` | `world/layout.ts` | Stay to the centimetre: 9 test files and the climbing suite are written against `b11` and `b13` |
+| Planks at (0, -20), (0, 20), (22, 0) and the six into other quarters | `layout.ts`, `agra/planks.ts` | Stay: edge houses keep their heights |
+| The other houses | `layout.ts` (`ROW_Z`, `COLUMNS`, `HEIGHTS`) | Redone as a list, like the new quarters |
+| Street guards' beats | `GUARD_ROUTES`; `game/garrison.ts` | Redone: three beats, same three guards |
+| Crowd paths and talking groups | `CROWD_PATHS`; `CHAT_SPOTS` in `ai/crowdPlan.ts` | Redone; the count stays |
+| Stalls and their awnings | `STALLS`; `world/stalls.ts`, `player/awnings.ts` | Redone: both assume stalls at x = +-3.2 facing a straight street; each stall gets a facing |
+| Carts, clutter, washing lines | `world/streetlife.ts` | Carts and clutter move; lines assume 2 m alleys, redone |
+| Coppersmith's sound (-12, 16) | `audio/places.ts` | Stays: B2's workshop |
+| Bazaar noise by distance | `audio/places.ts` `nearBazaar` | Stays, same area |
+| Prologue: the killing at (0.4, 46) | `story/scripts/prologue.ts` | Stays: north of the plan |
+| Prologue: the shot down the street from (6, 19, -52) | the same | Redone: the street no longer runs straight |
+| Prologue: city from (42, 26, -14), fort from (6, 17, -3) | the same | Stay; look again, new roofs may stand in them |
+| Prologue and ending on the safehouse roof | `prologue.ts`, `ending.ts` | Stay |
+| Mukund's loop, refuge, prisoners' run, porters | `fortPlan.ts`, `game/mission.ts` | Not touched: all east of x = -56. `TARGET_ROUTE` in `layout.ts` is used by nothing and goes |
+| Hiding places | none in the bazaar today | New: hay in the dyers' lane, the covered stretch, the poet's court |
+| Overheard leads, pigeon flight | not in the code on my branch | Story to name the places; I suggest the well and the loft |
+| `play`, `audio`, `combat`, `weapons`, `pause` suites | street points at x = 0, z -40 to -8 | Stay: the street is clear there for 2.5 m either side; `weapons` shoots along x = 0 from -36 to -8, which stays open |
+| `audio` (-50, -40); `weapons` maidan points | `e2e/` | Stay |
+| `weapons` side step (-4, -4), and guards at (6, -2), (-8, 0) | `e2e/weapons.e2e.mjs` | Stay: inside the square and the street |
+| `play` (-3.5, 13), `parkour` alley (-15, -20) and rows of alleys | `e2e/play`, `e2e/parkour` | Move: 1 and 6 lanes |
+| Unit tests: crowd plan, porters, flee, fort rooms' plank heights | `ai/*.test.ts`, `world/fortRooms.test.ts` | Pass unchanged or read the data; `crowdPlan.test.ts` to check |
+
+**Steps**, each leaving the game playable, tested and committed. The times are mine, with browsers free; most of each is suites.
+
+| Step | What | Time |
+|---|---|---|
+| 1 | Houses as a list, same positions as today; stalls and awnings with a facing. Nothing looks different; all suites must pass unchanged | 25 min |
+| 2 | Eastern half: B6 to B15, the bend, the covered stretch, back lanes; guards and crowd on them | 45 min |
+| 3 | Western half: the square, the well, A1 to A10, courts HV1 to HV3 | 45 min |
+| 4 | Outlines and life: notches, upper storeys, shops, hiding places, washing, people at the well | 40 min |
+| 5 | The prologue shot with story, moved test points, pictures from street, roof and air, frame time | 30 min |
+
+The fort's ditch and river gate stay out of this until the user decides.
 
 ## Order of work
 
