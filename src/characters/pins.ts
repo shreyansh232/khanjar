@@ -49,6 +49,9 @@ export class LimbPins {
     this.sword = this.limbs.handR ? BladeArm.of(this.limbs.handR) : null;
   }
 
+  /** The torso hangs from the hands. */
+  get hangs(): boolean { return this.bodyWeight > 0; }
+
   /** The feet or the hips are spoken for (or only just let go): footing must leave them alone. */
   get holdsBody(): boolean {
     return this.bodyWeight > 0 || !!(this.targets?.footL || this.targets?.footR || this.targets?.pelvis);
@@ -95,8 +98,10 @@ export class LimbPins {
       limb.mid.getWorldPosition(POLE);
       const arm = key === 'handL' || key === 'handR';
       POLE.addScaledVector(forward, arm ? -0.4 : 0.5).y += arm ? -0.3 : 0.1;
-      solveTwoBone(limb, limb.end.getWorldPosition(TARGET).lerp(target, ease), POLE);
-      if (targets.palm) this.palms[key]?.lay(targets.palm, ease);
+      const on = targets.share?.[key] ?? ease;
+      if (on <= 0) continue;
+      solveTwoBone(limb, limb.end.getWorldPosition(TARGET).lerp(target, on), POLE);
+      if (targets.palm) this.palms[key]?.lay(targets.palm, forward, on);
     }
   }
 }

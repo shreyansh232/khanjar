@@ -81,6 +81,8 @@ export class Feet {
   private grip = 0;
   private hips = 0;
   private glide = 0;
+  /** How far his hips are up to keep a clip's soles out of the ground, m. */
+  private cleared = 0;
   private lastFloor = 0;
   private readonly lastAt = new Vector3();
   private fresh = true;
@@ -126,15 +128,20 @@ export class Feet {
   plant(dt: number, ground: GroundAt, solid: SolidAt, unposed: Matrix4, standing: boolean, speed: number): void {
     this.follow(dt, this.root.position.y, standing);
     if (this.grip > 0.01) this.stand(dt, ground, solid, unposed, speed);
-    if (!standing) this.riseClear(ground);
+    this.riseClear(dt, ground, standing);
   }
 
-  /** Pushing off into a roll, his feet belong to the clip, but it must not press them into the ground: his hips rise instead. */
-  private riseClear(ground: GroundAt): void {
+  /**
+   * Pushing off into a roll or a climb, his feet belong to the clip, but it must not press them into the ground: his hips
+   * rise instead, and come back as he leaves it.
+   */
+  private riseClear(dt: number, ground: GroundAt, standing: boolean): void {
     const { x, y, z } = this.root.position;
-    if (Math.abs(ground(x, z, y + FEET.reach) - y) > FEET.contact) return;
-    const under = y - Math.min(...this.feet.map((foot) => foot.sole.lowest(AS_SHOWN)));
-    if (under > 0) this.shiftHips(under);
+    this.cleared -= this.cleared * follow(FEET.glide, dt);
+    if (!standing && Math.abs(ground(x, z, y + FEET.reach) - y) <= FEET.contact) {
+      this.cleared = Math.max(this.cleared, y - Math.min(...this.feet.map((foot) => foot.sole.lowest(AS_SHOWN))));
+    }
+    if (this.cleared > 1e-4) this.shiftHips(this.cleared);
   }
 
   private stand(dt: number, ground: GroundAt, solid: SolidAt, unposed: Matrix4, speed: number): void {

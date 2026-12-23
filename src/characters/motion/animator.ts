@@ -48,6 +48,7 @@ export class Animator {
   private clip: BakedClip;
   private time = 0;
   private once = false;
+  private moment: number | null = null;
   /** The stance asked for while a blow's recovery still plays. */
   private waiting: { name: AnimName; fade: number } | null = null;
   /** Seconds the change made since the last frame blends over; null when nothing changed. */
@@ -63,6 +64,8 @@ export class Animator {
 
   get footing(): Footing { return OFF_HIS_FEET.has(this.current) ? 'none' : 'standing'; }
 
+  /** His back is kept from bowing as deep as the clip has it. */
+  get upright(): boolean { return this.footing === 'standing' || PLAYBACK[this.current]?.upright === true; }
   /** Standing or going about, with no move or blow that has his head. */
   get aboutHisWay(): boolean { return GAITS.has(this.current); }
   /** Free to look about: he is not in the middle of a move that needs his whole body. */
@@ -84,7 +87,8 @@ export class Animator {
     if (this.waiting && (this.finished || Math.hypot(travel.left, travel.ahead) > WALKS_OFF)) {
       this.start(this.waiting.name, false, this.waiting.fade);
     }
-    this.time += dt * rateAt(PLAYBACK[this.current]?.rate, this.time);
+    this.time = this.moment ?? this.time + dt * rateAt(PLAYBACK[this.current]?.rate, this.time);
+    this.moment = null;
     this.compose(dt, travel);
     // Nothing has been on screen before the first frame, so there is nothing to blend from.
     const blend = this.lastDt > 0 ? this.change : 0;
@@ -94,6 +98,11 @@ export class Animator {
     this.before.copy(this.pose);
     this.pose.copy(this.next);
     this.lastDt = dt;
+  }
+
+  /** For the coming frame, this moment of the clip instead of the next one. */
+  show(moment: number): void {
+    this.moment = moment;
   }
 
   private start(name: AnimName, once: boolean, fade: number): void {

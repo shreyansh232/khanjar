@@ -135,7 +135,7 @@ describe('Posture', () => {
     const pose = new Pose();
     pose.pelvis[1] = 1;
     before(posture);
-    for (let i = 0; i < 6; i++) posture.update(DT * 2, accel, 0, null, true, false);
+    for (let i = 0; i < 6; i++) posture.update(DT * 2, accel, 0, null, { standing: true, upright: true, headFree: false });
     posture.apply(pose);
     return pose;
   };
@@ -178,7 +178,7 @@ describe('Posture', () => {
       const posture = new Posture(new Quaternion(), 1, SPINE, AHEAD);
       const pose = new Pose();
       new Quaternion().setFromAxisAngle(X, hang).toArray(pose.rotations, boneIndex('Head') * 4);
-      for (let i = 0; i < 120; i++) posture.update(DT, new Vector3(), 1.5, look, true, headFree);
+      for (let i = 0; i < 120; i++) posture.update(DT, new Vector3(), 1.5, look, { standing: true, upright: true, headFree });
       posture.apply(pose);
       const head = new Quaternion();
       for (const bone of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head']) {

@@ -72,6 +72,9 @@ export class WallClimbing {
     private readonly root: Object3D,
   ) {}
 
+  /** He has not just let go of a hold. */
+  get handsFree(): boolean { return this.regrab <= 0; }
+
   /** Call every frame, before anything else reads the climb. */
   tick(dt: number): void {
     this.regrab = Math.max(0, this.regrab - dt);
