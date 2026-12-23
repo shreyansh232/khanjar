@@ -51,6 +51,8 @@ export const FORT_PLAN = {
   },
   /** Mukund's loop, at ground level in the palace: the desk, the arcade, round the fountain and back to the arcade. */
   targetRoute: [[-156, 21], [-152, 17], [-152, 12.8], [-146, 12.8], [-140, 8], [-143.5, 4], [-150, 8], [-152, 12.8]] as readonly Vec2[],
+  /** Where Mukund runs when he sees a fight, whichever is farther from it: the inner gate, or back to his desk. */
+  targetRefuge: [[-127, 0], [-156, 21]] as readonly Vec2[],
   patrols: [
     { points: [[-70.5, -4.5], [-70.5, -11]], level: 0, role: 'guard' },
     { points: [[-70.5, 4.5], [-70.5, 11]], level: 0, role: 'guard' },

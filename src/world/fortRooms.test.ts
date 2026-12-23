@@ -159,6 +159,17 @@ describe('the fort buildings', () => {
     expect(standable(w, FORT_PLAN.culvert.from[0], z)).toBe(true);
   });
 
+  it('gives Mukund somewhere to run to: clear floor, walkable from his desk and from the fountain', () => {
+    const w = world();
+    const seen = reachable(w, [...FORT_PLAN.daftar.desk]);
+    expect(near(seen, -143.5, 4), 'the fountain is walkable from the desk').toBe(true);
+    expect(FORT_PLAN.targetRefuge.length).toBeGreaterThan(1);
+    for (const [x, z] of FORT_PLAN.targetRefuge) {
+      expect(blockers(w, x, z), `refuge (${x}, ${z}) is free`).toEqual([]);
+      expect(near(seen, x, z), `refuge (${x}, ${z}) is reachable`).toBe(true);
+    }
+  }, 30_000); // walks the whole fort step by step: seconds on a busy machine
+
   it('draws what collides: every solid piece is a box in the kit', () => {
     const kit = fortKit();
     const solid = kit.pieces.filter((p) => p.hit !== 'none');
