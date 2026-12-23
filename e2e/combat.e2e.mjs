@@ -84,18 +84,29 @@ const strikeFromBehind = () => run(() => new Promise((done) => {
 
 /**
  * Taps Space in the page on the very frame guard 0's blow is `lead` s away: a key sent from here arrives late on a busy
- * machine. `left` then brings the blow that close. False when no blow came.
+ * machine. `left` then brings the blow that close. Told after 0.6 s, before he can strike again: whether the blow came,
+ * his health and how often he rolled.
  */
 const dodgeWhenDue = (lead, left) => run(([lead, left]) => new Promise((done) => {
-  const { fighter } = window.__khanjar.mission.guards[0];
+  const { mission } = window.__khanjar;
+  const { fighter } = mission.guards[0];
   const giveUp = window.__gameTime + 6;
   const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space' }));
+  const end = (told) => { window.__onFrame = undefined; done(told); };
+  let pressed = null;
   window.__onFrame = () => {
-    const due = fighter.windupLeft <= lead;
-    if (!due && window.__gameTime < giveUp) return;
-    if (left) fighter.timer = left;
-    key('keydown');
-    window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; done(due); };
+    const now = window.__gameTime;
+    if (pressed === null && fighter.windupLeft > lead) {
+      if (now > giveUp) end({ due: false });
+    } else if (pressed === null) {
+      if (left) fighter.timer = left;
+      key('keydown');
+      pressed = now;
+    } else {
+      key('keyup');
+      if (now > pressed + 0.12) window.__khanjar.timeScale = 1;
+      if (now > pressed + 0.6) end({ due: true, health: mission.combat.health, dodged: window.__ev.filter((e) => e.name === 'dodge').length });
+    }
   };
 }), [lead, left]);
 
@@ -212,19 +223,12 @@ try {
     await fresh();
     await faceOff(0, { gap: 2.6 });
     await run(() => { window.__khanjar.timeScale = 0.1; });
-    const due = await dodgeWhenDue(lead);
-    await game.waitGame(0.12);
-    await run(() => { window.__khanjar.timeScale = 1; });
-    await game.waitGame(0.6);
-    sweep.push({ lead, due, health: (await combat()).health, dodged: (await events('dodge')).length });
+    sweep.push({ lead, ...(await dodgeWhenDue(lead)) });
   }
   // The hardest case: the press and the blow are processed in the same frame.
   await fresh();
   await faceOff(0, { gap: 2.6 });
-  await dodgeWhenDue(0.3, 0.002);
-  await game.waitGame(0.1);
-  await game.waitGame(0.6);
-  sweep.push({ lead: 'same frame', health: (await combat()).health, dodged: (await events('dodge')).length });
+  sweep.push({ lead: 'same frame', ...(await dodgeWhenDue(0.3, 0.002)) });
   check('dodging avoids the blow however late (0.3 s .. same frame as impact)',
     sweep.every((r) => r.health === 100 && r.dodged === 1), sweep);
 
