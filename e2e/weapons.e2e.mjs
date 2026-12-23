@@ -2,9 +2,11 @@
 // soft-lock, pickup, caches, HUD count) and the mini-map. Staged on the open street south of the bazaar:
 // the player at (0, -36) facing north (+Z). Run: node e2e/weapons.e2e.mjs
 import { bootGame } from './harness.mjs';
+import { reactingWith } from './reactToLoose.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
+const reactToLoose = reactingWith(run);
 let failed = 1;
 
 /** Restarts the mission, un-parks guards, and logs ranged events into window.__ev. */
@@ -67,35 +69,6 @@ const untilGame = async (pred, seconds) => {
   }
   return pred();
 };
-
-/**
- * Holds `held` and taps `tapped` in the page `delay` s of game time after the next arrow is loosed, for `seconds`.
- * Returns the game times of that loose, of the press and of the arrow's hit, to tell why a dodge failed.
- */
-const reactToLoose = (held, tapped, delay, seconds) => run(async ([held, tapped, delay, seconds]) => {
-  const { events } = await import('/src/core/events.ts');
-  const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
-  let loosed = Infinity;
-  const at = {};
-  const off = [
-    events.on('arrowLoose', () => { loosed = Math.min(loosed, window.__gameTime); }),
-    events.on('arrowHit', () => { at.hit ??= window.__gameTime; }),
-  ];
-  const giveUp = window.__gameTime + 4;
-  await new Promise((resolve) => {
-    let pressed = false;
-    window.__onFrame = () => {
-      const since = window.__gameTime - loosed;
-      if (!pressed && since >= delay) { key('keydown', held); key('keydown', tapped); pressed = true; at.press = window.__gameTime; }
-      if (since < delay + seconds && window.__gameTime < giveUp) return;
-      window.__onFrame = null;
-      key('keyup', tapped); key('keyup', held);
-      resolve();
-    };
-  });
-  off.forEach((stop) => stop());
-  return { loose: loosed, ...at };
-}, [held, tapped, delay, seconds]);
 
 /** Camera that watches `pick()` (a point) from `offset`. */
 const watch = (src, offset) => run(([src, offset]) => {
