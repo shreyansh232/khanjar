@@ -94,9 +94,10 @@ describe.each(walked)('$name on foot', (d) => {
   const inside = ([x, z]: Vec2): boolean => x > ground.area[0] + 1 && x < ground.area[2] - 1 && z > ground.area[1] + 1 && z < ground.area[3] - 1;
   const main = new Set(ground.flood(ground.cell(d.paths.flat().find(inside)!)));
 
-  it('joins every path and gathering place', () => {
+  // Whoever stands on steps or in the river has a `level` of his own, which folkPlan.test.ts checks for a floor.
+  it('joins every path and gathering place in the street', () => {
     const nearby = ([x, z]: Vec2): boolean => [0, CELL, -CELL].some((a) => [0, CELL, -CELL].some((b) => main.has(ground.cell([x + a, z + b]))));
-    const lost = [...d.paths.flat(), ...d.gatherings.map((g) => g.at)].filter((p) => inside(p) && !nearby(p));
+    const lost = [...d.paths.flat(), ...d.gatherings.filter((g) => g.level === undefined).map((g) => g.at)].filter((p) => inside(p) && !nearby(p));
     expect(lost).toEqual([]);
   });
 

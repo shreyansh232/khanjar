@@ -53,8 +53,8 @@ describe.each(DISTRICTS.filter((d) => d.paths.length > 0))('$name', (d) => {
   });
 
   it('has room for everyone who stands about', () => {
-    const blocked = plans.flatMap((p) => (p.kind === 'stand' && p.district === d.id ? p.places : [])).flatMap(({ x, z }) => {
-      const what = obstruction([x, z]);
+    const blocked = plans.flatMap((p) => (p.kind === 'stand' && p.district === d.id ? p.places : [])).flatMap(({ x, z, level = 0 }) => {
+      const what = obstruction([x, z], level) ?? (Math.abs(world.groundAt(x, z, level + STEP, 0.1) - level) > STEP ? 'no floor' : null);
       return what ? [`${x.toFixed(1)}, ${z.toFixed(1)}: ${what}`] : [];
     });
     expect(blocked.join('; ')).toBe('');

@@ -1,5 +1,6 @@
 // People who keep together: strollers behind an unseen leader who walks a path, and rings who stand and talk. A group
 // goes on existing without bodies, so a quarter nobody is looking at costs almost nothing (districtFolk.ts lends them).
+import { STEP_HEIGHT } from '../core/collision';
 import type { GameContext } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import type { Body } from './body';
@@ -146,7 +147,11 @@ export class Ring implements CrowdGroup {
   }
 
   reset(): void {
-    this.bodies.forEach((body, i) => body.place(this.places[i].x, this.places[i].z, this.places[i].facing));
+    this.bodies.forEach((body, i) => {
+      const { x, z, facing, level = 0 } = this.places[i];
+      // Below the street there is only the river, and a bather stands as deep in it as he likes.
+      body.place(x, z, facing, level > 0 ? this.ctx.collision.groundAt(x, z, level + STEP_HEIGHT) : level);
+    });
   }
 
   /** Each drifts back to their place after being jostled, and walks back after fleeing. */

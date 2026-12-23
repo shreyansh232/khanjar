@@ -62,7 +62,12 @@ export interface Haveli {
 export interface Gathering {
   readonly at: Vec2;
   readonly count: number;
+  /** Of the ring; in a line, half the room each takes. */
   readonly radius: number;
+  /** A line of people who all look this way (0 = +z, a quarter turn = +x), at a stall or the river, instead of a ring. */
+  readonly facing?: number;
+  /** Height of the floor they stand on, about. */
+  readonly level?: number;
 }
 
 /** A watchman's beat: `level` is the floor he walks on; most carry a talwar and nothing more. */

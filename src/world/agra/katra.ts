@@ -35,8 +35,10 @@ export function addKatra(kit: CityKit): void {
   floor(kit, [33.4, 61, 57.5, 65], 0.013, 'paving', '#cf9877');
   floor(kit, [57.5, 59, 71, 77.5], 0.012, 'paving', '#c99170');
   const rng = createRng(1618);
-  for (const [x, y] of [[40.6, 5.6], [44, 6.1], [47.2, 5.4], [50.6, 6.2], [54.2, 5.7]] as const) overhead(kit, x, 61, 64.7, y, rng);
-  for (const [x, y] of [[73.5, 5.5], [77, 6], [82.8, 5.3], [86.4, 5.7]] as const) overhead(kit, x, 65, 68.8, y, rng);
+  // Few enough that the sky shows between them, and a lamp in every gap for the buyers to judge a dye by.
+  for (const [x, y] of [[41.2, 5.7], [47.6, 6.1], [54.2, 5.7]] as const) overhead(kit, x, 61, 64.7, y, rng);
+  for (const [x, y] of [[75.2, 5.6], [83.6, 6]] as const) overhead(kit, x, 65, 68.8, y, rng);
+  for (const [x, z] of [[44.2, 63.9], [51, 61.3], [57.6, 64], [79.2, 68.2], [87.4, 65.9]] as const) shopLamp(kit, x, 2.55, z);
   dyers(kit);
   treeSeat(kit, 66.6, 62.4);
   counters(kit, rng);
@@ -44,8 +46,8 @@ export function addKatra(kit: CityKit): void {
 
 /** A bolt of cloth slung from roof to roof across the lane (`x` east to west), sagging: shade, and the market's sign. */
 function overhead(kit: CityKit, x: number, z0: number, z1: number, y: number, rng: Rng): void {
-  const [color, stripe] = [pick(rng, DYES), pick(rng, DYES)].map((dye) => dye.clone().lerp(PALE, range(rng, 0.1, 0.35)));
-  const w = range(rng, 1.5, 2.3);
+  const [color, stripe] = [pick(rng, DYES), pick(rng, DYES)].map((dye) => dye.clone().lerp(PALE, range(rng, 0.3, 0.55)));
+  const w = range(rng, 1.3, 1.8);
   const parts = 6;
   const at = (t: number): readonly [number, number] => [z0 + (z1 - z0) * t, y - 0.75 * (1 - (2 * t - 1) ** 2)];
   kit.deco((batch) => {
@@ -57,6 +59,14 @@ function overhead(kit: CityKit, x: number, z0: number, z1: number, y: number, rn
       for (const s of [-1, 1]) batch.add('cloth', UNIT_PLANE, lie.clone().multiply(place(s * (w / 2 - 0.12), 0, -0.004, 0, 0.12, length, 1)), { color: stripe });
     }
   });
+}
+
+/** A brass lamp on a chain from a bracket, burning by day where the cloths keep the sun off. */
+function shopLamp(kit: CityKit, x: number, y: number, z: number): void {
+  kit.skin(cs(x, y, z, 0.17, 0.26, 0.17), 'glow', '#ffffff');
+  kit.skin(cs(x, y - 0.05, z, 0.24, 0.05, 0.24), 'brass', '#b08a48');
+  kit.skin(cs(x, y + 0.26, z, 0.26, 0.09, 0.26), 'brass', '#b08a48');
+  kit.skin(cs(x, y + 0.35, z, 0.025, 0.75, 0.025), 'iron', '#4a4038');
 }
 
 /** Sunken vats of indigo and madder, wet cloth over rails, and the rinsing tank. */

@@ -3,6 +3,9 @@
 import { GHAT, MANSION, MANSION_AXIS as AXIS, RIVER_TERRACE } from './sites';
 import { house, type House, type Life } from './types';
 
+/** Which way a line of people looks. */
+const LOOK = { n: 0, w: Math.PI / 2, s: Math.PI, e: -Math.PI / 2 } as const;
+
 export const SQUARE_LIFE: Life = {
   paths: [
     [[-74, 34], [-74, 50], [-74, 72], [-82, 84], [-108, 90], [-110, 79], [-117, 75]],
@@ -12,6 +15,16 @@ export const SQUARE_LIFE: Life = {
   gatherings: [
     { at: [-86, 101.9], count: 6, radius: 2.2 }, { at: [-74, 65.4], count: 3, radius: 0.7 }, { at: [-101.5, 61.5], count: 4, radius: 0.9 },
     { at: [-94, 106.4], count: 3, radius: 0.8 }, { at: [-61.5, 86], count: 3, radius: 0.8 },
+    // Buyers at the pitches on the gate's side, then in the middle and before the mosque.
+    { at: [-98, 60.6], count: 3, radius: 0.45, facing: LOOK.s }, { at: [-72.6, 57.4], count: 2, radius: 0.45, facing: LOOK.w },
+    { at: [-75, 59.6], count: 2, radius: 0.4, facing: LOOK.e }, { at: [-72.8, 68.6], count: 2, radius: 0.4, facing: LOOK.w },
+    { at: [-98, 78.2], count: 4, radius: 0.42, facing: LOOK.n }, { at: [-83.6, 82.7], count: 3, radius: 0.42, facing: LOOK.s },
+    { at: [-104, 104.9], count: 3, radius: 0.42, facing: LOOK.n }, { at: [-90.4, 105.4], count: 2, radius: 0.42, facing: LOOK.n },
+    { at: [-75.3, 98.8], count: 2, radius: 0.42, facing: LOOK.e }, { at: [-74.6, 109.2], count: 2, radius: 0.42, facing: LOOK.w },
+    // At the arcades' counters, the water jars and in the shade of a neem.
+    { at: [-95.4, 48.8], count: 3, radius: 0.5, facing: LOOK.s }, { at: [-106.4, 48.8], count: 2, radius: 0.45, facing: LOOK.s },
+    { at: [-110.3, 95], count: 2, radius: 0.5, facing: LOOK.e }, { at: [-83.5, 74], count: 3, radius: 0.45, facing: LOOK.e },
+    { at: [-104, 94.8], count: 3, radius: 0.7 },
   ],
   // The kotwal's men: one under the three-arched gate, one round the market.
   rounds: [
@@ -35,7 +48,16 @@ export const MANSION_LIFE: Life = {
 
 export const GHAT_LIFE: Life = {
   paths: [[[GHAT[2] + 14, 113], [GHAT[2] + 3, 118], [GHAT[2] + 3, 128]]],
-  gatherings: [{ at: [GHAT[2] + 10, 117.8], count: 4, radius: 0.9 }],
+  gatherings: [
+    { at: [GHAT[2] + 10, 117.8], count: 4, radius: 0.9 },
+    // Bathers up to the waist, on the steps and drying off above; washermen at their stones.
+    { at: [-189.4, 121.6], count: 4, radius: 0.55, facing: LOOK.e, level: -0.45 }, { at: [-184.9, 115.6], count: 3, radius: 0.6, facing: LOOK.e, level: 0.9 },
+    { at: [-187.2, 104.9], count: 3, radius: 1.05, facing: LOOK.e, level: 0.3 },
+    { at: [-182.2, 118.2], count: 2, radius: 0.6, facing: LOOK.w, level: 1.45 }, { at: [-180.5, 126], count: 3, radius: 0.6, facing: LOOK.e, level: 2 },
+    { at: [-173, 122.6], count: 4, radius: 0.9, level: 2.7 }, { at: [-171.4, 113], count: 3, radius: 0.8, level: 2.7 },
+    // Buying flowers and jars on the way down.
+    { at: [-127, 109], count: 3, radius: 0.42, facing: LOOK.s }, { at: [-143.4, 108.8], count: 3, radius: 0.45, facing: LOOK.s }, { at: [-132.6, 109.5], count: 2, radius: 0.42, facing: LOOK.s },
+  ],
   rounds: [],
 };
 
@@ -50,6 +72,10 @@ export const NAKHAS_LIFE: Life = {
     { at: [-96.6, -46.6], count: 5, radius: 1.1 }, { at: [-88.4, -66.6], count: 3, radius: 0.8 }, { at: [-104, -85.6], count: 4, radius: 0.9 },
     { at: [-111.5, -83.5], count: 3, radius: 0.8 }, { at: [-83, -93], count: 3, radius: 0.8 },
     { at: [-92.5, -113], count: 4, radius: 0.9 }, { at: [-69.5, -66.4], count: 3, radius: 0.8 },
+    // Looking the animals over from outside the rails, and gaping at the elephants.
+    { at: [-78, -49.2], count: 4, radius: 0.55, facing: LOOK.s }, { at: [-106, -49.6], count: 3, radius: 0.55, facing: LOOK.s },
+    { at: [-93, -91.6], count: 3, radius: 0.5, facing: LOOK.s }, { at: [-105.6, -75.4], count: 3, radius: 0.55, facing: LOOK.w },
+    { at: [-118.9, -74.4], count: 5, radius: 0.5, facing: LOOK.s }, { at: [-73.4, -82], count: 3, radius: 0.5, facing: LOOK.w },
   ],
   rounds: [],
 };

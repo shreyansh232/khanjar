@@ -47,10 +47,10 @@ export const SARAI_GATHERINGS: readonly Gathering[] = [
 export const SARAI_ROUNDS: readonly Round[] = [{ points: [[29.6, 3], [44, 0.6], [54, 0]], level: 0 }];
 
 export const KATRA_HOUSES: readonly House[] = [
-  // The east lane.
+  // The east lane: lime-washed on both sides, for the light.
   house('kt-n1', [37.2, 65, 48, 76], 6.4, 'plaster', { shops: 's', topping: 'awning' }),
-  house('kt-n2', [48, 64.4, 57.5, 75], 7, 'brick', { shops: 'sw', topping: 'kiosk' }),
-  house('kt-s1', [37.2, 50, 47, 61], 6.6, 'sandstone', { shops: 'n', topping: 'storey' }),
+  house('kt-n2', [48, 64.4, 57.5, 75], 7, 'plaster', { shops: 'sw', topping: 'kiosk' }),
+  house('kt-s1', [37.2, 50, 47, 61], 6.6, 'plaster', { shops: 'n', topping: 'storey' }),
   house('kt-s2', [47, 48.5, 56.5, 60.2], 7.2, 'plaster', { shops: 'n', topping: 'loft' }),
   house('kt-s3', [56.5, 50.5, 68, 59], 6.3, 'brick', { shops: 'n', topping: 'awning' }),
   // Round the dyers' court.
