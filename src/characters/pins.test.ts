@@ -28,7 +28,7 @@ describe('LimbPins', () => {
     pins.targets = { handL: new Vector3(0.2, edge - 0.05, 0.2), handR: new Vector3(-0.2, edge - 0.05, 0.2), knuckles: 0.05 };
     for (let i = 0; i < 90; i++) {
       root.updateMatrixWorld(true);
-      pins.apply(1 / 60);
+      pins.apply(1 / 60, true);
     }
     root.updateMatrixWorld(true);
     for (const name of ['middle_01_l', 'middle_01_r']) {

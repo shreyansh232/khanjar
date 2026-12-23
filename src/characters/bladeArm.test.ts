@@ -1,6 +1,7 @@
 import { Object3D, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BladeArm } from './bladeArm';
+import { TALWAR_IN_HAND } from './template';
 
 /** A right arm held out forward (+Z) from the shoulder at 1.4 m, elbow a little bent, the blade standing up from the fist. */
 function arm(): { hand: Object3D; blade: BladeArm; nearest: (p: Vector3) => number } {
@@ -47,5 +48,39 @@ describe('BladeArm', () => {
     blade.carry(at.clone().add(new Vector3(0, 0.4, 0.1)), 1);
     blade.carry(new Vector3(0.3, 1.45, 0.45), 0);
     expect(hand.getWorldPosition(new Vector3()).distanceTo(at)).toBeLessThan(1e-3);
+  });
+
+  it('turns a drawn sword that hangs across his legs until it points ahead, and leaves an empty hand alone', () => {
+    for (const drawn of [true, false]) {
+      const body = new Object3D();
+      const hand = new Object3D();
+      hand.name = 'hand_r';
+      hand.position.set(-0.25, 0.8, 0);
+      const sword = new Object3D();
+      sword.name = TALWAR_IN_HAND;
+      sword.visible = drawn;
+      const [middle, index, pinky] = ['middle_01_r', 'index_01_r', 'pinky_01_r'].map((name) => {
+        const bone = new Object3D();
+        bone.name = name;
+        return bone;
+      });
+      middle.position.y = -0.1;
+      // The clip's fist points the blade ahead and to his left, across his thighs.
+      const across = new Vector3(0.6, -0.2, 0.6).normalize();
+      index.position.copy(across).multiplyScalar(0.03);
+      pinky.position.copy(across).multiplyScalar(-0.03);
+      body.add(hand.add(middle, index, pinky, sword));
+      const blade = BladeArm.of({ root: hand, mid: hand, end: hand })!;
+      for (let i = 0; i < 90; i++) {
+        hand.quaternion.identity();
+        body.updateMatrixWorld(true);
+        blade.bear(body, true, 1 / 60);
+      }
+      body.updateMatrixWorld(true);
+      const way = index.getWorldPosition(new Vector3()).sub(pinky.getWorldPosition(new Vector3())).normalize();
+      if (drawn) expect(way.x).toBeLessThan(0);
+      else expect(way.x).toBeCloseTo(across.x, 5);
+      expect(way.y).toBeCloseTo(across.y, 5);
+    }
   });
 });

@@ -56,8 +56,9 @@ export class LimbPins {
     return this.bodyWeight > 0 || !!(this.targets?.footL || this.targets?.footR || this.targets?.pelvis);
   }
 
-  /** Bends the posed skeleton to the targets. */
-  apply(dt: number): void {
+  /** Bends the posed skeleton to the targets. `atEase` is false while a move has his sword arm. */
+  apply(dt: number, atEase: boolean): void {
+    this.sword?.bear(this.root, atEase && !this.targets?.handR, dt);
     const goal = this.targets?.pelvis && this.targets.chest && this.torso ? 1 : 0;
     const rate = goal > this.bodyWeight ? BODY_POSE_IN : BODY_POSE_OUT;
     this.bodyWeight += Math.sign(goal - this.bodyWeight) * Math.min(Math.abs(goal - this.bodyWeight), rate * dt);
