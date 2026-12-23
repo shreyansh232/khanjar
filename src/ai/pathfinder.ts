@@ -15,6 +15,8 @@ const STALL_PROGRESS = 0.3;
 const STALL_SECONDS = 0.7;
 /** A corner this close has been reached, m. */
 const WAYPOINT_REACHED = 0.25;
+/** Farther than this, do not bother checking for a clear straight line every frame, m. */
+const SIGHTLINE = 40;
 
 const finders = new WeakMap<CollisionWorld, Pathfinder>();
 
@@ -54,6 +56,7 @@ export class Pathfinder {
   }
 
   private next(): Pathfinder['active'] {
+    this.grid.trim();
     for (const follower of this.queue) {
       this.queue.delete(follower);
       const search = follower.search(this.grid);
@@ -71,6 +74,7 @@ export class PathFollower {
   private planned: Goal | null = null;
   private version = -1;
   private answered = false;
+  private partial = false;
   private stalledFor = 0;
   private readonly mark = { x: 0, z: 0 };
 
@@ -92,6 +96,8 @@ export class PathFollower {
     }
     while (this.points.length && distanceXZ(this.position, this.points[0]) < WAYPOINT_REACHED) this.points.shift();
     if (this.points.length) return this.points[0];
+    // The end of as far as one search could see: look again from here.
+    if (this.partial) this.planned = null;
     if (!this.answered || !this.unreachable) return goal;
     // As near as he can get: standing here is not being stuck.
     this.stalledFor = 0;
@@ -107,7 +113,8 @@ export class PathFollower {
   receive(grid: NavGrid, result: PathResult): void {
     if (!this.planned) return;
     this.points = result.points;
-    this.unreachable = !result.reached;
+    this.unreachable = !result.reached && !result.partial;
+    this.partial = result.partial;
     this.answered = true;
     // The body kept walking while the search ran: skip corners already passed.
     const from = grid.settle(this.position);
@@ -118,10 +125,12 @@ export class PathFollower {
     this.points = [];
     this.planned = null;
     this.answered = false;
+    this.partial = false;
     this.unreachable = false;
   }
 
   private clear(grid: NavGrid, goal: Goal): boolean {
+    if (distanceXZ(this.position, goal) > SIGHTLINE) return false;
     const end = grid.walk(grid.settle(this.position), goal.x, goal.z);
     return end !== null && (goal.y === undefined || Math.abs(end - goal.y) <= LEVEL_TOLERANCE);
   }

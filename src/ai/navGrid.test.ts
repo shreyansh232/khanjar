@@ -93,6 +93,37 @@ describe('PathSearch', () => {
   });
 });
 
+describe('a map bigger than one search', () => {
+  it('says so, goes as near as it can and plans again from there', () => {
+    const world = new CollisionWorld();
+    const grid = new NavGrid(world);
+    const goal = { x: 200, y: 0, z: 0 };
+    const search = new PathSearch(grid, { x: 0, y: 0, z: 0 }, goal, 300);
+    let result: PathResult | null = null;
+    while (!result) result = search.run(100);
+    expect(result.reached).toBe(false);
+    expect(result.partial).toBe(true);
+    expect(result.points.at(-1)?.x).toBeGreaterThan(20);
+  });
+
+  it('calls a walled-in goal unreachable rather than searching for ever', () => {
+    const world = new CollisionWorld();
+    for (const [x0, z0, x1, z1] of [[8, -3, 9, 3], [15, -3, 16, 3], [8, -4, 16, -3], [8, 3, 16, 4]]) world.add(box(x0, 0, z0, x1, 3, z1));
+    const search = new PathSearch(new NavGrid(world), { x: 6, y: 0, z: 0 }, { x: 12, y: 0, z: 0 }, 2000);
+    let result: PathResult | null = null;
+    while (!result) result = search.run(500);
+    expect(result).toMatchObject({ reached: false, partial: false });
+  });
+
+  it('works far from the origin, wherever the bounds are', () => {
+    const world = new CollisionWorld();
+    world.add(box(4000, 0, -3010, 4001, 3, -2996));
+    const { reached, points } = solve(world, { x: 3996, y: 0, z: -3000 }, { x: 4005, y: 0, z: -3000 });
+    expect(reached).toBe(true);
+    expect(walkable(world, { x: 3996, y: 0, z: -3000 }, points)).toBe(true);
+  });
+});
+
 describe('PathFollower', () => {
   const run = (world: CollisionWorld, goal: Goal, seconds: number) => {
     const finder = new Pathfinder(world);

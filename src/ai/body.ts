@@ -168,6 +168,7 @@ export class Body {
    * stops at its edge). For short moves and blind flight, where a search would be wasted.
    */
   dash(collision: CollisionWorld, goal: P2, speed: number, dt: number): void {
+    pathfinderFor(collision).grid.refresh();
     const next = stepToward(this.position, goal, speed * dt);
     this.turnTo(headingTo(this.position, goal), dt);
     const { x, z } = this.position;
@@ -180,10 +181,11 @@ export class Body {
 
   private dropsAt(collision: CollisionWorld, next: P2): boolean {
     const { x, y, z } = this.position;
-    const ahead = collision.groundAt(next.x, next.z, y, EDGE_PROBE);
+    const { grid } = pathfinderFor(collision);
+    const ahead = grid.ground(next.x, next.z, y, EDGE_PROBE);
     if (y - ahead <= STEP_REACH) return false;
     // Still held up by the lip he is leaving: fine while the ground under his centre only goes down a step at a time.
-    return y - ahead > HOP || collision.groundAt(x, z, y, EDGE_PROBE) - ahead > STEP_REACH;
+    return y - ahead > HOP || grid.ground(x, z, y, EDGE_PROBE) - ahead > STEP_REACH;
   }
 
   private arrived(goal: Goal): boolean {

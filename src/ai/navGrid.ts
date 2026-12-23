@@ -17,6 +17,8 @@ const BUCKET = 2;
 const SNAP_RINGS = 3;
 /** Heights are told apart to 5 cm. */
 const HEIGHT_STEPS = 20;
+/** Cells remembered between searches; past this the cache is dropped, so a big map cannot fill memory. */
+const CACHE_LIMIT = 120_000;
 /** A step of exactly `STEP_HEIGHT` must count as one however the floats round (1.33 - 0.88 > 0.45). */
 const REACH = STEP_HEIGHT + 1e-3;
 /** A body raised this little over the ground under its centre can simply hop down off the edge that holds it. */
@@ -57,6 +59,21 @@ export class NavGrid {
     for (const { box } of this.world.colliders) this.file(box);
   }
 
+  /** Call only between searches: a search holds on to its cells. */
+  trim(limit = CACHE_LIMIT): void {
+    if (this.nodes.size > limit) this.nodes.clear();
+  }
+
+  /** `CollisionWorld.groundAt`, looking only at the boxes nearby. */
+  ground(x: number, z: number, y: number, radius: number): number {
+    let best = 0;
+    for (const box of this.buckets.get(bucketKey(x, z)) ?? []) {
+      const top = box.max.y;
+      if (top <= y + STEP_HEIGHT && top > best && overlaps(box, x, z, radius)) best = top;
+    }
+    return best;
+  }
+
   /** The height a body standing at `y` has after moving to (x, z), or null: a wall, a low beam or a drop. */
   step(x: number, z: number, y: number): number | null {
     let floor = 0;
@@ -82,7 +99,7 @@ export class NavGrid {
    * footprint holds it up (or it is still falling the last of a step).
    */
   settle(at: NavPoint): NavPoint {
-    const ground = this.world.groundAt(at.x, at.z, at.y, SUPPORT_RADIUS);
+    const ground = this.ground(at.x, at.z, at.y, SUPPORT_RADIUS);
     const stranded = at.y - ground > REACH && at.y - ground <= HOP;
     return { x: at.x, z: at.z, y: stranded ? ground : at.y };
   }
@@ -144,7 +161,8 @@ export class NavGrid {
   }
 
   private node(ix: number, iz: number, y: number): NavNode {
-    const key = ((ix + 2048) * 4096 + (iz + 2048)) * 1024 + Math.round(y * HEIGHT_STEPS);
+    // Room for ±16 km of ground and 200 m of height: no map's bounds are built in.
+    const key = ((ix + 32_768) * 65_536 + (iz + 32_768)) * 4096 + Math.round(y * HEIGHT_STEPS);
     let node = this.nodes.get(key);
     if (!node) this.nodes.set(key, (node = { ix, iz, x: (ix + 0.5) * CELL, z: (iz + 0.5) * CELL, y, links: null }));
     return node;

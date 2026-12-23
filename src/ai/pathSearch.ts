@@ -11,10 +11,14 @@ export interface PathResult {
   /** Corners to walk through, ending at (or as near as possible to) the goal. */
   points: NavPoint[];
   reached: boolean;
+  /** The budget ran out on the way: walk `points`, then plan again from there. */
+  partial: boolean;
 }
 
-/** A search gives up after this many cells: a little more than the whole walkable world. */
-export const MAX_NODES = 90_000;
+/** A search gives up after this many cells (about 60 m of ground in every direction). */
+export const MAX_NODES = 60_000;
+/** A search that ran out has still got somewhere if it ends this much nearer than it began, m. */
+const WORTHWHILE = 3;
 /** A cell this close to the goal, on its level, has arrived. */
 const ARRIVE = 0.5;
 export const LEVEL_TOLERANCE = 1.2;
@@ -30,11 +34,13 @@ export class PathSearch {
   private readonly closed = new Set<NavNode>();
   private closest: NavNode | null = null;
   private closestGap = Infinity;
+  private readonly startGap: number;
   /** The spot searched for: the goal, or the nearest place to stand when the goal is inside something. */
   private readonly target: Goal;
 
-  constructor(private readonly grid: NavGrid, private readonly from: NavPoint, goal: Goal) {
+  constructor(private readonly grid: NavGrid, private readonly from: NavPoint, goal: Goal, private readonly budget = MAX_NODES) {
     this.target = standable(grid, goal);
+    this.startGap = this.gap(from);
     for (const node of grid.near(from, true)) this.reach(node, null, Math.hypot(node.x - from.x, node.z - from.z));
   }
 
@@ -42,7 +48,8 @@ export class PathSearch {
   run(slice: number): PathResult | null {
     for (let i = 0; i < slice; i++) {
       const node = this.open.pop();
-      if (!node || this.closed.size >= MAX_NODES) return this.result(this.closest, false);
+      if (!node) return this.result(this.closest, false);
+      if (this.closed.size >= this.budget) return this.result(this.closest, false, this.closestGap < this.startGap - WORTHWHILE);
       if (this.closed.has(node)) continue;
       this.closed.add(node);
       if (this.arrives(node)) return this.result(node, true);
@@ -68,7 +75,7 @@ export class PathSearch {
   }
 
   /** Estimated walk left: octile distance on the ground plus a share of the climb. */
-  private gap(node: NavNode): number {
+  private gap(node: NavPoint): number {
     const dx = Math.abs(node.x - this.target.x);
     const dz = Math.abs(node.z - this.target.z);
     const climb = this.target.y === undefined ? 0 : Math.abs(node.y - this.target.y);
@@ -80,10 +87,10 @@ export class PathSearch {
     return Math.hypot(node.x - x, node.z - z) <= ARRIVE && (y === undefined || Math.abs(node.y - y) <= LEVEL_TOLERANCE);
   }
 
-  private result(end: NavNode | null, reached: boolean): PathResult {
+  private result(end: NavNode | null, reached: boolean, partial = false): PathResult {
     const nodes: NavNode[] = [];
     for (let n = end; n; n = this.parent.get(n) ?? null) nodes.push(n);
-    return { points: pull(this.grid, this.from, nodes.reverse()), reached };
+    return { points: pull(this.grid, this.from, nodes.reverse()), reached, partial };
   }
 }
 
