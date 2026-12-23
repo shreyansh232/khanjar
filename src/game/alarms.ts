@@ -70,15 +70,15 @@ export class Alarms {
 
   /** Someone was killed at `body`: witnesses hunt the killer, civilians scatter, an unseen body waits to be found. */
   killed(body: Vector3): void {
-    let witnessed = false;
+    const witnesses: Guard[] = [];
     for (const guard of this.guards) {
       if (!guard.alive || guard.aware || guard.position.distanceTo(body) > KILL_WITNESS_RANGE) continue;
       if (!guard.canSee(body, BODY_HEIGHT)) continue;
-      witnessed = true;
+      witnesses.push(guard);
       guard.alert(this.playerSpot());
       events.emit('alert', { at: head(guard.position), cause: 'body' });
     }
-    if (!witnessed) this.corpses.add(body);
+    this.corpses.add(body, witnesses);
     this.scare(body, BODY_PANIC_RANGE);
   }
 
@@ -93,7 +93,9 @@ export class Alarms {
   private shout(shouter: Guard): void {
     events.emit('alert', { at: head(shouter.position), cause: 'sight' });
     events.emit('shout', { at: head(shouter.position) });
-    for (const guard of this.hearing(shouter)) {
+    const hearers = this.hearing(shouter);
+    if (hearers.length) this.corpses.told(shouter);
+    for (const guard of hearers) {
       guard.alert(this.playerSpot());
       events.emit('alert', { at: head(guard.position), cause: 'shout' });
     }

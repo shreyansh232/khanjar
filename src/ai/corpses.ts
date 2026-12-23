@@ -1,5 +1,6 @@
 // Bodies left lying are found: calm guards look about for them, a few checks a second between the lot of
-// them. The finder walks over, looks, and raises the alarm; each body is reported once.
+// them. The finder walks over, looks, and raises the alarm; each body is reported once. A killing someone saw
+// is known only as long as a witness lives, unless one of them has told others.
 import type { Vector3 } from 'three';
 import { DETECTION } from './detection';
 import { distanceXZ, headingTo, type P2, wrapAngle } from './geometry';
@@ -22,6 +23,7 @@ export const REPORT_WITHIN_SECONDS = 8;
 export interface Watchman {
   readonly position: Vector3;
   readonly facing: number;
+  readonly alive: boolean;
   /** Alive, calm, and so able to notice and go to see. */
   readonly idle: boolean;
   canSee(point: Vector3, height: number): boolean;
@@ -47,26 +49,44 @@ export function noticesBody(eye: P2 & { y: number }, facing: number, body: P2 & 
 export class Corpses<W extends Watchman> {
   private unfound: Vector3[] = [];
   private findings: Finding<W>[] = [];
+  private witnessed: { body: Vector3; witnesses: readonly W[] }[] = [];
   private sinceCheck = 0;
   private turn = 0;
 
   /** `raise` is told who found which body, once he has looked at it. */
   constructor(private readonly raise: (finder: W, body: Vector3) => void) {}
 
-  /** A body now lies at `at` (the fallen one's live position), unseen so far. */
-  add(at: Vector3): void {
-    this.unfound.push(at);
+  /** A body now lies at `at` (the fallen one's live position); `witnesses` saw him fall. */
+  add(at: Vector3, witnesses: readonly W[] = []): void {
+    if (witnesses.length) this.witnessed.push({ body: at, witnesses });
+    else this.unfound.push(at);
+  }
+
+  /** `teller` has raised others: what he saw is common knowledge now. */
+  told(teller: W): void {
+    this.witnessed = this.witnessed.filter(({ witnesses }) => !witnesses.includes(teller));
   }
 
   reset(): void {
     this.unfound = [];
     this.findings = [];
+    this.witnessed = [];
     this.sinceCheck = 0;
   }
 
   update(dt: number, watch: readonly W[]): void {
+    this.forget();
     this.follow(dt);
     this.look(dt, watch);
+  }
+
+  /** The last witness to fall takes what he saw with him: the body is there to be found again. */
+  private forget(): void {
+    this.witnessed = this.witnessed.filter(({ body, witnesses }) => {
+      if (witnesses.some((w) => w.alive)) return true;
+      this.unfound.push(body);
+      return false;
+    });
   }
 
   /** Finders on their way over; one who is cut down or finds worse trouble leaves the body unfound. */
