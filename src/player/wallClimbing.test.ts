@@ -50,3 +50,36 @@ describe('holding a direction round a corner', () => {
     expect(body.position.y).toBeGreaterThan(3);
   });
 });
+
+describe('jumping at a wall with goods in front of it', () => {
+  /** On the goods, against the wall of b13; `isDown`: Space is held. */
+  const onGoods = (isDown: () => boolean, pressed: () => boolean): { body: PlayerBody; climbing: WallClimbing } => {
+    const rig = new Object3D();
+    for (const name of ['hand_l', 'hand_r', 'foot_l', 'foot_r']) rig.add(Object.assign(new Object3D(), { name }));
+    const collision = new CollisionWorld();
+    const face = ledgeFaceOf('b13', { x: 1, z: 0 })!;
+    const at = facePoint(face, 3, 0.85, 0.25);
+    const body = new PlayerBody(new Vector3(at.x, at.y, at.z), collision);
+    body.lastWall = { box: new Box3(new Vector3(face.origin.x - 10, 0, -50), new Vector3(face.origin.x, 9, 50)), climbable: true, tag: 'b13' };
+    return { body, climbing: new WallClimbing(collision, { wasPressed: pressed, isDown } as unknown as Input, rig) };
+  };
+  const grabs = ({ body, climbing }: ReturnType<typeof onGoods>): boolean => climbing.tryGrab(body, { x: -1, z: 0 }, false, { forward: 1, strafe: 0 });
+
+  it('goes on up while Space is held', () => {
+    const he = onGoods(() => true, () => false);
+    he.climbing.tick(1 / 60);
+    expect(grabs(he)).toBe(true);
+  });
+
+  it('remembers a tap for as long as it takes him to get onto them, and no longer', () => {
+    let tapped = true;
+    const he = onGoods(() => false, () => tapped);
+    he.climbing.tick(1 / 60);
+    tapped = false;
+    for (let i = 0; i < 60; i++) he.climbing.tick(1 / 60, true);
+    expect(grabs(he)).toBe(true);
+    const late = onGoods(() => false, () => false);
+    late.climbing.tick(1 / 60);
+    expect(grabs(late)).toBe(false);
+  });
+});

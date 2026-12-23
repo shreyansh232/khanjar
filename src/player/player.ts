@@ -146,7 +146,7 @@ class PlayerController implements Player {
     const dt = realDt * timeWarp.factor;
     const { input } = this.ctx;
     if (this.body.mode !== 'dead') this.camera.look(input, dt);
-    this.climbing.tick(dt);
+    this.climbing.tick(dt, this.body.mode === 'action');
     const yawBefore = this.body.yaw;
     if (this.body.mode === 'climb') this.updateClimb(dt);
     else if (this.body.mode === 'action') this.updateAction(dt);

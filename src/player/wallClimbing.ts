@@ -75,10 +75,14 @@ export class WallClimbing {
   /** He has not just let go of a hold. */
   get handsFree(): boolean { return this.regrab <= 0; }
 
-  /** Call every frame, before anything else reads the climb. */
-  tick(dt: number): void {
+  /**
+   * Call every frame, before anything else reads the climb. A jump is still wanted while Space is held, and while he is
+   * `busy` getting onto what stands before the wall.
+   */
+  tick(dt: number, busy = false): void {
     this.regrab = Math.max(0, this.regrab - dt);
-    this.sinceJumpPress = this.input.wasPressed('Space') ? 0 : this.sinceJumpPress + dt;
+    if (this.input.wasPressed('Space') || this.input.isDown('Space')) this.sinceJumpPress = 0;
+    else if (!busy) this.sinceJumpPress += dt;
   }
 
   /** Catches a ledge on the facade ahead, if the player is jumping at it (or free-running into it). */
