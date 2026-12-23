@@ -6,18 +6,18 @@ const WARM = 0xffdcb0;
 const STRENGTH = 2.4;
 /** How much stronger it burns on a face with all its light behind it. */
 const AGAINST_LIGHT = 9;
-const LANTERN = 2.2;
-/** Falls away before it reaches the walls, m. */
-const REACH = 3.2;
+/** By day it falls away before it reaches the walls, m; a lantern lights whoever else is by. */
+const DAY = { strength: 1, reach: 3.2 };
+const LANTERN = { strength: 1.7, reach: 7 };
 /** From the face toward the lens, then up and to one side, m. */
 const TOWARD_LENS = 0.85;
 const LIFT = 0.35;
 const ASIDE = 0.5;
 
 export class FillLight {
-  private readonly lamp = new PointLight(WARM, 0, REACH, 1.6);
+  private readonly lamp = new PointLight(WARM, 0, DAY.reach, 1.6);
 
-  /** At night the lamp is a lantern: stronger, for the print is dark. */
+  /** At night the lamp is a lantern. */
   night = false;
 
   constructor(scene: Object3D) {
@@ -26,7 +26,9 @@ export class FillLight {
 
   /** Lights `face` from beside the lens, the harder the more it is in `shade` (0..1), or goes out. */
   light(camera: Camera, face: Vector3 | null, shade = 0): void {
-    this.lamp.intensity = face ? (STRENGTH + AGAINST_LIGHT * shade) * (this.night ? LANTERN : 1) : 0;
+    const { strength, reach } = this.night ? LANTERN : DAY;
+    this.lamp.distance = reach;
+    this.lamp.intensity = face ? (STRENGTH + AGAINST_LIGHT * (this.night ? 0.3 : shade)) * strength : 0;
     if (!face) return;
     const toLens = new Vector3().subVectors(camera.position, face).normalize();
     const aside = new Vector3(-toLens.z, 0, toLens.x);

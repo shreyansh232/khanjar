@@ -64,5 +64,16 @@ export function rows(t: Tally): Row[] {
   ];
 }
 
+const FALLEN = 'The qiladar’s men leave you in the dust of the fort. By morning someone will write that a Rajput did it.';
+
+/** The last page's own words: who has the book now, and who has seen his face. */
+export function closing(complete: boolean, { seen }: Tally, book: boolean): string {
+  if (!complete) return FALLEN;
+  const next = book
+    ? 'Rai Mukund is dead, and you have his book. The next name in it is Ghazanfar, naib-kotwal of Agra: two hundred rupees, for a katar.'
+    : 'Rai Mukund is dead. Tonight Ghazanfar, naib-kotwal of Agra, reads the book you left, and finds his own name in it.';
+  return seen > 0 ? `${next} By morning the watch will have your face.` : next;
+}
+
 const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 

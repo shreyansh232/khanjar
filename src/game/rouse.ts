@@ -6,8 +6,8 @@ import { inPalace, type Place } from './places';
 
 /** How fast word travels through the fort, m/s. */
 const WORD_SPEED = 7;
-/** Seconds before anyone goes to look when Mukund died without a sound. */
-const UNHEARD = 12;
+/** Mukund died without a sound: word starts when somebody comes on him, or after this long, when he is missed, s. */
+const UNHEARD = 18;
 /** The men who ran after the prisoners hear it this much later, s. */
 const AWAY = 25;
 /** The first drum stroke, and the time between two calls, s. */
@@ -57,11 +57,14 @@ export class Rouse<T extends Hearer> {
   private waiting: { who: T; at: number }[] = [];
   private clock = 0;
   private drumAt = Infinity;
+  /** How long nobody knows, s. */
+  private quiet = 0;
 
   start(death: Death, hearers: readonly T[], chasing: (who: T) => boolean): void {
     this.clock = 0;
+    this.quiet = death.unseen ? UNHEARD : 0;
     this.waiting = hearers.map((who) => ({ who, at: hearsAfter(death, who, chasing(who)) })).sort((a, b) => a.at - b.at);
-    this.drumAt = DRUM_AFTER + (death.unseen ? UNHEARD : 0);
+    this.drumAt = DRUM_AFTER + this.quiet;
   }
 
   /** Who hears of it in this step, and whether the drum sounds. */
@@ -73,6 +76,11 @@ export class Rouse<T extends Hearer> {
     const drum = this.clock >= this.drumAt;
     if (drum) this.drumAt += DRUM_EVERY;
     return { hearers, drum };
+  }
+
+  /** Somebody has come on the body: whatever was left of the quiet is over. */
+  found(): void {
+    this.clock = Math.max(this.clock, this.quiet);
   }
 
   stop(): void {

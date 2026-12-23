@@ -12,6 +12,7 @@ export const SPEAKER = {
   father: 'Jafar Beg',
   deputy: 'Ghazanfar, the naib-kotwal',
   watchman: 'A watchman',
+  mason: 'The mason',
 } as const;
 
 /** Variant seeds that give each staged person a fixed look (see characters/variants.ts). */
@@ -26,6 +27,8 @@ export const SEED = {
   watchman: 6,
   /** Turmeric coat: the clerk who keeps Rai Mukund's book. */
   clerk: 12,
+  /** The man from the cells who asked too much: the same face he has there (game/prisoners.ts). */
+  mason: 402,
 } as const;
 
 /** Facing (rotation about Y) from `from` toward `to`; 0 faces +Z. */

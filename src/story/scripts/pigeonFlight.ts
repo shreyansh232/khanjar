@@ -29,16 +29,17 @@ export interface Sight {
   readonly from: number;
   readonly to: number;
   readonly at: Vector3;
+  readonly name: string;
   readonly text: string;
 }
 
 const spot = ({ x, y, z }: { x: number; y: number; z: number }, up: number): Vector3 => new Vector3(x, y + up, z);
 /** What Arman makes out as she passes. */
 export const SIGHTS: readonly Sight[] = [
-  { from: 2.2, to: 5, at: spot(WAYS_IN.gate.at, 2.4).setX(WAYS_IN.gate.at.x + 3), text: 'The gate. Porters, in and out, until dark.' },
-  { from: 6.8, to: 9.8, at: spot(WAYS_IN.drain.at, 1), text: 'A drain, under the south wall.' },
-  { from: 12.7, to: 15.8, at: spot(WAYS_IN.skylight.at, 0.4), text: 'The palace. And a hole in its roof.' },
-  { from: 17, to: 20.2, at: spot(WAYS_IN.wall.at, 1), text: 'The north wall. One man walks it, slowly.' },
+  { from: 2.2, to: 5, at: spot(WAYS_IN.gate.at, 2.4).setX(WAYS_IN.gate.at.x + 3), name: WAYS_IN.gate.label, text: 'The gate. Porters, in and out, until dark.' },
+  { from: 6.8, to: 9.8, at: spot(WAYS_IN.drain.at, 1), name: WAYS_IN.drain.label, text: 'A drain, under the south wall.' },
+  { from: 12.7, to: 15.8, at: spot(WAYS_IN.skylight.at, 0.4), name: WAYS_IN.skylight.label, text: 'The palace. And a hole in its roof.' },
+  { from: 17, to: 20.2, at: spot(WAYS_IN.wall.at, 1), name: WAYS_IN.wall.label, text: 'The north wall. One man walks it, slowly.' },
 ];
 /** Seconds for the eye to leave the bird and to come back to her. */
 const GLANCE = 1.1;
@@ -87,7 +88,8 @@ export function pigeonFlight(refs: StoryRefs): Scene {
     shots: [{
       duration: SECONDS, camera: flightKeys(), ease: 'linear', handheld: 1.4, each: fly, fadeOut: 0.7,
       sounds: [{ t: 0, sound: 'wings' }, { t: 0.2, sound: 'music:calm_1' }, { t: 5.4, sound: 'wings', gain: 0.5 }, { t: 12.6, sound: 'wings', gain: 0.5 }],
-      lines: SIGHTS.map(({ from, text }) => ({ at: from + 0.5, speaker: SPEAKER.arman, text })),
+      lines: SIGHTS.map(({ from, to, text }) => ({ at: from + 0.5, until: to + 0.6, speaker: SPEAKER.arman, text })),
+      pins: SIGHTS.map(({ from, to, at, name }) => ({ from: from + 0.5, to, at: at.toArray(), text: name })),
     }],
     finish: () => {
       refs.scene.remove(bird.root);

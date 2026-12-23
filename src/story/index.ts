@@ -12,7 +12,8 @@ import { Director } from './director';
 import { currentView } from './framing';
 import type { FramedFace } from './operator';
 import { CutsceneOverlay } from './overlay';
-import { ending, rumour } from './scripts/ending';
+import { deedsOf } from './scripts/deeds';
+import { ending } from './scripts/ending';
 import { killScene } from './scripts/killScene';
 import { pigeonFlight } from './scripts/pigeonFlight';
 import { prologue } from './scripts/prologue';
@@ -95,8 +96,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
     const { x, y, z } = player.position;
     const yaw = player.yaw;
     return {
-      scene: ctx.scene, player, target: mission.target, ledger: mission.ledger, unseen: killedFromAbove,
-      rumour: rumour({ fromAbove: killedFromAbove, freed: mission.freed, timesSeen: mission.record.seen }),
+      scene: ctx.scene, player, target: mission.target, unseen: killedFromAbove, deeds: deedsOf(mission, killedFromAbove),
       collision: ctx.collision, spaceAt: director.spaceAt, followView: currentView(ctx.camera),
       restorePlayer: () => player.teleport(x, y, z, yaw),
     };

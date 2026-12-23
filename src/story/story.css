@@ -1,7 +1,7 @@
 /* Cutscenes: letterbox bars, subtitles in the lower bar, name cards, sheets of paper, the night grade and skip ring.
    Colours and type come from ui/styles.css. */
 body[data-cutscene] .kh-hud, body[data-cutscene] .kh-markers { display: none !important; }
-body[data-grade='night'] #game { filter: brightness(0.86) saturate(0.55) contrast(1.05); }
+body[data-grade='night'] #game { filter: saturate(0.8); }
 
 .kh-cine { position: fixed; inset: 0; z-index: 15; pointer-events: none; font-family: var(--serif); overflow: hidden; }
 .kh-cine::after {
@@ -10,7 +10,7 @@ body[data-grade='night'] #game { filter: brightness(0.86) saturate(0.55) contras
 }
 .kh-cine[data-active='true']::after { opacity: 1; }
 body[data-grade='night'] .kh-cine::after {
-  background: radial-gradient(ellipse at center, transparent 30%, rgba(4, 6, 14, 0.7) 100%), rgba(16, 30, 66, 0.26);
+  background: radial-gradient(ellipse at center, transparent 30%, rgba(4, 6, 14, 0.7) 100%);
 }
 
 /* Paper in front of the lens: always wide enough to fill the frame, whatever its shape. */
@@ -26,6 +26,16 @@ body[data-grade='night'] .kh-cine::after {
 .kh-sheet-seal { background-size: 100% 100%; mix-blend-mode: multiply; }
 .kh-sheet[data-sheet='pass'] :is(.kh-sheet-seal, .kh-sheet-shadow) { width: 27%; left: 19%; bottom: 19%; }
 .kh-sheet-shadow { background: radial-gradient(circle, rgba(20, 10, 4, 0.8) 30%, transparent 70%); transform: scale(2); }
+
+/* A name held against a place: ring on the thing, line up, caption. */
+.kh-pins { position: absolute; inset: 0; }
+.kh-pin { position: absolute; left: 0; top: 0; }
+.kh-pin::before { content: ''; position: absolute; left: -7px; top: -7px; width: 12px; height: 12px; border: 1.5px solid var(--gold-bright); border-radius: 50%; box-shadow: 0 0 6px rgba(0, 0, 0, 0.8); }
+.kh-pin::after { content: ''; position: absolute; left: -0.5px; bottom: 7px; width: 1px; height: 34px; background: var(--gold-bright); }
+.kh-pin span {
+  position: absolute; bottom: 42px; transform: translateX(-50%); padding: 3px 12px 2px; white-space: nowrap; font-family: var(--caps);
+  font-size: clamp(14px, 1.5vw, 19px); letter-spacing: 0.14em; color: var(--gold-bright); background: rgba(18, 12, 8, 0.72); border: 1px solid rgba(195, 154, 69, 0.6);
+}
 
 /* A long lens: the picture softens away from the face the shot is about. */
 .kh-focus {

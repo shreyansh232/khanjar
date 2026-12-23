@@ -2,6 +2,7 @@
 // overheard, the way in, the checkpoint, the qila waking outward from the body, dying and going on, the last page.
 // Run: node e2e/flow.e2e.mjs
 import { bootGame } from './harness.mjs';
+import { leaveFor } from './tools/leave.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
@@ -119,11 +120,13 @@ try {
   check('the qila does not know all at once', atOnce.awake < atOnce.live / 2, atOnce);
   await speed(4);
   const wave = [];
-  for (let i = 0; i < 6; i++) { await game.waitGame(6); wave.push(await run(() => window.__woken.size)); }
+  for (let i = 0; i < 8; i++) { await game.waitGame(6); wave.push(await run(() => window.__woken.size)); }
   await speed(1);
   const drums = await run(() => window.__drums);
   check('word spreads until the whole garrison is looking, under the drum', wave.at(-1) === atOnce.live && wave[0] < wave.at(-1) && drums >= 3, { atOnce, wave, drums });
   await game.shot('f04-roused.png');
+  const pinned = await run(() => [...document.querySelectorAll('.kh-opportunity')].map((el) => el.textContent).filter((text) => /quiet/.test(text)));
+  check('the pigeon he sent up marks the quietest way out, and only one', pinned.length === 1 && /The (gate|drain), quiet/.test(pinned[0]), pinned);
 
   // --- Falling, and going on ----------------------------------------------------------------------------------------------
   await run(() => { window.__khanjar.player.kill = window.__realKill; window.__khanjar.player.kill(); });
@@ -156,8 +159,32 @@ try {
   await page.click('#restart').catch(() => undefined);
   await game.waitState('stalk', 4000);
   await game.waitGame(0.3);
-  const second = await said();
-  check('the second time, he already knows the qila and how to walk', second.step === 'approach' && !/Walk\./.test(second.lesson ?? ''), second);
+  const next = await said();
+  check('the second time, he already knows the qila and how to walk', next.step === 'approach' && !/Walk\./.test(next.lesson ?? ''), next);
+  // --- The way out on his own feet: guards see, he can be cut down ------------------------------------------------------
+  // Both faults are possible: a fort that is all on him the moment Mukund falls, and one that lets him stroll home.
+  for (const [how, witnessed, exit] of [['unseen', false, { x: -66, z: 0 }], ['seen', true, { x: -103.5, z: -33 }]]) {
+    await page.keyboard.press('KeyR');
+    await game.waitGame(0.5);
+    await game.setInvulnerable(true, { blind: false });
+    await run((witnessed) => {
+      const { mission: { target, guards }, player } = window.__khanjar;
+      const { x, y, z } = target.position;
+      const yaw = target.character.root.rotation.y;
+      player.teleport(x - Math.sin(yaw), y, z - Math.cos(yaw), yaw);
+      const near = guards.filter((g) => g.alive && !g.hasKey && g.archetype !== 'archer').sort((a, b) => a.position.distanceTo(target.position) - b.position.distanceTo(target.position))[0];
+      if (witnessed) near.position.set(x + 4, y, z);
+    }, witnessed);
+    await game.waitGame(0.2);
+    await page.keyboard.press('KeyE');
+    await game.waitState('escape', 4000);
+    await game.setInvulnerable(false);
+    const way = await leaveFor(page, exit, { run: 'hunted' });
+    const garrison = (await alerted()).live;
+    const early = Math.max(...way.after.split(' ').slice(0, 2).map(Number));
+    check(`killed ${how}: he is not set upon by everyone at once`, early <= 4 && way.hunters < garrison / 2, { early, most: way.hunters, garrison });
+    check(`killed ${how}: someone comes after him, and he can still leave alive without hurrying until then`, way.out && !way.died && way.sights > 0, way);
+  }
   check('no page errors', game.errors.length === 0, game.errors.slice(0, 3));
 } catch (err) {
   check('suite ran to the end', false, String(err));

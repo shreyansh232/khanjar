@@ -26,6 +26,8 @@ interface Talk { line: number; clock: number }
 
 export class Eavesdrop {
   private readonly learned = new Set<Revealed>();
+  /** What they gave away, by what it is about: more than the pigeon could see. */
+  private readonly told = new Map<Revealed, Lead>();
   private readonly talks = new Map<string, Talk>();
   private current: Overheard | null = null;
 
@@ -33,6 +35,11 @@ export class Eavesdrop {
 
   get hearing(): Overheard | null { return this.current; }
   get known(): ReadonlySet<Revealed> { return this.learned; }
+
+  /** The talk that gave `what` away, once it has been overheard. */
+  overheard(what: Revealed): Lead | undefined {
+    return this.told.get(what);
+  }
 
   /** Marks something as known without hearing it (the pigeon saw it). */
   reveal(what: Revealed): void {
@@ -58,14 +65,18 @@ export class Eavesdrop {
     const spoken = LINE_SECONDS.least + line.text.length * LINE_SECONDS.perLetter;
     this.current = talk.clock < spoken ? { lead, line } : null;
     if (talk.clock < spoken + GAP_SECONDS) return null;
-    const told = talk.line === lead.tells && !this.learned.has(lead.reveals);
-    if (told) this.learned.add(lead.reveals);
+    const news = talk.line === lead.tells && !this.told.has(lead.reveals);
+    if (news) {
+      this.told.set(lead.reveals, lead);
+      this.learned.add(lead.reveals);
+    }
     Object.assign(talk, { line: talk.line + 1, clock: 0 });
-    return told ? lead : null;
+    return news ? lead : null;
   }
 
   reset(): void {
     this.learned.clear();
+    this.told.clear();
     this.talks.clear();
     this.current = null;
   }

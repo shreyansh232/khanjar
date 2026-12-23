@@ -1,9 +1,10 @@
 // Pure shot sequencing: moving through a scene's shots, choosing the subtitle on screen, fades and
 // the hold-to-skip gesture.
 
-/** One subtitle: shown from `at` seconds into its shot until the next line starts (or the shot ends). */
+/** One subtitle: shown from `at` seconds into its shot until the next line starts, `until`, or the shot's end. */
 export interface Line {
   readonly at: number;
+  readonly until?: number;
   /** Who speaks; narration has a speaker too (Arman tells his own story). */
   readonly speaker: string;
   readonly text: string;
@@ -34,7 +35,7 @@ export function advance(head: Playhead, dt: number, count: number, durationOf: (
 export function lineAt(lines: readonly Line[], local: number): Line | null {
   let current: Line | null = null;
   for (const line of lines) if (line.at <= local && (!current || line.at >= current.at)) current = line;
-  return current;
+  return current && local < (current.until ?? Infinity) ? current : null;
 }
 
 /** Fade to/from black around a shot: 1 is black. `fadeIn` seconds at the start, `fadeOut` at the end. */

@@ -23,7 +23,7 @@ export const STEPS: Record<StepId, Step> = {
   enter: { id: 'enter', title: 'A way in', text: 'Find a way into the qila. Listen, before you choose.', goal: { at: GATE_FRONT, label: 'The gate' } },
   palace: { id: 'palace', title: 'Inside', text: 'You are inside. Rai Mukund keeps his book in the palace, past the second wall.', goal: null },
   strike: { id: 'strike', title: 'Rai Mukund', text: 'Reach Rai Mukund. One strike, unseen if you can.', goal: null },
-  getOut: { id: 'getOut', title: 'Out', text: 'He is dead, and they know it. Get out of the qila.', goal: null },
+  getOut: { id: 'getOut', title: 'Out', text: 'He is dead. Get out of the qila, and walk while they let you.', goal: null },
   home: { id: 'home', title: 'Home', text: 'You are out. Lose them, and reach the safehouse roof.', goal: { at: LOFT, label: 'Safehouse' } },
 };
 

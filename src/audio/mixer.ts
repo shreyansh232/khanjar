@@ -6,7 +6,7 @@ import { Reverb } from './reverb';
 /** Blows and steps, voices, the world's beds, the score, and what belongs to a scene. */
 export type Bus = 'sfx' | 'voice' | 'ambience' | 'music' | 'story';
 
-const FADERS: Record<Bus, number> = { sfx: 1, voice: 0.95, ambience: 0.8, music: 0.75, story: 1 };
+const FADERS: Record<Bus, number> = { sfx: 1, voice: 0.95, ambience: 1, music: 0.75, story: 1 };
 /** What stays audible under a scene: the world drops back so the words and the foley carry. */
 const UNDER_SCENE: Partial<Record<Bus, number>> = { ambience: 0.5, sfx: 0.7, voice: 0.35 };
 /** What stays audible while the game is paused. */
@@ -34,9 +34,9 @@ export class Mixer {
     limiter.ratio.value = 14;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.14;
-    // The compressor makes up the gain it takes; this keeps the peaks under full scale.
+    // The compressor makes up the gain it takes; this keeps the peaks of a fight 3 dB under full scale at full volume.
     const ceiling = ctx.createGain();
-    ceiling.gain.value = 0.66;
+    ceiling.gain.value = 0.9;
     this.output = ctx.createGain();
     this.output.gain.value = volumeGain(settings.values.volume);
     master.connect(limiter).connect(ceiling).connect(this.output).connect(ctx.destination);

@@ -17,8 +17,9 @@ export interface Lead {
   /** The line that gives it away, and what it reveals. */
   readonly tells: number;
   readonly reveals: Revealed;
-  /** What the player is told he has learned. */
+  /** What the player is told he has learned, and what the place is called on his map from then on. */
   readonly learned: string;
+  readonly label: string;
 }
 
 export const LEADS: readonly Lead[] = [
@@ -32,7 +33,7 @@ export const LEADS: readonly Lead[] = [
       { who: 1, text: 'Then ask him nicely.' },
       { who: 0, text: 'He never looks behind him, that one. A man could take it off him like fruit.' },
     ],
-    tells: 2, reveals: 'key', learned: 'The havildar on the north wall carries the postern key',
+    tells: 2, reveals: 'key', learned: 'The havildar on the north wall carries the postern key', label: 'The havildar’s key',
   },
   {
     id: 'drain',
@@ -44,7 +45,7 @@ export const LEADS: readonly Lead[] = [
       { who: 1, text: 'And what did they say?' },
       { who: 0, text: 'That iron is dear this year. Everything goes to the marble.' },
     ],
-    tells: 2, reveals: 'drain', learned: 'The drain under the south wall has lost its grating',
+    tells: 2, reveals: 'drain', learned: 'The drain under the south wall has lost its grating', label: 'The drain, no grating',
   },
   {
     id: 'skylight',
@@ -56,7 +57,7 @@ export const LEADS: readonly Lead[] = [
       { who: 1, text: 'And if it rains?' },
       { who: 0, text: 'Then God will have read his accounts.' },
     ],
-    tells: 2, reveals: 'skylight', learned: 'The skylight over Mukund’s desk stands open',
+    tells: 2, reveals: 'skylight', learned: 'The skylight over Mukund’s desk stands open', label: 'The skylight, open',
   },
   {
     id: 'cells',
@@ -68,6 +69,6 @@ export const LEADS: readonly Lead[] = [
       { who: 0, text: 'Why? If that bar came off I would be in Mathura by morning, and every guard in this yard behind me.' },
       { who: 1, text: 'And I would be in front of you.' },
     ],
-    tells: 2, reveals: 'cells', learned: 'Free the prisoners, and the yard will run after them',
+    tells: 2, reveals: 'cells', learned: 'Free the prisoners, and the yard will run after them', label: 'The cells',
   },
 ];

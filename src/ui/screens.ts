@@ -33,18 +33,9 @@ const TITLE_HTML = `
   <button class="kh-button" id="start" type="button">Begin</button>
   <details class="kh-keys"><summary>Controls</summary>${keyRows(CONTROLS)}<p class="kh-hint">With a controller</p>${keyRows(PAD_CONTROLS)}</details>`;
 
-const ENDINGS = {
-  complete: {
-    title: 'The First Name',
-    text: 'Rai Mukund is dead. The next name in his book is Ghazanfar, naib-kotwal of Agra: two hundred rupees, for a katar.',
-  },
-  failed: {
-    title: 'Fallen',
-    text: 'The qiladar’s men leave you in the dust of the fort. By morning someone will write that a Rajput did it.',
-  },
-} as const;
+const TITLES = { complete: 'The First Name', failed: 'Fallen' } as const;
 
-export type Ending = keyof typeof ENDINGS;
+export type Ending = keyof typeof TITLES;
 
 export class TitleScreen {
   private readonly root = element('div', 'kh-screen');
@@ -66,6 +57,8 @@ export class TitleScreen {
 
 /** What the last page says about this attempt. */
 export interface Ended {
+  /** How things stand now, in a sentence or two. */
+  readonly text: string;
   /** Optional objectives finished, as sentences. */
   readonly done: readonly string[];
   /** How it was done, line by line. */
@@ -96,13 +89,13 @@ export class EndScreen {
     document.body.append(this.root);
   }
 
-  show(ending: Ending, { done, rows, from }: Ended): void {
+  show(ending: Ending, { text, done, rows, from }: Ended): void {
     this.extras.replaceChildren(...done.map((line) => element('li', '', line)));
     this.record.replaceChildren(...rows.flatMap(({ label, value }) => [element('dt', '', label), element('dd', '', value)]));
     this.record.classList.toggle('kh-hidden', rows.length === 0);
-    this.heading.textContent = ENDINGS[ending].title;
+    this.heading.textContent = TITLES[ending];
     this.heading.classList.toggle('kh-failed', ending === 'failed');
-    this.text.textContent = ENDINGS[ending].text;
+    this.text.textContent = text;
     const onward = ending === 'failed' && from !== null;
     this.onward.classList.toggle('kh-hidden', !onward);
     this.onward.textContent = `Go on from ${from}`;

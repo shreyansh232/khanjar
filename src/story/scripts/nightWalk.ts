@@ -2,7 +2,7 @@
 // say, who does not quite say it. Then the watch comes, and writes down what it has been told to find.
 import type { CameraKey, Vec3 } from '../keyframes';
 import { SIZE } from '../operator';
-import type { ActorCue, Shot, Vec2 } from '../types';
+import type { ActorCue, Shot, SoundCue, Vec2 } from '../types';
 import { facingToward, SEED, SPEAKER } from './shared';
 
 const SOUTH = Math.PI;
@@ -182,8 +182,22 @@ const theWatch: Shot[] = [
   },
 ];
 
+/** Seconds between two steps of a stroll, and between two men in step but not quite. */
+const PACE = 0.62;
+const BEHIND = 0.21;
+/** Seconds one stretch of crickets lasts, less what it shares with the next. */
+const TRILL = 2.6;
+
+/** What is heard of a night with nobody in it: crickets, and the steps of whoever walks. */
+function nightAir({ duration, cast = [], sounds = [] }: Shot): SoundCue[] {
+  const every = (seconds: number, from = 0): number[] => Array.from({ length: Math.ceil((duration - from) / seconds) }, (_, i) => from + i * seconds);
+  const walkers = cast.filter((c) => c.anims?.[0].anim === 'walk').length;
+  const steps = Array.from({ length: walkers }, (_, i) => every(PACE, 0.15 + i * BEHIND)).flat().map((t) => ({ t, sound: 'tread', gain: 0.8 }));
+  return [...every(TRILL).map((t) => ({ t, sound: 'cricket' })), ...steps, ...sounds].sort((a, b) => a.t - b.t);
+}
+
 /** The street is theirs that night: today's crowd is kept off it. */
 export function nightWalk(): Shot[] {
   const shots = [outOfTheGate, sixteenEars, fourSons, ...askedAndAnswered, goAhead, heard, run, kneels, ...theWatch];
-  return shots.map((shot) => ({ ...shot, emptyStreets: true }));
+  return shots.map((shot) => ({ ...shot, grade: 'night', emptyStreets: true, sounds: nightAir(shot) }));
 }

@@ -66,27 +66,37 @@ line that matters comes back once: "He sells marble", "He was my friend", "He sh
 
 ### V1 scenes (in-engine, skippable — `src/story/`)
 - **Prologue** (~105 s, after Begin): the seal comes down on a road pass; the city it governed; the night walk, the
-  question and what the watch wrote (`nightWalk.ts`, shot day-for-night); the loft, where Dayaram gives up the name; the
+  question and what the watch wrote (`nightWalk.ts`; `night.ts` puts the sun out and leaves the lanterns); the loft, where Dayaram gives up the name; the
   qila; down behind Arman.
-- **The pigeon** (19 s, once): from the high roof the camera flies with the bird over the gate, the drain, the skylight
-  and the north wall, which then stand on the map. Reading a fort from a pigeon's flight is our invention, not history.
+- **The pigeon** (21 s, once): from the high roof the camera flies with the bird past the gate, the drain, the skylight
+  and the north wall. Each is named in the picture and then stands on the map. Reading a fort from a pigeon's flight is
+  our invention, not history.
 - **Meeting the mark** (~20 s, once): forty carts, forty-one; "Jafar Beg's account is still open." "Rule it off."
 - **Last words** (~27 s, wherever he falls): he takes Arman for a thief, then knows his hands. Struck from above he never
   sees him: he takes him for the munshi and dictates one last entry, and Arman's "Look at me" goes unanswered.
-- **The report** (~48 s, safehouse roof): what the bazaar already says about how it was done (the sky fell on him; three
-  prisoners walked out; no drum; the drum). With the book Arman reads the seal off three months of pages; without it
-  Dayaram has to tell him, and Ghazanfar has the book.
+- **The report** (45 to 85 s, safehouse roof), which turns on what was done (`scripts/deeds.ts`):
+  - *how he did it*: one exchange, the most telling of: the sky fell on him; the qila has lost a key; the counting-room
+    has a back; nobody saw him; they saw his face;
+  - *the pigeon sent*: she was home before him, and did not have to walk, crawl or climb; she goes up again in the last shot;
+  - *the cells opened*: the mason who asked what was under the marble has walked here to say. "Saltpetre. Enough for a
+    war." "Whose?" "That is what I asked them." It is the only place the forty-first cart is explained;
+  - *others killed*: "Who sent you their names?" Arman has no answer;
+  - *the book taken*: he reads the seal off two months and finds it gone from the third. Left behind: Dayaram has to tell
+    him, and Ghazanfar is reading it tonight. The last page says the same.
 
 ### The first contract as a level (`src/game/flow.ts`)
 1. **The high roof** at the west end of the bazaar: walking, crowds, climbing and free-running are taught on the way, one
    short prompt at a time, each gone once done and never shown again. The pigeon goes up; four ways in are on the map.
 2. **The west road and the maidan**: people talk. Stand near them unhurried and unnoticed and they give something away
    (the havildar's key, the drain without its grating, the skylight that was taken out; in the cells, what a loose bar
-   would do). Nothing is lost by walking past.
+   would do). What is overheard tells more than the bird could see, and says so on the map. Nothing is lost by walking past.
 3. **In** by gate, wall, drain, postern or roof. What is done inside (key, cells, back door, book) stays done.
 4. **The palace**, quiet: the world is hushed in the counting-room.
-5. **Out.** The qila does not know at once: word goes outward from the body at a running man's pace, twelve seconds late
-   if nobody saw, and the men who ran after the prisoners are the last to hear. The kettledrum over the gate keeps on.
+5. **Out** (`escape.ts`). The qila does not know at once. If nobody saw it, word starts when somebody comes on the body, or
+   after 18 s; then it goes outward from him at a running man's pace. The palace runs to the body, everyone else shuts his
+   own part of the fort, and the men who ran after the prisoners hear last. The kettledrum over the gate keeps on, and at
+   every third call the net draws in: men near him are told where he was seen, or, while nobody has seen him, only which
+   part of the fort to turn over. A pigeon sent up earlier turns over the door with the fewest men round it.
 6. **Home**, and a last page: seen, killed, in by, out by, overheard, time.
 
 A fallen man goes on from the last quiet moment (high roof, maidan, inside the walls, the palace, the way out).

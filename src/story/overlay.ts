@@ -1,6 +1,7 @@
 // The cutscene overlay: letterbox bars, subtitles, name cards, sheets of paper, fades to black,
 // the night grade and the hold-to-skip ring. While it is up the HUD and markers are hidden.
 import { element, loadTheme } from '../ui/theme';
+import { PinView } from './pins';
 import { SheetView, type Sheet } from './sheets';
 import type { Line } from './timeline';
 import type { Card, Grade } from './types';
@@ -11,6 +12,7 @@ export class CutsceneOverlay {
   private readonly black = element('div', 'kh-cine-black');
   private readonly focus = element('div', 'kh-focus kh-hidden');
   private readonly sheets = new SheetView();
+  readonly pins = new PinView();
   private readonly card = element('div', 'kh-card kh-hidden');
   private readonly cardTitle = element('div', 'kh-card-title');
   private readonly cardSub = element('div', 'kh-card-sub');
@@ -28,7 +30,7 @@ export class CutsceneOverlay {
     this.skip.innerHTML = '<span class="kh-skip-ring"></span>Hold <span class="kh-key">Enter</span> or <span class="kh-key">A</span> to skip';
     this.root.append(
       element('div', 'kh-bar kh-bar-top'), element('div', 'kh-bar kh-bar-bottom'),
-      this.focus, this.sheets.root, this.black, this.card, this.subtitle, this.skip,
+      this.focus, this.pins.root, this.sheets.root, this.black, this.card, this.subtitle, this.skip,
     );
     document.body.append(this.root);
   }
@@ -45,6 +47,7 @@ export class CutsceneOverlay {
     this.setBlack(0);
     this.setFocus(null);
     this.showSheets([], 0);
+    this.pins.clear();
     this.showLine(null);
     this.showCard(null);
     this.showSkip(false, 0);

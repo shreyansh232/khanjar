@@ -7,7 +7,7 @@ import { LEADS } from './leads';
 import { Lessons, LESSONS, type Moment } from './lessons';
 import { Steps } from './objectives';
 import { GATE_FRONT, OVERLOOK, wayInAt } from './places';
-import { Ledgerbook, rows } from './record';
+import { closing, Ledgerbook, rows } from './record';
 import { helped, hearsAfter, Rouse, searchesAt, type Death } from './rouse';
 
 const spawn = { x: 0, y: 0, z: -38 };
@@ -52,6 +52,13 @@ describe('overheard leads', () => {
 
   it('each tell their secret once to someone who stands and listens', () => {
     for (const lead of LEADS) expect(listen(new Eavesdrop(LEADS), beside(lead.id), 60)).toEqual([lead.id]);
+  });
+  it('still tell something of a place the pigeon has already found', () => {
+    const ears = new Eavesdrop(LEADS);
+    ears.reveal('drain');
+    expect(ears.overheard('drain')).toBeUndefined();
+    expect(listen(ears, beside('drain'), 60)).toEqual(['drain']);
+    expect(ears.overheard('drain')?.label).toMatch(/no grating/);
   });
   it('give nothing away to someone who has been noticed, or is out of earshot', () => {
     expect(listen(new Eavesdrop(LEADS), beside('key'), 30, false)).toEqual([]);
@@ -120,6 +127,13 @@ describe('the qila waking', () => {
     expect(heard).toEqual([palace, gate]);
     expect(drums).toBeGreaterThanOrEqual(4);
   });
+  it('starts at once when somebody comes on the body of a man who died unheard', () => {
+    const rouse = new Rouse<typeof palace>();
+    rouse.start(death({ unseen: true }), [palace], () => false);
+    expect(rouse.update(4).hearers).toEqual([]);
+    rouse.found();
+    expect(rouse.update(2.6)).toEqual({ hearers: [palace], drum: true });
+  });
   it('sends the palace to the body, or to the front door when he has a back one, and holds everyone else where he is', () => {
     const at = (p: { position: { x: number; z: number } }) => ({ ...p.position, y: 0 });
     expect(searchesAt(death(), at(palace))).toEqual(death().at);
@@ -153,6 +167,15 @@ describe('the record', () => {
     expect(wayInAt({ x: FORT_PLAN.culvert.from[0], y: 0, z: -29 })).toBe('drain');
     expect(wayInAt({ x: FORT_PLAN.postern.x, y: 0, z: 29 })).toBe('postern');
     expect(wayInAt({ x: -90, y: 14, z: 29 })).toBe('wall');
+  });
+  it('ends on who has the book, and whether they know his face', () => {
+    const book = new Ledgerbook();
+    expect(closing(true, book.now, true)).toMatch(/you have his book/);
+    expect(closing(true, book.now, false)).toMatch(/the book you left/);
+    expect(closing(true, book.now, true)).not.toMatch(/your face/);
+    book.seen();
+    expect(closing(true, book.now, true)).toMatch(/your face/);
+    expect(closing(false, book.now, true)).toMatch(/in the dust/);
   });
   it('gives nothing back at a checkpoint but the blood', () => {
     const book = new Ledgerbook();

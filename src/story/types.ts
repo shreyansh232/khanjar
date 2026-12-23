@@ -5,6 +5,7 @@ import type { CutsceneId } from '../core/events';
 import type { AnimName, CharacterRole } from '../core/types';
 import type { CameraKey, Ease, Vec3 } from './keyframes';
 import type { Operator } from './operator';
+import type { Pin } from './pins';
 import type { Sheet } from './sheets';
 import type { Line } from './timeline';
 
@@ -91,6 +92,8 @@ export interface Shot {
   readonly lines?: readonly Line[];
   /** Sheets of paper that fill the frame in place of the set. */
   readonly sheets?: readonly Sheet[];
+  /** Names held against places in the picture. */
+  readonly pins?: readonly Pin[];
   readonly card?: Card;
   readonly grade?: Grade;
   /** Removes the staged actors of earlier shots before this shot's cast arrives. */

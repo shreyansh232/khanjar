@@ -30,7 +30,7 @@ import type { StepId } from './objectives';
 import { buildOpportunities } from './opportunities';
 import { Overlay } from './overlay';
 import { Prisoners } from './prisoners';
-import { rows, type Tally } from './record';
+import { closing, rows, type Tally } from './record';
 import { isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEvent } from './rules';
 
 /** Mission plus read-only handles for the HUD and e2e tests. */
@@ -56,8 +56,8 @@ export interface KhanjarMission extends Mission {
   readonly overlooked: boolean;
   /** How it is being done, so far. */
   readonly record: Tally;
-  /** The prisoners have been let out. */
-  readonly freed: boolean;
+  /** The opportunities taken, for the story. */
+  readonly deeds: ReadonlySet<Optional>;
   /** Where a fallen man would go on from, or null. */
   readonly checkpoint: string | null;
   /** The cell prisoners (breakout state, for tests). */
@@ -167,7 +167,11 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       document.exitPointerLock();
       flow.over();
       if (state === 'failed') flow.book.died();
-      endScreen.show(state, { done: optionalLines(done), rows: state === 'complete' ? rows(flow.book.now) : [], from: flow.checkpoint?.label ?? null });
+      const complete = state === 'complete';
+      endScreen.show(state, {
+        text: closing(complete, flow.book.now, done.has('ledger')), done: optionalLines(done), rows: complete ? rows(flow.book.now) : [],
+        from: flow.checkpoint?.label ?? null,
+      });
     } else {
       endScreen.hide();
     }
@@ -277,7 +281,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     get step() { return flow.step.id; },
     get overlooked() { return flow.overlooked; },
     get record() { return flow.book.now; },
-    get freed() { return prisoners.released; },
+    deeds: done,
     get checkpoint() { return flow.checkpoint?.label ?? null; },
     get porters() { return porters.positions; },
     prisoners,

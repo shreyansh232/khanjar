@@ -6,6 +6,7 @@ import type { GameContext, MissionState, Player } from '../core/types';
 import { FlowHud } from '../ui/flowHud';
 import { Checkpoints, type Checkpoint } from './checkpoint';
 import { Eavesdrop } from './eavesdrop';
+import { Escape } from './escape';
 import type { Optional } from './fortRules';
 import type { Interaction } from './interactions';
 import { LEADS, type Lead, type Revealed } from './leads';
@@ -13,9 +14,9 @@ import { browserStore, Lessons, type Moment } from './lessons';
 import type { Mark } from './overlay';
 import { Steps, STEPS, type Step, type StepId } from './objectives';
 import { PigeonBasket } from './pigeon';
-import { GATE_FRONT, insideWalls, onTheRoad, PIGEON_BASKET, wayInAt, WAYS_IN, type Place, type WayIn } from './places';
+import { insideWalls, onTheRoad, PIGEON_BASKET, wayInAt, WAYS_IN, type Place, type WayIn } from './places';
 import { Ledgerbook } from './record';
-import { helped, Rouse, searchesAt, type Death } from './rouse';
+import type { Death } from './rouse';
 import { Talkers } from './talkers';
 
 /** What the mission tells the flow each frame. */
@@ -42,13 +43,9 @@ export interface FlowDeps {
 /** What the bird sees. */
 const SEEN_FROM_ABOVE: readonly WayIn[] = ['gate', 'drain', 'wall', 'skylight'];
 const WAYS_TO_GO: Record<StepId, readonly Revealed[]> = {
-  overlook: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['gate', 'drain', 'wall', 'skylight', 'key'],
-  palace: ['skylight', 'key', 'cells'], strike: ['skylight'], getOut: ['gate', 'drain'], home: [],
+  overlook: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['drain', 'wall', 'skylight', 'key'], // the gate is where the contract points
+  palace: ['skylight', 'key', 'cells'], strike: ['skylight'], getOut: [], home: [],
 };
-/** Every third call of the drum, someone near is told where he was seen: one man first, then more each time. */
-const DRUMS_PER_HINT = 3;
-const MOST_HINTED = 3;
-const HINT_RANGE = 45;
 /** Suspicion above this ends any overhearing, and any quiet moment. */
 const NOTICED = 0.35;
 /** A per-frame jump this long is a teleport, not walking, m. */
@@ -64,13 +61,11 @@ export class Flow {
   private readonly talkers: Talkers;
   private readonly eavesdrop: Eavesdrop;
   private readonly basket: PigeonBasket;
-  private readonly rouse = new Rouse<Guard>();
+  private readonly escape: Escape;
   private readonly hud = new FlowHud();
   private current: Step = STEPS.overlook;
   private flown = false;
   private wasInside = false;
-  private drums = 0;
-  private death: Death | null = null;
   private readonly tally = { walked: 0, roofRun: 0, blendedFor: 0, blocked: false, struck: false };
   private readonly from = { x: NaN, z: NaN };
 
@@ -78,11 +73,12 @@ export class Flow {
     this.talkers = new Talkers(deps.ctx, LEADS);
     this.eavesdrop = new Eavesdrop(LEADS, (lead) => (lead.reveals === 'cells' ? !deps.freed() : this.talkers.present(lead)));
     this.basket = new PigeonBasket(deps.ctx.scene);
+    this.escape = new Escape({ ...deps, flown: () => this.flown });
     this.interaction = {
       id: 'pigeon', at: () => PIGEON_BASKET, label: 'Send the pigeon', reach: 2.2, discoverAt: 0,
       available: () => !this.flown, perform: () => this.sendPigeon(),
     };
-    events.on('alert', ({ cause }) => { if (cause === 'sight' && !this.death) this.book.seen(); });
+    events.on('alert', ({ cause }) => { if (cause === 'sight') this.book.seen(); });
     events.on('parry', () => { this.tally.blocked = true; });
     events.on('kill', ({ victim, how }) => {
       this.book.killed(victim, how);
@@ -98,14 +94,23 @@ export class Flow {
 
   /** Places he knows of and can still use. */
   marks(): Mark[] {
+    if (this.current.id === 'getOut') {
+      return this.escape.waysOut().map(({ id, at }) => ({ id, at, label: WAYS_IN[id].label + (id === this.escape.quiet ? ', quiet' : ''), known: true }));
+    }
     return WAYS_TO_GO[this.current.id].filter((id) => this.eavesdrop.known.has(id)).flatMap((id): Mark[] => {
       if (id === 'cells') return []; // his own discovery marks the door once he is near
       if (id === 'key') {
         const { x, y, z } = this.deps.havildar.position;
-        return this.deps.havildar.hasKey ? [{ id, at: { x, y, z }, label: 'The havildar’s key', known: true }] : [];
+        return this.deps.havildar.hasKey ? [{ id, at: { x, y, z }, label: this.eavesdrop.overheard(id)!.label, known: true }] : [];
       }
-      return [{ id, ...WAYS_IN[id], known: true }];
+      return [{ id, ...WAYS_IN[id], ...this.named(id), known: true }];
     });
+  }
+
+  /** What he was told about a place names it better than what the bird saw. */
+  private named(id: Revealed): { label: string } | undefined {
+    const lead = this.eavesdrop.overheard(id);
+    return lead && { label: lead.label };
   }
 
   /** A new attempt from the beginning. Whoever has seen the qila from above before need not climb for it again. */
@@ -116,7 +121,7 @@ export class Flow {
     this.book.reset();
     this.basket.home = true;
     this.flown = false;
-    this.death = null;
+    this.escape.reset();
     this.settle();
     if (this.lessons.knows('overlook')) this.sawFromAbove();
   }
@@ -125,19 +130,18 @@ export class Flow {
   resume(checkpoint: Checkpoint): void {
     this.book.restore(checkpoint.tally);
     this.settle();
-    if (checkpoint.state === 'stalk') this.death = null;
-    else if (this.death) this.wake(this.death);
+    if (checkpoint.state === 'stalk') this.escape.reset();
+    else this.escape.resume();
   }
 
   /** Rai Mukund is dead. */
   killed(death: Omit<Death, 'done'>): void {
-    this.death = { ...death, done: new Set(this.deps.done) };
-    this.wake(this.death);
+    this.escape.killed({ ...death, done: new Set(this.deps.done) });
   }
 
   /** The end of an attempt, one way or the other. */
   over(): void {
-    this.rouse.stop();
+    this.escape.stop();
     this.hud.clear();
   }
 
@@ -155,7 +159,7 @@ export class Flow {
     if (lead) this.learn(lead);
     this.talkers.update(dt, this.eavesdrop.hearing, now.inFight ? at : null);
     this.checkpoints.update(realDt, this.current.id, quiet && player.mode === 'ground', (label) => this.keep(label, now.state));
-    this.sound(dt);
+    this.escape.update(dt, this.current.id === 'home');
     const heard = this.eavesdrop.hearing;
     this.hud.hear(heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text });
     this.hud.teach(this.lessons.update(this.moment(now, hunted)));
@@ -225,42 +229,11 @@ export class Flow {
   }
 
   private settle(): void {
-    this.rouse.stop();
+    this.escape.stop();
     this.talkers.reset();
     this.hud.clear();
     this.announced = false;
-    this.drums = 0;
     this.wasInside = insideWalls(this.deps.player.position);
     Object.assign(this.tally, { blendedFor: 0, blocked: false, struck: false });
-  }
-
-  private wake(death: Death): void {
-    const garrison = this.deps.guards.filter((g) => g.alive);
-    this.rouse.start(death, garrison, (g) => g.position.x > GATE_FRONT.x - 30 && g.position.x < GATE_FRONT.x + 12);
-    const help = helped(death);
-    if (help) this.deps.toast(help);
-  }
-
-  /** Word goes round: whoever has just heard starts looking; the drum keeps on, and the net draws in, until Arman is home. */
-  private sound(dt: number): void {
-    const { hearers, drum } = this.rouse.update(dt);
-    const { death } = this;
-    if (!death) return;
-    for (const guard of hearers) {
-      if (guard.alive && !guard.aware) this.tell(guard, () => guard.searchAround(searchesAt(death, guard.position)));
-    }
-    if (!drum) return;
-    events.emit('sceneCue', { sound: 'drum', at: { x: GATE_FRONT.x, y: 14, z: 0 } });
-    if (++this.drums % DRUMS_PER_HINT !== 0) return;
-    const { position } = this.deps.player;
-    const distance = (g: Guard): number => Math.hypot(g.position.x - position.x, g.position.z - position.z);
-    const lost = this.deps.guards.filter((g) => g.alive && !g.aware && distance(g) < HINT_RANGE).sort((a, b) => distance(a) - distance(b));
-    const told = Math.min(MOST_HINTED, this.drums / DRUMS_PER_HINT);
-    for (const guard of lost.slice(0, told)) this.tell(guard, () => guard.alert({ ...position }));
-  }
-
-  private tell({ position: { x, y, z } }: Guard, act: () => void): void {
-    act();
-    events.emit('alert', { at: { x, y: y + 1.6, z }, cause: 'shout' });
   }
 }
