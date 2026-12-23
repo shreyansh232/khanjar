@@ -11,7 +11,8 @@ export type Phrase = 'calm_1' | 'calm_2' | 'after' | 'grief' | 'struck' | 'seal'
 const BEAT = 0.6;
 export const BAR = BEAT * 4;
 export const LOOP_SECONDS = BAR * 8;
-const LEVELS = { hunt: 0.5, combat: 0.62 };
+/** Measured to sit about 4 LU under the blows. */
+const LEVELS = { hunt: 0.42, combat: 0.46 };
 const FADE = { in: 0.25, out: 0.9 };
 /** Seconds of quiet between two calm phrases, from and to. */
 const CALM_GAP = [45, 100] as const;
@@ -60,7 +61,7 @@ export class Score {
     this.hush(0.6);
     const { context: ctx, mixer, debug } = this.engine;
     const element = new Audio(this.engine.url(`music/${name}`));
-    const fader = new GainNode(ctx, { gain: PHRASE_LEVEL[name] ?? 0.8 });
+    const fader = new GainNode(ctx, { gain: PHRASE_LEVEL[name] ?? 0.95 });
     ctx.createMediaElementSource(element).connect(fader).connect(mixer.input('music'));
     const mine = { element, fader, name };
     this.playing = mine;

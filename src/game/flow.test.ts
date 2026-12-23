@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import { FORT_PLAN } from '../world/fortPlan';
+import { Checkpoints, type Checkpoint } from './checkpoint';
+import { Eavesdrop } from './eavesdrop';
+import type { Optional } from './fortRules';
+import { LEADS } from './leads';
+import { Lessons, LESSONS, type Moment } from './lessons';
+import { Steps } from './objectives';
+import { GATE_FRONT, OVERLOOK, wayInAt } from './places';
+import { closing, Ledgerbook, rows } from './record';
+import { helped, hearsAfter, Rouse, searchesAt, type Death } from './rouse';
+
+const spawn = { x: 0, y: 0, z: -38 };
+const inWard = { x: -100, y: 0, z: 0 };
+const atDesk = { x: FORT_PLAN.daftar.desk[0], y: 0, z: FORT_PLAN.daftar.desk[1] };
+
+describe('the steps of the contract', () => {
+  const steps = new Steps();
+  const at = (p: typeof spawn, overlooked = true, state: 'stalk' | 'escape' = 'stalk') => steps.update({ state, at: p, overlooked }).id;
+
+  it('go forward one by one, and never back', () => {
+    expect(at(spawn, false)).toBe('overlook');
+    expect(at({ ...OVERLOOK })).toBe('approach');
+    expect(at({ x: -62, y: 0, z: 4 })).toBe('enter');
+    expect(at(inWard)).toBe('palace');
+    expect(at(atDesk)).toBe('strike');
+    expect(at(spawn)).toBe('strike');
+  });
+  it('turn to getting out once he is dead, then to getting home', () => {
+    expect(at(atDesk, true, 'escape')).toBe('getOut');
+    expect(at({ ...GATE_FRONT }, true, 'escape')).toBe('home');
+  });
+  it('let the overlook be passed by', () => {
+    steps.reset();
+    expect(at({ x: -40, y: 0, z: 0 }, false)).toBe('approach');
+  });
+});
+
+describe('overheard leads', () => {
+  const beside = (id: string) => {
+    const [x, z] = LEADS.find((l) => l.id === id)!.speakers[0].at;
+    return { x: x + 3, y: 0, z };
+  };
+  const listen = (ears: Eavesdrop, at: { x: number; y: number; z: number }, seconds: number, unnoticed = true) => {
+    const told: string[] = [];
+    for (let t = 0; t < seconds; t += 0.05) {
+      const lead = ears.update(0.05, { at, unnoticed });
+      if (lead) told.push(lead.id);
+    }
+    return told;
+  };
+
+  it('each tell their secret once to someone who stands and listens', () => {
+    for (const lead of LEADS) expect(listen(new Eavesdrop(LEADS), beside(lead.id), 60)).toEqual([lead.id]);
+  });
+  it('still tell something of a place the pigeon has already found', () => {
+    const ears = new Eavesdrop(LEADS);
+    ears.reveal('drain');
+    expect(ears.overheard('drain')).toBeUndefined();
+    expect(listen(ears, beside('drain'), 60)).toEqual(['drain']);
+    expect(ears.overheard('drain')?.label).toMatch(/no grating/);
+  });
+  it('give nothing away to someone who has been noticed, or is out of earshot', () => {
+    expect(listen(new Eavesdrop(LEADS), beside('key'), 30, false)).toEqual([]);
+    expect(listen(new Eavesdrop(LEADS), spawn, 30)).toEqual([]);
+  });
+  it('pick up where they were cut short', () => {
+    const ears = new Eavesdrop(LEADS);
+    listen(ears, beside('key'), 6);
+    listen(ears, spawn, 5);
+    ears.update(0.05, { at: beside('key'), unnoticed: true });
+    expect(LEADS[0].lines.indexOf(ears.hearing!.line)).toBe(1);
+  });
+});
+
+describe('lessons', () => {
+  const moment: Moment = {
+    walked: 0, roofRun: 0, blendedFor: 0, climbing: false, onRoof: false, inFight: false, blocked: false, watched: false,
+    hunted: false, strikeReady: false, struck: false, opening: true,
+  };
+  const store = (known: string[] = []) => ({ load: () => known, save: (ids: readonly string[]) => { known = [...ids]; }, get known() { return known; } });
+
+  it('are taught in order, each gone once done, and never again', () => {
+    const kept = store();
+    const lessons = new Lessons(kept);
+    expect(lessons.update(moment)?.id).toBe('walk');
+    expect(lessons.update({ ...moment, walked: 6 })?.id).toBe('blend');
+    expect(lessons.update({ ...moment, walked: 6, blendedFor: 2 })?.id).toBe('climb');
+    expect(lessons.update({ ...moment, walked: 6, onRoof: true })?.id).toBe('freerun');
+    expect(lessons.update({ ...moment, onRoof: true, roofRun: 12 })).toBeNull();
+    expect(new Lessons(kept).update(moment)).toBeNull();
+  });
+  it('put the fight first when blades are out', () => {
+    expect(new Lessons(store()).update({ ...moment, inFight: true })?.id).toBe('block');
+  });
+  it('do not count what he never had to do', () => {
+    const kept = store();
+    new Lessons(kept).update({ ...moment, opening: false });
+    expect(kept.known).toEqual([]);
+  });
+  it('fit on a strip', () => {
+    for (const { text } of LESSONS) expect(text.length).toBeLessThan(76);
+  });
+});
+
+describe('the qila waking', () => {
+  const death = (change: Partial<Death> = {}): Death => ({ at: { x: atDesk.x, y: 0, z: atDesk.z }, unseen: false, indoors: true, done: new Set<Optional>(), ...change });
+  const palace = { position: { x: -146, z: 12 } };
+  const gate = { position: { x: -70.5, z: 5 } };
+
+  it('hears of it from the palace outward, later when nobody saw, and later still at an empty gate', () => {
+    expect(hearsAfter(death(), palace, false)).toBeLessThan(3);
+    expect(hearsAfter(death(), gate, true)).toBeGreaterThan(8);
+    expect(hearsAfter(death({ unseen: true }), palace, false)).toBeGreaterThan(10);
+    expect(hearsAfter(death({ done: new Set(['cells']) }), gate, true)).toBeGreaterThan(hearsAfter(death(), gate, true) + 20);
+  });
+  it('tells everyone exactly once, with the drum going', () => {
+    const rouse = new Rouse<typeof gate>();
+    rouse.start(death(), [gate, palace], () => false);
+    const heard: unknown[] = [];
+    let drums = 0;
+    for (let t = 0; t < 30; t += 0.1) {
+      const { hearers, drum } = rouse.update(0.1);
+      heard.push(...hearers);
+      drums += Number(drum);
+    }
+    expect(heard).toEqual([palace, gate]);
+    expect(drums).toBeGreaterThanOrEqual(4);
+  });
+  it('starts at once when somebody comes on the body of a man who died unheard', () => {
+    const rouse = new Rouse<typeof palace>();
+    rouse.start(death({ unseen: true }), [palace], () => false);
+    expect(rouse.update(4).hearers).toEqual([]);
+    rouse.found();
+    expect(rouse.update(2.6)).toEqual({ hearers: [palace], drum: true });
+  });
+  it('sends the palace to the body, or to the front door when he has a back one, and holds everyone else where he is', () => {
+    const at = (p: { position: { x: number; z: number } }) => ({ ...p.position, y: 0 });
+    expect(searchesAt(death(), at(palace))).toEqual(death().at);
+    expect(searchesAt(death({ done: new Set(['backDoor']) }), at(palace)).z).toBeLessThan(14);
+    expect(searchesAt(death(), at(gate))).toEqual(at(gate));
+  });
+  it('says what earlier work is worth now', () => {
+    expect(helped(death())).toBeNull();
+    const helps = [death({ unseen: true }), death({ done: new Set(['cells']) }), death({ done: new Set(['backDoor']) }), death({ done: new Set(['key']) })].map(helped);
+    expect(new Set(helps).size).toBe(4);
+  });
+});
+
+describe('checkpoints', () => {
+  const make = (label: string) => ({ label } as Checkpoint);
+  it('keep the first quiet moment of a step, and the way out at once', () => {
+    const points = new Checkpoints();
+    points.update(1, 'palace', false, make);
+    points.update(1, 'palace', true, make);
+    expect(points.latest).toBeNull();
+    points.update(1.5, 'palace', true, make);
+    expect(points.latest?.label).toBe('inside the walls');
+    points.update(0.1, 'getOut', false, make);
+    expect(points.latest?.label).toBe('Mukund’s side');
+  });
+});
+
+describe('the record', () => {
+  it('knows which way he came in', () => {
+    expect(wayInAt({ x: -75, y: 0, z: 1 })).toBe('gate');
+    expect(wayInAt({ x: FORT_PLAN.culvert.from[0], y: 0, z: -29 })).toBe('drain');
+    expect(wayInAt({ x: FORT_PLAN.postern.x, y: 0, z: 29 })).toBe('postern');
+    expect(wayInAt({ x: -90, y: 14, z: 29 })).toBe('wall');
+  });
+  it('ends on who has the book, and whether they know his face', () => {
+    const book = new Ledgerbook();
+    expect(closing(true, book.now, true)).toMatch(/you have his book/);
+    expect(closing(true, book.now, false)).toMatch(/the book you left/);
+    expect(closing(true, book.now, true)).not.toMatch(/your face/);
+    book.seen();
+    expect(closing(true, book.now, true)).toMatch(/your face/);
+    expect(closing(false, book.now, true)).toMatch(/in the dust/);
+  });
+  it('gives nothing back at a checkpoint but the blood', () => {
+    const book = new Ledgerbook();
+    book.pass(61);
+    const kept = book.now;
+    book.killed('guard', 'stealth');
+    book.pass(4);
+    book.died();
+    book.restore(kept);
+    expect(book.now).toMatchObject({ guards: 0, deaths: 1, seconds: 65 });
+    expect(rows(book.now)).toContainEqual({ label: 'Time', value: '1:05' });
+    expect(rows(book.now)[0]).toEqual({ label: 'Seen', value: 'never' });
+  });
+});

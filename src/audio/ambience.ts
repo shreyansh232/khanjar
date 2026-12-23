@@ -1,7 +1,7 @@
 // The world's lasting sounds. Some are everywhere outdoors and follow where the listener is (the bazaar's murmur, wind,
 // evening birds, the garrison behind its walls); some come from one place (the fountain, the drain, the pigeon loft).
 // Indoors all of it is heard through stone.
-import type { Point } from '../core/events';
+import { events, type Point } from '../core/events';
 import type { Player } from '../core/types';
 import { airCutoff, OPEN_AIR, throughWall, type Space } from './acoustics';
 import type { AudioEngine, Ear, Loop } from './engine';
@@ -24,6 +24,8 @@ const SMOOTHING = 0.6;
 const LOOK_SECONDS = 0.1;
 /** What is left of the outdoors from under a roof. */
 const INDOORS = { gain: 0.4, cutoff: 900 };
+/** The scene cue that sets how much of the world is heard. */
+export const WORLD = 'world';
 /** The world holds its breath in the counting-room. */
 const HUSH = 0.18;
 
@@ -34,12 +36,16 @@ export async function startAmbience(engine: AudioEngine, player: Player, ear: Ea
   for (const [bed, file] of Object.entries(FILES)) beds.set(bed as Bed, engine.loop(file, 'ambience'));
   const springs = SPRINGS.map((s) => ({ ...s, loop: engine.loop(s.file, 'ambience') }));
   let lookedAt = -Infinity;
+  /** What a scene leaves of the world: a night long ago has no bazaar in it. */
+  let left = 1;
+  events.on('sceneCue', ({ sound, gain }) => { if (sound === WORLD) left = gain ?? 1; });
+  events.on('cutsceneEnd', () => { left = 1; });
 
   return () => {
     const now = engine.context.currentTime;
     if (now - lookedAt < LOOK_SECONDS) return;
     lookedAt = now;
-    const hush = inDaftar(player.position) ? HUSH : 1;
+    const hush = (inDaftar(player.position) ? HUSH : 1) * left;
     const roofed = isIndoors(ear.spaceNow(now));
     for (const [bed, level] of Object.entries(bedLevels(player, roofed)) as [Bed, number][]) {
       const outside = roofed && bed !== 'hall';

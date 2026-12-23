@@ -4,6 +4,7 @@ import type { Vector3 } from 'three';
 import { events } from '../core/events';
 import type { GameContext, Player } from '../core/types';
 import { STRIKE_RANGE } from '../game/rules';
+import { fallHurt } from '../player/locomotion';
 import { Arena, feet, type Victim } from './arena';
 import { Armory, type Grip } from './armory';
 import { type BlowHooks, Blows } from './blows';
@@ -13,7 +14,6 @@ import { EnemyControl } from './enemyControl';
 import { PlayerControl } from './playerControl';
 import { victimAhead, victimBelow } from './reach';
 import { Ranged, type RangedView } from './ranged';
-import { pickLock } from './targeting';
 import { timeWarp } from './timeWarp';
 import type { PlayerWeapon } from './tuning';
 
@@ -63,9 +63,11 @@ export class Combat implements CombatView {
     this.arena = new Arena(player, this.effects, (v): v is Combatant => known.has(v));
     const blows = new Blows(this.arena, setup);
     this.rangedFire = new Ranged(ctx, this.arena, blows, this.effects, setup);
-    this.playerControl = new PlayerControl(ctx, this.arena, blows, this.rangedFire, () => setup.victims());
+    this.playerControl = new PlayerControl(ctx, this.arena, blows, this.rangedFire, () => setup.victims(),
+      () => setup.victims().filter((v) => setup.kindOf(v) === 'target'));
     this.enemyControl = new EnemyControl(this.arena, blows);
     this.armory = new Armory(player.character.root);
+    events.on('land', ({ speed, cushion = 'none' }) => blows.fallHurts(fallHurt(speed, cushion)));
   }
 
   get inFight(): boolean { return this.fighting; }
@@ -90,7 +92,8 @@ export class Combat implements CombatView {
     this.rangedFire.update(dt);
     this.arena.streak.tick(dt);
     this.arena.vitals.tick(dt, !this.fighting);
-    this.player.stance = this.fighting && this.player.mode !== 'dead' ? { face: this.arena.lock?.position ?? null } : null;
+    this.player.stance = this.fighting && this.player.mode !== 'dead'
+      ? { face: this.arena.lock?.position ?? null, threats: this.arena.fighters.map((f) => f.position) } : null;
     this.armory.show(this.grip());
     const lock = this.fighting ? this.arena.lock : null;
     const marked = lock ?? (this.promptVictim?.alive ? this.promptVictim : null);
@@ -115,7 +118,7 @@ export class Combat implements CombatView {
     }
   }
 
-  /** The strike prompt: someone in reach (or below) outside a fight (refreshed ~10 times a second). */
+  /** The strike prompt: someone in reach (or below) outside a fight, or the mark in one (refreshed ~10 times a second). */
   strikeReady(): boolean {
     return this.promptVictim !== null;
   }
@@ -125,7 +128,8 @@ export class Combat implements CombatView {
    * Civilians only count when Arman is facing them closely (a crowd is not a target list).
    */
   private strikeable(): Victim | null {
-    if (this.fighting || this.player.mode === 'dead') return null;
+    if (this.player.mode === 'dead') return null;
+    if (this.fighting) return this.player.mode === 'ground' ? this.playerControl.markInReach() : null;
     const living = this.setup.victims();
     const below = victimBelow(this.player, living, this.ctx.collision);
     if (below) return below;
@@ -166,12 +170,11 @@ export class Combat implements CombatView {
     events.emit('weaponSwitch', { at: feet(this.player.position), weapon: 'sword', drawn: true });
   }
 
+  /** The ring follows what the player means; while his blade is on its way it stays on the man it is meant for. */
   private updateLock(): void {
-    const fighters = this.arena.fighters.filter((f) => f.alive);
-    const p = this.player.position;
-    const candidates = fighters.map((f) => ({ id: f.id, x: f.position.x, z: f.position.z }));
-    const id = pickLock(p, this.playerControl.aim(), candidates, this.arena.lock?.id ?? null);
-    this.arena.lock = fighters.find((f) => f.id === id) ?? null;
+    const { lock } = this.arena;
+    if (this.playerControl.striking && lock?.alive && this.arena.fighters.includes(lock)) return;
+    if (!this.arena.lockNearest(this.playerControl.intent())) this.arena.lock = null;
   }
 
   private grip(): Grip {

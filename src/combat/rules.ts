@@ -18,6 +18,11 @@ export function canDodge(c: DodgeContext): boolean {
   return c.striking && c.mode === 'action' && (!c.committed || c.bladeLanded);
 }
 
+/** A block goes up from the stance, or cuts short the recovery of a strike whose blade has landed. */
+export function canBlock(c: Pick<DodgeContext, 'mode' | 'striking' | 'bladeLanded'>): boolean {
+  return c.mode === 'ground' || (c.mode === 'action' && c.striking && c.bladeLanded);
+}
+
 /** Blows pass through the roll from the press frame (`sinceDodge` 0) until it is nearly over. */
 export function dodgeProtects(sinceDodge: number): boolean {
   return sinceDodge >= MOVES.dodge.invulnerableFrom && sinceDodge <= MOVES.dodge.invulnerableTo;

@@ -1,5 +1,5 @@
 // Cheap melee feedback: blood and spark bursts (one pooled point cloud), blood pools under the fallen,
-// the lock ring under the current target, a glint on a winding-up blade, and camera shake.
+// the lock ring under the current target, a glint on a winding-up blade, and the camera's jolt with a blow.
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, Mesh,
   MeshBasicMaterial, type PerspectiveCamera, Points, PointsMaterial, RingGeometry, type Scene, Sprite, SpriteMaterial,
@@ -16,7 +16,8 @@ const LOCK_DANGER = new Color(0xd2402a);
 const GLINT_TIME = 0.22;
 /** Glints alive at once (melee wind-ups and archers' drawn arrows). */
 const GLINTS = 4;
-const SHAKE_DECAY = 10;
+/** The camera's spring after a jolt: how quickly it returns, 1/s, and how much it swings past. */
+const JOLT = { rate: 24, damping: 0.55 } as const;
 
 export type Burst = 'blood' | 'sparks';
 
@@ -33,7 +34,9 @@ export class Effects {
   private readonly glints: Sprite[] = [];
   private readonly glintLeft = new Float32Array(GLINTS);
   private glintNext = 0;
-  private shake = 0;
+  /** Where a blow has knocked the camera to, and how fast it moves, m and m/s. */
+  private readonly jolt = new Vector3();
+  private readonly joltRate = new Vector3();
 
   constructor(scene: Scene) {
     const geometry = new BufferGeometry();
@@ -109,19 +112,22 @@ export class Effects {
     this.glintLeft[slot] = GLINT_TIME;
   }
 
-  addShake(amount: number): void {
-    this.shake = Math.max(this.shake, amount);
+  /** Jolts the camera about `amount` m along `way` (ground plane): it goes with the blow and springs back. */
+  kick(way: { x: number; z: number }, amount: number): void {
+    const speed = (amount * JOLT.rate * 2) / (Math.hypot(way.x, way.z) || 1);
+    this.joltRate.set(way.x * speed, -amount * JOLT.rate * 0.5, way.z * speed);
   }
 
   clear(): void {
     for (const pool of this.pools) pool.visible = false;
     this.life.fill(0);
     this.positions.fill(-1000);
-    this.shake = 0;
+    this.jolt.set(0, 0, 0);
+    this.joltRate.set(0, 0, 0);
     this.glintLeft.fill(0);
   }
 
-  /** Advances particles and pools; shakes `camera` (call after the camera has been placed this frame). */
+  /** Advances particles and pools; jolts `camera` (call after the camera has been placed this frame). */
   update(dt: number, camera: PerspectiveCamera): void {
     this.stepParticles(dt);
     for (const pool of this.pools) if (pool.visible && pool.scale.x < 0.7) pool.scale.setScalar(pool.scale.x + dt * 0.35);
@@ -130,9 +136,16 @@ export class Effects {
       glint.visible = this.glintLeft[i] > 0;
       glint.scale.setScalar(0.5 * (glint.userData.size ?? 1) * Math.sin((this.glintLeft[i] / GLINT_TIME) * Math.PI));
     });
-    if (this.shake > 0.001) {
-      camera.position.add(SHAKE.set(rand(), rand() * 0.6, rand()).multiplyScalar(this.shake));
-      this.shake *= Math.exp(-SHAKE_DECAY * dt);
+    this.springBack(dt);
+    camera.position.add(this.jolt);
+  }
+
+  private springBack(dt: number): void {
+    const { rate, damping } = JOLT;
+    for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 120) {
+      const step = Math.min(left, 1 / 120);
+      this.joltRate.addScaledVector(this.jolt, -rate * rate * step).multiplyScalar(1 - 2 * damping * rate * step);
+      this.jolt.addScaledVector(this.joltRate, step);
     }
   }
 
@@ -151,9 +164,6 @@ export class Effects {
     (this.points.geometry.getAttribute('color') as BufferAttribute).needsUpdate = true;
   }
 }
-
-const SHAKE = new Vector3();
-const rand = (): number => Math.random() * 2 - 1;
 
 /** A soft round dot, so particles read as droplets and embers rather than squares. */
 function dotTexture(): CanvasTexture {

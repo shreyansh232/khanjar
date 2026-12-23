@@ -7,7 +7,7 @@ import { RAMPART, TOWERS } from '../world/fortLayout';
 import { Body } from './body';
 import { pathfinderFor } from './pathfinder';
 
-const character = () => ({ root: new Object3D(), play: () => undefined, matchSpeed: () => undefined, update: () => undefined });
+const character = () => ({ root: new Object3D(), play: () => undefined, matchSpeed: () => undefined, standOn: () => undefined, onFootfall: () => undefined, update: () => undefined });
 const ctx = { camera: new PerspectiveCamera(), scene: { add: () => undefined }, characters: { create: character } } as unknown as GameContext;
 const STEP = 1 / 30;
 const SPEED = 4;

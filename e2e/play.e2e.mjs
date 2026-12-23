@@ -124,7 +124,10 @@ try {
   await advance(0.05);
   // The prompt refreshes at 10 Hz, so wait for it rather than reading one instant.
   const promptShown = await page.waitForSelector('.kh-prompt:not(.kh-hidden)', { timeout: 1500 }).then(() => true, () => false);
-  check('strike prompt in range', promptShown);
+  check('strike prompt in range', promptShown, await run(() => {
+    const { mission: m, player: p } = window.__khanjar;
+    return { inFight: m.combat.inFight, mode: p.mode, apart: +p.position.distanceTo(m.target.position).toFixed(2), gameTime: +window.__gameTime.toFixed(1) };
+  }));
   await page.keyboard.press('KeyE');
   check('E kills the target', await waitState('escape', 5000) && !(await run(() => window.__khanjar.mission.target.alive)));
   await page.waitForTimeout(600);

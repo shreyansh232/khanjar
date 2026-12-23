@@ -28,11 +28,28 @@ async function hold(key, ms) {
   await page.keyboard.up(key);
 }
 
+/** Lets the ending run to the last page at four times its pace; returns everything that was said, in order. */
+async function playOut() {
+  await run(() => {
+    window.__khanjar.timeScale = 4;
+    window.__told = [];
+    const note = () => {
+      const line = [document.querySelector('.kh-speaker'), document.querySelector('.kh-line')].map((el) => el?.textContent).join(': ');
+      if (window.__told.at(-1) !== line) window.__told.push(line);
+      if (window.__khanjar.story.playing === 'ending') requestAnimationFrame(note);
+    };
+    note();
+  });
+  await game.waitState('complete', 60_000);
+  return run(() => { window.__khanjar.timeScale = 1; return window.__told.join(' | '); });
+}
+
 try {
   // Prologue: plays straight after Begin, letterboxed, with the HUD hidden and play frozen.
   await game.begin();
   check('prologue plays after Begin', await waitPlaying('prologue', 5000), await story());
-  await page.waitForTimeout(2200);
+  // The seal comes down before anyone speaks.
+  await page.waitForFunction(() => !document.querySelector('.kh-subtitle')?.classList.contains('kh-hidden'), null, { timeout: 8000 }).catch(() => undefined);
   const opening = await overlay();
   check('letterbox up, HUD hidden, subtitle shown', opening.letterbox && opening.hudHidden && opening.subtitle, opening);
   await shot('s01-prologue.png');
@@ -41,14 +58,20 @@ try {
   const after = await story();
   check('play is frozen during a scene', Math.hypot(after.x - before.x, after.z - before.z) < 0.01 && after.detection === 0,
     { before, after });
-  // The prologue ends looking at the qila from a bazaar roof, with Mukund said to be inside it.
-  await run(() => { window.__khanjar.timeScale = 6; });
-  const atFort = await page.waitForFunction(() => window.__khanjar.story.shot === 6, null, { timeout: 60_000 }).then(() => true, () => false);
+  // Every line of the opening, in order: the question his father asks, the name, and where the man is.
+  await run(() => {
+    window.__lines = [];
+    const text = document.querySelector('.kh-line');
+    new MutationObserver(() => window.__lines.push(text.textContent)).observe(text, { childList: true, characterData: true, subtree: true });
+    window.__khanjar.timeScale = 6;
+  });
+  const askedFor = (words) => page.waitForFunction((w) => window.__lines.some((l) => l.includes(w)), words, { timeout: 90_000 }).then(() => true, () => false);
+  const asked = await askedFor('wishes it back');
+  const sent = await askedFor('Bring me the book');
   await run(() => { window.__khanjar.timeScale = 1; });
-  await page.waitForTimeout(1500);
-  const fortLine = await run(() => document.querySelector('.kh-subtitle')?.textContent ?? '');
   await shot('s01b-prologue-fort.png');
-  check('the prologue ends on the qila: camera over the fort, Arman names it', atFort && /qila/.test(fortLine), fortLine);
+  const lines = await run(() => window.__lines);
+  check('the opening asks his father’s question, gives the name and says where the man is', asked && sent && lines.includes('Rai Mukund.') && lines.some((l) => /qila/.test(l)), lines.length);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
   check('a tap does not skip', (await story()).playing === 'prologue');
@@ -80,6 +103,32 @@ try {
   const again = await story();
   check('target intro plays only once', again.playing === null && again.seen.filter((s) => s === 'target').length === 1, again);
 
+  // What is done on the way: the pigeon goes up, the cells are opened, the book is taken.
+  const beside = (what) => run(async (what) => {
+    const { FORT_PLAN } = await import('/src/world/fortPlan.ts');
+    const { cells, daftar } = FORT_PLAN;
+    const [x, y, z, yaw] = { pigeon: [-26, 8, -21.4, 0], cells: [cells.door[0], 0, cells.door[1] + 2, Math.PI], ledger: [daftar.chest[0] + 1.2, daftar.room[1], daftar.chest[2], -Math.PI / 2] }[what];
+    window.__khanjar.player.teleport(x, y, z, yaw);
+  }, what);
+  await beside('pigeon');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('KeyE');
+  check('the pigeon’s flight plays when she is let go', await waitPlaying('pigeon', 4000), await story());
+  await page.waitForTimeout(4200);
+  const named = await run(() => [...document.querySelectorAll('.kh-pin')].filter((p) => Number(p.style.opacity) > 0.5).map((p) => p.textContent));
+  await shot('s06-pigeon.png');
+  check('what she passes is named in the picture', named.join() === 'The gate', named);
+  await page.keyboard.press('Escape');
+  for (const what of ['cells', 'ledger']) {
+    await page.waitForTimeout(400);
+    await beside(what);
+    await page.waitForTimeout(400);
+    await page.keyboard.press('KeyE');
+  }
+  await page.waitForTimeout(300);
+  const deeds = await run(() => [...window.__khanjar.mission.deeds]);
+  check('the cells are open and the book is taken', deeds.includes('cells') && deeds.includes('ledger'), deeds);
+
   // Last words: the strike, then the kill scene while the contract turns to escape.
   await run(() => {
     const { player, mission } = window.__khanjar;
@@ -106,8 +155,10 @@ try {
   check('complete screen hidden during the ending', !(await page.locator('#restart').isVisible()));
   await page.waitForTimeout(2000);
   await shot('s04-ending.png');
-  check('complete after the ending plays out',
-    await game.waitState('complete', 25_000), await story());
+  const told = await playOut();
+  check('complete after the ending plays out', (await story()).state === 'complete', await story());
+  check('the report turns on what he did: the bird, the mason from the cells, the pages of the book',
+    /The bird was home before you/.test(told) && /The mason.*Saltpetre/.test(told) && /Forty carts, and his seal.*And no seal/.test(told), told.slice(0, 200));
   await page.waitForTimeout(800);
   check('complete screen shown', await page.locator('#restart').isVisible());
   await shot('s05-complete.png');
@@ -117,6 +168,19 @@ try {
   await game.waitState('stalk', 5000);
   await page.waitForTimeout(500);
   check('restart does not replay the prologue', (await story()).playing === null);
+
+  // The same evening with nothing done on the way.
+  await run(() => { const { player, mission: { target } } = window.__khanjar; player.teleport(target.position.x, 0, target.position.z - 1, 0); });
+  await page.waitForTimeout(150);
+  await page.keyboard.press('KeyE');
+  await waitPlaying('kill', 5000);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await game.teleport(22, 7.2, 34);
+  await waitPlaying('ending', 5000);
+  const bare = await playOut();
+  check('without them nobody has come, and the book is Ghazanfar’s',
+    !/The bird|The mason|Forty carts/.test(bare) && /Then Ghazanfar is reading it tonight/.test(bare) && /He asked me too/.test(bare), bare.slice(0, 200));
   check('no page errors', game.errors.length === 0, game.errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('suite ran to the end', false, String(err));

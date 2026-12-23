@@ -1,4 +1,4 @@
-// The story layer: decides when a cutscene plays (after Begin, on first sight of the mark, after the kill,
+// The story layer: decides when a cutscene plays (after Begin, when the pigeon goes up, on first sight of the mark, after the kill,
 // on reaching the safehouse), freezes play while it runs and keeps the bazaar alive behind it.
 // `?nocutscenes` in the URL turns every scene off.
 import { Vector3 } from 'three';
@@ -12,8 +12,10 @@ import { Director } from './director';
 import { currentView } from './framing';
 import type { FramedFace } from './operator';
 import { CutsceneOverlay } from './overlay';
+import { deedsOf } from './scripts/deeds';
 import { ending } from './scripts/ending';
 import { killScene } from './scripts/killScene';
+import { pigeonFlight } from './scripts/pigeonFlight';
 import { prologue } from './scripts/prologue';
 import type { StoryRefs } from './scripts/refs';
 import { targetIntro } from './scripts/targetIntro';
@@ -69,6 +71,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
 
   function due(): CutsceneId | null {
     if (queued) return queued;
+    if (!seen.includes('pigeon') && mission.overlooked) return 'pigeon';
     if (!seen.includes('target') && mission.state === 'stalk' && markInView()) return 'target';
     if (!thisRun.has('ending') && mission.state === 'escape' && onSafehouseRoof(player.position)) return 'ending';
     return null;
@@ -93,7 +96,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
     const { x, y, z } = player.position;
     const yaw = player.yaw;
     return {
-      player, target: mission.target, ledger: mission.ledger, unseen: killedFromAbove,
+      scene: ctx.scene, player, target: mission.target, unseen: killedFromAbove, deeds: deedsOf(mission, killedFromAbove),
       collision: ctx.collision, spaceAt: director.spaceAt, followView: currentView(ctx.camera),
       restorePlayer: () => player.teleport(x, y, z, yaw),
     };
@@ -104,6 +107,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
       case 'prologue':
         player.teleport(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1], 0);
         return prologue(refs());
+      case 'pigeon': return pigeonFlight(refs());
       case 'target': return targetIntro(refs());
       case 'kill': return killScene(refs());
       case 'ending': return ending(refs());

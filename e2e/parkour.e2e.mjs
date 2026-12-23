@@ -15,9 +15,17 @@ try {
   await game.freshStalk();
   await game.teleport(-1.5, 0, -17);
   await game.waitGame(0.3);
-  const t0 = await game.gameTime();
-  const up = await game.holdUntil(['ShiftLeft', 'Space', 'KeyD'], (s) => s.onRoof, 5);
-  const climbTime = (await game.gameTime()) - t0;
+  // Timed in the page from the frame he sets off: on a busy machine the three key presses alone can take a second.
+  await run(() => {
+    window.__setOff = null;
+    window.__onFrame = () => {
+      if (Math.abs(window.__khanjar.player.position.x + 1.5) < 0.02) return;
+      window.__setOff = window.__gameTime;
+      window.__onFrame = undefined;
+    };
+  });
+  const up = await game.holdUntil(['ShiftLeft', 'Space', 'KeyD'], (s) => s.onRoof, 7);
+  const climbTime = up.t - (await run(() => window.__setOff));
   check('free-run scrambles up a 7 m wall', up.onRoof && Math.abs(up.y - 7) < 0.05, `${climbTime.toFixed(2)} s`);
   check('free-run climb is quick (< 4 s)', climbTime < 4, `${climbTime.toFixed(2)} s`);
   await game.shot('p1-freerun-roof.png');
@@ -28,6 +36,23 @@ try {
   await game.waitGame(0.3);
   const across = await game.holdUntil(['ShiftLeft', 'Space', 'KeyD'], (s) => s.x < -17 && s.mode === 'ground', 4);
   check('free-run leaps the alley automatically', across.onRoof && Math.abs(across.y - 8) < 0.05, across);
+
+  // Keys let go at a full run 1 m short of a roof's edge: he digs his heels in and stays up there, from any angle.
+  await game.freshStalk();
+  for (const deg of [0, 30, 60]) {
+    await run((deg) => {
+      const { player, collision } = window.__khanjar;
+      const yaw = -Math.PI / 2 + (deg * Math.PI) / 180;
+      const [x, z] = [Math.sin(yaw), Math.cos(yaw)];
+      let edge = 0;
+      while (collision.groundAt(-9 + x * edge, -20 + z * edge, 7) > 6.9) edge += 0.02;
+      player.teleport(-9 + x * (edge - 1), 7, -20 + z * (edge - 1), yaw);
+      player.body.velocity.set(x * 6.2, 0, z * 6.2);
+    }, deg);
+    await game.waitGame(0.8);
+    const stood = await game.player();
+    check(`let go 1 m from a roof edge at full run, ${deg} degrees off: stays on the roof`, stood.onRoof && Math.abs(stood.y - 7) < 0.05, stood);
+  }
 
   // Ledge grab: a jump into the wall catches it with no extra button, then pushing in climbs.
   await game.freshStalk();
@@ -210,7 +235,8 @@ try {
     await run(([f, u]) => window.__khanjar.player.teleport(
       f.o.x + f.a.x * u + f.n.x * 1.2, 0, f.o.z + f.a.z * u + f.n.z * 1.2, Math.atan2(-f.n.x, -f.n.z)), [f, u]);
     await game.waitGame(0.25);
-    await game.holdUntil(['Space', 'KeyW'], (p) => p.mode === 'climb' && p.y > 3.2, 4); // unhurried, so the stop lands on the lintel
+    // Unhurried, and let go on the frame he gets there: a late key-up climbs on, or right over the top.
+    await game.holdToFrame(['Space', 'KeyW'], (p) => p.mode === 'climb' && p.position.y > 3.2, 4);
     await game.waitGame(1.2); // the lead hand lets the pose settle and the camera swings round behind
     return game.player();
   };
@@ -235,7 +261,7 @@ try {
     await game.waitGame(1);
     const yawAfter = await run(() => window.__khanjar.player.yaw);
     const turned = Math.abs(Math.atan2(Math.sin(yawAfter - yawBefore), Math.cos(yawAfter - yawBefore)));
-    check('shimmying to a building corner wraps round onto the next wall', turned > 1.4 && (await game.player()).mode === 'climb', { yawBefore, yawAfter });
+    check('shimmying to a building corner wraps round onto the next wall', start.mode === 'climb' && turned > 1.4 && (await game.player()).mode === 'climb', { start, yawBefore, yawAfter });
   }
 
   // The camera in the fort's tight rooms and doorways: never inside a collider, never cut off from the head, and

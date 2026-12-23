@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MOVE, approachVec, gaitFor, inputDirection, locomotionAnim, speedFor, turnToward, wrapAngle, yawOf,
-} from './locomotion';
+  FALL, fallHurt, landingStagger } from './locomotion';
 
 describe('inputDirection', () => {
   it('W goes where the camera looks', () => {
@@ -89,5 +89,32 @@ describe('jump tuning', () => {
     const t = reach / MOVE.runSpeed;
     const y = MOVE.jumpSpeed * t - 0.5 * MOVE.gravity * t * t;
     expect(y).toBeGreaterThan(1.5 - stepHeight + 0.2);
+  });
+});
+
+describe('falls', () => {
+  /** Speed at the bottom of a drop of `metres`. */
+  const after = (metres: number): number => Math.sqrt(2 * MOVE.gravity * metres);
+
+  it('costs nothing from a storey, hurts from a roof, kills from the top of the fort', () => {
+    expect(fallHurt(after(3.5), 'none')).toBe(0);
+    expect(fallHurt(after(7), 'none')).toBeGreaterThan(0.15);
+    expect(fallHurt(after(7), 'none')).toBeLessThan(0.45);
+    expect(fallHurt(after(14), 'none')).toBe(1);
+  });
+
+  it('is softened by a roll, more by a planned one, and undone by hay', () => {
+    const drop = after(8);
+    expect(fallHurt(drop, 'roll')).toBeLessThan(fallHurt(drop, 'none') / 2);
+    expect(fallHurt(drop, 'controlled')).toBe(0);
+    expect(fallHurt(after(14), 'roll')).toBe(1);
+    expect(fallHurt(after(14), 'soft')).toBe(0);
+  });
+
+  it('buckles the knees longer the harder he lands', () => {
+    expect(landingStagger(after(2))).toBe(0);
+    expect(landingStagger(after(4))).toBeGreaterThan(0.3);
+    expect(landingStagger(after(8))).toBeGreaterThan(landingStagger(after(4)));
+    expect(landingStagger(FALL.deadly)).toBeCloseTo(FALL.staggerTime[1]);
   });
 });

@@ -76,6 +76,14 @@ export class CollisionWorld {
     return this.grid.orderedAround(x, z, radius, 0).map((entry) => entry.collider);
   }
 
+  /** True inside a collider. */
+  solidAt(x: number, y: number, z: number): boolean {
+    for (const { box } of this.grid.around(x, z, 0)) {
+      if (y > box.min.y && y < box.max.y && overlapsXZ(box, x, z, 0)) return true;
+    }
+    return false;
+  }
+
   /** Top of the highest surface under (x, z) that is at or below `y + STEP_HEIGHT`. Ground is 0. */
   groundAt(x: number, z: number, y: number, radius = 0): number {
     let best = 0;

@@ -27,11 +27,13 @@ export interface MarkerModel {
   viewer: Vector3;
   /** Where the mark stands, or null when he should not be shown. */
   target: Vector3 | null;
-  /** Safehouse roof centre, or null before the kill. */
+  /** Where the contract goes next (after the kill, the safehouse roof), or null. */
   safehouse: Vector3 | null;
+  /** What to call it when it is some other place to go ("Safehouse" when absent). */
+  safehouseLabel?: string;
   guards: readonly GuardMarkerModel[];
-  /** Discovered opportunities (a key to lift, a door to unlock): a vermilion diamond with a label, when close. */
-  points?: readonly { position: Vector3; label: string }[];
+  /** Discovered opportunities (a key to lift, a door to unlock): a vermilion diamond with a label, when close, or from anywhere if `far`. */
+  points?: readonly { position: Vector3; label: string; far?: boolean }[];
   /** The guard whose suspicion is highest (> 0), shown at the screen edge when off-screen so its direction reads. */
   watcher?: { position: Vector3; detection: number } | null;
   /** Where the hunters believe the player is, while none of them can see him. */
@@ -107,7 +109,7 @@ export class Markers {
 
   update(m: MarkerModel): void {
     this.target.place(m.camera, overHead(m.target), true, 'Rai Mukund');
-    this.safehouse.place(m.camera, m.safehouse, true, 'Safehouse');
+    this.safehouse.place(m.camera, m.safehouse, true, m.safehouseLabel ?? 'Safehouse');
     m.guards.forEach((guard, i) => this.placeGuard(m.camera, guard, i));
     // Unused pool entries must be hidden, or they stay where the last guard left them.
     for (let i = m.guards.length; i < this.guards.length; i++) this.guards[i].place(m.camera, null, false);
@@ -126,7 +128,7 @@ export class Markers {
 
   /** Opportunities close by, nearest first, fading out towards the limit. */
   private placePoints(m: MarkerModel): void {
-    const near = (m.points ?? []).map((p) => ({ ...p, strength: hintStrength(m.viewer, p.position) }))
+    const near = (m.points ?? []).map((p) => ({ ...p, strength: p.far ? 1 : hintStrength(m.viewer, p.position) }))
       .filter((p) => p.strength > 0)
       .sort((a, b) => a.position.distanceToSquared(m.viewer) - b.position.distanceToSquared(m.viewer));
     near.forEach((p, i) => {
