@@ -5,7 +5,7 @@
 import { buildingFaces } from './faces';
 import { FORT_CLIMBS } from './fortClimbs';
 import { BUILDINGS, type BuildingSpec } from './layout';
-import { GROUND_STOREY, buildRows, type LedgeRow } from './ledgeRows';
+import { GROUND_STOREY, buildRows, type LedgeRow, type Span } from './ledgeRows';
 
 export { BALCONY_HALF_WIDTH, GROUND_STOREY, LINTEL_Y, type LedgeRow } from './ledgeRows';
 
@@ -53,9 +53,12 @@ export function ledgeFace(
   const centres = bayCentres(width);
   const balconyU = kind === 'street' ? centres[balconyBay(b.id, normal.x, normal.z, centres.length)] : null;
   const full: [number, number] = [-width / 2 + CORNER_MARGIN, width / 2 - CORNER_MARGIN];
-  const rows = buildRows({ top: b.h, shelfDepth: CHHAJJA_DEPTH[kind], full, balconyU });
+  const along = { x: normal.z, z: -normal.x };
+  const ends = b.bare?.map((at) => (normal.x === 0 ? (at - origin.x) * along.x : (at - origin.z) * along.z));
+  const bare: Span | undefined = ends && [Math.min(...ends), Math.max(...ends)];
+  const rows = buildRows({ top: b.h, shelfDepth: CHHAJJA_DEPTH[kind], full, balconyU, bare });
   return {
-    buildingId: b.id, origin, normal, along: { x: normal.z, z: -normal.x }, width, kind, top: b.h, rows, balconyU,
+    buildingId: b.id, origin, normal, along, width, kind, top: b.h, rows, balconyU,
   };
 }
 

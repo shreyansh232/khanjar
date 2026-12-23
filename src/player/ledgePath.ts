@@ -41,7 +41,7 @@ function outOf(face: LedgeFace, p: Vector3): number {
 }
 
 /** Feet must clear the parapet (a 0.2 m band plus 0.12 m merlons) by this much while going over. */
-const PARAPET_CLEARANCE = 0.4;
+export const PARAPET_CLEARANCE = 0.4;
 const ROOF_INSET = 0.7;
 
 /**

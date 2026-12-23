@@ -81,15 +81,20 @@ export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
      * game time), or the last one.
      */
     async until(pred, seconds = 6) {
-      const look = () => run(() => window.__trail?.splice(0) ?? []);
-      await look();
+      await game.look();
+      return game.untilSince(pred, seconds);
+    },
+    /** The frames since the last look. */
+    look: () => run(() => window.__trail?.splice(0) ?? []),
+    /** The same, but the frames since the last look count too. */
+    async untilSince(pred, seconds) {
       let s = { ...(await game.player()), t: await game.gameTime() };
       const end = s.t + seconds;
       const alive = stallGuard(seconds);
       while (!pred(s) && s.t < end) {
         alive();
         await page.waitForTimeout(20);
-        const frames = await look();
+        const frames = await game.look();
         s = frames.find(pred) ?? frames.at(-1) ?? s;
       }
       return s;
@@ -132,8 +137,10 @@ export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
     },
     /** Holds `keys` together until `pred` holds (or times out); returns the last state. */
     async holdUntil(keys, pred, seconds = 6) {
+      // What happens while the keys go down counts: on a busy machine a whole fall can fit in there.
+      await game.look();
       for (const k of keys) await page.keyboard.down(k);
-      const s = await game.until(pred, seconds);
+      const s = await game.untilSince(pred, seconds);
       for (const k of [...keys].reverse()) await page.keyboard.up(k);
       return s;
     },
