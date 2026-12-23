@@ -176,7 +176,7 @@ try {
   await faceOff(0, { gap: 2.6 });
   sweep.push({ lead: 'same frame', ...(await dodgeWhenDue(0.3, 0.002)) });
   check('dodging avoids the blow however late (0.3 s .. same frame as impact)',
-    sweep.every((r) => r.health === 100 && r.dodged === 1), sweep);
+    sweep.every((r) => r.lost === 0 && r.dodged === 1), sweep);
 
   // A dodge also cancels the recovery of a strike just thrown.
   await fresh();

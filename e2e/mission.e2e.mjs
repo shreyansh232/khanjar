@@ -97,15 +97,21 @@ try {
   // --- Porters and blending ---------------------------------------------------------------------------------------------------
   await fresh();
   await run(() => { window.__khanjar.timeScale = 4; });
-  let seenIn = null;
-  let minX = Infinity;
-  let maxX = -Infinity;
-  const end = (await game.gameTime()) + 40;
-  while ((await game.gameTime()) < end && !(seenIn && maxX > -70)) {
-    const xs = await run(() => window.__khanjar.mission.porters.map((p) => [p.x, p.z]));
-    for (const [x, z] of xs) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); if (x < -84 && !seenIn) seenIn = [x, z]; }
-    await page.waitForTimeout(40);
-  }
+  // Watched on every frame in the page: looks from here are too far apart to catch where they turn round.
+  const { minX, maxX, seenIn } = await run(() => new Promise((done) => {
+    const seen = { minX: Infinity, maxX: -Infinity, seenIn: null };
+    const end = window.__gameTime + 40;
+    window.__onFrame = () => {
+      for (const { x, z } of window.__khanjar.mission.porters) {
+        seen.minX = Math.min(seen.minX, x);
+        seen.maxX = Math.max(seen.maxX, x);
+        if (x < -84) seen.seenIn ??= [x, z];
+      }
+      if (window.__gameTime < end && !(seen.seenIn && seen.maxX > -70)) return;
+      window.__onFrame = undefined;
+      done(seen);
+    };
+  }));
   await run(() => { window.__khanjar.timeScale = 1; });
   check('porters walk in and out through the gate', minX < -84 && maxX > -70, { minX, maxX });
   // Walk with them: stand among a group inside the fort.
@@ -297,9 +303,10 @@ try {
   await run(() => { const t = window.__khanjar.mission.target; window.__khanjar.player.teleport(t.position.x - 1, t.position.y, t.position.z, Math.PI / 2); });
   await game.waitGame(0.2);
   await page.keyboard.press('KeyE');
-  await game.waitState('escape', 4000);
+  await game.waitState('escape');
   await at(SAFEHOUSE.x, SAFEHOUSE.y + 0.2, SAFEHOUSE.z, NORTH);
-  await game.waitState('complete', 4000);
+  await game.waitState('complete');
+  await page.waitForSelector('.kh-end-extras li', { timeout: 5000 }).catch(() => {});
   const extras = await run(() => [...document.querySelectorAll('.kh-end-extras li')].map((l) => l.textContent));
   await game.shot('m09-complete.png');
   check('the complete screen lists the optional objectives done', extras.length === 1 && /key/.test(extras[0]), extras);
