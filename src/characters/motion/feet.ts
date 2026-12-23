@@ -18,9 +18,16 @@ export const FEET = {
   /** How far the body may move off a planted foot before he has to step, m: standing, and on the move. */
   slackStanding: 0.17,
   slackMoving: 0.13,
+  /** Setting off he pushes from the foot he stands on: for so long it may stay behind this far, s and m. */
+  settingOff: 0.12,
+  slackSettingOff: 0.22,
   /** The step he then takes: seconds and height, m. */
   stepTime: 0.2,
+  /** The same at a walk, where the ground does not wait for him, s. */
+  stepWalking: 0.15,
   stepLift: 0.07,
+  /** The same while the other foot is off the ground too, m. */
+  stepLow: 0.03,
   /** Ground higher or lower than this against the body is not something to stand on, m. */
   reach: 0.5,
   /** How fast a swinging foot finds the height of the next stair, a lifted foot forgets its spot, and the hips settle, 1/s. */
@@ -53,8 +60,9 @@ interface Foot {
   /** From where the clip has the foot to where it is shown (ground plane). */
   readonly slip: Vector3;
   readonly stepFrom: Vector3;
-  /** Progress of a corrective step, 0..1; 1 when none is under way. */
+  /** Progress of a corrective step, 0..1; 1 when none is under way, and how high it goes, m. */
   step: number;
+  stepHigh: number;
   rise: number;
   /** Extra height while it hurries after a body that left it behind, m. */
   lift: number;
@@ -84,6 +92,8 @@ export class Feet {
   /** How far his hips are up to keep a clip's soles out of the ground, m. */
   private cleared = 0;
   private lastFloor = 0;
+  /** How long ago he stood, s. */
+  private moving = 0;
   private readonly lastAt = new Vector3();
   private fresh = true;
 
@@ -96,7 +106,7 @@ export class Feet {
       if (!thigh || !calf || !foot || !ball) return null;
       const resting = ball.getWorldPosition(BALL).y - floor;
       return {
-        limb: { root: thigh, mid: calf, end: foot }, ball, resting, sole: new Sole(foot, ball, floor), held: false, spent: false, step: 1, rise: 0, lift: 0, settled: 0, drawn: 0,
+        limb: { root: thigh, mid: calf, end: foot }, ball, resting, sole: new Sole(foot, ball, floor), held: false, spent: false, step: 1, stepHigh: 0, rise: 0, lift: 0, settled: 0, drawn: 0,
         spot: new Vector3(), slip: new Vector3(), stepFrom: new Vector3(), lastBall: new Vector3(), goal: new Vector3(),
       };
     });
@@ -146,6 +156,7 @@ export class Feet {
 
   private stand(dt: number, ground: GroundAt, solid: SolidAt, unposed: Matrix4, speed: number): void {
     let lowest = 0;
+    this.moving = speed < FEET.still ? 0 : this.moving + dt;
     this.feet.forEach((foot, i) => {
       this.track(foot, this.feet[1 - i], dt, ground, unposed, speed);
       this.drawBack(foot, dt, solid);
@@ -178,7 +189,7 @@ export class Feet {
     // Once he stands, a foot stays put while the clip shuffles it: he steps to the new spot instead of sliding there.
     const still = speed < FEET.still;
     const over = BALL.y - root.position.y - foot.resting;
-    const stands = still || pace < FEET.still + speed * 0.3 || (speed < FEET.walks && !other.held);
+    const stands = still || this.moving < FEET.settingOff || pace < FEET.still + speed * 0.3 || (speed < FEET.walks && !other.held);
     const down = over < FEET.contact && stands;
     if (still) foot.spent = false;
     if (!down) foot.held = foot.spent = false;
@@ -193,7 +204,7 @@ export class Feet {
     const lift = foot.spent ? FEET.stepLift : down || speed > FEET.walks ? 0 : Math.max(0, FEET.clears - over);
     foot.lift += (lift - foot.lift) * follow(FEET.riseFollow, dt);
     foot.goal.copy(ANKLE).add(foot.slip);
-    foot.goal.y += this.settle(foot, dt, unposed) + foot.rise + foot.lift + Math.sin(foot.step * Math.PI) * FEET.stepLift;
+    foot.goal.y += this.settle(foot, dt, unposed) + foot.rise + foot.lift + Math.sin(foot.step * Math.PI) * foot.stepHigh;
   }
 
   /** How far the clip and his travel, but not his turning, moved the ball of the foot this frame: a pivoting foot still stands. */
@@ -228,7 +239,7 @@ export class Feet {
 
   private slide(foot: Foot, other: Foot, dt: number, speed: number): void {
     if (foot.step < 1) {
-      foot.step = Math.min(1, foot.step + dt / FEET.stepTime);
+      foot.step = Math.min(1, foot.step + dt / (speed > FEET.still ? FEET.stepWalking : FEET.stepTime));
       const left = 1 - foot.step * foot.step * (3 - 2 * foot.step);
       foot.slip.copy(foot.stepFrom).multiplyScalar(left);
       return;
@@ -239,15 +250,17 @@ export class Feet {
     }
     foot.slip.copy(foot.spot).sub(BALL).setY(0);
     const moving = speed > FEET.still;
-    const strayed = foot.slip.length() / (moving ? FEET.slackMoving : FEET.slackStanding);
+    const slack = !moving ? FEET.slackStanding : this.moving < FEET.settingOff ? FEET.slackSettingOff : FEET.slackMoving;
+    const strayed = foot.slip.length() / slack;
     if (strayed <= 1) return;
     // One foot at a time, unless he is being torn off both.
     if (!moving && other.step < 1 && strayed < 1.8) return;
     foot.held = false;
-    foot.spent = moving;
-    if (moving) return;
+    foot.spent = speed > FEET.walks;
+    if (foot.spent) return;
     foot.stepFrom.copy(foot.slip);
     foot.step = 0;
+    foot.stepHigh = other.held || !moving ? FEET.stepLift : FEET.stepLow;
   }
 
   private shiftHips(by: number): void {
