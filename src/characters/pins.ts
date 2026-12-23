@@ -9,8 +9,6 @@ import { Palm } from './palm';
 /** How fast the climber's torso pose blends in (when a hold is taken) and out (over the parapet: slower, so he straightens up rather than pops), per second. */
 const BODY_POSE_IN = 9;
 const BODY_POSE_OUT = 3.5;
-/** How fast a hand finds its grip on an edge, 1/s. */
-const GRIP_FOLLOW = 14;
 
 const LIMB_KEYS = ['handL', 'handR', 'footL', 'footR'] as const;
 const LIMB_BONES: Record<(typeof LIMB_KEYS)[number], [string, string, string]> = {
@@ -22,7 +20,6 @@ const LIMB_BONES: Record<(typeof LIMB_KEYS)[number], [string, string, string]> =
 
 const FORWARD = new Vector3();
 const TARGET = new Vector3();
-const FROM = new Vector3();
 const PELVIS = new Vector3();
 const CHEST = new Vector3();
 const POLE = new Vector3();
@@ -33,8 +30,6 @@ export class LimbPins {
   private readonly torso: Torso | null;
   private readonly palms: Partial<Record<(typeof LIMB_KEYS)[number], Palm>> = {};
   private readonly sword: BladeArm | null;
-  /** How far each wrist is raised so that this hand's knuckles, not some other's, lie on the edge, m. */
-  private readonly raised = { handL: 0, handR: 0 };
   private bodyWeight = 0;
   /** The torso targets last given, in the root's frame. */
   private readonly heldPelvis = new Vector3();
@@ -63,7 +58,7 @@ export class LimbPins {
     const rate = goal > this.bodyWeight ? BODY_POSE_IN : BODY_POSE_OUT;
     this.bodyWeight += Math.sign(goal - this.bodyWeight) * Math.min(Math.abs(goal - this.bodyWeight), rate * dt);
     this.hangTorso();
-    if (this.targets) this.pinLimbs(this.targets, dt);
+    if (this.targets) this.pinLimbs(this.targets);
     if (this.targets?.blade) this.sword?.carry(this.targets.blade.at, this.targets.blade.weight);
   }
 
@@ -84,7 +79,7 @@ export class LimbPins {
   }
 
   /** Elbows bend back and down, knees toward the wall the character faces. */
-  private pinLimbs(targets: LimbTargets, dt: number): void {
+  private pinLimbs(targets: LimbTargets): void {
     const forward = FORWARD.set(0, 0, 1).applyQuaternion(this.root.quaternion);
     const ease = targets.ease ?? 1;
     for (const key of LIMB_KEYS) {
@@ -93,19 +88,9 @@ export class LimbPins {
       if (!target || !limb) continue;
       limb.mid.getWorldPosition(POLE);
       const arm = key === 'handL' || key === 'handR';
-      const raised = arm ? this.raised[key] : 0;
       POLE.addScaledVector(forward, arm ? -0.4 : 0.5).y += arm ? -0.3 : 0.1;
-      TARGET.copy(target).y += raised;
-      solveTwoBone(limb, limb.end.getWorldPosition(FROM).lerp(TARGET, ease), POLE);
-      if (arm) this.raised[key] += (this.short(limb.end, targets.knuckles) - raised) * (1 - Math.exp(-GRIP_FOLLOW * dt));
+      solveTwoBone(limb, limb.end.getWorldPosition(TARGET).lerp(target, ease), POLE);
       if (targets.palm) this.palms[key]?.lay(targets.palm, ease);
     }
-  }
-
-  /** How much lower than `wanted` over the wrist this hand's knuckles are. */
-  private short(hand: Object3D, wanted: number | undefined): number {
-    const knuckle = wanted === undefined ? null : hand.getObjectByName(`middle_01${hand.name.slice(-2)}`);
-    if (!knuckle || wanted === undefined) return 0;
-    return wanted - (knuckle.getWorldPosition(TARGET).y - hand.getWorldPosition(FROM).y);
   }
 }

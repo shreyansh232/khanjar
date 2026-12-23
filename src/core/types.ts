@@ -31,8 +31,6 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   palm?: Vector3;
   /** How far the limbs are on their way from the animated pose to their targets, 0..1; missing: all the way. */
   ease?: number;
-  /** The hands hold an edge: their knuckles belong this far above the points given for the wrists, m. */
-  knuckles?: number;
   /** The blade in his right hand is carried this much (0..1) of the way to a point: a cut that lands. */
   blade?: { at: Vector3; weight: number };
 };
