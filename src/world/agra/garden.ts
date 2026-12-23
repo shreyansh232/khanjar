@@ -54,7 +54,7 @@ function wall(kit: CityKit, id: string, box: BoxSpec, faces: string): void {
   for (const side of [...faces] as Side[]) {
     const line = { s: box[2], n: box[5], w: box[3], e: box[0] }[side];
     const [from, to] = along ? [box[0] + 1, box[3] - 1] : [box[2] + 1, box[5] - 1];
-    archRow(kit, { side, line, from, to, y: 0.7, bay: 3.2, open: 1.6, spring: 1.1, color: '#dfc79c', trim: STONE.red, shade: 'dark', depth: 0.12 });
+    archRow(kit, { side, line, from, to, y: 0.7, bay: 3.2, open: 1.6, spring: 1.1, color: '#dfc79c', trim: STONE.red, shade: 'niche', wall: 'plaster', depth: 0.12 });
   }
   kit.skin([box[0] - 0.12, H, box[2] - 0.12, box[3] + 0.12, H + 0.12, box[5] + 0.12], 'sandstone', STONE.buff);
 }

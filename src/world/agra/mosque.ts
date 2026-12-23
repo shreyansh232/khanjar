@@ -58,7 +58,7 @@ function cloisters(kit: CityKit): void {
     kit.skin([x0, FLOOR, z0, x1, top, z1], 'sandstone', STONE.red);
     kit.skin([x0 - 0.18, top - 0.55, z0 - 0.18, x1 + 0.18, top - 0.3, z1 + 0.18], 'sandstone', STONE.buff);
   }
-  const outer = { y: FLOOR + 0.5, bay: 4.2, open: 2, spring: 1.9, color: STONE.red, trim: STONE.buff, shade: 'dark', depth: 0.16 } as const;
+  const outer = { y: FLOOR + 0.5, bay: 4.2, open: 2, spring: 1.9, color: STONE.red, trim: STONE.buff, shade: ['niche', 'screen'], depth: 0.16 } as const;
   archRow(kit, { ...outer, side: 's', line: S, from: E + 1, to: HALL.front });
   archRow(kit, { ...outer, side: 'n', line: N, from: E + 1, to: HALL.front });
   archRow(kit, { ...outer, side: 'e', line: E, from: S + 1, to: AXIS - 7.4 });
@@ -145,7 +145,7 @@ function portal(kit: CityKit): void {
 
 /** Two tiers of shallow arches round the outside of the hall. */
 function blindTiers(kit: CityKit): void {
-  const tier = { bay: 3.9, open: 2, spring: 2.1, color: STONE.red, trim: STONE.buff, shade: 'dark', depth: 0.16 } as const;
+  const tier = { bay: 3.9, open: 2, spring: 2.1, color: STONE.red, trim: STONE.buff, shade: ['niche', 'screen', 'niche'], depth: 0.16 } as const;
   for (const y of [FLOOR + 1, FLOOR + 5.8]) {
     archRow(kit, { ...tier, y, side: 'w', line: HALL.back, from: AXIS - HALL.half + 1, to: AXIS + HALL.half - 1 });
     archRow(kit, { ...tier, y, side: 's', line: AXIS - HALL.half, from: HALL.front + 1, to: HALL.back - 1 });
@@ -187,7 +187,7 @@ function eastGate(kit: CityKit): void {
       batch.add('marble', UNIT_BOX, at.clone().multiply(place(0, 8.2, 0.15, 0, arch + 1.82, 0.32, 0.3)), { color: colour(STONE.white) });
     }
   });
-  const niches = { bay: 2.6, open: 1.5, spring: 1.7, color: STONE.red, trim: STONE.buff, shade: 'dark', depth: 0.16, side: 'e', line: out } as const;
+  const niches = { bay: 2.6, open: 1.5, spring: 1.7, color: STONE.red, trim: STONE.buff, shade: 'niche', depth: 0.16, side: 'e', line: out } as const;
   for (const y of [FLOOR + 0.8, FLOOR + 5]) for (const s of [-1, 1]) archRow(kit, { ...niches, y, from: s < 0 ? AXIS - half + 0.3 : AXIS + 3.7, to: s < 0 ? AXIS - 3.7 : AXIS + half - 0.3 });
   battlement(kit, 'z', out + 0.1, AXIS - half, AXIS + half, top);
   for (let i = 0; i < 5; i++) lantern(kit, out + 1.4, top, AXIS - half + 1.5 + i * ((half * 2 - 3) / 4), 0.95);

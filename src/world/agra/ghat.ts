@@ -25,8 +25,8 @@ const SHIKHARA = new LatheGeometry([[0.5, 0], [0.5, 0.12], [0.485, 0.3], [0.44, 
 export function addGhat(kit: CityKit): void {
   kit.solid([TOP.east, 0, S, TOP.west, TOP.y, N], 'sandstone', '#c4805e', { tag: 'ghat', grime: 1 });
   floor(kit, [TOP.east, S, TOP.west, N], TOP.y + 0.012, 'paving', '#dba683');
-  archRow(kit, { side: 'w', line: TOP.west, from: S + 0.5, to: S + 5.5, y: 0.2, bay: 2.5, open: 1.5, spring: 1, color: STONE.red, trim: STONE.buff });
-  archRow(kit, { side: 's', line: S, from: TOP.east + 1, to: TOP.west - 1, y: 0.2, bay: 2.6, open: 1.5, spring: 1, color: STONE.red, trim: STONE.buff });
+  archRow(kit, { side: 'w', line: TOP.west, from: S + 0.5, to: S + 5.5, y: 0.2, bay: 2.5, open: 1.5, spring: 1, color: STONE.red, trim: STONE.buff, shade: ['door', 'niche'] });
+  archRow(kit, { side: 's', line: S, from: TOP.east + 1, to: TOP.west - 1, y: 0.2, bay: 2.6, open: 1.5, spring: 1, color: STONE.red, trim: STONE.buff, shade: ['door', 'niche'] });
   steps(kit, { up: 'e', rect: [TOP.west, S + 6, STREET, N - 4], y0: 0, y1: TOP.y });
   // Down into the river: long low steps, broken by three platforms that stay above the water.
   steps(kit, { up: 'w', rect: [WATER - 1.5, S, TOP.east, N], y0: 0, y1: TOP.y, color: '#bd7d5c' }, 'ghat');

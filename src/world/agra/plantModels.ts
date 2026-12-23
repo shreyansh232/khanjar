@@ -32,15 +32,18 @@ export function leafTexture(): CanvasTexture {
     g.fillRect(0, -0.7, length * 0.9, 1.4);
     g.restore();
   };
-  for (let t = 0; t < 26; t++) {
-    const turn = t * 2.4 + range(rng, -0.3, 0.3);
-    const start = range(rng, 0, 0.16) * size;
-    const pairs = Math.floor(range(rng, 7, 11));
+  for (let t = 0; t < 34; t++) {
+    // Twigs start anywhere in the spray and lean outward, so no card shows as a star.
+    const around = t * 2.4;
+    const out = Math.sqrt(t / 34) * 0.33 * size;
+    const turn = around + range(rng, -1.1, 1.1);
+    const pairs = Math.floor(range(rng, 4, 7));
     const base = range(rng, 105, 200);
     for (let k = 0; k < pairs; k++) {
-      const r = start + k * size * 0.034;
-      const [x, y] = [size / 2 + Math.cos(turn) * r, size / 2 + Math.sin(turn) * r];
-      for (const side of [-1, 1]) leaflet(x, y, turn + side * range(rng, 0.7, 1.05), size * range(rng, 0.075, 0.105), Math.round(Math.min(255, base + range(rng, -20, 55))));
+      const r = k * size * 0.032;
+      const [x, y] = [size / 2 + Math.cos(around) * out + Math.cos(turn) * r, size / 2 + Math.sin(around) * out + Math.sin(turn) * r];
+      if (Math.hypot(x - size / 2, y - size / 2) > size * 0.41) break;
+      for (const side of [-1, 1]) leaflet(x, y, turn + side * range(rng, 0.6, 1.05), size * range(rng, 0.055, 0.082), Math.round(Math.min(255, base + range(rng, -20, 55))));
     }
   }
   g.fillStyle = '#ffffff';

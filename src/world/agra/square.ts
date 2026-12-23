@@ -3,7 +3,7 @@
 import { colour, cs } from '../fortKit';
 import { place } from '../batch';
 import { DYES, basket, brassPot, piece, pot, sack, spiceHeap } from '../props';
-import { createRng, pick, range, type Rng } from '../rand';
+import { createRng, hashSeed, pick, range, type Rng } from '../rand';
 import { UNIT_BOX, UNIT_CYLINDER } from '../shapes';
 import { STONE, type CityKit } from './cityKit';
 import { gateLeaves, greatGate, type GateSpec } from './gateworks';
@@ -79,6 +79,23 @@ export function shopRange(kit: CityKit, id: string, [x0, z0, x1, z1]: Rect, fron
   const n = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[front];
   const [mx, mz] = along ? [(x0 + x1) / 2, line + n[1] * 0.45] : [line + n[0] * 0.45, (z0 + z1) / 2];
   kit.solid(along ? cs(mx, 0, mz, x1 - x0, 0.35, 0.9) : cs(mx, 0, mz, 0.9, 0.35, z1 - z0), 'sandstone', '#c98a68', { tag: 'shop-step' });
+  // Each keeper's goods, set out at the edge of his floor where a buyer can reach them.
+  const rng = createRng(hashSeed(id));
+  const [from, to] = along ? [x0 + 0.4, x1 - 0.4] : [z0 + 0.4, z1 - 0.4];
+  const bays = Math.floor((to - from) / 2.8);
+  kit.deco((batch) => {
+    for (let i = 0; i < bays; i++) {
+      const u = from + ((to - from) * (i + 0.5)) / bays;
+      const base = along ? place(u, 0.35, mz, n[1] > 0 ? 0 : Math.PI) : place(mx, 0.35, u, n[0] > 0 ? Math.PI / 2 : -Math.PI / 2);
+      const goods = pick(rng, [spiceHeap, pot, sack, basket, brassPot, null]);
+      for (let k = 0; k < 4; k++) {
+        const x = -0.72 + k * 0.48;
+        if (goods === null) piece(batch, 'cloth', UNIT_BOX, base, [x, 0, 0], [0.4, range(rng, 0.14, 0.42), 0.5], pick(rng, DYES));
+        else if (goods === pot || goods === brassPot) goods(batch, base, x, 0, range(rng, -0.12, 0.12), range(rng, 0.28, 0.42), rng);
+        else (goods as typeof sack)(batch, base, x, 0, range(rng, -0.1, 0.1), rng);
+      }
+    }
+  });
 }
 
 type Trade = (kit: CityKit, x: number, z: number, w: number, rng: Rng) => void;

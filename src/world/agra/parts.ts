@@ -1,6 +1,6 @@
 // Masonry the districts share: flights of steps, rows of arches (blind, or opening into real shops), and market cloth.
-import { Color, Matrix4 } from 'three';
-import { place } from '../batch';
+import { Color, Matrix4, type BufferGeometry } from 'three';
+import { place, type Batcher } from '../batch';
 import { colour, cs } from '../fortKit';
 import type { BoxSpec } from '../fortLayout';
 import type { Vec2 } from '../layout';
@@ -45,6 +45,9 @@ export function wallFrame(side: Side, x: number, y: number, z: number): Matrix4 
   return place(x, y, z, Math.atan2(n.x, n.z));
 }
 
+/** What stands in an arch: shadow, a room, a wall set back, a pierced stone screen, or wooden leaves. */
+type Filling = 'dark' | 'interior' | 'niche' | 'screen' | 'door';
+
 export interface ArchRow {
   readonly side: Side;
   /** The wall face: its coordinate across, and its run along (world x or z). */
@@ -58,12 +61,15 @@ export interface ArchRow {
   readonly spring: number;
   readonly color: string;
   readonly trim?: string;
-  readonly shade?: 'dark' | 'interior';
+  /** One filling for the whole row, or several taken in turn. */
+  readonly shade?: Filling | readonly Filling[];
+  /** Stone of the wall behind a niche. */
+  readonly wall?: MaterialKey;
   readonly cusped?: boolean;
   readonly depth?: number;
 }
 
-/** Arched recesses along a wall, framed in stone. The recess is painted shade with a real jamb in front of it. */
+/** Arched recesses along a wall, framed in stone with a real jamb in front of whatever fills them. */
 export function archRow(kit: CityKit, r: ArchRow): void {
   const n = OUTWARD[r.side];
   const count = Math.max(1, Math.floor((r.to - r.from) / r.bay));
@@ -72,16 +78,31 @@ export function archRow(kit: CityKit, r: ArchRow): void {
   const border = Math.min(0.32, (pitch - r.open) / 2);
   const arch = r.cusped ? cuspedScreen(r.open, r.spring, border, depth) : { frame: pishtaq(r.open, r.spring, border, depth), line: null };
   const panel = archPanel(r.open + 0.1, r.spring);
+  const fillings = typeof r.shade === 'object' ? r.shade : [r.shade ?? 'interior'];
   kit.deco((batch) => {
     for (let i = 0; i < count; i++) {
       const u = r.from + pitch * (i + 0.5);
       const at = n.x !== 0 ? wallFrame(r.side, r.line, r.y, u) : wallFrame(r.side, u, r.y, r.line);
-      batch.add(r.shade ?? 'interior', panel, at.clone().multiply(place(0, 0, 0.015)), { color: colour('#ffffff') });
+      fill(batch, fillings[i % fillings.length], r, panel, at);
       batch.add('sandstone', arch.frame, at, { color: colour(r.trim ?? r.color), worldUV: true });
       if (arch.line) batch.add('marble', arch.line, at, { color: colour(STONE.white) });
       if (border < (pitch - r.open) / 2 - 0.05) batch.add('sandstone', UNIT_BOX, at.clone().multiply(place(pitch / 2, 0, depth / 2, 0, 0.24, archHeight(r.open, r.spring) + 0.5, depth)), { color: colour(r.color), worldUV: true });
     }
   });
+}
+
+function fill(batch: Batcher, what: Filling, r: ArchRow, panel: BufferGeometry, at: Matrix4): void {
+  const flat = at.clone().multiply(place(0, 0, 0.015));
+  const deep = (c: string, by: number): Color => colour(c).clone().multiplyScalar(by);
+  if (what === 'dark' || what === 'interior') batch.add(what, panel, flat, { color: colour('#ffffff') });
+  else if (what === 'niche') batch.add(r.wall ?? 'sandstone', panel, flat, { color: deep(r.color, 0.72), worldUV: true });
+  else if (what === 'screen') batch.add('jali', panel, flat, { color: deep(r.trim ?? r.color, 0.9) });
+  else {
+    batch.add('wood', panel, flat, { color: colour('#7a5a42'), worldUV: true });
+    const h = archHeight(r.open, r.spring);
+    batch.add('timber', UNIT_BOX, at.clone().multiply(place(0, 0, 0.03, 0, 0.07, h - 0.05, 0.05)), { color: colour('#5b4231') });
+    for (const y of [0.12, r.spring * 0.55, r.spring * 0.98]) batch.add('timber', UNIT_BOX, at.clone().multiply(place(0, y, 0.025, 0, r.open - 0.04, 0.1, 0.04)), { color: colour('#664a37') });
+  }
 }
 
 /** A cloth shade on four poles over a market pitch, sagging between them; the poles are solid. */

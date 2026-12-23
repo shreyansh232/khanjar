@@ -53,7 +53,7 @@ function walls(kit: CityKit): void {
     const along = out === 's' || out === 'n';
     const [from, to] = along ? [box[0] + 2, box[3] - 3] : [box[2] + 1.5, box[5] - 1.5];
     const lineOf = (side: Side): number => ({ s: box[2], n: box[5], w: box[3], e: box[0] })[side];
-    const panel = { y: 0.7, bay: 3.4, open: 1.7, spring: 1.1, color: STONE.red, trim: STONE.buff, shade: 'dark', depth: 0.14 } as const;
+    const panel = { y: 0.7, bay: 3.4, open: 1.7, spring: 1.1, color: STONE.red, trim: STONE.buff, shade: 'niche', depth: 0.14 } as const;
     archRow(kit, { ...panel, side: out, line: lineOf(out), from, to });
     archRow(kit, { ...panel, side: inside, line: lineOf(inside), from, to });
     const [cx, cz] = [(box[0] + box[3]) / 2, (box[2] + box[5]) / 2];
@@ -68,7 +68,7 @@ function terrace(kit: CityKit): void {
   kit.mass([E, 0, S, TERRACE_WEST, TERRACE, N], 'sandstone', STONE.red, TAG);
   floor(kit, [E, S, TERRACE_WEST, N], TERRACE + 0.012, 'paving', '#dba683');
   kit.skin([E - 0.2, TERRACE - 0.25, S, E, TERRACE + 0.02, N], 'sandstone', STONE.buff);
-  archRow(kit, { side: 'e', line: E, from: S + 5, to: N - 12, y: 0.5, bay: 3.8, open: 2.2, spring: 1.2, color: STONE.red, trim: STONE.buff, shade: 'dark', depth: 0.3 });
+  archRow(kit, { side: 'e', line: E, from: S + 5, to: N - 12, y: 0.5, bay: 3.8, open: 2.2, spring: 1.2, color: STONE.red, trim: STONE.buff, shade: ['screen', 'niche', 'door', 'niche'], depth: 0.3 });
   for (const [id, z] of [['mn-river-s', S + 1.6], ['mn-river-n', N - 1.6]] as const) octTower(kit, id, E + 1.2, z, 3.3, 12, STONE.red);
   // Pierced stone rail along the brink, open where the river steps begin.
   for (const [a, b] of [[S + 5, AXIS + 11], [AXIS + 17, N - 5]]) {
@@ -78,8 +78,8 @@ function terrace(kit: CityKit): void {
   steps(kit, { up: 'e', rect: [TERRACE_WEST, AXIS - 4, TERRACE_WEST + 5.6, AXIS + 4], y0: 0, y1: TERRACE });
   steps(kit, { up: 'w', rect: [E - 7.6, AXIS + 11, E, AXIS + 17], y0: 0, y1: TERRACE });
   // The garden side of the terrace, where water ran down over lamps set in niches.
-  archRow(kit, { side: 'w', line: TERRACE_WEST, from: S + 2, to: AXIS - 4.5, y: 0.6, bay: 2.2, open: 1, spring: 0.9, color: STONE.red, trim: STONE.cream, shade: 'dark', depth: 0.12 });
-  archRow(kit, { side: 'w', line: TERRACE_WEST, from: AXIS + 4.5, to: N - 2, y: 0.6, bay: 2.2, open: 1, spring: 0.9, color: STONE.red, trim: STONE.cream, shade: 'dark', depth: 0.12 });
+  archRow(kit, { side: 'w', line: TERRACE_WEST, from: S + 2, to: AXIS - 4.5, y: 0.6, bay: 2.2, open: 1, spring: 0.9, color: STONE.red, trim: STONE.cream, shade: 'niche', depth: 0.12 });
+  archRow(kit, { side: 'w', line: TERRACE_WEST, from: AXIS + 4.5, to: N - 2, y: 0.6, bay: 2.2, open: 1, spring: 0.9, color: STONE.red, trim: STONE.cream, shade: 'niche', depth: 0.12 });
 }
 
 /** White twelve-doored pavilion: piers and cusped arches on all sides, open to the river wind, a roof to stand on. */

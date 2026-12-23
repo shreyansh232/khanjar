@@ -48,7 +48,7 @@ function cells(kit: CityKit, r: House): void {
   const line = { n: z1, s: z0, w: x1, e: x0 }[side];
   const [from, to] = along ? [x0, x1] : [z0, z1];
   kit.handholds(r, side);
-  archRow(kit, { side, line, from: from + 0.3, to: to - 0.3, y: 0.35, bay: 3, open: 1.7, spring: 1.15, color: STONE.red, trim: STONE.buff, cusped: true });
+  archRow(kit, { side, line, from: from + 0.3, to: to - 0.3, y: 0.35, bay: 3, open: 1.7, spring: 1.15, color: STONE.red, trim: STONE.buff, cusped: true, shade: ['interior', 'door', 'interior', 'interior', 'door'] });
   walk(kit, side, line, from, to);
   const count = Math.floor((to - from) / 3);
   for (let i = 0; i < count; i++) {
