@@ -4,6 +4,10 @@ import { Box3, Vector3 } from 'three';
 import type { CollisionWorld } from '../../core/collision';
 import { CityKit, type ClimbFace } from './cityKit';
 import { addEdges } from './edges';
+import { addGhat } from './ghat';
+import { addMansion } from './mansion';
+import { addMosque } from './mosque';
+import { addSquare } from './square';
 import { AGRA_HOUSES } from './districts';
 import { houseFaces } from './houseFaces';
 import { addHouses } from './houses';
@@ -19,6 +23,10 @@ export function agraKit(): CityKit {
   addHouses(k);
   addWaterside(k);
   addEdges(k);
+  addMosque(k);
+  addSquare(k);
+  addMansion(k);
+  addGhat(k);
   kit = k;
   return k;
 }

@@ -1,9 +1,11 @@
 // The Yamuna in December: slow, grey-green, silty at the edge. A lit surface like everything else (so it follows the
 // scene's sun, sky and haze) whose ripples are two drifting copies of one drawn wave texture.
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshStandardMaterial, RepeatWrapping, type IUniform,
+  BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, type IUniform,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { inland, WATER_LEVEL } from './river';
+import type { Rect } from './types';
 
 const SIZE = 256;
 const X = [-620, -178, 5] as const;
@@ -93,10 +95,30 @@ function riverGeometry(): BufferGeometry {
   return geometry;
 }
 
-export function riverMesh(): Mesh {
+/** Garden pools and channels: the same water, dark over stone, hardly moving. */
+function poolGeometry(pools: readonly { rect: Rect; y: number }[]): BufferGeometry | null {
+  const quads = pools.map(({ rect: [x0, z0, x1, z1], y }) => {
+    const quad = new PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+    const position = quad.getAttribute('position');
+    const uv = quad.getAttribute('uv');
+    for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) * 3, position.getZ(i) * 3);
+    quad.setAttribute('color', new BufferAttribute(new Float32Array(position.count * 4).map((_, i) => [0.1, 0.15, 0.13, 0.94][i % 4]), 4));
+    return quad;
+  });
+  return quads.length ? mergeGeometries(quads) : null;
+}
+
+/** The river and every pool in the city. */
+export function waterMeshes(pools: readonly { rect: Rect; y: number }[]): Mesh[] {
   const time: IUniform<number> = { value: 0 };
-  const mesh = new Mesh(riverGeometry(), riverMaterial(time));
-  mesh.name = 'world:river';
+  const material = riverMaterial(time);
+  const still = poolGeometry(pools);
+  return [waterMesh('river', riverGeometry(), material, time), ...(still ? [waterMesh('pools', still, material, time)] : [])];
+}
+
+function waterMesh(name: string, geometry: BufferGeometry, material: MeshStandardMaterial, time: IUniform<number>): Mesh {
+  const mesh = new Mesh(geometry, material);
+  mesh.name = `world:${name}`;
   mesh.receiveShadow = true;
   // The river needs no place in the game loop: it asks the clock whenever it is about to be drawn.
   mesh.onBeforeRender = () => { time.value = performance.now() / 1000; };

@@ -9,7 +9,7 @@ import type { BuildingSpec } from '../layout';
 import { BAND_DEPTH } from '../ledgeRows';
 import { CHHAJJA_DEPTH, ledgeFace, type LedgeFace } from '../ledgeFace';
 import type { MaterialKey } from '../materials';
-import { OUTWARD, type Dir, type Side } from './types';
+import { OUTWARD, type Dir, type Rect, type Side } from './types';
 
 /** Red Fatehpur sandstone, the buff stone used for trim, lime plaster and white marble. */
 export const STONE = { red: '#b0593b', deep: '#96462f', buff: '#dcb890', cream: '#ecdcbf', white: '#f6f0e4', lime: '#ead9b6' } as const;
@@ -38,11 +38,18 @@ export function faceOf(b: BuildingSpec, side: Side, kind: Face['kind']): Face {
 
 export class CityKit extends Kit {
   readonly climbs: ClimbFace[] = [];
+  /** Still water: ground covered and height of the surface. */
+  readonly pools: { readonly rect: Rect; readonly y: number }[] = [];
 
   /** Solid masonry from the ground up whose `sides` can be climbed and whose top is a roof. */
   climbable(id: string, box: BoxSpec, mat: MaterialKey, color: string, sides: string, trim: string = STONE.buff): void {
     this.mass(box, mat, color, id);
     for (const side of [...sides] as Side[]) this.handholds(specOf(id, box), side, trim);
+  }
+
+  /** Tank, channel or basin filled to `y`. */
+  pool(rect: Rect, y: number): void {
+    this.pools.push({ rect, y });
   }
 
   /** Handholds up one side of a mass already added under the tag `spec.id`. */

@@ -3,11 +3,13 @@ import { Group, type Material, type Object3D } from 'three';
 import type { MaterialKey } from '../materials';
 import { edgeTrees } from './edges';
 import { farShore } from './farShore';
+import { mansionTrees } from './mansion';
 import { PlotBatcher } from './plots';
 import { agraKit } from './registry';
+import { SQUARE_TREES } from './square';
 import { terrainMesh } from './terrain';
 import { plantTrees } from './trees';
-import { riverMesh } from './water';
+import { waterMeshes } from './water';
 
 export function addAgra(parent: Object3D, materials: Record<MaterialKey, Material>): void {
   const city = new Group();
@@ -15,6 +17,6 @@ export function addAgra(parent: Object3D, materials: Record<MaterialKey, Materia
   const pieces = new PlotBatcher();
   agraKit().draw(pieces);
   pieces.build(city, materials, true);
-  city.add(terrainMesh(materials.dirt), riverMesh(), farShore(materials), plantTrees(edgeTrees(), true));
+  city.add(terrainMesh(materials.dirt), ...waterMeshes(agraKit().pools), farShore(materials), plantTrees([...edgeTrees(), ...SQUARE_TREES, ...mansionTrees()], true));
   parent.add(city);
 }

@@ -13,7 +13,7 @@ export const MOSQUE_FLOOR = 3.3;
 
 /** The square between the mosque and the fort, with its three-arched gate on the south side. */
 export const SQUARE: Rect = [-116, 46, -58, 118];
-export const TRIPOLIA: Rect = [-92, 42, -64, 47];
+export const TRIPOLIA: Rect = [-88, 42, -60, 47];
 
 /** The prince's mansion on the river, upstream of the fort: walled garden, river terrace, gate toward the square. */
 export const MANSION: Rect = [-178, 46, -120, 104];
@@ -24,7 +24,7 @@ export const MANSION_AXIS = 75;
 export const GHAT: Rect = [-186, 110, -160, 134];
 
 /** Merchants' walled inn west of the bazaar: cells round a court, a cupola over each, one great gate. */
-export const SARAI: Rect = [38, -34, 94, 26];
+export const SARAI: Rect = [38, -30, 94, 30];
 /** Cloth market: a walled court of shops with a gate at each end. */
 export const KATRA: Rect = [38, 40, 90, 88];
 /** A nobleman's walled garden, north of the cloth market. */
