@@ -42,6 +42,8 @@ try {
   await page.keyboard.press('KeyP');
   await page.waitForTimeout(200);
   check('P opens the pause menu', await paused());
+  const widths = await run(() => [...document.querySelectorAll('.kh-pause .kh-button')].map((b) => Math.round(b.getBoundingClientRect().width)));
+  check('the menu buttons are one width', widths.length === 2 && widths[0] === widths[1], widths);
   check('the world stands still while paused', await frozen());
   await game.shot('p01-paused.png');
   const at = await game.player();

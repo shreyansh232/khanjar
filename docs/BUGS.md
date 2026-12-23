@@ -94,13 +94,17 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] D12 **One stuck prisoner freezes the whole breakout** (legs advance only when all arrive).
 - [x] D13 **Mukund walks through the player** (closest 0.35 m, inside both bodies): `stepAlongRoute` has no collision.
 - [x] D14 **Narrow window (700x1000):** the contract panel runs under the gaze meter and badges; mini-map crowds them.
-- [ ] D14b (to verify) An alerted archer's height dropped 6.8 m: posts are meant to hold their wall.
+- [x] D14b An alerted archer's height dropped 6.8 m: posts are meant to hold their wall. Not reproduced since the
+  firing-spot fix: hunted from 20 places round the fort, no archer went more than 0.4 m below his post.
 - [x] D15 **The player cannot tell why he was spotted or where the guards think he is** (INSPIRATION.md P3): one
   last-seen marker while they hunt blind or search, and the reason on the HUD.
 - [x] D16 `NavGrid.refresh` compared the collider count, so one door opening as another shut went unseen.
   `CollisionWorld.revision` counts every change.
 - [x] D17 The play check "X strikes" sampled the pad strike once and missed it under long frames; it now watches
   every frame.
+- [x] D18 A roused lookout stood for good beside a gate tower: two of the fort's boxes leave a 7 cm crack, the
+  planner stepped over it and the body saw a 14 m drop. Both now ask `NavGrid.footing`; a body that still refuses
+  a clear way for 2 s is set back on the grid and counted (`Pathfinder.balks`, asserted to stay 0).
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
 quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.

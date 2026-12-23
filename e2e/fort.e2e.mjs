@@ -193,7 +193,7 @@ const spotted = await game.until(() => false, 4).then(() => run(() => window.__k
 check('gate guards notice a player in front of them', spotted > 0, spotted.toFixed(2));
 
 // The whole garrison, roused, finds its way to a player in the palace court: through gates, round walls and
-// down the stair. The south-wall lookout is excepted: his only way down is the long way round the rampart.
+// down the stair. The south-wall lookout only has to be well on his way: he must go the long way round the rampart.
 await game.setInvulnerable(true, { blind: false });
 await game.restart();
 const roused = await run(() => new Promise((done) => {
@@ -209,12 +209,15 @@ const roused = await run(() => new Promise((done) => {
     for (const g of melee) if (g.state !== 'alert') g.alert({ x: p.position.x, y: p.position.y, z: p.position.z });
     for (const g of waiting) if (g.position.distanceTo(p.position) < 10) waiting.delete(g);
     const seconds = (performance.now() - started) / 1000;
-    if (waiting.size && seconds < 40) return requestAnimationFrame(tick);
-    done({ seconds: +seconds.toFixed(1), late: [...waiting].map((g) => g.position.toArray().map(Math.round)), lookoutCame: +lookout.position.distanceTo(from).toFixed(0) });
+    const lookoutCame = lookout.position.distanceTo(from);
+    if ((waiting.size || lookoutCame <= 30) && seconds < 40) return requestAnimationFrame(tick);
+    done({ seconds: +seconds.toFixed(1), late: [...waiting].map((g) => g.position.toArray().map(Math.round)), lookoutCame: +lookoutCame.toFixed(1) });
   };
   tick();
 }));
 check('a roused garrison finds its way to the palace court', roused.late.length === 0 && roused.lookoutCame > 30, roused);
+const balks = await run(async () => (await import('/src/ai/pathfinder.ts')).pathfinderFor(window.__khanjar.collision).balks);
+check('no guard stood stuck where the planner saw a clear way', balks === 0, { balks });
 
 check('no page errors', game.errors.length === 0, game.errors.join('\n'));
 process.exit((await game.finish()) ? 1 : 0);

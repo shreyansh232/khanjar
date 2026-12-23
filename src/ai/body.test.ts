@@ -1,8 +1,9 @@
 import { Box3, Object3D, PerspectiveCamera, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CollisionWorld } from '../core/collision';
 import type { GameContext } from '../core/types';
 import { Body } from './body';
+import { pathfinderFor } from './pathfinder';
 
 const character = () => ({ root: new Object3D(), play: () => undefined, matchSpeed: () => undefined, update: () => undefined });
 const ctx = { camera: new PerspectiveCamera(), scene: { add: () => undefined }, characters: { create: character } } as unknown as GameContext;
@@ -46,5 +47,18 @@ describe('Body.dash', () => {
     walk(world, body, -3, -2, 2);
     expect(body.position.x).toBeLessThan(-2);
     expect(body.position.y).toBeCloseTo(7.2);
+  });
+});
+
+describe('Body.navigate', () => {
+  it('sets a body back on the grid when it will not take a walk the planner calls clear', () => {
+    const world = new CollisionWorld();
+    world.add(box(-20, 0, -20, 20, 14, 20));
+    const body = new Body(ctx, 'guard', 4);
+    body.place(0, 0, 0, 14);
+    vi.spyOn(body, 'dash').mockImplementation(() => undefined);
+    for (let t = 0; t < 2.2; t += 1 / 30) body.navigate(world, { x: 10, y: 14, z: 0 }, 4, 1 / 30);
+    expect(pathfinderFor(world).balks).toBe(1);
+    expect(Math.hypot(body.position.x, body.position.z)).toBeGreaterThan(0.1);
   });
 });
