@@ -4,6 +4,7 @@ import {
   DepthFormat, DepthTexture, HalfFloatType, LinearFilter, NoToneMapping, PCFShadowMap, PMREMGenerator, SRGBColorSpace, Scene, UnsignedIntType,
   WebGLRenderer, WebGLRenderTarget, type PerspectiveCamera,
 } from 'three';
+import { attend } from '../characters/onStage';
 import { settings } from '../core/settings';
 import type { Renderer } from '../core/types';
 import { atmosphereOf, type Atmosphere } from './atmosphere';
@@ -14,8 +15,8 @@ import { QUALITY, ResolutionGovernor, type QualityLevel } from './quality';
 import { installShaderGlobals, sharedUniforms } from './shaderGlobals';
 import { bakeSkyVolume } from './skyVolume';
 
-const EXPOSURE = 0.8;
-const SKY_LIGHT = 3.5;
+const EXPOSURE = 0.82;
+const SKY_LIGHT = 5.2;
 
 class FrameRenderer implements Renderer {
   readonly renderer: WebGLRenderer;
@@ -51,6 +52,9 @@ class FrameRenderer implements Renderer {
     atmosphere.sun.setNearMapSize(this.level.shadowMap);
     atmosphere.sun.follow(camera);
     if (atmosphere.still) atmosphere.sun.renewFar(this.renderer, scene, atmosphere.still.world, camera);
+    // Cloth swings from where the bodies have got to, so everything is placed first and once.
+    scene.updateMatrixWorld();
+    attend(camera);
     this.drawPicture(scene, camera);
     const depth = this.picture.depthTexture as DepthTexture;
     if (this.level.occlusion) this.surround.render(this.renderer, depth, camera, atmosphere.sun);
@@ -67,8 +71,10 @@ class FrameRenderer implements Renderer {
   }
 
   private drawPicture(scene: Scene, camera: PerspectiveCamera): void {
+    scene.matrixWorldAutoUpdate = false;
     this.renderer.setRenderTarget(this.picture);
     this.renderer.render(scene, camera);
+    scene.matrixWorldAutoUpdate = true;
   }
 
   /** Sky reflections at once; how much sky and bounced light reaches every corner as soon as it is worked out. */

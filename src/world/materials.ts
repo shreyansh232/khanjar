@@ -6,8 +6,9 @@ import {
 } from 'three';
 import { carpetTexture, dustTexture, jaliTexture } from './canvasTextures';
 import { surfaceMaterial, type Surface } from './surfaces';
+import { waterMaterial } from './water';
 
-export type MaterialKey = keyof typeof SURFACES | 'interior' | 'dark' | 'glow' | 'jali' | 'carpet' | 'dust';
+export type MaterialKey = keyof typeof SURFACES | 'water' | 'interior' | 'dark' | 'glow' | 'jali' | 'carpet' | 'dust';
 
 /** Pieces that should not cast shadows (flat decals, light sources). */
 export const NO_SHADOW: ReadonlySet<MaterialKey> = new Set<MaterialKey>(['dust', 'glow']);
@@ -29,11 +30,11 @@ const SURFACES = {
     patch: { texture: 'limewash', tile: 2.2, from: 0.6, tint: '#c9b394', own: 1 },
   },
   paving: {
-    texture: 'slabs', tile: 2.6, level: 0.62, tint: 0.65, hue: 0.7, macro: 0.8, weather: 0.8, dust: 0.75,
+    texture: 'slabs', tile: 2.6, level: 0.86, tint: 0.65, hue: 0.7, macro: 0.8, weather: 0.8, dust: 0.75,
     patch: { texture: 'earth', tile: 3, from: 0.63, tint: '#8a6a4c', own: 1 },
   },
   dirt: {
-    texture: 'earth', tile: 3.4, level: 0.62, tint: 0.75, hue: 0.75, macro: 0.8,
+    texture: 'earth', tile: 3.4, level: 0.78, tint: 0.75, hue: 0.75, macro: 0.8,
     patch: { texture: 'gravel', tile: 2.2, from: 0.56, tint: '#8f7354', own: 0.7 },
   },
   tiles: { texture: 'tiles', tile: 1.9, level: 0.75, hue: 0.7, macro: 0.6, weather: 0.6 },
@@ -54,14 +55,16 @@ const SURFACES = {
 } as const satisfies Record<string, Surface>;
 
 export async function createMaterials(): Promise<Record<MaterialKey, Material>> {
-  const entries = await Promise.all(
-    Object.entries(SURFACES).map(async ([key, surface]) => [key, await surfaceMaterial(key, surface)] as const),
-  );
+  const [water, ...entries] = await Promise.all([
+    waterMaterial(),
+    ...Object.entries(SURFACES).map(async ([key, surface]) => [key, await surfaceMaterial(key, surface)] as const),
+  ]);
   const surfaces = Object.fromEntries(entries) as Record<keyof typeof SURFACES, MeshStandardMaterial>;
   // Glass-smooth brass and iron reflect; painted-on tints stay metal-coloured because metal has no other colour.
   (surfaces.brass as MeshStandardMaterial).color = new Color(0xffd08a);
   return {
     ...surfaces,
+    water,
     dark: new MeshStandardMaterial({ color: 0x140d0a, roughness: 1, vertexColors: true }),
     interior: new MeshStandardMaterial({ color: 0x2a1a12, emissive: 0x1c0c04, roughness: 1, vertexColors: true }),
     glow: new MeshBasicMaterial({ color: new Color(6.0, 2.6, 0.8), vertexColors: true }),
@@ -69,8 +72,8 @@ export async function createMaterials(): Promise<Record<MaterialKey, Material>> 
       map: repeating(jaliTexture()), alphaTest: 0.5, side: DoubleSide, roughness: 0.9, vertexColors: true,
     }),
     carpet: new MeshStandardMaterial({ map: carpetTexture(), roughness: 1, side: DoubleSide, vertexColors: true }),
-    dust: new MeshBasicMaterial({
-      map: dustTexture(), color: 0xc7a47a, transparent: true, depthWrite: false, opacity: 0.55,
+    dust: new MeshStandardMaterial({
+      map: dustTexture(), color: 0xb8946a, roughness: 1, transparent: true, depthWrite: false, opacity: 0.55,
       polygonOffset: true, polygonOffsetFactor: -2, vertexColors: true,
     }),
   };

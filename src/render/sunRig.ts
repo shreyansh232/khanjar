@@ -7,7 +7,7 @@ import { sharedUniforms } from './shaderGlobals';
 import { SUN_DIRECTION } from './sun';
 
 const SUN_COLOR = 0xffd3a1;
-const SUN_INTENSITY = 5.6;
+const SUN_INTENSITY = 5.0;
 /** Half-width (m) of the sharp shadow map, and how far ahead of the camera it is centred. */
 const NEAR = { half: 27, lead: 17, distance: 90, depth: 180 };
 /** The still map: a wide view of the unmoving world, drawn again only when the camera has gone `renew` metres. */

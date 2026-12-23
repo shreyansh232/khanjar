@@ -1,17 +1,18 @@
-// Character factory: Quaternius humans (CC0) dressed per role, sharing geometry, materials and clips.
-import { AnimationClip, Group, Object3D } from 'three';
+// Character factory: tailored people dyed per role, sharing geometry, materials and clips.
+import { AnimationClip, Group, Object3D, type SkinnedMesh } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimName, Character, CharacterFactory, CharacterRole } from '../core/types';
 import { AnimatedCharacter, type NaturalSpeeds } from './character';
 import { measureGroundSpeed } from './stride';
 import { type Library, loadLibrary } from './library';
-import { shareSkeleton } from './mergeSkinned';
-import { scalePelvis } from './rig';
-import { buildTemplate } from './template';
-import { type ClipName, type OutfitId, type Variant, pickVariant, variantKey } from './variants';
+import { enter, wear } from './onStage';
+import { scalePelvis, shareSkeleton } from './rig';
+import { buildTemplate, FAR_MESH, NEAR_MESHES } from './template';
+import { type ClipName, type PersonId, type Variant, pickVariant, variantKey } from './variants';
 
 export async function loadCharacters(): Promise<CharacterFactory> {
   const lib = await loadLibrary();
+  wear(lib.fabric);
   const templates = new Map<string, Group>();
   const clipSets = new Map<string, Record<AnimName, AnimationClip>>();
   const speeds = new Map<string, NaturalSpeeds>();
@@ -23,7 +24,7 @@ export async function loadCharacters(): Promise<CharacterFactory> {
     return t;
   };
   const clipsFor = (v: Variant): Record<AnimName, AnimationClip> => {
-    const key = `${v.outfit}|${Object.values(v.clips).join(',')}`;
+    const key = `${v.person}|${Object.values(v.clips).join(',')}`;
     let set = clipSets.get(key);
     if (!set) clipSets.set(key, (set = fittedClips(lib, v)));
     return set;
@@ -42,19 +43,21 @@ export async function loadCharacters(): Promise<CharacterFactory> {
       }
       const root = cloneSkinned(template);
       shareSkeleton(root);
+      const mesh = (name: string): SkinnedMesh => root.getObjectByName(name) as SkinnedMesh;
+      enter(root, NEAR_MESHES.map(mesh), mesh(FAR_MESH));
       return new AnimatedCharacter(root, clips, natural);
     },
   };
 }
 
-const pelvisRatios = new Map<OutfitId, number>();
+const pelvisRatios = new Map<PersonId, number>();
 
-/** Clips with the hip-height track scaled to this outfit's leg length, so feet stay on the ground. */
+/** Clips with the hip-height track scaled to this body's leg length, so feet stay on the ground. */
 function fittedClips(lib: Library, v: Variant): Record<AnimName, AnimationClip> {
-  let ratio = pelvisRatios.get(v.outfit);
+  let ratio = pelvisRatios.get(v.person);
   if (ratio === undefined) {
-    ratio = pelvisHeight(lib.models[v.outfit]) / pelvisHeight(lib.animRig);
-    pelvisRatios.set(v.outfit, ratio);
+    ratio = pelvisHeight(lib.people[v.person]) / pelvisHeight(lib.animRig);
+    pelvisRatios.set(v.person, ratio);
   }
   const out = {} as Record<AnimName, AnimationClip>;
   for (const [anim, clipName] of Object.entries(v.clips) as [AnimName, ClipName][]) {

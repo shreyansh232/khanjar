@@ -74,12 +74,12 @@ function addGarden(batch: Batcher): void {
   channel(batch, place(cx, 0, 0), length + 1, 1.2);
   channel(batch, place(cx, 0, 0, Math.PI / 2), across, 1.2);
   batch.add('marble', UNIT_BOX, place(cx, 0, 0, Math.PI / 4, 3, 0.35, 3), { color: colour(WHITE) });
-  batch.add('plain', UNIT_BOX, place(cx, 0.35, 0, Math.PI / 4, 2.4, 0.02, 2.4), { color: colour(WATER) });
+  batch.add('water', UNIT_BOX, place(cx, 0.35, 0, Math.PI / 4, 2.4, 0.02, 2.4), { color: colour(WATER) });
 }
 
 /** A water channel `length` long along local X, in a low marble kerb (below step height). */
 function channel(batch: Batcher, base: Matrix4, length: number, width: number): void {
-  piece(batch, 'plain', UNIT_BOX, base, [0, 0.012, 0], [length, 0.05, width], colour(WATER));
+  piece(batch, 'water', UNIT_BOX, base, [0, 0.012, 0], [length, 0.05, width], colour(WATER));
   for (const side of [-1, 1]) {
     piece(batch, 'marble', UNIT_BOX, base, [0, 0, side * (width / 2 + 0.15)], [length, 0.18, 0.3], colour(WHITE));
   }
@@ -110,17 +110,17 @@ function bedKerb(batch: Batcher, x: number, z: number, w: number, d: number): vo
 /** The courtyard fountain: two round steps, a marble basin with a rim and water, a tiered pedestal and a jet. */
 function addFountain(kit: Kit): void {
   const cx = (COURT.x0 + COURT.x1) / 2;
-  const ring = (d: number, y: number, h: number, mat: 'marble' | 'plain' | 'brass', color: string, solid = true): void => {
+  const ring = (d: number, y: number, h: number, mat: 'marble' | 'water' | 'plain' | 'brass', color: string, solid = true): void => {
     kit.add(cs(cx, y, 0, d, h, d), mat, color, { hit: solid ? 'prop' : 'none', tag: 'fort-fountain', round: true });
   };
   ring(6.2, 0, 0.18, 'marble', '#efe6d4');
   ring(5.2, 0.18, 0.18, 'marble', '#f4ede2');
   ring(4.2, 0.36, 0.5, 'marble', WHITE);
   ring(4.4, 0.86, 0.1, 'marble', '#e8dcc0', false);
-  ring(3.7, 0.84, 0.04, 'plain', '#4f8a96', false);
+  ring(3.7, 0.84, 0.04, 'water', WATER, false);
   ring(0.9, 0.84, 1.1, 'marble', WHITE);
   ring(1.9, 1.9, 0.18, 'marble', WHITE, false);
-  ring(1.6, 2.08, 0.1, 'plain', '#4f8a96', false);
+  ring(1.6, 2.08, 0.1, 'water', WATER, false);
   ring(0.4, 2.0, 0.9, 'marble', WHITE, false);
   ring(0.12, 2.9, 1.5, 'plain', '#cfe6ea', false);
   ring(0.26, 4.4, 0.12, 'brass', '#ffffff', false);

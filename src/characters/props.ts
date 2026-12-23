@@ -1,12 +1,11 @@
-// Procedural costume props: turbans, helmet, spear, khanjar, talwar (sheathed and drawn). Geometry and materials are shared.
-// Every prop is built in its own frame: +Y is "up" for headwear and "along the blade/shaft" for weapons,
-// and the origin is where it meets the body (crown of the head, or the grip).
+// Weapons people carry: spear, khanjar, talwar (sheathed and drawn). Geometry and materials are shared.
+// Every prop is built in its own frame: +Y runs along the blade or shaft,
+// and the origin is the grip.
 import {
   BufferGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, Shape,
-  SphereGeometry, TorusGeometry,
+  SphereGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Headwear } from './variants';
 
 const materials = new Map<string, MeshStandardMaterial>();
 export function material(color: number, metal = 0, roughness = 0.85): MeshStandardMaterial {
@@ -53,59 +52,6 @@ export function fuse(g: Group): Group {
     g.add(part(merged, material));
   }
   return g;
-}
-
-const dome = (): BufferGeometry => shared('dome', () => new SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2));
-const ring = (): BufferGeometry => shared('ring', () => new TorusGeometry(1, 0.32, 8, 20).rotateX(Math.PI / 2));
-
-/** Wrapped cloth: a squashed dome over stacked rings. */
-function turban(color: number, size: number): Group {
-  const g = new Group();
-  const cloth = material(color);
-  g.add(part(dome(), cloth, -0.02, [0.112 * size, 0.1 * size, 0.125 * size]));
-  g.add(part(ring(), cloth, -0.035, [0.112 * size, 0.1 * size, 0.124 * size]));
-  g.add(part(ring(), cloth, 0.0, [0.104 * size, 0.09 * size, 0.116 * size]));
-  return fuse(g);
-}
-
-/** Rai Mukund's turban: a tall crown under fat wrapped layers, a gold band, a jewel and a plume. */
-function grandTurban(color: number): Group {
-  const g = new Group();
-  const cloth = material(0xf7f0dc);
-  const gold = material(color, 0.6, 0.4);
-  g.add(part(dome(), cloth, -0.03, [0.13, 0.2, 0.145]));
-  const wraps: [y: number, radius: number, tilt: number][] = [[-0.035, 0.135, 0.05], [0.005, 0.128, -0.06], [0.045, 0.112, 0.07], [0.085, 0.09, -0.05]];
-  for (const [y, radius, tilt] of wraps) {
-    const wrap = part(ring(), cloth, y, [radius, radius * 0.9, radius * 1.1]);
-    wrap.rotation.z = tilt;
-    g.add(wrap);
-  }
-  g.add(part(ring(), gold, -0.005, [0.138, 0.03, 0.152]));
-  const jewel = part(shared('jewel', () => new SphereGeometry(0.024, 10, 8)), material(0xb3122e, 0.2, 0.3), 0.0);
-  jewel.position.z = 0.155;
-  const plume = part(shared('plume', () => new ConeGeometry(0.02, 0.2, 8)), gold, 0.15);
-  plume.position.z = 0.14;
-  plume.rotation.x = 0.35;
-  g.add(jewel, plume);
-  return fuse(g);
-}
-
-function helmet(): Group {
-  const g = new Group();
-  const steel = material(STEEL, 0.8, 0.35);
-  g.add(part(dome(), steel, -0.03, [0.125, 0.13, 0.135]));
-  g.add(part(ring(), steel, -0.03, [0.127, 0.04, 0.137]));
-  g.add(part(shared('spike', () => new ConeGeometry(0.02, 0.1, 8)), steel, 0.14));
-  return fuse(g);
-}
-
-export function headwearProp(kind: Headwear, color: number): Group {
-  switch (kind) {
-    case 'turban': return turban(color, 1.1);
-    case 'pagri': return turban(color, 1);
-    case 'grand_turban': return grandTurban(color);
-    case 'helmet': return helmet();
-  }
 }
 
 /** Shaft through the fist: 0.9 m below the grip, 1.2 m above, steel leaf head on top. */
