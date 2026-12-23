@@ -3,7 +3,6 @@
 import numpy as np
 from PIL import Image
 
-
 #: Name in the game: Poly Haven's name, the resolution taken, our size, how strongly crevices are darkened.
 SETS = {
     "ashlar": ("sandstone_blocks_08", "2k", 2048, 0.8),

@@ -6,7 +6,7 @@ from cloth import drape, subdivide
 from mesh import Part, boundary, compact, grid, noise1, normals, pnoise, smooth, sweep
 
 
-def _shell(F, keep, loose, sub=1, relax=6):
+def shell(F, keep, loose, sub=1, relax=6):
     """A copy of the under-suit where keep(vertex) holds, pushed out by loose(points, weights)."""
     v, f, ids = compact(F.tv, [q for q in F.tf if keep[q].all()])
     W = F.tW[ids]
@@ -47,7 +47,7 @@ def coat(
         arm = np.maximum(l, r)
         return loose * (1 - arm) + arm * (sleeve * np.clip(1.25 - 0.55 * np.clip(t, 0, 2), 0.3, 1.2) + 0.002)
 
-    v, f = _shell(F, keep, push)
+    v, f = shell(F, keep, push)
     if sim:
         W2 = F.weights(v)
         b, _ = boundary(f)
@@ -123,7 +123,7 @@ def paijama(F, waist, slot="pale", loose=0.03, ankle=0.07, churi=0.006, frames=0
         h = np.clip((p[:, 1] - knee + 0.1) / 0.35, 0, 1)
         return 0.006 + loose * h**1.2
 
-    v, f = _shell(F, keep, push, 1, 5)
+    v, f = shell(F, keep, push, 1, 5)
     n = normals(v, f)
     y = v[:, 1]
     band = np.clip((knee - 0.02 - y) / 0.22, 0, 1)

@@ -1,9 +1,10 @@
 """The game's skeleton, and how a body is turned from Makehuman's pose into its rest pose."""
 
 from functools import lru_cache
-from gltf import load as load_glb
+
 import numpy as np
 
+from gltf import load as load_glb
 from paths import source
 
 

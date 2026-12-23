@@ -1,7 +1,7 @@
 """A morphed body with everything a tailor measures from it."""
 
-from scipy.spatial import cKDTree
 import numpy as np
+from scipy.spatial import cKDTree
 
 from cloth import decimate
 from mesh import Part, compact, normals

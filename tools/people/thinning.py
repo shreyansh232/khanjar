@@ -1,8 +1,10 @@
 """Fewer triangles: for a person near the camera, and for the stand-in seen from afar."""
 
-from scipy.spatial import cKDTree
 import bpy
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 
 from cloth import decimate, from_bpy, to_bpy
 from mesh import Part, compact, normals, tris
@@ -78,9 +80,6 @@ def single(p):
 
 def studs(p, size):
     """Many small separate pieces (stitches, rivets): thinned they would vanish, not simplify."""
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-
     e = np.array([(q[i], q[i - 1]) for q in p.f for i in range(len(q))])
     n = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(p.v),) * 2))[0]
     return n > 20 and size / n < 40

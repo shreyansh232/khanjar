@@ -1,7 +1,9 @@
 """Cloth wound about a person: turban, scarf, shawl, ribbons and hems."""
 
-from scipy.spatial import cKDTree
 import numpy as np
+from scipy.interpolate import splev, splprep
+from scipy.sparse import csr_matrix
+from scipy.spatial import cKDTree
 
 from cloth import drape
 from figure import head_shape, rigid
@@ -193,8 +195,6 @@ def shawl(
     v = v + normals(v, f) * 0.002
     W = F.weights(v, 12)
     adj = adjacency(len(v), f)
-    from scipy.sparse import csr_matrix
-
     r = [i for i, s in enumerate(adj) for _ in s]
     c = [j for s in adj for j in s]
     M = csr_matrix((np.ones(len(r)), (r, c)), (len(v), len(v)))
@@ -221,8 +221,6 @@ def ribbon(
     F, pts, width=0.022, thick=0.004, slot="trim", lift=0.003, layer=-1, metal=0.0, weave=1.0, n=60, name="ribbon"
 ):
     """A flat band laid on the outermost cloth along a path of rough points."""
-    from scipy.interpolate import splprep, splev
-
     V = np.concatenate([v for v, _, _ in F.layers[1:]]) if len(F.layers) > 1 else F.tv
     N = np.concatenate([normals(v, f) for v, f, _ in F.layers[1:]]) if len(F.layers) > 1 else F.tn
     tr = cKDTree(V)
