@@ -176,6 +176,8 @@ describe('the record', () => {
     book.seen();
     expect(closing(true, book.now, true)).toMatch(/your face/);
     expect(closing(false, book.now, true)).toMatch(/in the dust/);
+    // He can fall in the bazaar or on the maidan as well as inside the walls.
+    expect(closing(false, book.now, true)).not.toMatch(/fort/);
   });
   it('gives nothing back at a checkpoint but the blood', () => {
     const book = new Ledgerbook();

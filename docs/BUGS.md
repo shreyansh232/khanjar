@@ -144,5 +144,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   good: following the path loosely, the edge of his feet carried him up the flight, where he could neither go on nor
   step down. A walker now refuses what the planner refuses (`NavGrid.creeps`).
 
+- [x] E3 The last page of a man killed in the bazaar or on the maidan said he lay "in the dust of the fort". It now
+  says only that he lies in the dust.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
