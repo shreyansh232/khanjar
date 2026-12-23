@@ -70,6 +70,10 @@ export interface GameEvents {
   // Story. Play is frozen between start and end (audio can duck under the scene).
   cutsceneStart: { scene: CutsceneId };
   cutsceneEnd: { scene: CutsceneId; skipped: boolean };
+  /** Play stopped or resumed (pause menu, lost focus): the world is frozen while `paused`. */
+  pause: { paused: boolean };
+  /** A foot touched the ground (`speed`: ground speed, m/s; `by`: whose). */
+  footstep: { at: Point; surface: Surface; speed: number; by: 'player' | 'npc' };
 }
 
 /** The in-engine scenes: the opening, meeting the mark, his last words, and the report at the safehouse. */
