@@ -83,44 +83,55 @@ Nothing below is changed yet: other work depends on these positions. Costs assum
 
 ## Bazaar: the old quarter laid out again
 
-Decided by the user, not yet agreed with story, bugs and mechanics; no code exists. Drawing, to scale: [bazaar-plan.svg](bazaar-plan.svg). Every gap and rise on it was checked by script: no two houses overlap or stand
-closer than 1.45 m, and all roofs but the tower house A2 are joined to `b11` by jumps and planks (A2 is climbed).
+Decided by the user and agreed in principle by the lead; no code exists, and none is written before the new quarters are merged. Drawing, to scale: [bazaar-plan.svg](bazaar-plan.svg). Every gap and rise on it was checked by
+script: no two houses overlap or stand closer than 1.45 m, and all roofs but the tower house A2 are joined to `b11` by easy jumps and planks (A2 is climbed).
 
 **What it is.** The street leaves the start northward, swings past `b11`, opens on a small square (a well, a pipal, 12 by 12 m), turns east, bends round a three-storey house and passes under a covered stretch. The fort gate
-comes into view 38 m off; today it is seen from the crossing, 70 m off. Side lanes are 1.5 to 2.2 m wide, the street 5 to 8. Three courts can be cut through: the grain merchant's, the dyers' and the poet's. No two neighbours share
-a height or a front line; each house has shops below, rooms above, and a notched corner, a jutting upper storey or a yard wall, so none reads as a box. The drawing shows plots, not yet those outlines.
+comes into view 38 m off; today it is seen from the crossing, 74 m off. Side lanes are 1.5 to 3.6 m wide, the street 5 to 8. Three courts can be cut through: the grain merchant's, the dyers' and the poet's. No two neighbours share
+a height or a front line; each house has shops below, rooms above, and a notched corner, a jutting upper storey or a yard wall. The drawing shows plots, not yet those outlines.
 
-**Three ways from the start to the gate**
+**Slanted fronts.** Nine houses turn their street side 6 to 15 degrees to follow the bend (B8n, B9, B10, B11, B12) or the square (A2, A4, A6, B6), and B8n has its corner cut off. Side walls stay square, as party walls do. The wall
+that is seen slants; behind it the collision boxes step back in pieces about 2.5 m long, so none stands more than about 0.6 m off the wall at 15 degrees. Handholds need a straight upright face, so slanted fronts carry shops and awnings and are climbed
+from their lanes, not from the street.
+
+**Ways from the start to the gate**
 
 | Way | Route | What it asks of the player |
 |---|---|---|
 | The street | square, covered stretch, road | Crowd to hide in at the stalls, the well and under the cover; two guards walk it |
-| Back lanes | behind `b11`, dyers' court, along B14 to the maidan | Quiet, one guard, two blind corners; the court can be shut off at one door |
-| Roofs | `b11`, B6, B8, B9, B13, `w11` | Jumps of 1.5, 2.2, 1.8 and 1.6 m; rises of at most 1.4 m; one drop of 1.1 m |
+| Back lanes | behind `b11`, dyers' court, along B14 to the maidan | Quiet, two blind corners; the second guard's beat comes down the lane beside B13 and crosses it, so it must be timed |
+| Roofs, easy | `b11`, B6, B8, B9, B13, `w11` | Jumps of 1.5, 2.2, 1.8 and 1.6 m; rises of at most 1.4 m; one drop of 1.1 m |
+| Roofs, fast | `b10`, `b11`, `b01`, B14, `w10` | Jumps of 2.0, 2.0, 3.4 and 3.6 m, the long ones level or down; shorter, passes story's overlook on `b01` |
+| Back again, fast | `w13`, B15, HV2, B3, B2, plank, A8, `b25`, loft | 2.0, 3.6 and 2.4 m, then the plank: the way home after the kill |
 
-Jumps are drawn for today's limits (2.6 m across, 1.5 m up), so all can be done now. **Mechanics to confirm** at his new 6.2 m/s: longest running jump, highest rise he catches, and whether 1.5 m still asks for a jump or is stepped over.
+His reach, from mechanics: 1.12 m from a walk, 3.79 from a jog, 4.65 from a sprint, 4.44 free-running, all to the same height. So the easy line needs a jog, not a walk, and the long jumps leave 0.2 m at a jog and 0.8 when free-running.
+**Still open**: the highest rise he catches. The plan needs 1.4 m (B8 to B9).
 
-**What depends on today's streets**
+**What depends on today's streets.** Story's files are read on `agent/story` 9ad8296.
 
 | Thing | File | Stays, moves or redone |
 |---|---|---|
 | Start (0, -38), safehouse and its loft (22, 34) | `world/layout.ts`, `safehouse.ts`, `audio/places.ts` | Stay |
-| Houses `b11`, `b13`, `b25`, `b35`, `w10` to `w13` | `world/layout.ts` | Stay to the centimetre: 9 test files and the climbing suite are written against `b11` and `b13` |
+| Houses `b01`, `b10`, `b11`, `b13`, `b15`, `b25`, `b35`, `w10` to `w13` | `world/layout.ts` | Stay to the centimetre: 9 test files and the climbing suite are written against `b11` and `b13`; story needs `b01`, `b10` and `b15` |
 | Planks at (0, -20), (0, 20), (22, 0) and the six into other quarters | `layout.ts`, `agra/planks.ts` | Stay: edge houses keep their heights |
 | The other houses | `layout.ts` (`ROW_Z`, `COLUMNS`, `HEIGHTS`) | Redone as a list, like the new quarters |
-| Street guards' beats | `GUARD_ROUTES`; `game/garrison.ts` | Redone: three beats, same three guards |
+| Street guards' beats | `GUARD_ROUTES`; `game/garrison.ts` | Redone: three beats, same three guards, one of them across the back lane |
 | Crowd paths and talking groups | `CROWD_PATHS`; `CHAT_SPOTS` in `ai/crowdPlan.ts` | Redone; the count stays |
 | Stalls and their awnings | `STALLS`; `world/stalls.ts`, `player/awnings.ts` | Redone: both assume stalls at x = +-3.2 facing a straight street; each stall gets a facing |
 | Carts, clutter, washing lines | `world/streetlife.ts` | Carts and clutter move; lines assume 2 m alleys, redone |
 | Coppersmith's sound (-12, 16) | `audio/places.ts` | Stays: B2's workshop |
 | Bazaar noise by distance | `audio/places.ts` `nearBazaar` | Stays, same area |
-| Prologue: the killing at (0.4, 46) | `story/scripts/prologue.ts` | Stays: north of the plan |
-| Prologue: the shot down the street from (6, 19, -52) | the same | Redone: the street no longer runs straight |
+| Prologue on `v1-browser`: the shot down the street from (6, 19, -52) | `story/scripts/prologue.ts` | Gone on `agent/story`; to be redone only if that branch does not merge first |
 | Prologue: city from (42, 26, -14), fort from (6, 17, -3) | the same | Stay; look again, new roofs may stand in them |
+| Ending: loft to the street, (19.1, 8.3, 35) to (-7.4, 1.15, -1.7); loft toward the qila | `story/scripts/ending.ts` | Look again: the first line passes near A8, B2 and `b13` |
 | Prologue and ending on the safehouse roof | `prologue.ts`, `ending.ts` | Stay |
 | Mukund's loop, refuge, prisoners' run, porters | `fortPlan.ts`, `game/mission.ts` | Not touched: all east of x = -56. `TARGET_ROUTE` in `layout.ts` is used by nothing and goes |
 | Hiding places | none in the bazaar today | New: hay in the dyers' lane, the covered stretch, the poet's court |
-| Overheard leads, pigeon flight | not in the code on my branch | Story to name the places; I suggest the well and the loft |
+| Overheard leads: key (-60.6, 13.4), drain (-60.4, -14.2), skylight (-63.2, -6.2), cells (-82.6, -16.3) | `game/leads.ts`, `game/talkers.ts` | Stay: on the maidan and in the fort. The back lanes come out near (-57, -16) and (-57, 16), 4 m from two of them: good for listening, to be checked for crowding |
+| The overlook (-26.4, 8, -20), its way up (-4.2, 1.4, -32) and the pigeon's basket | `game/places.ts`, `game/pigeon.ts` | Stay: on `b01` and `b10`, which stay. From there the view to the fort passes over B14 (7.2 m) and `w10` |
+| The pigeon's flight | `story/scripts/pigeonFlight.ts` and its test | Stays: over the bazaar she is 13 m up, the highest roof is 9.4 m. Its test reads the real colliders |
+| "On the road" (x < -30), "on the maidan" (x < -53) | `game/places.ts` | Stay true |
+| The night walk, z 32 to 51 | `story/scripts/nightWalk.ts` | Stays: the street north of z = 28 keeps both its fronts, `b15` and `b25` |
 | `play`, `audio`, `combat`, `weapons`, `pause` suites | street points at x = 0, z -40 to -8 | Stay: x = 0 stays open from -40 to -8, as `weapons` needs to shoot along it. The street narrows to 1.6 m west of that line beside A2 (4 m today), so side positions there need a look |
 | `audio` (-50, -40); `weapons` maidan points | `e2e/` | Stay |
 | `weapons` side step (-4, -4), and guards at (6, -2), (-8, 0) | `e2e/weapons.e2e.mjs` | Stay: inside the square and the street |
@@ -132,7 +143,7 @@ Jumps are drawn for today's limits (2.6 m across, 1.5 m up), so all can be done 
 | Step | What | Time |
 |---|---|---|
 | 1 | Houses as a list, same positions as today; stalls and awnings with a facing. Nothing looks different; all suites must pass unchanged | 25 min |
-| 2 | Eastern half: B2 to B15, courts HV2 and HV3, the bend, the covered stretch, back lanes; guards and crowd on them | 45 min |
+| 2 | Eastern half: B2 to B15 with their slanted fronts, courts HV2 and HV3, the bend, the covered stretch, back lanes; guards and crowd on them | 45 min |
 | 3 | Western half: the square, the well, A1 to A10, court HV1 | 45 min |
 | 4 | Outlines and life: notches, upper storeys, shops, hiding places, washing, people at the well | 40 min |
 | 5 | The prologue shot with story, moved test points, pictures from street, roof and air, frame time | 30 min |
