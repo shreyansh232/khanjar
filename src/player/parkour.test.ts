@@ -1,7 +1,7 @@
 import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CollisionWorld } from '../core/collision';
-import { arcPoint, crenelGap, edgeAhead, vaultLanding, wallAhead } from './parkour';
+import { arcPoint, crenelGap, edgeAhead, mountLanding, vaultLanding, wallAhead } from './parkour';
 
 const R = 0.3;
 const east = { x: 1, z: 0 };
@@ -35,6 +35,18 @@ describe('vaultLanding', () => {
 
   it('does not vault a tall stall', () => {
     expect(vaultLanding(world().colliders, { x: -4.5, y: 0, z: 0 }, west, R)).toBeNull();
+  });
+});
+
+describe('something he only brushes with a shoulder', () => {
+  it.each([0.6, 1.2, 1.8])('takes him on past it, never back (%s m high)', (height) => {
+    const w = new CollisionWorld();
+    w.add(new Box3(new Vector3(0.14, 0, 1), new Vector3(0.86, height, 2.4)), false, 'goods');
+    for (const lean of [-0.1, -0.05, 0, 0.05]) {
+      const dir = { x: lean, z: Math.sqrt(1 - lean * lean) };
+      const landing = (height > 1.35 ? mountLanding : vaultLanding)(w.colliders, { x: 0, y: 0, z: 0.5 }, dir, R);
+      expect(landing!.x * dir.x + (landing!.z - 0.5) * dir.z).toBeGreaterThan(height > 1.35 ? 0.2 : 0.8);
+    }
   });
 });
 
