@@ -5,7 +5,8 @@ What the city is and why: [AGRA_1656.md](AGRA_1656.md). This file is what we bui
 
 ![Top-down plan, north up](map-plan.svg)
 
-Pale brown: the bazaar and road houses that exist today and do not move. Orange: new houses. Outlined areas: great buildings and grounds. Dashed frame: how far the player can go.
+Brown: the bazaar and road houses that exist today and do not move. Orange: new houses, their roofs yours to run. Red-brown: great works and the merchants' houses on the edge. Pale houses, green river
+fronts, fields and roads outside: scenery. Dashed line: roughly how far the player can go.
 
 ## Which way is north
 
@@ -25,15 +26,22 @@ the fort "west" of the bazaar. The new code (`src/world/agra/`) uses the true co
 | Mohalla | Courtyard houses, crooked lanes, few windows | Uneven terraces, wind-catching rooms | Jogging lanes, blind alleys, courts | Continuous, with planks | Shortest unseen way south; hiding courts | Domes to the north |
 | Sarai | Walled inn, a cupola over each cell | Long wall of small domes, tall gate | Gate, court, well, stables | All four ranges | Travellers, rumours, horses | Old gate, mosque |
 | Cloth market | Katra: gated court named for its trade | Two gates, awnings across | Straight through, gate to gate | Shop ranges, awnings to drop on | Goods, crowd, roofs to run | Mosque domes |
-| Nakhas | Livestock market below the fort each morning | Sheds, tethered elephants and camels | Between the pens | Shed roofs up to the mohalla | Loud cover close to the fort's south wall | Fort from the south |
+| Nakhas | "Horses, camels, oxen, tents, cotton goods and many other things" below the fort each morning | Sheds, a camp of tents, tethered elephants and camels | Between the pens, along the camp | Shed roofs up to the mohalla | Loud cover close to the fort's south wall | Fort from the south |
 | Marble yard | Makrana stone landed for the works | Crane, white blocks | Between stacked blocks | Blocks and sheds | Rai Mukund's own yard | The tomb it was cut for |
 | Walled garden | Charbagh of a noble | Pavilion among trees | Water channels, pavilion | Wall walk, corner towers | Quiet; fruit thieves; a way round | Sarai domes |
 | Fields | City with no wall: gardens and fields between | Thorn fences, bullock well | Field paths | Hut roofs, trees | Open ground without guards | The whole skyline |
 
 ## Where the world ends
 
-No invisible wall on open ground. East: water, too deep to stand seven paces out. North: a row of houses, then garden walls and a barred street gate. West: a toll post with carts waiting at its bar, and a thorn fence on a mud bank.
-South: garden walls, and ravines cut by the rains near the river. Beyond them farmland goes on to the haze (fields, tracks, tanks, groves, hamlets) as scenery. There is no city wall because four eyewitnesses say there was none.
+Nothing on open ground stops you without showing why. East: water, too deep to stand seven paces out. North: garden walls between tall merchants' houses, and a barred street gate. West: the same, then a
+toll post with carts waiting at its bar, and a bent thorn fence on a mud bank. South: garden walls and houses, and ravines cut by the rains near the river. There is no city wall because four eyewitnesses say
+there was none.
+
+The line itself is data in `edgeLine.ts`: 38 short runs that step in and out as plots do, so the city has no straight side. The merchants' houses on it are 9 to 12 m tall and have no handholds (Bernier: "lofty",
+Banyan houses "like old castles"); an unseen guard behind each run stops whoever leaps from a nearer roof.
+
+Beyond the line the town goes on as scenery (`suburbs.ts`): about 120 houses that thin out with distance, six lords' river fronts upstream with their gardens, then roads, fields, tanks, groves and hamlets to
+the haze.
 
 ## Distances
 
@@ -50,7 +58,9 @@ The real city is compressed about 8 to 1, unevenly: near things keep their size,
 ## How it is built
 
 - `src/world/agra/sites.ts` positions of the great works; `districts.ts` houses, paths, gatherings, rounds; `registry.ts` gathers them once. Visuals, collision, handholds, crowd, guards and mini-map all read that list.
-- Each district is tested on its own (`routes.test.ts`, `folkPlan.test.ts`): no overlaps, no yard without a way out, lanes clear at shoulder width, three quarters of its houses joined by jumps and planks, every roof with a way up. `e2e/map.e2e.mjs` plays the same routes.
+- Each district is tested on its own (`routes.test.ts`, `folkPlan.test.ts`): no overlaps, no yard without a way out, lanes clear at shoulder width, three quarters of its houses joined by jumps and planks, every roof with a way up.
+  `holds.test.ts` tries every handhold: each climbable face must lead to its roof over a fair part of its width, with no row nobody can hang from. `e2e/map.e2e.mjs` plays the same routes.
+- Long lanes are broken by covered ways (`coveredWays.ts`: a room across the lane, walked under and run over), houses set forward, and sheds against the foot of the walls (`sheds.ts`: a step up to the first handhold).
 - Buildings use the existing makers (facade, jharokha, chhatri, props), so better materials and parts from the visual work arrive here by themselves.
 - Budget: static pieces are cut into 40 m plots and drawn in two layers. Small pieces (under about a metre) vanish beyond 88 m, masses stay. People of the new quarters are a company of 30 who take
   places near the camera, only where nobody sees them arrive, so a larger city costs no more people. Nine watchmen walk fixed beats. Target 60 fps at every spot in `e2e/tools/perf.mjs`, load under 10 s.

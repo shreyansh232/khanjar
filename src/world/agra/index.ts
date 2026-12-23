@@ -21,6 +21,7 @@ import { SQUARE_TREES } from './square';
 import { suburbTrees } from './suburbs';
 import { terrainMesh } from './terrain';
 import { plantFar, plantTrees, type TreeSpec } from './trees';
+import { undergrowth } from './undergrowth';
 import { riverMesh } from './water';
 
 const TREES = (): TreeSpec[] => [
@@ -28,12 +29,17 @@ const TREES = (): TreeSpec[] => [
   ...FIELD_TREES, ...PLOT_TREES,
 ];
 
+function cityPlants(): TreeSpec[] {
+  const trees = TREES();
+  return [...trees, ...undergrowth(trees)];
+}
+
 export async function addAgra(parent: Object3D, materials: Record<MaterialKey, Material>): Promise<void> {
   const city = new Group();
   city.name = 'world:agra';
   const pieces = new FadingBatcher();
   agraKit().draw(pieces);
   pieces.build(city, materials, true);
-  city.add(terrainMesh(materials.dirt), await riverMesh(), farShore(materials), farLand(materials), ...await herd(agraKit().beasts), plantTrees(TREES(), materials.bark), plantFar([...farPlants(), ...suburbTrees()], materials.bark), plantCrops(fieldCrops()));
+  city.add(terrainMesh(materials.dirt), await riverMesh(), farShore(materials), farLand(materials), ...await herd(agraKit().beasts), plantTrees(cityPlants(), materials.bark), plantFar([...farPlants(), ...suburbTrees()], materials.bark), plantCrops(fieldCrops()));
   parent.add(city);
 }

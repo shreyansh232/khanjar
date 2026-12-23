@@ -1,6 +1,7 @@
 // The city beyond the bazaar, played: every quarter is walked along its own lane, climbed by the handholds the player
 // sees, crossed by its planks, found full of people and guards, and closed at the edges of the world.
-// `node e2e/map.e2e.mjs [foot] [walls] [planks] [people] [edges]`: the parts named, or all of them.
+// `node e2e/map.e2e.mjs [foot] [walls] [planks] [people] [edges]`: the parts named, or all of them. `lanes` runs every
+// other lane of every quarter too; it takes minutes, so it only runs when named.
 import { bootGame } from './harness.mjs';
 
 const game = await bootGame();
@@ -31,6 +32,19 @@ async function onFoot({ districts }) {
     const stuck = await follow(paths[0]);
     check(`${name}: its first lane can be run from end to end`, stuck === null, stuck ?? '');
     await game.shot(`map-${id}.png`);
+  }
+}
+
+async function everyLane({ districts }) {
+  for (const { name, paths } of districts) {
+    for (const [i, path] of paths.entries()) {
+      if (i === 0) continue;
+      for (const way of [path, [...path].reverse()]) {
+        await game.freshStalk();
+        const stuck = await follow(way);
+        check(`${name}: lane ${i + 1} can be run ${way === path ? 'out' : 'back'}`, stuck === null, stuck ?? '');
+      }
+    }
   }
 }
 
@@ -89,7 +103,7 @@ async function peopleAndWatch({ districts }) {
 }
 
 async function edgesOfTheWorld() {
-  const edges = [['west, past the toll bar', [94, -42], [120, -42]], ['north, along the city road', [-58, 128], [-58, 160]], ['south, over the fields', [90, -116], [90, -150]], ['east, into the river', [-158, 113], [-230, 113]]];
+  const edges = [['west, past the toll bar', [94, -42], [120, -42]], ['west, over the thorns', [96, -90], [130, -90]], ['west, by the garden wall', [97, 88], [130, 88]], ['north, along the city road', [-58, 128], [-58, 160]], ['north, over a garden wall', [16, 131], [16, 160]], ['south, over the fields', [90, -116], [90, -150]], ['south, by the ravines', [-90, -124], [-90, -150]], ['south, behind the mohalla', [-17, -117.8], [-17, -150]], ['east, into the river', [-158, 113], [-230, 113]]];
   for (const [name, from, toward] of edges) {
     await game.freshStalk();
     await at(from[0], 0.3, from[1], yawTo(from, toward));
@@ -101,7 +115,7 @@ async function edgesOfTheWorld() {
   }
 }
 
-const PARTS = { foot: onFoot, walls: upTheWalls, planks: overThePlanks, people: peopleAndWatch, edges: edgesOfTheWorld };
+const PARTS = { foot: onFoot, lanes: everyLane, walls: upTheWalls, planks: overThePlanks, people: peopleAndWatch, edges: edgesOfTheWorld };
 const asked = process.argv.slice(2);
 
 let failed = 1;
@@ -113,7 +127,7 @@ try {
     const { PLANKS } = await import('/src/world/agra/planks.ts');
     return { districts: DISTRICTS.map(({ id, name, paths, gatherings, rounds }) => ({ id, name, paths, gatherings, rounds })), planks: PLANKS };
   });
-  for (const [name, part] of Object.entries(PARTS)) if (!asked.length || asked.includes(name)) await part(city);
+  for (const [name, part] of Object.entries(PARTS)) if (asked.length ? asked.includes(name) : name !== 'lanes') await part(city);
   check('no page errors', game.errors.length === 0, game.errors.join('\n'));
   failed = 0;
 } finally {
