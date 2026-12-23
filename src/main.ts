@@ -8,6 +8,7 @@ import { Input } from './core/input';
 import type { GameContext } from './core/types';
 import { exposeDebug } from './debug';
 import { createMission } from './game/mission';
+import { openView } from './player/openView';
 import { createPlayer } from './player/player';
 import { createRenderer } from './render/renderer';
 import { createStory } from './story';
@@ -59,7 +60,8 @@ async function main(): Promise<void> {
   const pathfinder = pathfinderFor(collision);
   const clock = new Clock();
   view.renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), MAX_DT) * (debug.timeScale ?? 1);
+    const elapsed = Math.min(clock.getDelta(), MAX_DT);
+    const dt = elapsed * (debug.timeScale ?? 1);
     ctx.input.poll(dt);
     if (!pause.update()) {
       if (!story.update(dt)) {
@@ -68,7 +70,9 @@ async function main(): Promise<void> {
       }
       pathfinder.tick();
     }
+    player.readScenery(elapsed);
     debug.cameraOverride?.(camera);
+    openView(camera, story.playing || mission.state === 'title' ? null : player.position);
     view.render(scene, camera);
     mission.thinCrowd(view.strained);
     ctx.input.endFrame();

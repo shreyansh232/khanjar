@@ -39,7 +39,7 @@ export const LEAF_PARS = /* glsl */`
 	#endif
 `;
 
-/** The wood of a tree goes with its crown, but for the trunk and the main boughs (`bough` = 1): those stay whole. */
+/** The wood of a tree goes with its crown, but for the trunk and the main boughs (`bough` = 1, world/boughs.ts): those stay whole. */
 export const WOOD_PARS = /* glsl */`
 	attribute float bough;
 	varying float vBough;
