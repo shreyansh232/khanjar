@@ -6,14 +6,11 @@ import type { Input } from '../core/input';
 import { settings } from '../core/settings';
 import { CAMERA } from './cameraTuning';
 import type { LensGrid } from './lensGrid';
-import { type ArmChoice, LensPath, PLAIN_ARM } from './lensPath';
+import { type ArmChoice, LensPath, PLAIN_ARM, type WallPlane } from './lensPath';
 import { turnToward, wrapAngle, yawOf } from './locomotion';
 
 export { CAMERA } from './cameraTuning';
-export { firstHitDistance } from './lensPath';
-
-/** A wall the camera must stay in front of: a point on it, its outward normal, and the relief depth to clear. */
-export interface WallPlane { x: number; z: number; nx: number; nz: number; clearance: number }
+export { firstHitDistance, keepInFront, type WallPlane } from './lensPath';
 
 /** What a fight wants framed: the locked enemy and everyone else in it (ground points). */
 export interface FightView { lock: { x: number; z: number } | null; threats: ReadonlyArray<{ x: number; z: number }> }
@@ -26,12 +23,6 @@ export interface CameraSubject {
   lift?: number;
   wall?: WallPlane;
   fight?: FightView | null;
-}
-
-/** Pushes `position` out along the wall's normal until it is `clearance` in front of the wall plane. */
-export function keepInFront(position: Vector3, wall: WallPlane): void {
-  const shortfall = wall.clearance - ((position.x - wall.x) * wall.nx + (position.z - wall.z) * wall.nz);
-  if (shortfall > 0) position.x += wall.nx * shortfall, position.z += wall.nz * shortfall;
 }
 
 /** Exponential smoothing factor for a rate over a frame. */
@@ -66,6 +57,8 @@ export class SpringArmCamera {
   private shoulder: number = CAMERA.shoulder;
   private wanted: ArmChoice = PLAIN_ARM;
   private readonly path: LensPath;
+  /** The facade he climbs. */
+  private wall: WallPlane | null = null;
   /** Seconds something has stood between the lens and his chest. */
   private unseenFor = 0;
 
@@ -121,10 +114,11 @@ export class SpringArmCamera {
     this.pivot.y += (target.y - this.pivot.y) * smoothing(CAMERA.followRate * 2, dt);
     const length = fight ? this.frameFight(dt, feet, fight) : running ? CAMERA.runDistance : CAMERA.distance;
     if (!fight) this.lean.multiplyScalar(1 - smoothing(CAMERA.leanRate, dt));
+    this.wall = wall ?? null;
     this.wantedLength += (length - this.wantedLength) * smoothing(CAMERA.distanceRate, dt);
     this.place(smoothing(CAMERA.armOutRate, dt), smoothing(CAMERA.swingRate, dt), smoothing(CAMERA.shoulderRate, dt));
     // Facade balconies and panels stand proud of the wall and are not in the collision boxes.
-    if (wall) this.standOff(wall);
+    if (wall) this.standOff();
     this.unseenFor = this.path.chestHidden(this.camera.position) ? this.unseenFor + dt : 0;
     this.path.unseen(this.unseenFor);
   }
@@ -151,9 +145,9 @@ export class SpringArmCamera {
   }
 
   /** Keeps the lens in front of a facade (its relief and a stand-off), still looking at the climber when that moves it. */
-  private standOff(wall: WallPlane): void {
+  private standOff(): void {
     const { x, z } = this.camera.position;
-    keepInFront(this.camera.position, wall);
+    this.path.standClear(this.camera.position);
     if (Math.abs(this.camera.position.x - x) + Math.abs(this.camera.position.z - z) < 1e-3) return;
     this.camera.lookAt(AIM.set(this.pivot.x + Math.cos(this.yaw) * this.shoulder * 0.5, this.pivot.y, this.pivot.z - Math.sin(this.yaw) * this.shoulder * 0.5));
   }
@@ -166,7 +160,7 @@ export class SpringArmCamera {
   /** Puts the lens at the end of the arm; the blends are how far each eased value moves this frame (1: all the way). */
   private place(outBlend: number, swingBlend: number, shoulderBlend: number): void {
     const wanted = this.wantedLength;
-    this.path.gather(this.pivot, wanted + 1.5, this.feet, this.lean);
+    this.path.gather(this.pivot, wanted + 1.5, this.feet, this.lean, this.wall);
     this.pivot.y = this.path.underCeiling(this.pivot.x, this.feet.y + 0.6, this.pivot.z, this.pivot.y);
     this.viewSideNow += (this.viewSide - this.viewSideNow) * swingBlend;
     this.wanted = this.path.choose(this.pivot, this.yaw + this.viewSideNow, this.pitchFor, this.wanted, wanted);
@@ -186,7 +180,7 @@ export class SpringArmCamera {
 
   /** The lens would not see him from `along` the arm as it stands. */
   private hiddenAt(along: number): boolean {
-    return this.path.chestHidden(LENS.copy(this.pivot).addScaledVector(TO_LENS, along));
+    return this.path.chestHidden(this.path.lensAt(this.pivot, TO_LENS, along, LENS));
   }
 
   /** Moves the arm in use toward the chosen option. */

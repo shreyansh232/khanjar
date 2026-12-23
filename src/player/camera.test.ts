@@ -1,6 +1,7 @@
 import { Box3, PerspectiveCamera, Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAMERA, SpringArmCamera, clampPitch, firstHitDistance, keepInFront, smoothing } from './camera';
+import { LensPath } from './lensPath';
 
 describe('camera helpers', () => {
   it('clamps pitch', () => {
@@ -40,6 +41,21 @@ describe('keepInFront', () => {
     const p = new Vector3(3, 5, 0);
     keepInFront(p, wall);
     expect(p.x).toBe(3);
+  });
+
+  it('goes no further out than there is room for', () => {
+    const p = new Vector3(0.1, 1, 0);
+    keepInFront(p, { x: 0, z: 0, nx: 1, nz: 0, clearance: 1.6 }, 0.4);
+    expect(p.x).toBeCloseTo(0.5);
+  });
+
+  it('does not push the lens into a gallery that runs along the climbed wall', () => {
+    const slab = { box: new Box3(new Vector3(0.6, 3, -10), new Vector3(8, 3.5, 10)), climbable: false };
+    const path = new LensPath([slab], null);
+    const wall = { x: 0, z: 0, nx: 1, nz: 0, clearance: 1.6 };
+    path.gather(new Vector3(0.3, 3.2, 0), 8, new Vector3(0.3, 1.7, 0), new Vector3(), wall);
+    expect(path.standClear(new Vector3(0.2, 3.2, 2)).x).toBeLessThan(0.6);
+    expect(path.standClear(new Vector3(0.2, 5, 2)).x).toBeCloseTo(1.6);
   });
 });
 

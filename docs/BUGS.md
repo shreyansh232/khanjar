@@ -69,13 +69,12 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   frame (animationLod.ts, plugged into ai/body.ts) and characters beyond 20 m cast no shadow. Street 276 -> 159 draw
   calls, fight 530 -> 281, main-thread 6.4 -> 3.5 ms/frame, garbage 38 -> 18 MB/s. Left: ~15k triangles per character
   (boots are 9k of them); a decimated far mesh would be the next step.
-- [ ] C5 **Camera loses the player in the daftar** (fort records office). Scripted fights without a browser, 80 per place:
-  12 fail here (0.2 s or more without a clear view of him) against 3 at the hall plinth and 2 at the tents.
-  Eight of the 12 are on one spot, climbing the wall at about x -154.3, z 11.9-13.5: the lens picks its view first and
-  the stand-off from the climbed wall (`camera.standOff`) then pushes it out to x -152.7, where furniture or a pier
-  hides him; the search does not know about that push. Fix: apply the stand-off to each view before judging it.
-  The other four are on the floor near (-152.5, 12), three with the lens at 0.5-0.7 m and him hidden, one with it
-  jammed over his head in a jump; cause not established. A clear view existed in every bad frame examined.
+- [ ] C5 **Camera loses the player in the daftar** (fort records office), nearly fixed. The cause was the trees in the court:
+  the camera did not know them. Trunk and main boughs now stop the lens, leaves and twigs thin out before it. No browser, 40
+  scripted fights: 2 with more than 0.2 s without a view of him, 0.8 % bad samples; standing by each of 26 trees: 20 spots
+  hidden for good before, none now. `e2e/camera.e2e.mjs` stands him at four of them. Left: the 0.6 m gap between the west
+  wall (x -154.3) and the gallery floor (`fp-daftar.deck`, y 3.35-3.9, x from -154.0): climbing past it, slab or stone
+  screen is in the way. Closing the gap, or no handholds there, would settle it.
 
 ## D. Lead's playtest of build d08ebf8 (owner: bug fixer)
 - [x] D1 **Guards cannot find their way inside the fort.** Only the bazaar's cross of streets is routed; elsewhere they
@@ -120,6 +119,25 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   twice, and the second report read as a new loss. Only the loss of a held lock pauses now.
 - [x] D22 A roll took its direction from the drawn lens, walking from the mouse's yaw: with the lens swung round to see
   past scenery, a roll pressed sideways went forward or back, into the arrow. Both now read `Player.controlYaw`.
+- [x] D23 The lock, the strike and the thrown knife also read the drawn lens: swung aside, they chose whoever it
+  happened to face. All read `Player.controlYaw`. The minimap and markers stay with the lens, being about the screen.
+- [x] D24 In a fight, a guard within 3.4 m took every strike from the mark at arm's length: the prompt was lost and E
+  hit the guard. The mark is now chosen like one more man (`meansMark`); ring, prompt and blade name the same one.
+  Known consequence: during a streak, a nearer mark is chosen before a guard a chain kill would have felled.
 
-Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
-quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.
+- [x] D25 E beside the clerk killed him and not Rai Mukund: outside a fight the strike took whoever was nearest, and
+  the prompt used a different rule (so E could also kill a man it had not named, behind or beside). One choice now
+  (`victimAtHand`) drives strike, ring and prompt; a passer-by is struck only when faced, within 1.3 m.
+- [x] D26 A guard who left a fight kept his half-swung blow, which landed with little or no warning when he returned
+  (after the last words, say). He drops it (`EnemyFighter.standDown`).
+- [x] D27 After the last words a guard a step away had forgotten him: the scene's time ran out the clock of his chase.
+  A scene now takes no time from a hunt: hunting guards stand through it (`PlayerSighting.scene`), and arrows in the
+  air are taken away as it starts. The 1.5 s grace after it stays.
+
+## E. Play-through of the combined build (owner: bug fixer)
+
+- [x] E1 In the first street, a passer-by at arm's length set off the lesson "Behind him, unseen: one strike is
+  enough." The lesson now needs a foe at hand (`Combat.foeAtHand`); the prompt still names him.
+
+Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
+apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.

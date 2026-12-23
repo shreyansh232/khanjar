@@ -1,6 +1,7 @@
 // End-to-end parkour: free-run up walls, ledge grabs, vaults, roof-edge leaps and the drop attack.
 // Camera yaw starts at 0, so W = +Z, S = -Z, D = -X, A = +X.
 import { bootGame } from './harness.mjs';
+import { onTheFrame } from './onTheFrame.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
@@ -382,7 +383,7 @@ try {
     return { x, z, target: { x: t.x, z: t.z } };
   });
   await game.waitGame(0.8); // land on the roof first
-  const ready = await page.waitForSelector('.kh-prompt:not(.kh-hidden)', { timeout: 2000 }).then(() => true, () => false);
+  const ready = await onTheFrame(run).promptShows(2);
   await page.keyboard.press('KeyE');
   await game.waitGame(2.5);
   const landed = await run(() => !window.__khanjar.mission.guards[0].alive);

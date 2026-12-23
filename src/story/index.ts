@@ -47,6 +47,9 @@ export interface Story extends StoryView {
   update(dt: number): boolean;
 }
 
+/** Scenes that borrow Rai Mukund's body: moved by the world as well, it would lose the pose the scene gave it. */
+const WITH_THE_MARK: ReadonlySet<CutsceneId> = new Set(['target', 'kill']);
+
 export function createStory(ctx: GameContext, player: Player, mission: KhanjarMission): Story {
   const enabled = !new URLSearchParams(window.location.search).has('nocutscenes');
   const director = new Director(ctx, new Stage(ctx, { arman: player.character, mark: mission.target.character }), new CutsceneOverlay());
@@ -137,7 +140,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
       if (!director.playing) return false;
       const speed = director.worldSpeed;
       director.update(dt);
-      mission.ambient(dt * speed, director.playing === 'target');
+      mission.ambient(dt * speed, director.playing !== null && WITH_THE_MARK.has(director.playing));
       return true;
     },
   };

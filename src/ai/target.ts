@@ -30,6 +30,8 @@ export interface TargetView {
   readonly character: Character;
   /** After a cutscene borrowed his body: back to what he was doing. */
   resume(): void;
+  /** A scene laid him down with his feet pointing this way: he stays so. */
+  lieFacing(yaw: number): void;
 }
 
 export class Target implements TargetView {
@@ -71,6 +73,11 @@ export class Target implements TargetView {
 
   flinch(push: { x: number; z: number }, force: number): void {
     this.body.flinch(push, force);
+  }
+
+  lieFacing(yaw: number): void {
+    this.body.facing = yaw;
+    this.character.root.rotation.y = yaw;
   }
 
   resume(): void {

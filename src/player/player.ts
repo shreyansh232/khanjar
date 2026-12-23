@@ -2,8 +2,8 @@
 // jumping, free-running (hold run + jump: catch ledges, vault low obstacles, leap off roof edges),
 // hand-over-hand ledge climbing, the leap strike, and scripted moves (strikes, blocks, dodges) handed in
 // by the combat system, which also sets the fighting stance.
-import { type Scene, Vector3 } from 'three';
-import type { Collider, CollisionWorld } from '../core/collision';
+import { Vector3 } from 'three';
+import type { Collider } from '../core/collision';
 import { events, type Surface } from '../core/events';
 import type { Character, Gait, GameContext, Player, PlayerAction, PlayerMode, Stance } from '../core/types';
 import { timeWarp } from '../combat/timeWarp';
@@ -12,7 +12,7 @@ import { buckle, leapStrike, ROLL_IMPACT, ROLL_IMPACT_CONTROLLED, roll, vault } 
 import { PlayerBody, RADIUS } from './body';
 import { SpringArmCamera } from './camera';
 import { PlayerFigure } from './figure';
-import { LensGrid } from './lensGrid';
+import { type LensGrid, sceneryOf } from './lensGrid';
 import {
   type Cushion, landingStagger, MOVE, type Vec2, gaitOfSpeed, inputDirection, turnToward, wrapAngle, yawOf,
 } from './locomotion';
@@ -40,17 +40,6 @@ const ACTION_TURN = 22;
 /** How deep the knees bend for a jump, as the landing speed (m/s) that would bend them as much. */
 const JUMP_DIP = 3;
 
-/** A drawn surface this close to a collider is that collider's own face, m. */
-const FACE_SLACK = 0.35;
-
-/** What the world draws overhead, for the lens to stay clear of (awnings and arches have no colliders). */
-function drawnScenery(scene: Scene, collision: CollisionWorld): LensGrid | null {
-  const world = scene.getObjectByName('world');
-  const at = new Vector3();
-  return world ? LensGrid.of(world, (x, y, z) => collision.near(x, z, FACE_SLACK)
-    .some(({ box }) => box.distanceToPoint(at.set(x, y, z)) < FACE_SLACK)) : null;
-}
-
 export function createPlayer(ctx: GameContext, spawn: Vector3): Player {
   return new PlayerController(ctx, spawn);
 }
@@ -59,6 +48,7 @@ class PlayerController implements Player {
   private readonly body: PlayerBody;
   private readonly figure: PlayerFigure;
   private readonly momentum = new Momentum();
+  private readonly scenery: LensGrid | null;
   private readonly camera: SpringArmCamera;
   private readonly climbing: WallClimbing;
   private hiddenByCamera = false;
@@ -79,7 +69,8 @@ class PlayerController implements Player {
   constructor(private readonly ctx: GameContext, spawn: Vector3) {
     this.body = new PlayerBody(spawn.clone(), ctx.collision);
     this.figure = new PlayerFigure(ctx, this.body);
-    this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, 0, drawnScenery(ctx.scene, ctx.collision));
+    this.scenery = sceneryOf(ctx.scene, ctx.collision);
+    this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, 0, this.scenery);
     this.camera.snap(this.position);
     this.climbing = new WallClimbing(ctx.collision, ctx.input, this.character.root);
   }
@@ -143,6 +134,10 @@ class PlayerController implements Player {
 
   resetCamera(): void {
     this.camera.reseat(this.position, this.body.yaw);
+  }
+
+  readScenery(dt: number): void {
+    this.scenery?.readOn(this.position.x, this.position.z, dt);
   }
 
   update(realDt: number): void {

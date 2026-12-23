@@ -22,6 +22,12 @@ const MAX_ACCEL = 24;
 /** Clips that end with him dead on the ground. */
 const DEATHS: ReadonlySet<AnimName> = new Set(['die', 'knockback']);
 const NOTHING: SolidAt = () => false;
+/** The way his face points, in his head's own frame, read off the body as it was made: looking straight ahead. */
+function faceOf(root: Object3D): Vector3 {
+  const head = root.getObjectByName('Head')!.getWorldQuaternion(new Quaternion());
+  return new Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new Quaternion())).applyQuaternion(head.invert());
+}
+
 /** The bones of the trunk above the pelvis, upward. */
 const SPINE = ['spine_01', 'spine_02', 'spine_03', 'neck_01'];
 
@@ -59,7 +65,7 @@ export class AnimatedCharacter implements Character {
     const parent = this.pelvis.parent!;
     const frame = root.getWorldQuaternion(new Quaternion()).invert().multiply(parent.getWorldQuaternion(TURN));
     const spine = SPINE.map((name) => root.getObjectByName(name)!.position.clone());
-    this.posture = new Posture(frame, heightScale(root) * build.legRatio, spine);
+    this.posture = new Posture(frame, heightScale(root) * build.legRatio, spine, faceOf(root));
     this.skeleton = new Skeleton(root, build);
     this.feet = Feet.of(root, build.sole);
     this.pins = new LimbPins(root);
@@ -112,7 +118,7 @@ export class AnimatedCharacter implements Character {
     const { animator, shown, root } = this;
     animator.update(dt, this.travel);
     const standing = animator.footing === 'standing' && !this.pins.holdsBody;
-    this.posture.update(dt, this.accel, this.speed, this.gaze(), standing);
+    this.posture.update(dt, this.accel, this.speed, this.gaze(), standing, animator.aboutHisWay);
     this.posture.apply(shown.copy(animator.pose));
     this.skeleton.apply(shown);
     root.updateMatrixWorld(true);
