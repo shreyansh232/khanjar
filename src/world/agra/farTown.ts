@@ -1,21 +1,21 @@
 // Every plot of town that is seen from a good way off, in one draw. Near by, each plot is drawn in full by its own
-// switch (fading.ts); this follows those switches and shows the simple shape of each plot whose switch has moved on.
-import { BatchedMesh, type BufferGeometry, type Camera, type LOD, type Material, type Scene, type WebGLRenderer } from 'three';
+// meshes (fading.ts); this follows the plots' steps of distance and shows the simple shape of each that has moved on.
+import { BatchedMesh, type BufferGeometry, type Camera, type Material, type Scene, type WebGLRenderer } from 'three';
 
 export interface FarPlot {
-  readonly switch: LOD;
-  /** The level of the switch that shows the first simple shape; those before it are drawn by the plot's own meshes. */
+  /** The step that shows the first simple shape; those before it are drawn by the plot's own meshes. */
   readonly firstShape: number;
-  /** The simple shape for that level and each one after; levels past the last show nothing. */
+  /** The simple shape for that step and each one after; steps past the last show nothing. */
   readonly shapes: readonly BufferGeometry[];
 }
 
 export class FarTown extends BatchedMesh {
-  /** For each plot, the stored shape of every simple level. */
+  /** For each plot, the stored shape of every simple step. */
   private readonly ids: number[][];
   private readonly items: number[];
 
-  constructor(private readonly plots: readonly FarPlot[], material: Material) {
+  /** `stepOf` tells at which step a plot is drawn now. */
+  constructor(private readonly plots: readonly FarPlot[], private readonly stepOf: (plot: number) => number, material: Material) {
     const shapes = plots.flatMap((p) => p.shapes);
     super(plots.length, shapes.reduce((sum, g) => sum + g.getAttribute('position').count, 0), shapes.reduce((sum, g) => sum + g.index!.count, 0), material);
     this.name = 'world:far town';
@@ -26,17 +26,17 @@ export class FarTown extends BatchedMesh {
     for (const shape of shapes) shape.dispose();
   }
 
-  /** The renderer throws the switches before it draws anything, so shadow maps and picture agree. */
+  /** Every step is worked out before anything is drawn, so shadow maps and picture agree. */
   override onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, material: Material): void {
     this.follow();
     // @ts-expect-error three's own method takes no group, which its types do not say
     super.onBeforeRender(renderer, scene, camera, geometry, material);
   }
 
-  /** Shows each plot as its switch now stands. */
+  /** Shows each plot at its step. */
   follow(): void {
     this.plots.forEach((plot, i) => {
-      const shape = this.ids[i][plot.switch.getCurrentLevel() - plot.firstShape];
+      const shape = this.ids[i][this.stepOf(i) - plot.firstShape];
       this.setVisibleAt(this.items[i], shape !== undefined);
       if (shape !== undefined && this.getGeometryIdAt(this.items[i]) !== shape) this.setGeometryIdAt(this.items[i], shape);
     });

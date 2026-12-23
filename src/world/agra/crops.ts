@@ -1,12 +1,13 @@
 // The field crops: wheat and mustard as tufts of blades, instanced by the thousand in the furrows. Trees and flowers are
 // the grown models of world/plants.ts; each crop here stands one metre high and is scaled like them.
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion,
-  SRGBColorSpace, Vector3, type Material,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion,
+  SRGBColorSpace, Vector3, type Material, type Object3D,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createRng, range, type Rng } from '../rand';
-import { fading } from './fading';
+import { within } from './fading';
+import { InSteps } from './inSteps';
 
 export type CropSpecies = 'wheat' | 'mustard';
 export interface CropSpec {
@@ -29,18 +30,15 @@ const PLOT = 24;
 const REACH = 75;
 
 /** Standing crops as instances; beyond `REACH` the furrows' own colour carries the field. */
-export function plantCrops(specs: readonly CropSpec[]): Group {
-  const group = new Group();
-  group.name = 'world:crops';
+export function plantCrops(specs: readonly CropSpec[]): Object3D {
   const leaf = new MeshStandardMaterial({ side: DoubleSide, roughness: 0.8, vertexColors: true });
   const petal = new MeshStandardMaterial({ map: petalTexture(), alphaTest: 0.4, side: DoubleSide, roughness: 0.7, vertexColors: true });
   const models: Record<CropSpecies, Crop> = { wheat: crop(createRng(71), false), mustard: crop(createRng(73), true) };
-  for (const own of byPlot(specs)) {
+  const plots = byPlot(specs).flatMap((own) => {
     const { leaves, blooms } = models[own[0].species];
-    group.add(fading(instances(leaves, leaf, own, TONES[own[0].species]), REACH));
-    if (blooms) group.add(fading(instances(blooms, petal, own, MUSTARD_FLOWERS), REACH));
-  }
-  return group;
+    return [instances(leaves, leaf, own, TONES[own[0].species]), ...(blooms ? [instances(blooms, petal, own, MUSTARD_FLOWERS)] : [])];
+  });
+  return new InSteps(plots.map((mesh) => within(REACH, mesh)), 'world:crops');
 }
 
 /** Plants of one kind standing near one another. */

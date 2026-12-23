@@ -6,7 +6,8 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useSharedUniforms } from '../../render/shaderGlobals';
 import { createRng, range } from '../rand';
-import { fading } from './fading';
+import { within } from './fading';
+import { InSteps } from './inSteps';
 
 export type Beast = 'camel' | 'elephant' | 'zebu' | 'horse';
 export interface BeastSpec {
@@ -34,18 +35,19 @@ const CLOTHS = ['#a03a2c', '#3d4680', '#b27a2e', '#7a2842', '#3f6a50'];
 const RANGE = 170;
 const PLOT = 48;
 
-export async function herd(specs: readonly BeastSpec[]): Promise<Object3D[]> {
+export async function herd(specs: readonly BeastSpec[]): Promise<Object3D> {
   const { scene } = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/world/beasts.glb`);
   scene.updateMatrixWorld(true);
   const parts: Mesh[] = [];
   scene.traverse((o) => { if (o instanceof Mesh) parts.push(o); });
-  return parts.flatMap((part) => {
+  const plots = parts.flatMap((part) => {
     const kind = part.name.split('_')[0] as Beast;
     const material = alive(part.material as MeshStandardMaterial, kind);
     if (part.name.endsWith('_cloth')) material.map = clothPattern();
     part.geometry.applyMatrix4(part.matrixWorld);
-    return byPlot(specs.filter((s) => s.kind === kind)).map((own) => fading(instances(part, material, own), RANGE));
+    return byPlot(specs.filter((s) => s.kind === kind)).map((own) => within(RANGE, instances(part, material, own)));
   });
+  return new InSteps(plots, 'world:beasts');
 }
 
 /** A saddle cloth's print: a wide border with a running line, and a scatter of flowers. */

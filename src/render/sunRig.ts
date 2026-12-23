@@ -68,7 +68,10 @@ export class SunRig {
   follow(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, still: Object3D | undefined): void {
     place(this.moving, this.snapped(aim(this.focus, camera, MOVING.lead), this.moving, MOVING.half), MOVING.distance);
     if (!still) return;
-    if (this.stillCasters.size === 0) this.sweep(still);
+    if (this.stillCasters.size === 0) {
+      this.sweep(still);
+      this.passBy(renderer, still);
+    }
     // At most one still map a frame: together they would be felt.
     if (aim(this.focus, camera, NEAR.lead).distanceTo(this.nearCentre) > NEAR.stray) {
       this.nearCentre.copy(this.focus);
@@ -104,6 +107,19 @@ export class SunRig {
     focus.x = Math.round(focus.x / texel) * texel;
     focus.y = Math.round(focus.y / texel) * texel;
     return focus.applyMatrix4(LIGHT_BASIS);
+  }
+
+  /**
+   * Keeps the still world out of the map for what moves: nothing in it casts there, and three would visit every object of
+   * it each frame to find that out. By the time three draws shadow maps it has already chosen what the picture shows.
+   */
+  private passBy({ shadowMap }: WebGLRenderer, still: Object3D): void {
+    const draw = shadowMap.render;
+    shadowMap.render = (lights, scene, camera) => {
+      still.visible = this.near.shadow.needsUpdate || this.far.shadow.needsUpdate;
+      draw.call(shadowMap, lights, scene, camera);
+      still.visible = true;
+    };
   }
 
   /** Takes over the casters of the still world, including any added since. */

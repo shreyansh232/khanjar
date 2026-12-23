@@ -2,12 +2,13 @@
 // (plants.glb): trees in stands (treeStand.ts) with fewer and larger leaves the farther off they are, low plants as
 // instances, a plot of ground at a time, and only near by.
 import {
-  BufferAttribute, Color, DoubleSide, Group, InstancedMesh, LOD, Matrix4, MeshStandardMaterial, Quaternion, SRGBColorSpace, TextureLoader,
+  BufferAttribute, Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, SRGBColorSpace, TextureLoader,
   Vector3, type BufferGeometry, type Material, type Mesh,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useSharedUniforms } from '../render/shaderGlobals';
 import { CROWN_GAP, LEAF_ALPHA, LEAF_LIGHT, LEAF_NORMAL, LEAF_PARS, LEAF_SWAY, WOOD_PARS, WOOD_VERTEX } from '../render/shaders/leaves';
+import { InSteps, type Stepped } from './agra/inSteps';
 import { markBoughs } from './boughs';
 import { createRng, range } from './rand';
 import { TreeStand } from './treeStand';
@@ -50,7 +51,6 @@ const STEPS = [
 /** The same for a plot of low plants, by the distance to its middle; beyond the last they are not drawn at all. */
 const LOW_STEPS = [{ from: 0, leaves: 1, spread: 1, wood: 1 }, { from: 16, leaves: 0.4, spread: 1.5, wood: 0.3 }] as const;
 const LOW_REACH = 29;
-const RELUCTANCE = 0.08;
 /** Share of a tree's wood, thickest first, that is its trunk and main boughs. Palm and cypress are all trunk. */
 const BOUGHS = 0.17;
 const ALL_TRUNK: ReadonlySet<Species> = new Set<Species>(['palm', 'cypress']);
@@ -67,7 +67,6 @@ const TINTS: Partial<Record<Species, readonly number[]>> = {
 const LEAF_TINTS = [0xffffff, 0xf2eed0, 0xe6f0d8, 0xfaf2dc] as const;
 const BARK_TINTS = [0x9a8069, 0x86705c, 0xa68d74] as const;
 const UP = new Vector3(0, 1, 0);
-const ORIGIN = new Vector3();
 
 const models = new Map<Species, Model>();
 let leafPicture: MeshStandardMaterial['map'] = null;
@@ -188,13 +187,14 @@ export function plantAll(plants: readonly Plant[], bark: Material, shadows: bool
   for (const [boughs, own] of grouped(trees, (p) => models.get(p.species)!.boughs!)) group.add(solidBoughs(boughs, bark, own));
   for (const [leaves, own] of grouped(trees, (p) => leafMaterial(p.species))) group.add(standOf(own, 'leaves', patch(leaves), shadows));
   const plots = grouped(known.filter((p) => LOW.has(p.species)), (p) => `${p.species}:${Math.floor(p.x / PLOT)}:${Math.floor(p.z / PLOT)}`);
-  for (const own of plots.values()) group.add(lowPlot(own, wood, patch(leafMaterial(own[0].species)), shadows));
+  const low = [...plots.values()].map((own) => lowPlot(own, wood, patch(leafMaterial(own[0].species)), shadows));
+  if (low.length) group.add(new InSteps(low, 'world:low plants'));
   return group;
 }
 
 /** What of the trees stops the lens and hides the player. Never drawn: it is there for the camera to read, once (player/lensGrid.ts). */
 function solidBoughs(boughs: BufferGeometry, bark: Material, own: readonly Plant[]): InstancedMesh {
-  const mesh = instances(boughs, bark, own, ORIGIN, 'wood', true);
+  const mesh = instances(boughs, bark, own, 'wood', true);
   mesh.name = 'boughs';
   mesh.visible = false;
   return mesh;
@@ -209,23 +209,20 @@ function standOf(trees: readonly Plant[], part: Part, material: Material, shadow
 }
 
 /** Low plants of one kind on one plot, drawn near by only. */
-function lowPlot(own: readonly Plant[], wood: Material, leaves: Material, shadows: boolean): LOD {
-  const lod = new LOD();
-  lod.position.copy(own.reduce((sum, p) => sum.add(new Vector3(p.x, p.y ?? 0, p.z)), new Vector3()).divideScalar(own.length));
-  LOW_STEPS.forEach(({ from }, step) => {
-    const level = new Group();
-    for (const { shapes, part } of models.get(own[0].species)!.parts) level.add(instances(shapes[step], part === 'wood' ? wood : leaves, own, lod.position, part, shadows));
-    lod.addLevel(level, from, RELUCTANCE);
-  });
-  lod.addLevel(new Group(), LOW_REACH, RELUCTANCE);
-  return lod;
+function lowPlot(own: readonly Plant[], wood: Material, leaves: Material, shadows: boolean): Stepped {
+  const { parts } = models.get(own[0].species)!;
+  return {
+    at: own.reduce((sum, p) => sum.add(new Vector3(p.x, p.y ?? 0, p.z)), new Vector3()).divideScalar(own.length),
+    from: [...LOW_STEPS.map((s) => s.from), LOW_REACH],
+    shown: LOW_STEPS.map((_, step) => parts.map(({ shapes, part }) => instances(shapes[step], part === 'wood' ? wood : leaves, own, part, shadows))),
+  };
 }
 
 /** One part of every plant in a plot. */
-function instances(geometry: BufferGeometry, material: Material, own: readonly Plant[], centre: Vector3, part: Part, shadows: boolean): InstancedMesh {
+function instances(geometry: BufferGeometry, material: Material, own: readonly Plant[], part: Part, shadows: boolean): InstancedMesh {
   const mesh = new InstancedMesh(geometry, material, own.length);
   own.forEach((p, i) => {
-    mesh.setMatrixAt(i, placed(p, centre));
+    mesh.setMatrixAt(i, placed(p));
     mesh.setColorAt(i, tintOf(p, part));
   });
   mesh.computeBoundingSphere();
@@ -240,11 +237,11 @@ function chances(p: Plant): { turn: number; wide: number; pick: number; shade: n
   return { wide, turn: p.turn ?? rng() * Math.PI * 2, pick: rng(), shade: range(rng, 0.9, 1.1) };
 }
 
-function placed(p: Plant, centre = ORIGIN): Matrix4 {
+function placed(p: Plant): Matrix4 {
   const { wide, turn } = chances(p);
   const across = p.h * (p.girth ?? 1) * wide;
   return new Matrix4().compose(
-    new Vector3(p.x - centre.x, (p.y ?? 0) - centre.y, p.z - centre.z), new Quaternion().setFromAxisAngle(UP, turn), new Vector3(across, p.h, across),
+    new Vector3(p.x, p.y ?? 0, p.z), new Quaternion().setFromAxisAngle(UP, turn), new Vector3(across, p.h, across),
   );
 }
 
