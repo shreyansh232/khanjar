@@ -168,5 +168,9 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] E11 (found by the check of every fixed destination) Two of the three freed prisoners were sent into houses
   beside the road. They never got there, and ran on the spot outside the gate for the rest of the mission.
 
+- [x] E12 (found by sending the garrison all over the fort) A guard sent after a man could be left walking to and fro
+  for the rest of the mission: at the slot between two roofs of the east range, and at the head of the north stair. A
+  crack is now strode over or not at all, and a corner of his path is not given up until the next leg is clear.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
