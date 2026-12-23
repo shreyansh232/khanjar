@@ -17,6 +17,8 @@ const OUTER_X = 3.95;
 const HALF_WIDTH = 1.2;
 const DEPTH = OUTER_X - INNER_X;
 const FRAME_HEIGHT = 2.3;
+/** The awning: how far it reaches out over the street and past the frame's sides, and how solid its cloth is, m. */
+const AWNING = { reach: 0.6, side: 0.15, under: 2.06, top: 2.2 } as const;
 const COUNTER = 0.85;
 const TIMBER = new Color('#9a7656');
 const BRASS_TINT = new Color(1, 1, 1);
@@ -33,7 +35,9 @@ export function addStalls(batch: Batcher, collision: CollisionWorld): void {
     addFrame(batch, base, rng);
     TRADES[i % TRADES.length](batch, base, rng);
     const [minX, maxX] = side > 0 ? [INNER_X, OUTER_X] : [-OUTER_X, -INNER_X];
+    const [half, out] = [HALF_WIDTH + AWNING.side, side * (INNER_X - AWNING.reach)];
     collision.add(new Box3(new Vector3(minX, 0, z - HALF_WIDTH), new Vector3(maxX, FRAME_HEIGHT, z + HALF_WIDTH)), false, 'stall');
+    collision.add(new Box3(new Vector3(Math.min(minX, out), AWNING.under, z - half), new Vector3(Math.max(maxX, out), AWNING.top, z + half)), false, 'stall');
   });
 }
 
@@ -55,19 +59,19 @@ function addFrame(batch: Batcher, base: Matrix4, rng: Rng): void {
 function addAwning(batch: Batcher, base: Matrix4, rng: Rng): void {
   const colour = pick(rng, DYES);
   const stripe = pick(rng, DYES);
-  const reach = 0.6;
+  const { reach } = AWNING;
   const length = DEPTH + reach + 0.1;
   const slope = Math.atan2(0.45, length);
   // Lay the +Z-facing plane flat, then tip it so the street edge sits lower.
   const tilt = new Matrix4().makeRotationX(-Math.PI / 2 + slope).setPosition(0, FRAME_HEIGHT + 0.08, reach / 2);
   const cloth = base.clone().multiply(tilt);
-  piece(batch, 'cloth', UNIT_PLANE, cloth, [0, 0, 0], [HALF_WIDTH * 2 + 0.3, length, 1], colour, 0);
+  piece(batch, 'cloth', UNIT_PLANE, cloth, [0, 0, 0], [(HALF_WIDTH + AWNING.side) * 2, length, 1], colour, 0);
   for (const x of [-0.6, 0, 0.6]) {
     piece(batch, 'cloth', UNIT_PLANE, cloth, [x, 0, 0.004], [0.14, length, 1], stripe, 0);
   }
   // Valance along the front edge, kept above head height for passing crowds.
-  piece(batch, 'cloth', UNIT_PLANE, base, [0, 2.08, DEPTH / 2 + reach], [HALF_WIDTH * 2 + 0.3, 0.2, 1], stripe);
-  piece(batch, 'wood', UNIT_BOX, base, [0, 2.15, DEPTH / 2 + reach], [HALF_WIDTH * 2 + 0.3, 0.05, 0.05], TIMBER);
+  piece(batch, 'cloth', UNIT_PLANE, base, [0, 2.08, DEPTH / 2 + reach], [(HALF_WIDTH + AWNING.side) * 2, 0.2, 1], stripe);
+  piece(batch, 'wood', UNIT_BOX, base, [0, 2.15, DEPTH / 2 + reach], [(HALF_WIDTH + AWNING.side) * 2, 0.05, 0.05], TIMBER);
 }
 
 function spiceTrade(batch: Batcher, base: Matrix4, rng: Rng): void {

@@ -21,6 +21,14 @@ describe('LEDGE_FACES', () => {
     expect(spanAt(face.rows[0], face.balconyU!)).toBe(0);
   });
 
+  it('has no handholds where the gallery is built against the west wing', () => {
+    const face = ledgeFaceOf('fp-west.e', { x: 1, z: 0 })!;
+    for (const row of face.rows) {
+      expect(spanAt(row, uOf(face, { x: -155, z: 12.5 }))).toBe(-1);
+      expect(spanAt(row, uOf(face, { x: -155, z: 10 }))).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   it('measures positions along the wall', () => {
     const face = ledgeFaceOf('b11', { x: 1, z: 0 })!;
     expect(uOf(face, { x: -3.7, z: -20 })).toBeCloseTo(0);

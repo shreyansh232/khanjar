@@ -1,4 +1,4 @@
-// A hand laid flat: turns the wrist so the fingers point up a wall and the palm lies against it.
+// A hand laid flat: turns the wrist so the palm lies against a wall with the fingers up it, or on a top with the fingers ahead.
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 
 const UP = new Vector3(0, 1, 0);
@@ -34,10 +34,10 @@ export class Palm {
     frame(fingers, back, this.own).invert();
   }
 
-  /** Lays it `ease` (0..1) of the way onto a wall facing `normal` (unit, level). */
-  lay(normal: Vector3, ease: number): void {
+  /** Lays it `ease` (0..1) of the way onto stone facing `normal` (unit: level, or straight up); he faces `ahead`. */
+  lay(normal: Vector3, ahead: Vector3, ease: number): void {
     const { hand } = this;
-    frame(FINGERS.copy(UP), normal, GOAL).multiply(this.own);
+    frame(FINGERS.copy(normal.y > 0.5 ? ahead : UP), normal, GOAL).multiply(this.own);
     hand.parent!.getWorldQuaternion(PARENT).invert();
     hand.quaternion.slerp(PARENT.multiply(GOAL), ease);
     hand.updateMatrixWorld(true);

@@ -1,6 +1,6 @@
 // The cutscene overlay: letterbox bars, subtitles, name cards, sheets of paper, fades to black,
 // the night grade and the hold-to-skip ring. While it is up the HUD and markers are hidden.
-import { element, loadTheme } from '../ui/theme';
+import { element } from '../ui/theme';
 import { PinView } from './pins';
 import { SheetView, type Sheet } from './sheets';
 import type { Line } from './timeline';
@@ -24,7 +24,6 @@ export class CutsceneOverlay {
   private shownCard: Card | null = null;
 
   constructor() {
-    loadTheme();
     this.card.append(this.cardTitle, element('div', 'kh-rule', '<span>&#10022;</span>'), this.cardSub);
     this.subtitle.append(this.speaker, this.text);
     this.skip.innerHTML = '<span class="kh-skip-ring"></span>Hold <span class="kh-key">Enter</span> or <span class="kh-key">A</span> to skip';

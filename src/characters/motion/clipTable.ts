@@ -15,6 +15,8 @@ export interface Playback {
   aim?: readonly [left: number, down: number];
   /** Once the move is over and he stands still, the clip's own recovery plays out instead of snapping to the stance. */
   recovers?: boolean;
+  /** The clip bows deeper than a man does: his back is kept up as when he stands. */
+  upright?: boolean;
 }
 
 export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
@@ -39,7 +41,7 @@ export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
   dodge: { from: 0.12, to: 1.2, rate: 1.9 },
   roll: { from: 0.36, to: 1.3, rate: 1.2 },
   land: { from: 0.05, rate: 1.15, recovers: true },
-  climb: { rate: 1.3 },
+  climb: { rate: 1.3, upright: true },
   hang: { rate: 0.5 },
 };
 

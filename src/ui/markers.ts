@@ -3,7 +3,7 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { GuardState } from '../ai/guardBrain';
 import { distanceScale, hintStrength, overlapping, toScreen } from './project';
-import { element, loadTheme } from './theme';
+import { element } from './theme';
 
 /** Keeps edge-pinned markers and their labels fully on screen. */
 const EDGE_MARGIN = 84;
@@ -99,7 +99,6 @@ export class Markers {
   private readonly shooters: Marker[] = [];
 
   constructor() {
-    loadTheme();
     this.target = new Marker(this.root, 'kh-target', '<div class="kh-star"></div>', '');
     this.safehouse = new Marker(this.root, 'kh-safehouse', '<div class="kh-star"></div>', '');
     this.watcher = new Marker(this.root, 'kh-watcher', '<div class="kh-eye"></div>', '');

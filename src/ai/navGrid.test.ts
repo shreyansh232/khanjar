@@ -97,6 +97,21 @@ describe('PathSearch', () => {
     expect(walkable(world, from, points)).toBe(true);
   });
 
+  it('takes a goal inside something to mean the floor beside it, not a way to the top of it', () => {
+    // Just under the edge of the walk's mass and deep in the middle of it, asked for with no height.
+    for (const z of [0.75, 0]) {
+      const { points } = solve(stairAndWalk(), { x: 0, y: 0, z: 0 }, { x: 15, z });
+      expect(points.length).toBeGreaterThan(0);
+      expect(Math.max(...points.map((p) => p.y)), `goal at z = ${z}`).toBe(0);
+    }
+  });
+
+  it('still takes the stair when the goal that names no height is below or beside him, not inside anything', () => {
+    const down = solve(stairAndWalk(), { x: 14, y: 4, z: 0 }, { x: 0, z: 0 });
+    expect(down.reached).toBe(true);
+    expect(down.points[down.points.length - 1].y).toBeCloseTo(0);
+  });
+
   it('reports an unreachable goal with the closest place that can be reached', () => {
     const world = walledYard();
     world.add(box(0, 0, 4, 1, 3, 5.4), false, 'door');

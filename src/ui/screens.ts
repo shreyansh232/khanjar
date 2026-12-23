@@ -1,8 +1,8 @@
-// Full-screen folios: the title page and the two endings.
-import { element, loadTheme } from './theme';
+// Full-screen folios: the two endings, and what they share with the title page (titlePage.ts).
+import { element } from './theme';
 import './screens.css';
 
-const ORNAMENT = '<div class="kh-rule"><span>&#10022;</span></div>';
+export const ORNAMENT = '<div class="kh-rule"><span>&#10022;</span></div>';
 
 export const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['WASD', 'Move'], ['Mouse', 'Look'], ['Shift', 'Run'],
@@ -12,48 +12,9 @@ export const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['C', 'Let go'], ['Hold R', 'Restart'], ['P', 'Pause'],
 ];
 
-const PAD_CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
-  ['Left stick', 'Move'], ['Right stick', 'Look'], ['RT', 'Run'],
-  ['RT + A', 'Free-run'], ['A', 'Jump · climb · dodge'], ['X', 'Strike'],
-  ['LB', 'Block'], ['B', 'Break a guard'], ['Y', 'Khanjar ↔ talwar'],
-  ['RB', 'Throw knife'], ['D-pad down', 'Roll'], ['Menu', 'Pause'], ['Hold View', 'Restart'],
-];
-
-const keyRows = (rows: typeof CONTROLS): string =>
-  `<div class="kh-controls">${rows.map(([k, a]) => `<div><span class="kh-key">${k}</span>${a}</div>`).join('')}</div>`;
-
-/** The controls are taught in play; the full list waits behind a fold for whoever wants it first. */
-const TITLE_HTML = `
-  <h1 class="kh-title">Khanjar</h1>
-  <p class="kh-sub">Agra, 1656</p>
-  ${ORNAMENT}
-  <p class="kh-premise">The Emperor is old, and he has four sons. Three months ago your father, who kept this city for
-  him, was killed on the walk home. The watch wrote that a Rajput did it. The couriers above the bazaar have another
-  name for you.</p>
-  <button class="kh-button" id="start" type="button">Begin</button>
-  <details class="kh-keys"><summary>Controls</summary>${keyRows(CONTROLS)}<p class="kh-hint">With a controller</p>${keyRows(PAD_CONTROLS)}</details>`;
-
 const TITLES = { complete: 'The First Name', failed: 'Fallen' } as const;
 
 export type Ending = keyof typeof TITLES;
-
-export class TitleScreen {
-  private readonly root = element('div', 'kh-screen');
-
-  constructor(private readonly onBegin: () => void) {
-    loadTheme();
-    const folio = element('div', 'kh-folio', TITLE_HTML);
-    this.root.append(folio);
-    folio.querySelector('#start')?.addEventListener('click', () => this.begin());
-    document.body.append(this.root);
-  }
-
-  /** Closes the title page and starts the contract (Begin button, Enter, or the pad's A / Menu). */
-  begin(): void {
-    this.root.remove();
-    this.onBegin();
-  }
-}
 
 /** What the last page says about this attempt. */
 export interface Ended {
@@ -77,7 +38,6 @@ export class EndScreen {
   private readonly again = pageButton('kh-button', 'restart');
 
   constructor(on: { again: () => void; resume: () => void }) {
-    loadTheme();
     const folio = element('div', 'kh-folio');
     this.again.addEventListener('click', on.again);
     this.onward.addEventListener('click', on.resume);

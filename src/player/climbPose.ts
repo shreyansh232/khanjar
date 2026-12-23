@@ -24,6 +24,8 @@ export const STANCE = {
   freeSpan: 0.25,
   /** A planted sole steps to a new hold when it is this far (m) from where the body wants it. */
   restep: 0.22,
+  /** This far behind it steps even while the other foot is on its way, m. */
+  left: 0.6,
   stepTime: 0.26,
   stepLift: 0.12,
 } as const;
@@ -72,30 +74,42 @@ export function footHold(face: LedgeFace, feet: Vector3, u: number, side: -1 | 1
   return wall.lerp(flat, smoothBump(feet.y, SHELF_TOP, 0.35, 0));
 }
 
+export type Soles = Record<'L' | 'R', Vector3>;
 interface Foot { at: Vector3; from: Vector3; to: Vector3; t: number }
 
 /** Two soles that stay where they are put and step to new holds when the body has moved on. */
 export class FootPlant {
   private readonly feet: Record<-1 | 1, Foot>;
 
-  constructor(face: LedgeFace, root: Vector3, u: number) {
+  /** On their holds under a body at `root`; or where they are now (`soles`), to step to their holds from there. */
+  constructor(face: LedgeFace, root: Vector3, u: number, soles?: Soles) {
     const make = (side: -1 | 1): Foot => {
-      const at = footHold(face, root, u, side);
+      const at = soles ? soles[side === -1 ? 'L' : 'R'].clone() : footHold(face, root, u, side);
       return { at, from: at.clone(), to: at.clone(), t: 1 };
     };
     this.feet = { [-1]: make(-1), 1: make(1) };
   }
 
   /** Advances the steps; returns the soles' world points. A foot that steps aims for where the body is heading (`goal`). */
-  update(face: LedgeFace, root: Vector3, u: number, dt: number, goal: Vector3 = root): Record<'L' | 'R', Vector3> {
+  update(face: LedgeFace, root: Vector3, u: number, dt: number, goal: Vector3 = root): Soles {
     for (const side of [-1, 1] as const) this.advance(face, this.feet[side], dt);
-    const busy = this.feet[-1].t < 1 || this.feet[1].t < 1;
-    if (!busy) {
-      const gaps = ([-1, 1] as const).map((side) => ({ side, want: footHold(face, goal, uOf(face, goal), side) }))
-        .map((f) => ({ ...f, gap: footHold(face, root, u, f.side).distanceTo(this.feet[f.side].at) }))
-        .sort((x, y) => y.gap - x.gap);
-      if (gaps[0].gap > STANCE.restep) this.begin(this.feet[gaps[0].side], gaps[0].want);
+    const behind = ([-1, 1] as const).map((side) => ({ side, gap: footHold(face, root, u, side).distanceTo(this.feet[side].at) }))
+      .sort((x, y) => y.gap - x.gap);
+    for (const { side, gap } of behind) {
+      const [foot, other] = [this.feet[side], this.feet[side === 1 ? -1 : 1]];
+      // One foot at a time, unless the body is leaving this one far behind: it would end up over his hips.
+      const free = foot.t >= 1 && (other.t >= 1 || gap > STANCE.left);
+      if (free && gap > STANCE.restep) this.begin(foot, footHold(face, goal, uOf(face, goal), side));
     }
+    return this.soles;
+  }
+
+  /** Its sole is at `at`, on something else than a hold: its next step sets out from there. */
+  stand(side: -1 | 1, at: Vector3): void {
+    this.feet[side] = { at: at.clone(), from: at.clone(), to: at.clone(), t: 1 };
+  }
+
+  get soles(): Soles {
     return { L: this.feet[-1].at.clone(), R: this.feet[1].at.clone() };
   }
 
