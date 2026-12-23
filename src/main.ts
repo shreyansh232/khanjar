@@ -70,7 +70,7 @@ async function main(): Promise<void> {
       pathfinder.tick();
     }
     debug.cameraOverride?.(camera);
-    openView(camera, story.playing ? null : player.position);
+    openView(camera, story.playing || mission.state === 'title' ? null : player.position);
     view.render(scene, camera);
     ctx.input.endFrame();
   });

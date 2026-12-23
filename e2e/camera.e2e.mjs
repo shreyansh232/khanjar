@@ -16,7 +16,7 @@ const SITES = [
 ];
 
 /** [x, z, yaw]: standing here, a lens straight behind him would have a bough before it. */
-const UNDER_TREES = [[-63, -9.5, 0], [-153, 11, 0], [-126.5, -40, Math.PI / 2], [-37.5, -37, -Math.PI / 2]];
+const UNDER_TREES = [[-130.15, -40.85, 0.75 * Math.PI], [-153, 11, 0], [-140.5, 8, -Math.PI / 2], [-139.18, -4.82, -Math.PI / 4]];
 
 const game = await bootGame();
 const { page, run, check } = game;
@@ -29,10 +29,13 @@ const startSampling = () => run(async () => {
   const ray = new Raycaster();
   const dir = new Vector3();
   const first = () => ray.intersectObject(world, true).find((hit) => ![hit.object.material].flat().some((m) => m.userData.thinsOut));
+  /** Is there a bough before the place the lens has in the open: 4.1 m behind him, over his right shoulder? */
   window.__boughBehind = (x, z, yaw) => {
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
     const chest = new Vector3(x, 1.25, z);
-    ray.set(chest, dir.set(-Math.sin(yaw), 0.3, -Math.cos(yaw)).normalize());
-    ray.far = 5;
+    dir.set(-4.1 * sin - 0.5 * cos, 1.35, -4.1 * cos + 0.5 * sin);
+    ray.far = dir.length();
+    ray.set(chest, dir.normalize());
     return ray.intersectObject(world, true).some((hit) => hit.object.name === 'boughs');
   };
   const onScreen = (v, cam) => { v.project(cam); return Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98 && v.z < 1; };
