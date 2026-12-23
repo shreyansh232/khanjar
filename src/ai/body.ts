@@ -6,7 +6,7 @@ import type { AnimName, Character, CharacterRole, GameContext } from '../core/ty
 import { castsShadow, type LodState, lodStep, newLodState } from '../characters/animationLod';
 import { distanceXZ, headingTo, turnToward, type P2 } from './geometry';
 import { stepToward } from './path';
-import { PathFollower, pathfinderFor } from './pathfinder';
+import { PathFollower, type Pathfinder, pathfinderFor } from './pathfinder';
 import { type Goal, LEVEL_TOLERANCE } from './pathSearch';
 
 const BODY_RADIUS = 0.3;
@@ -15,8 +15,8 @@ const TURN_RATE = 6;
 const ARRIVE_DISTANCE = 0.35;
 /** Falling bodies accelerate at this rate, m/s². */
 const GRAVITY = 20;
-/** Footprint used to look for a drop ahead (small, so a guard can walk right to an edge). */
-const EDGE_PROBE = 0.1;
+/** A set-back shorter than this would leave him where he is stuck, m. */
+const SET_BACK_AT_LEAST = 0.2;
 /** Tolerance on a step's height, so floats cannot turn a step into a drop. */
 const STEP_REACH = STEP_HEIGHT + 1e-3;
 /** A footprint can hold a body this high over the stair its centre is going down; any more is a real drop. */
@@ -168,9 +168,23 @@ export class Body {
   /** Walks to `goal`, round walls and up and down stairs (see pathfinder.ts). True on arrival. */
   navigate(collision: CollisionWorld, goal: Goal, speed: number, dt: number): boolean {
     if (this.arrived(goal)) return true;
-    const next = this.path.steer(pathfinderFor(collision), goal, dt);
-    if (next) this.dash(collision, next, speed, dt);
+    const finder = pathfinderFor(collision);
+    const next = this.path.steer(finder, goal, dt);
+    if (next) {
+      const { x, z } = this.position;
+      this.dash(collision, next, speed, dt);
+      const held = Math.hypot(this.position.x - x, this.position.z - z) < speed * dt * 0.1;
+      if (this.path.balked(held, dt)) this.setBack(collision, finder);
+    }
     return this.arrived(goal);
+  }
+
+  /** Stuck where the planner sees no obstacle: moves him to a cell beside him, to plan afresh from there. */
+  private setBack(collision: CollisionWorld, finder: Pathfinder): void {
+    finder.balks++;
+    const cell = finder.grid.near(finder.grid.settle(this.position), true)
+      .find((c) => distanceXZ(c, this.position) > SET_BACK_AT_LEAST);
+    if (cell) this.push(collision, cell.x - this.position.x, cell.z - this.position.z);
   }
 
   /**
@@ -192,10 +206,10 @@ export class Body {
   private dropsAt(collision: CollisionWorld, next: P2): boolean {
     const { x, y, z } = this.position;
     const { grid } = pathfinderFor(collision);
-    const ahead = grid.ground(next.x, next.z, y, EDGE_PROBE);
+    const ahead = grid.footing(next.x, next.z, y);
     if (y - ahead <= STEP_REACH) return false;
     // Still held up by the lip he is leaving: fine while the ground under his centre only goes down a step at a time.
-    return y - ahead > HOP || grid.ground(x, z, y, EDGE_PROBE) - ahead > STEP_REACH;
+    return y - ahead > HOP || grid.footing(x, z, y) - ahead > STEP_REACH;
   }
 
   private arrived(goal: Goal): boolean {

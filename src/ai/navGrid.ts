@@ -74,6 +74,24 @@ export class NavGrid {
     return best;
   }
 
+  /**
+   * The ground a body at `y` stands on at (x, z): under its centre or, over a crack too narrow to fall into
+   * (masonry boxes need not meet exactly), what holds it on both sides. The planner and the body both ask this,
+   * so they agree on what a drop is.
+   */
+  footing(x: number, z: number, y: number): number {
+    const under = this.ground(x, z, y, SUPPORT_RADIUS);
+    return y - under <= REACH ? under : Math.max(under, this.across(x, z, y));
+  }
+
+  /** The lower side of a gap narrower than the body, whichever way the gap runs; a real edge has one side only. */
+  private across(x: number, z: number, y: number): number {
+    return Math.max(
+      Math.min(this.ground(x - BODY_RADIUS, z, y, 0), this.ground(x + BODY_RADIUS, z, y, 0)),
+      Math.min(this.ground(x, z - BODY_RADIUS, y, 0), this.ground(x, z + BODY_RADIUS, y, 0)),
+    );
+  }
+
   /** The height a body standing at `y` has after moving to (x, z), or null: a wall, a low beam or a drop. */
   step(x: number, z: number, y: number): number | null {
     let floor = 0;
@@ -90,6 +108,7 @@ export class NavGrid {
       if (top > floor) floor = top;
       if (top > support && overlaps(box, x, z, SUPPORT_RADIUS)) support = top;
     }
+    if (y - support > REACH) support = Math.max(support, this.across(x, z, y));
     // `floor - support`: never let a footprint creep up the side of a stair and strand the body there.
     return y - support > REACH || floor - support > REACH || ceiling < floor + BODY_HEIGHT ? null : floor;
   }
@@ -99,7 +118,7 @@ export class NavGrid {
    * footprint holds it up (or it is still falling the last of a step).
    */
   settle(at: NavPoint): NavPoint {
-    const ground = this.ground(at.x, at.z, at.y, SUPPORT_RADIUS);
+    const ground = this.footing(at.x, at.z, at.y);
     const stranded = at.y - ground > REACH && at.y - ground <= HOP;
     return { x: at.x, z: at.z, y: stranded ? ground : at.y };
   }
