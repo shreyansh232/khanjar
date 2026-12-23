@@ -33,6 +33,8 @@ interface Player {
   /** From the camera at the last frame, m; 0 for somebody who was not on stage then. */
   distance: number;
   detailed: boolean;
+  /** Placed or swung since his bones last went to the graphics card. */
+  moved: boolean;
 }
 
 /** Strands are cut out by the hair shader, which a shadow would not know. */
@@ -54,7 +56,26 @@ export function wear(f: Fabric): void {
 export function enter(root: Object3D, near: readonly SkinnedMesh[], far: SkinnedMesh): void {
   for (const mesh of near) mesh.visible = false;
   hideBareBones(root);
-  cast.set(root, { root, near, far, shapes: [far.geometry, thinned(far.geometry)], cloth: new HangingCloth(root), contacts: contactBones(root), distance: 0, detailed: false });
+  const player: Player = {
+    root, near, far, shapes: [far.geometry, thinned(far.geometry)], cloth: new HangingCloth(root), contacts: contactBones(root),
+    distance: 0, detailed: false, moved: true,
+  };
+  cast.set(root, player);
+  uploadWhenMoved(player);
+}
+
+/** three works out and uploads every bone of everyone in view for each frame; most of those far off have not stirred since the last one. */
+function uploadWhenMoved(player: Player): void {
+  const { root, far: { skeleton } } = player;
+  const [place, upload] = [root.updateMatrixWorld, skeleton.update];
+  root.updateMatrixWorld = function (force?: boolean): void {
+    player.moved = true;
+    place.call(this, force);
+  };
+  skeleton.update = function (): void {
+    if (player.moved) upload.call(this);
+    player.moved = false;
+  };
 }
 
 /** Whether `root` is someone so far off that he can stay where his last pose put him, bones and all. */
@@ -83,7 +104,10 @@ export function attend(camera: PerspectiveCamera, reach = 1): void {
     const detailed = distance < (p.detailed ? DETAIL_OFF : DETAIL_ON);
     if (detailed !== p.detailed) show(p, detailed, fabric);
     p.far.geometry = p.shapes[distance > THIN_FROM ? 1 : 0];
-    if (distance < (before ? CLOTH_REACH : OWN_SHADOW)) p.cloth.update(dt);
+    if (distance < (before ? CLOTH_REACH : OWN_SHADOW)) {
+      p.cloth.update(dt);
+      p.moved = true;
+    }
     if (distance < CONTACT_REACH) touching.push(p);
     const own = distance < OWN_SHADOW;
     for (const mesh of p.near) mesh.castShadow = own && mesh.name !== HAIR;
