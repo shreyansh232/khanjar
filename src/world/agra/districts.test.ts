@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILDINGS, type BuildingSpec } from '../layout';
 import { FORT_BOUNDS } from '../fortLayout';
 import { DISTRICTS } from './districts';
+import { LOFTY } from './edgeLine';
 import { haveliHouses } from './haveli';
 import { inland } from './river';
 import { MANSION, MOSQUE, OLD_GATE } from './sites';
@@ -14,7 +15,7 @@ const inside = ([x, z]: readonly [number, number], r: Rect): boolean => x > r[0]
 const FIXED: readonly Rect[] = [
   ...BUILDINGS.map(footprint),
   [FORT_BOUNDS.west, FORT_BOUNDS.south - 3, FORT_BOUNDS.east + 3, FORT_BOUNDS.north + 3],
-  MOSQUE, MANSION,
+  MOSQUE, MANSION, ...LOFTY.map(footprint),
   [OLD_GATE.x - 9.5, OLD_GATE.z - 2.5, OLD_GATE.x + 9.5, OLD_GATE.z + 2.5],
 ];
 
@@ -32,7 +33,7 @@ describe.each(DISTRICTS.filter((d) => d.houses.length > 0))('$name', (d) => {
 
   it('leaves no gap between houses that a body would stick in', () => {
     houses.forEach((h, i) => {
-      for (const o of [...houses.slice(i + 1), ...BUILDINGS]) {
+      for (const o of [...houses.slice(i + 1), ...BUILDINGS, ...LOFTY]) {
         const g = gap(footprint(h), footprint(o));
         expect(g < 1e-6 || g >= 1.45, `${h.id} / ${o.id}: ${g.toFixed(2)} m`).toBe(true);
       }

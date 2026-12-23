@@ -10,6 +10,7 @@ import { UNIT_BOX, UNIT_CYLINDER } from '../shapes';
 import { CityKit } from './cityKit';
 import { HAMLETS, TRACKS, farFields, patchwork, type Crop, type Field } from './countryside';
 import { treeSeat } from './square';
+import { drawSuburbs } from './suburbs';
 import type { TreeSpec } from './trees';
 import { FIELD_PATHS } from './westside';
 import { bullockCart, fence, fodder, haystack, mudHut, trough } from './yard';
@@ -143,9 +144,13 @@ export function farPlants(): TreeSpec[] {
   return [...banks, ...groves];
 }
 
-/** Fields, tracks and hamlets nobody walks to: no colliders, no shadows cast, lit and hazed like everything else. */
+/** Plots of far land drawn, or left out, together, metres. */
+const FAR_PLOT = 120;
+
+/** Suburbs, fields, tracks and hamlets nobody walks to: no colliders, no shadows cast, lit and hazed like everything else. */
 export function farLand(materials: Record<MaterialKey, Material>): Group {
-  const batch = new Batcher();
+  const batch = new Batcher(FAR_PLOT);
+  drawSuburbs(batch);
   farFields().forEach((f, i) => drawField(batch, f, 0.12 + (i % 3) * 0.01, 3.2));
   for (const t of TRACKS) drawTrack(batch, t.points, t.width, 0.2);
   const kit = new CityKit(); // for its makers only: never given to the collision world

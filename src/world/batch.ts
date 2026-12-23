@@ -31,6 +31,9 @@ export interface PieceOptions {
 export class Batcher {
   private readonly parts = new Map<MaterialKey, BufferGeometry[]>();
 
+  /** `plot`: far scenery wants bigger plots, since most of it is in view at once. */
+  constructor(private readonly plot = PLOT) {}
+
   add(key: MaterialKey, source: BufferGeometry, matrix: Matrix4, opts: PieceOptions = {}): void {
     const metric = !PICTURES.has(key);
     const geom = metric && source === UNIT_BOX ? dressed(matrix) : unshared(source).applyMatrix4(matrix);
@@ -45,7 +48,7 @@ export class Batcher {
   /** Merges everything into meshes under `parent`. `shadows: false` suits distant scenery. */
   build(parent: Object3D, materials: Record<MaterialKey, Material>, shadows: boolean): void {
     for (const [key, list] of this.parts) {
-      for (const plot of byPlot(list)) {
+      for (const plot of byPlot(list, this.plot)) {
         const merged = mergeGeometries(plot);
         if (!merged) throw new Error(`Could not merge geometry for ${key}`);
         const mesh = new Mesh(merged, materials[key]);
@@ -76,12 +79,12 @@ function dressed(matrix: Matrix4): BufferGeometry {
 }
 
 /** Pieces grouped by the plot their middle stands on. */
-function byPlot(pieces: BufferGeometry[]): BufferGeometry[][] {
+function byPlot(pieces: BufferGeometry[], side: number): BufferGeometry[][] {
   const plots = new Map<string, BufferGeometry[]>();
   for (const g of pieces) {
     g.computeBoundingBox();
     g.boundingBox?.getCenter(CENTRE);
-    const id = `${Math.floor(CENTRE.x / PLOT)},${Math.floor(CENTRE.z / PLOT)}`;
+    const id = `${Math.floor(CENTRE.x / side)},${Math.floor(CENTRE.z / side)}`;
     const plot = plots.get(id);
     if (plot) plot.push(g);
     else plots.set(id, [g]);

@@ -5,6 +5,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, type Material } from 'thr
 import { CITY, NEAR_BANK } from './sites';
 import { noise } from './noise';
 import { bankHeight, bankX, inland } from './river';
+import { builtUp } from './suburbs';
 
 const DUST = new Color('#d8a878');
 const PALE_DUST = new Color('#e2bd92');
@@ -34,6 +35,7 @@ function groundColour(x: number, z: number): Color {
   const outside = farSide || x > CITY[2] + 2 || z < CITY[1] - 2 || z > CITY[3] + 2;
   // Far off, whole fields run together into bands of green and straw.
   const land = outside ? GREEN.clone().lerp(STUBBLE, Math.min(1, n * 0.6 + noise(x + 300, z, 90) * 0.7)) : DUST.clone().lerp(PALE_DUST, n);
+  if (outside) land.lerp(DUST, builtUp(x, z) * 0.9);
   return land.lerp(SAND, Math.min(1, strand * 1.5)).multiplyScalar(0.92 + n * 0.14);
 }
 

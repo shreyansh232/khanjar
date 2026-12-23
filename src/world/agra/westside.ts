@@ -5,12 +5,12 @@ import { house, type Gathering, type House, type Rect, type Round } from './type
 
 /** Roof height of the sarai's ranges. */
 export const RANGE = 5.6;
-/** Cells and the walks before them face the court; each range names the sides that do. */
-const rangeOf = (id: string, rect: Rect, court: string): House => house(id, rect, RANGE, 'brick', { own: court });
+/** Cells and the walks before them face the court: the first of `own`. Any other side named there is the gate's flank, left plain. */
+const rangeOf = (id: string, rect: Rect, own: string): House => house(id, rect, RANGE, 'brick', { own });
 
 export const RANGES: readonly House[] = [
-  rangeOf('sr-east-n', [46, 6, 51, 27], 'w'),
-  rangeOf('sr-east-s', [46, -20, 51, -6], 'w'),
+  rangeOf('sr-east-n', [46, 6, 51, 27], 'ws'),
+  rangeOf('sr-east-s', [46, -20, 51, -6], 'wn'),
   rangeOf('sr-south-e', [46, -26, 64, -20], 'n'),
   rangeOf('sr-south-w', [64, -30, 80, -24.5], 'n'),
   rangeOf('sr-west-s', [80, -30, 86, -8], 'e'),
@@ -27,7 +27,13 @@ const LEANERS: readonly House[] = [
   house('sr-lean3', [55, 26.5, 66, 34.5], 6.2, 'plaster', { shops: 'n', topping: 'awning' }),
 ];
 
-export const SARAI_HOUSES: readonly House[] = [...RANGES, ...LEANERS];
+/** The lane between the inn and the cloth market: two houses that make it bend. */
+const LANE_HOUSES: readonly House[] = [
+  house('sr-lane1', [68.5, 37.6, 79.5, 46.2], 6.6, 'plaster', { shops: 'n', topping: 'storey' }),
+  house('sr-lane2', [79.5, 35.8, 90, 45], 6, 'brick', { topping: 'awning' }),
+];
+
+export const SARAI_HOUSES: readonly House[] = [...RANGES, ...LEANERS, ...LANE_HOUSES];
 
 export const SARAI_PATHS: readonly (readonly Vec2[])[] = [
   [[27, 1], [44, 0.6], [54, 0], [66, 3], [76.6, 6.4], [79.6, 11]],

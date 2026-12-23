@@ -18,13 +18,13 @@ export const LANE_PIPAL: TreeSpec = { species: 'pipal', x: PIPAL[0], z: PIPAL[1]
 
 /** Ropes from wall to wall: two points and a height out of a tall man's reach. */
 const ROPES: readonly (readonly [from: Vec2, to: Vec2, y: number])[] = [
-  [[-3, -50.4], [3, -50.4], 4.5], [[-3, -55.6], [3, -55.2], 4.8],
-  [[22, -50], [24, -50], 4.2], [[22, -53.6], [24, -53.6], 4.4], [[22, -67], [24, -67], 4.4], [[22, -72.6], [24, -72.6], 4.7], [[10.5, -68.6], [12.5, -68.6], 4.4],
+  [[-3, -50], [3, -50], 4.5],
+  [[22, -50], [24, -50], 4.2], [[22, -53.6], [24, -53.6], 4.4], [[22, -67], [24, -67], 4.4], [[10.5, -68.6], [12.5, -68.6], 4.4],
   [[-46.5, -51], [-44.5, -51], 4.3], [[-46.5, -57], [-44.5, -57], 4.6], [[-36, -50.5], [-34, -50.5], 4.4], [[-36, -55], [-34, -55], 4.2],
   [[-46.5, -83], [-44.5, -83], 4.4], [[-46.5, -88.4], [-44.5, -88.4], 4.6],
-  // Between the houses by the old gate, and along the north row.
-  [[-30, 49], [-28, 49], 4.4], [[-30, 53], [-28, 53], 4.6], [[-43, 49.4], [-41, 49.4], 4.4], [[10, 128], [12, 128], 4.4], [[-3, 127], [-1, 127], 4.6],
-  [[-16, 128.6], [-14, 128.6], 4.4], [[-30, 126.4], [-28, 126.4], 4.5], [[-43, 128], [-41, 128], 4.3], [[-76, 127], [-74, 127], 4.6], [[-89, 128], [-87, 128], 4.4],
+  // Over the ways into the yards of the north row.
+  [[-40.2, 47.4], [-38, 47.4], 4.4], [[10.4, 131.6], [12.6, 131.6], 4.4], [[-12.8, 131], [-10.5, 131], 4.6], [[-45.6, 130.6], [-43.4, 130.6], 4.4],
+  [[-85.4, 131.4], [-83, 131.4], 4.5], [[-137.4, 129.4], [-135, 129.4], 4.4],
 ];
 
 /** Small traders with their backs to the mosque wall: rosaries and books, scent, sweets, brass. [x, z, wide, deep]. */
@@ -94,7 +94,7 @@ function byTheWall(kit: CityKit, h: House, side: Side): void {
 }
 
 /** True when nothing stands in `r` and no path or gathering needs it. */
-function vacant(kit: CityKit, r: Rect): boolean {
+export function vacant(kit: CityKit, r: Rect): boolean {
   const hits = (x0: number, z0: number, x1: number, z1: number): boolean => x1 > r[0] && x0 < r[2] && z1 > r[1] && z0 < r[3];
   if (AGRA_HOUSES.some((h) => hits(...footprint(h)))) return false;
   if (kit.pieces.some(({ box, hit }) => hit !== 'none' && box[1] < 2 && hits(box[0], box[2], box[3], box[5]))) return false;

@@ -1,32 +1,40 @@
-// Where the walkable city ends, in things you can see: garden walls to the north and south, a thorn fence on a mud bank
-// to the west, ravines where the rains have cut the river cliff, and the river itself. The unseen walls that keep a
-// climber in stand inside or behind these, never on open ground.
+// Where the walkable city ends, in things you can see: garden walls and the backs of tall houses (edgeRuns.ts), thorn
+// fences on mud banks round the fields, a toll post, ravines where the rains have cut the river cliff, and the river
+// itself. The unseen walls that keep a climber in stand inside or behind these, never on open ground.
 import { BufferAttribute, BufferGeometry, Color, ConeGeometry, Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { colour, cs } from '../fortKit';
+import { colour } from '../fortKit';
+import type { Vec2 } from '../layout';
 import { createRng, range } from '../rand';
-import { STONE, tint, type CityKit } from './cityKit';
+import { STONE, type CityKit } from './cityKit';
+import { GUARD, addEdgeRuns, wallEnd } from './edgeRuns';
 import { gateLeaves, greatGate, octTower, type GateSpec } from './gateworks';
 import { noise } from './noise';
 import { CITY, OLD_GATE } from './sites';
+import { builtUp } from './suburbs';
 import { tollGate } from './tollgate';
 import type { TreeSpec } from './trees';
 
 const [EAST, SOUTH, WEST, NORTH] = CITY;
-const GUARD = 30;
 /** The road north out of the city, through a gate that is shut at this hour. */
 const NORTH_ROAD = { from: -62, to: -54 } as const;
 /** The Fatehpur road, west between the inn and the fields, stopped by the toll post (tollgate.ts). */
 const WEST_ROAD = { from: -47, to: -36 } as const;
 /** South of the city the walls give way to ravines east of this line. */
 const RAVINE_FROM = -64;
+/** The thorn fences as the farmers laid them, bending round whatever was there first. */
+const FENCES: readonly (readonly Vec2[])[] = [
+  [[66, -128.4], [73, -127], [80, -128.6], [88, -127.4], [95, -128.8], [101, -126]],
+  [[101, -126], [103, -118], [101.4, -110], [103.6, -102], [102.2, -94], [100, -86], [101.2, -78], [103.4, -70], [101.6, -62], [100, -54], [100, -47.4]],
+  [[100, -35.6], [100.4, -29], [102.8, -22], [103.6, -14], [101.6, -6], [100.2, 2], [102, 10], [103.4, 18], [101, 26], [99.4, 32], [99, 38]],
+];
 
 export function addEdges(kit: CityKit): void {
   oldGate(kit);
-  northWall(kit);
-  thornFence(kit, SOUTH, WEST_ROAD.from);
-  thornFence(kit, WEST_ROAD.to, NORTH);
+  northGate(kit);
+  addEdgeRuns(kit);
+  FENCES.forEach((points, i) => thornFence(kit, points, i));
   tollGate(kit, WEST, WEST_ROAD.from, WEST_ROAD.to);
-  gardenWall(kit, RAVINE_FROM, WEST, SOUTH, -1, 3.6);
+  wallEnd(kit, 66, -127.6, 3.8);
   ravines(kit);
   unseen(kit);
 }
@@ -48,48 +56,41 @@ const NORTH_GATE: GateSpec = {
   openings: [{ at: 0, half: 1.9, soffit: 5.6 }], kiosks: 2, domes: 'stone',
 };
 
-function northWall(kit: CityKit): void {
-  gardenWall(kit, -186, NORTH_ROAD.from, NORTH, 1, 4.6);
-  gardenWall(kit, NORTH_ROAD.to, WEST, NORTH, 1, 4.6);
+function northGate(kit: CityKit): void {
   greatGate(kit, NORTH_GATE);
   gateLeaves(kit, NORTH_GATE, true);
+  kit.collide([NORTH_ROAD.from, 0, NORTH + 1.6, NORTH_ROAD.to, GUARD, NORTH + 3], 'bounds');
   octTower(kit, 'river-tower', -187, NORTH, 3, 8.5, STONE.red);
-}
-
-/** Brick and mud wall along X, plastered long ago: piers, a sloping cap, breaks in the coping, bare patches. */
-function gardenWall(kit: CityKit, x0: number, x1: number, z: number, outward: number, h: number): void {
-  const rng = createRng(Math.round(x0 * 7 + z));
-  const T = 0.8;
-  for (let x = x0; x < x1 - 0.1;) {
-    const len = Math.min(range(rng, 5, 9), x1 - x);
-    const top = h + range(rng, -0.25, 0.25);
-    const mid = x + len / 2;
-    kit.solid(cs(mid, 0, z + (outward * T) / 2, len, top, T), 'plaster', `#${tint('#d9b98c', range(rng, 0.88, 1.04)).getHexString()}`, { tag: 'garden-wall', grime: 1 });
-    kit.skin(cs(mid, top, z + (outward * T) / 2, len, 0.18, T + 0.3), 'brick', '#e8d0bc');
-    kit.skin(cs(x + 0.35, 0, z - outward * 0.12, 0.7, top + 0.1, 0.3), 'brick', '#e8d0bc');
-    for (let i = 0; i < 3; i++) kit.skin(cs(mid + range(rng, -0.4, 0.4) * len, range(rng, 0, h * 0.6), z - outward * 0.012, range(rng, 0.6, 2), range(rng, 0.4, 1.3), 0.03), 'brick', '#e2c6b0');
-    x += len;
-  }
 }
 
 const THORN = new ConeGeometry(0.05, 1, 3, 1).translate(0, 0.5, 0);
 const THORN_TONES = ['#8a7455', '#9c8562', '#75614a', '#6d6242'].map((c) => new Color(c));
 
 /** Cut acacia piled on a bank of earth, the common fence of these fields. */
-function thornFence(kit: CityKit, z0: number, z1: number): void {
-  const x = WEST;
-  earthBank(kit, [x - 1.6, z0], [x - 1.6, z1], 1.0, 3.4, 5);
-  kit.collide([x - 1.4, 0, z0, x + 2, 3.4, z1], 'thorn-fence');
-  kit.collide([x - 2.4, 0, z0, x - 1.4, 0.44, z1], 'thorn-fence');
-  const rng = createRng(Math.round(z0) + 900);
-  kit.deco((batch) => {
-    for (let z = z0; z < z1; z += 0.2) {
-      const lean = new Quaternion().setFromEuler(new Euler(range(rng, -1.2, 1.2), rng() * 6, range(rng, -1.2, 1.2)));
-      const length = range(rng, 1.3, 2.5);
-      const at = new Matrix4().compose(new Vector3(x - range(rng, 0.4, 1.7), range(rng, 0.7, 1.3), z), lean, new Vector3(1.3, length, 1.3));
-      batch.add('plain', THORN, at, { color: THORN_TONES[Math.floor(rng() * THORN_TONES.length)] });
+function thornFence(kit: CityKit, points: readonly Vec2[], seed: number): void {
+  const rng = createRng(seed + 900);
+  for (let i = 1; i < points.length; i++) {
+    const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+    earthBank(kit, [ax, az], [bx, bz], 1.0, 3.4, 4);
+    // Solid in short boxes, so what stops you follows the bend: the bank's near edge, the thorns, and the air above.
+    const length = Math.hypot(bx - ax, bz - az);
+    const parts = Math.ceil(length / 2.2);
+    for (let k = 0; k < parts; k++) {
+      const [x, z] = [ax + ((bx - ax) * (k + 0.5)) / parts, az + ((bz - az) * (k + 0.5)) / parts];
+      const [hx, hz] = [Math.abs(bx - ax) / parts / 2 + 0.05, Math.abs(bz - az) / parts / 2 + 0.05];
+      kit.collide([x - hx - 0.9, 0, z - hz - 0.9, x + hx + 0.9, 0.44, z + hz + 0.9], 'thorn-fence');
+      kit.collide([x - hx - 0.3, 0, z - hz - 0.3, x + hx + 0.3, 3, z + hz + 0.3], 'thorn-fence');
+      kit.collide([x - hx - 0.3, 3, z - hz - 0.3, x + hx + 0.3, GUARD, z + hz + 0.3], 'bounds');
     }
-  });
+    kit.deco((batch) => {
+      for (let d = 0; d < length; d += 0.2) {
+        const lean = new Quaternion().setFromEuler(new Euler(range(rng, -1.2, 1.2), rng() * 6, range(rng, -1.2, 1.2)));
+        const [x, z] = [ax + ((bx - ax) * d) / length, az + ((bz - az) * d) / length];
+        const at = new Matrix4().compose(new Vector3(x + range(rng, -0.6, 0.6), range(rng, 0.7, 1.3), z + range(rng, -0.6, 0.6)), lean, new Vector3(1.3, range(rng, 1.3, 2.5), 1.3));
+        batch.add('plain', THORN, at, { color: THORN_TONES[Math.floor(rng() * THORN_TONES.length)] });
+      }
+    });
+  }
 }
 
 /** A ridge of earth with a rough crest between two ground points, `h` high and `w` thick. */
@@ -134,24 +135,29 @@ function ravines(kit: CityKit): void {
   }
 }
 
-/** Behind every visible edge, high enough that no jump from a roof clears it. */
+/** Behind the ravines, the toll bar and the last of the bank, high enough that no jump from a roof clears it. */
 function unseen(kit: CityKit): void {
-  kit.collide([EAST - 30, 0, SOUTH - 4, WEST + 4, GUARD, SOUTH - 2.4], 'bounds');
-  kit.collide([EAST - 6, 0, NORTH + 1.6, WEST + 4, GUARD, NORTH + 3], 'bounds');
-  kit.collide([WEST + 1, 0, SOUTH - 4, WEST + 3, GUARD, NORTH + 3], 'bounds');
+  kit.collide([EAST - 30, 0, SOUTH - 4, RAVINE_FROM, GUARD, SOUTH - 2.4], 'bounds');
+  kit.solid([RAVINE_FROM - 0.4, 0, SOUTH - 4, RAVINE_FROM + 0.4, 4, -122.8], 'plaster', '#d2b184', { tag: 'garden-wall', grime: 1 });
+  kit.collide([RAVINE_FROM - 0.4, 4, SOUTH - 4, RAVINE_FROM + 0.8, GUARD, -122.8], 'bounds');
+  kit.collide([EAST - 6, 0, NORTH + 1.6, -157, GUARD, NORTH + 3], 'bounds');
+  kit.collide([WEST + 1, 0, WEST_ROAD.from - 1, WEST + 3, GUARD, WEST_ROAD.to + 1], 'bounds');
 }
 
-/** Orchards beyond the walls and an avenue up the north road, so the city does not end in bare plain. */
+/** Orchards beyond the fields and the walls, and an avenue up the north road, so the city does not end in bare plain. */
 export function edgeTrees(): TreeSpec[] {
   const rng = createRng(1657);
   const trees: TreeSpec[] = [];
-  const row = (count: number, x0: number, x1: number, z0: number, z1: number, tall: number): void => {
-    for (let i = 0; i < count; i++) trees.push({ species: rng() < 0.12 ? 'palm' : 'neem', x: range(rng, x0, x1), z: range(rng, z0, z1), h: tall * range(rng, 0.75, 1.2) });
+  const grove = (count: number, x0: number, x1: number, z0: number, z1: number, tall: number): void => {
+    for (let i = 0; i < count; i++) {
+      const [x, z] = [range(rng, x0, x1), range(rng, z0, z1)];
+      if (builtUp(x, z) < 0.6) trees.push({ species: rng() < 0.12 ? 'palm' : 'neem', x, z, h: tall * range(rng, 0.75, 1.2) });
+    }
   };
-  row(46, -180, 104, NORTH + 6, NORTH + 40, 9);
-  row(26, WEST + 9, WEST + 46, SOUTH, NORTH, 8);
-  row(30, RAVINE_FROM + 4, WEST, SOUTH - 34, SOUTH - 6, 8);
-  row(12, -200, RAVINE_FROM, SOUTH - 44, SOUTH - 24, 7);
-  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) trees.push({ species: 'neem', x: NORTH_GATE.x + s * 7, z: NORTH + 8 + i * 9, h: 10 });
+  grove(16, 30, 112, NORTH + 20, NORTH + 48, 9);
+  grove(24, WEST + 9, WEST + 46, SOUTH, NORTH, 8);
+  grove(16, 40, WEST + 6, SOUTH - 34, SOUTH - 8, 8);
+  grove(12, -200, RAVINE_FROM, SOUTH - 44, SOUTH - 24, 7);
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) trees.push({ species: 'neem', x: NORTH_GATE.x + s * 6, z: NORTH + 18 + i * 9, h: 10 });
   return trees;
 }

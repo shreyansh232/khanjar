@@ -38,7 +38,7 @@ export function addHouses(kit: CityKit): void {
   }
 }
 
-function paletteOf(h: House, rng: Rng): FacadePalette {
+export function paletteOf(h: House, rng: Rng): FacadePalette {
   const jitter = (options: readonly string[]): Color => tint(pick(rng, options), range(rng, 0.93, 1.05));
   const wood = jitter(DOORS);
   if (h.style === 'sandstone') return { bodyKey: 'sandstone', body: jitter(RED), trim: jitter(BUFF), wood };

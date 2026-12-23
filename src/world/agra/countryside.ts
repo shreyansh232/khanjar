@@ -4,6 +4,8 @@
 import type { Vec2 } from '../layout';
 import { createRng, range } from '../rand';
 import { inland } from './river';
+import { CITY } from './sites';
+import { builtUp, inEstate } from './suburbs';
 import type { Rect } from './types';
 
 export type Crop = 'wheat' | 'mustard' | 'plough' | 'stubble' | 'fallow' | 'greens';
@@ -62,8 +64,8 @@ export const TRACKS: readonly { readonly points: readonly Vec2[]; readonly width
 
 export interface Hamlet { readonly at: Vec2; readonly huts: number; readonly tank: boolean }
 export const HAMLETS: readonly Hamlet[] = [
-  { at: [140, -62], huts: 9, tank: true }, { at: [152, 62], huts: 8, tank: false }, { at: [24, 186], huts: 9, tank: true }, { at: [-118, 192], huts: 7, tank: false },
-  { at: [112, -172], huts: 8, tank: true }, { at: [0, -186], huts: 7, tank: false }, { at: [196, 138], huts: 6, tank: true }, { at: [-20, 262], huts: 6, tank: false },
+  { at: [140, -62], huts: 9, tank: true }, { at: [186, 62], huts: 8, tank: false }, { at: [112, -172], huts: 8, tank: true }, { at: [20, -238], huts: 7, tank: false },
+  { at: [118, 214], huts: 9, tank: true },  { at: [196, 138], huts: 6, tank: true }, { at: [-20, 262], huts: 6, tank: false },
 ];
 const HAMLET_REACH = 15;
 
@@ -78,13 +80,17 @@ function nearTrack(x: number, z: number, margin: number): boolean {
 }
 
 const inHamlet = (x: number, z: number, margin: number): boolean => HAMLETS.some(({ at }) => Math.hypot(x - at[0], z - at[1]) < HAMLET_REACH + margin);
-const taken = (x: number, z: number, margin: number): boolean => nearTrack(x, z, margin) || inHamlet(x, z, margin) || inland(x, z) < 16 + margin;
+/** The plots right behind the city's edge, with their houses and yards. */
+const nearEdge = (x: number, z: number, margin: number): boolean => (z > CITY[3] - margin && z < CITY[3] + 17 + margin && x < CITY[2] + 6) || (x > CITY[2] - margin && x < CITY[2] + 17 + margin && z > 38 && z < 140)
+  || (z < CITY[1] + 8 + margin && z > CITY[1] - 6 - margin && x < 40 && x > -66);
+const taken = (x: number, z: number, margin: number): boolean =>
+  nearTrack(x, z, margin) || inHamlet(x, z, margin) || inland(x, z) < 16 + margin || inEstate(x, z, margin) || builtUp(x, z) > 0.25 || nearEdge(x, z, margin);
 
 /** North, west and south of the walls, and across the river behind the garden fronts. */
 export function farFields(): Field[] {
   return [
-    ...patchwork([-182, 141, 260, 310], 25, 11, taken), ...patchwork([105, -126, 260, 141], 23, 12, taken),
-    ...patchwork([-60, -330, 260, -131], 26, 13, taken), ...patchwork([-205, -330, -60, -150], 27, 14, taken),
+    ...patchwork([-182, 141, 260, 330], 21, 11, taken), ...patchwork([105, -126, 260, 141], 19, 12, taken),
+    ...patchwork([-60, -330, 260, -131], 21, 13, taken), ...patchwork([-205, -330, -60, -150], 23, 14, taken),
     ...patchwork([-560, -60, -340, 250], 30, 15, (x, z, margin) => inland(x, z) < 70 + margin),
   ];
 }

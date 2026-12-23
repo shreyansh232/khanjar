@@ -4,6 +4,8 @@ import type { Face, FaceKind } from '../faces';
 import { BUILDINGS, type BuildingSpec } from '../layout';
 import { faceOf } from './cityKit';
 import { AGRA_HOUSES } from './districts';
+import { COVERED_WAYS } from './coveredWays';
+import { LOFTY } from './edgeLine';
 import { hashSeed } from '../rand';
 import { OUTWARD, SIDES, type House, type Side } from './types';
 
@@ -39,12 +41,22 @@ function longestOpenRun(full: Run, walls: Run[]): Run {
 /** Neighbours in front of a side: how far off, and which stretch of it they cover. */
 function neighbours(b: BuildingSpec, side: Side): { gap: number; covers: Run }[] {
   const n = OUTWARD[side];
-  return [...BUILDINGS, ...AGRA_HOUSES].flatMap((o) => {
+  return [...BUILDINGS, ...AGRA_HOUSES, ...LOFTY].flatMap((o) => {
     if (o.id === b.id) return [];
     const [gap, at, half] = n.x !== 0
       ? [n.x * (o.x - b.x) - (o.w + b.w) / 2, o.z, o.d / 2]
       : [n.z * (o.z - b.z) - (o.d + b.d) / 2, o.x, o.w / 2];
     return gap > -TOUCHING ? [{ gap, covers: [at - half, at + half] as Run }] : [];
+  });
+}
+
+/** Stretches of a side that a room built across the lane hides. */
+function roomsAgainst(b: BuildingSpec, side: Side): Run[] {
+  const n = OUTWARD[side];
+  return COVERED_WAYS.flatMap(({ rect: [x0, z0, x1, z1] }): Run[] => {
+    const line = n.x !== 0 ? b.x + (n.x * b.w) / 2 : b.z + (n.z * b.d) / 2;
+    const near = n.x !== 0 ? (n.x > 0 ? x0 : x1) : n.z > 0 ? z0 : z1;
+    return Math.abs(line - near) < TOUCHING ? [n.x !== 0 ? [z0, z1] : [x0, x1]] : [];
   });
 }
 
@@ -59,7 +71,7 @@ export function houseFaces(b: House): OpenSide[] {
     const across = OUTWARD[side].x !== 0;
     const full: Run = across ? [b.z - b.d / 2, b.z + b.d / 2] : [b.x - b.w / 2, b.x + b.w / 2];
     const near = neighbours(b, side);
-    const run = longestOpenRun(full, near.filter((o) => o.gap < TOUCHING).map((o) => o.covers));
+    const run = longestOpenRun(full, [...near.filter((o) => o.gap < TOUCHING).map((o) => o.covers), ...roomsAgainst(b, side)]);
     if (run[1] - run[0] < MIN_RUN) return [];
     const facing = near.filter((o) => o.gap >= TOUCHING && o.covers[0] < run[1] && o.covers[1] > run[0]);
     const gap = Math.min(Infinity, ...facing.map((o) => o.gap));

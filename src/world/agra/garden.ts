@@ -27,7 +27,7 @@ const GATE: GateSpec = {
 const WALLS: readonly (readonly [id: string, x0: number, z0: number, x1: number, z1: number, faces: string])[] = [
   ['gd-s1', 38.7, 95, 58, 96.3, 'sn'], ['gd-link1', 56.7, 92, 58, 95, ''], ['gd-s2', 58, 92, 80, 93.3, 'sn'], ['gd-link2', 78.7, 93.3, 80, 97.8, ''],
   ['gd-s3', 80, 96.5, 96.3, 97.8, 'sn'], ['gd-w', 95, 97.8, 96.3, 131, 'we'], ['gd-n1', 62, 131, 96.3, 132.3, 'ns'], ['gd-link3', 60.7, 127.5, 62, 132.3, ''],
-  ['gd-n2', 38.7, 127.5, 60.7, 128.8, 'ns'], ['gd-e1', 38.7, 96.3, 40, 108, 'ew'], ['gd-e2', 38.7, 116, 40, 127.5, 'ew'],
+  ['gd-n2', 38.7, 127.5, 60.7, 128.8, 'ns'], ['gd-e1', 38.7, 96.3, 40, 108, 'w'], ['gd-e2', 38.7, 116, 40, 127.5, 'w'],
 ];
 
 export const gardenTrees = (): TreeSpec[] => [

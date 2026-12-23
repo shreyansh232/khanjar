@@ -6,11 +6,11 @@ import { plank } from './parts';
 
 export const PLANKS: readonly (readonly [from: Vec2, to: Vec2, y: number])[] = [
   // The bazaar to the mohalla, over the lane's first stretch, and on to the courtyard houses.
-  [[8, -40], [8, -47], 6.6], [[-3, -52], [3, -52], 6.6], [[6, -57], [6, -65], 6.75], [[6, -84.5], [6, -90], 6.5],
+  [[8, -40], [8, -47], 6.6], [[6, -57], [6, -65], 6.75], [[6, -84.5], [6, -90], 6.5],
   // The bazaar to the streets round the mosque.
-  [[-22, 40], [-22, 45], 7.15], [[22, 40], [22, 45], 7.3], [[22, 57], [22, 63], 7.15], [[21, 117], [21, 123], 6.85],
+  [[-22, 40], [-22, 44], 7.15], [[22, 40], [22, 44.4], 7.3], [[22, 55.4], [22, 61.4], 7.15], [[19, 117.4], [19, 122.8], 6.7],
   // Along the north row, over the city road and the head of the ghat street.
-  [[-54, 129], [-62, 129], 7.1], [[-114, 127], [-118, 127], 7.05],
+  [[-54, 129], [-62, 129], 7.1], [[-108.4, 127], [-112.2, 127], 7.05],
   // Over the way to the sarai's gate.
   [[36, -4.4], [36, 4.6], 7], [[28, 9.5], [31.5, 9.5], 7], [[28, -9.5], [30.8, -9.5], 7.05],
   // Over the cloth market's lanes.

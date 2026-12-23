@@ -17,7 +17,7 @@ export const KATRA_TREES: readonly TreeSpec[] = [{ species: 'neem', x: 66.6, z: 
 
 const EAST: GateSpec = {
   id: 'katra-east', x: 35.3, z: 63, through: 'x', width: 11, depth: 3.8, height: 9.6,
-  openings: [{ at: 0, half: 2, soffit: 5.2 }], kiosks: 2, domes: 'stone', climb: 'ew',
+  openings: [{ at: 0, half: 2, soffit: 5.2 }], kiosks: 2, domes: 'stone', climb: 'e',
 };
 const WEST: GateSpec = {
   id: 'katra-west', x: 91.8, z: 66.8, through: 'x', width: 9.4, depth: 3.6, height: 8.6,
