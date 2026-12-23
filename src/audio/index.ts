@@ -1,70 +1,116 @@
-// Audio entry point: unlocks Web Audio on the player's first gesture, then wires footsteps,
-// movement and combat sounds, ambience and mission stingers to the player and the event bus.
+// Audio entry point: loads the banks, unlocks Web Audio on the player's first gesture, then keeps every part of the
+// sound in step with the world. What a sound is made of and when it plays lives in the part it belongs to.
 import type { PerspectiveCamera } from 'three';
-import { Vector3 } from 'three';
+import type { CollisionWorld } from '../core/collision';
 import { events, type Archetype, type Point } from '../core/events';
 import type { Mission, Player } from '../core/types';
 import { startAmbience } from './ambience';
 import { listenCombat } from './combat';
+import { startDrone, type Watcher } from './drone';
 import { AudioEngine, type AudioDebug } from './engine';
+import { farOff } from './farOff';
 import { listenFear } from './fear';
-import type { Listener } from './mix';
-import { listenMovement, startFootsteps } from './movement';
+import { Hearing } from './hearing';
+import { listenMovement, startBreath } from './movement';
+import { Score, type Mood } from './music';
+import { inDaftar } from './places';
+import { listenScenes } from './scene';
+import { startSteps } from './steps';
+import { startVoices, type Speaker } from './voices';
 
-/** The mission as audio reads it: who the guards are and where, and how many civilians are running from a scare. */
+interface AudibleGuard extends Watcher, Speaker { readonly archetype: Archetype }
+
+/** The mission as audio reads it: who the guards are, where and in what mind, and how many people run from a scare. */
 interface AudibleMission extends Mission {
   readonly fleeing: number;
-  readonly guards: readonly { readonly archetype: Archetype; readonly position: { x: number; y: number; z: number } }[];
+  readonly guards: readonly AudibleGuard[];
 }
 
-export interface AudioDeps { player: Player; mission: AudibleMission; camera: PerspectiveCamera }
+export interface AudioDeps { player: Player; mission: AudibleMission; camera: PerspectiveCamera; collision: CollisionWorld }
 
 /** A blow or a swing this close to a guard's feet is his, m. */
 const BODY_REACH = 1.2;
+/** The longest frame that counts as time passing, s. */
+const LONGEST_FRAME = 0.1;
 
-export function createAudio({ player, mission, camera }: AudioDeps): AudioDebug {
-  const heading = new Vector3();
-  const listener = (): Listener => {
-    camera.getWorldDirection(heading);
-    return { x: camera.position.x, y: camera.position.y, z: camera.position.z, fx: heading.x, fz: heading.z };
-  };
-  const whoIsAt = (at: Point): Archetype | null => {
-    const offset = (g: AudibleMission['guards'][number]): number => Math.hypot(g.position.x - at.x, (g.position.y - at.y) / 2, g.position.z - at.z);
-    const nearest = [...mission.guards].sort((a, b) => offset(a) - offset(b))[0];
-    return nearest && offset(nearest) < BODY_REACH ? nearest.archetype : null;
-  };
-  const engine = new AudioEngine(listener);
-  const stepper = startFootsteps(engine, player);
-  let mixAmbience: (() => void) | null = null;
+export function createAudio({ player, mission, camera, collision }: AudioDeps): AudioDebug {
+  const ear = new Hearing(camera, collision);
+  const engine = new AudioEngine(ear);
+  const score = new Score(engine);
+  const guards = (): readonly AudibleGuard[] => mission.guards;
+  const world = { fighting: false, scene: false };
 
+  void engine.load();
   listenMovement(engine);
-  listenCombat(engine, whoIsAt);
-  const fear = listenFear(engine, listener, () => mission.fleeing);
+  listenCombat(engine, (at) => archetypeAt(guards(), at));
+  listenScenes(engine, score);
+  events.on('cutsceneStart', () => { world.scene = true; });
+  events.on('cutsceneEnd', () => { world.scene = false; });
+  events.on('combatStart', () => { world.fighting = true; });
+  events.on('combatEnd', ({ outcome }) => {
+    world.fighting = false;
+    if (outcome === 'won' && !world.scene) score.phrase('after');
+  });
   events.on('missionState', ({ state }) => {
-    if (state === 'complete') engine.play('stinger_complete', { gain: 0.7 });
-    if (state === 'failed') engine.play('stinger_failed', { gain: 0.8 });
+    if (state === 'complete') score.phrase('done');
+    else if (state === 'failed') score.phrase('fallen');
+    else if (state === 'stalk') score.hush(0.5);
   });
 
+  /** The parts that run every frame, given the seconds since the last one. */
+  const parts: ((dt: number) => void)[] = [
+    startSteps(engine, player, guards),
+    startVoices(engine, guards),
+    listenFear(engine, ear.listener, () => mission.fleeing),
+    () => engine.update(),
+  ];
+  const start = async (): Promise<void> => {
+    const drone = startDrone(engine, ear, guards);
+    const city = farOff(engine);
+    parts.push((_) => drone(world.scene || mission.state === 'title' || world.fighting), (_) => city(world.scene || world.fighting));
+    parts.push(...await Promise.all([startAmbience(engine, player, ear), startBreath(engine, player)]));
+    await score.load();
+    parts.push(() => score.update(moodOf(mission, world, player)));
+  };
+  onFirstGesture(engine, () => void start());
+
+  let last = performance.now();
+  const frame = (now: number): void => {
+    const dt = Math.min(LONGEST_FRAME, (now - last) / 1000);
+    last = now;
+    for (const part of parts) part(dt);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  return engine.debug;
+}
+
+function moodOf(mission: AudibleMission, world: { fighting: boolean; scene: boolean }, player: Player): Mood {
+  if (world.scene || mission.state === 'title' || mission.state === 'complete' || mission.state === 'failed') return 'silence';
+  if (world.fighting) return 'combat';
+  if (mission.guards.some((g) => g.alive && (g.state === 'alert' || g.state === 'search'))) return 'hunt';
+  // Nothing in the counting-room but a pen and two men breathing.
+  return mission.state === 'stalk' && inDaftar(player.position) ? 'silence' : 'calm';
+}
+
+function archetypeAt(guards: readonly AudibleGuard[], at: Point): Archetype | null {
+  const offset = (g: AudibleGuard): number => Math.hypot(g.position.x - at.x, (g.position.y - at.y) / 2, g.position.z - at.z);
+  const nearest = guards.reduce<AudibleGuard | null>((best, g) => (!best || offset(g) < offset(best) ? g : best), null);
+  return nearest && offset(nearest) < BODY_REACH ? nearest.archetype : null;
+}
+
+/** Browsers keep sound off until the player does something. */
+function onFirstGesture(engine: AudioEngine, start: () => void): void {
   let started = false;
   const unlock = (): void => {
-    void engine.unlock().then((ctx) => {
-      if (ctx.state !== 'running' || started) return;
+    void engine.unlock().then((running) => {
+      if (!running || started) return;
       started = true;
       window.removeEventListener('pointerdown', unlock, true);
       window.removeEventListener('keydown', unlock, true);
-      return startAmbience(engine, player, mission).then((update) => { mixAmbience = update; });
+      start();
     });
   };
   window.addEventListener('pointerdown', unlock, true);
   window.addEventListener('keydown', unlock, true);
-
-  const frame = (): void => {
-    stepper();
-    mixAmbience?.();
-    fear();
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-
-  return engine.debug;
 }

@@ -10,6 +10,7 @@ import { onSafehouseRoof } from '../game/rules';
 import { PLAYER_SPAWN } from '../world/layout';
 import { Director } from './director';
 import { currentView } from './framing';
+import type { FramedFace } from './operator';
 import { CutsceneOverlay } from './overlay';
 import { ending } from './scripts/ending';
 import { killScene } from './scripts/killScene';
@@ -31,6 +32,8 @@ export interface StoryView {
   readonly playing: CutsceneId | null;
   /** Index of the shot on screen, -1 during play. */
   readonly shot: number;
+  /** The faces the shot is about and how they sit in the frame (tests judge the camera work by it). */
+  readonly framing: readonly FramedFace[];
   /** Every scene that has played (or been skipped) since the page loaded, in order. */
   readonly seen: readonly CutsceneId[];
 }
@@ -44,11 +47,12 @@ export interface Story extends StoryView {
 
 export function createStory(ctx: GameContext, player: Player, mission: KhanjarMission): Story {
   const enabled = !new URLSearchParams(window.location.search).has('nocutscenes');
-  const director = new Director(ctx, new Stage(ctx, player), new CutsceneOverlay());
+  const director = new Director(ctx, new Stage(ctx, { arman: player.character, mark: mission.target.character }), new CutsceneOverlay());
   const seen: CutsceneId[] = [];
   /** Scenes that play once per attempt; cleared when the contract restarts. */
   let thisRun = new Set<CutsceneId>();
   let queued: CutsceneId | null = null;
+  let killedFromAbove = false;
 
   events.on('missionState', ({ state }) => {
     if (state !== 'stalk') return;
@@ -57,8 +61,10 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
   });
   // The camera is re-seated behind the player (wall-checked) when any scene hands play back.
   events.on('cutsceneEnd', () => player.resetCamera());
-  events.on('kill', ({ victim }) => {
-    if (victim === 'target') queued = 'kill';
+  events.on('kill', ({ victim, how }) => {
+    if (victim !== 'target') return;
+    queued = 'kill';
+    killedFromAbove = how === 'drop';
   });
 
   function due(): CutsceneId | null {
@@ -87,7 +93,8 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
     const { x, y, z } = player.position;
     const yaw = player.yaw;
     return {
-      player, target: mission.target, ledger: mission.ledger, followView: currentView(ctx.camera),
+      player, target: mission.target, ledger: mission.ledger, unseen: killedFromAbove,
+      collision: ctx.collision, spaceAt: director.spaceAt, followView: currentView(ctx.camera),
       restorePlayer: () => player.teleport(x, y, z, yaw),
     };
   }
@@ -115,6 +122,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
     play: start,
     get playing() { return director.playing; },
     get shot() { return director.shot; },
+    get framing() { return director.framing; },
     seen,
     update(dt: number): boolean {
       if (!enabled) return false;
@@ -125,7 +133,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
       if (!director.playing) return false;
       const speed = director.worldSpeed;
       director.update(dt);
-      mission.ambient(dt * speed);
+      mission.ambient(dt * speed, director.playing === 'target');
       return true;
     },
   };

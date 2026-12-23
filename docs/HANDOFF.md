@@ -30,14 +30,27 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## In flight (2026-12-23) — round 4: realism, mechanics, story and sound, bugs
-Five agents work in their own git worktrees under `/Users/shreyanshpandey/khanjar-worktrees/`, all branched from `v1-browser` at d08ebf8:
-`agent/bugs` (Sonnet: fort pathfinding, guard stacking, roof hunts, pause, hold-to-restart, markers), `agent/visuals` (Opus: rendering,
-materials, people, architecture), `agent/mechanics` (Opus: locomotion, combat, falls, camera), `agent/story` (Opus: sound, story, first level).
-`agent/map` (Opus, from a later commit): researches Agra in 1656 and expands the map (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`); merges last.
-Each commits on its own branch; the lead reviews and merges into `v1-browser` in the order bugs, mechanics, story, visuals, then runs all
-suites. Nothing from this round is pushed. If cut off: `git worktree list`, read `git log v1-browser..agent/<name>` and `git status` in each,
-review, merge. Run at most 3 browsers at once: with 5 the page boot times out and timing checks fail falsely.
+## In flight (2026-12-23) — round 4: realism, mechanics, story and sound, bugs, map
+Five agents work in git worktrees under `/Users/shreyanshpandey/khanjar-worktrees/<name>` on `agent/<name>`; the lead reviews and merges into
+`v1-browser`. Nothing from this round is pushed. `integration` and `integration-index` there are the lead's own test copies.
+
+The login expired at 23:47 and stopped all five; unfinished work was saved as `wip: snapshot` commits (bugs dae8b0f, mechanics daae2a4, story 1522403,
+map 1e9aed3). Mechanics and bugs were resumed; visuals, story and map were replaced by new agents, each given its predecessor's own summary.
+Shared tools, briefs and those summaries: `/private/tmp/claude-501/s/328198929104/scratchpad` (`bin/slot`, `bin/quiet`, `briefs/`, `handover/`).
+
+| Branch | Owns | State at 00:20, Dec 24 |
+|---|---|---|
+| `agent/story` | sound, story, first level | Sound, score, scene cameras merged. Level flow, guard waves, prologue and ending written, not yet verified in a browser |
+| `agent/mechanics` | movement, combat, falls, camera | Collision index merged. Camera candidate on `agent/mechanics-camera`, waits for its suites. Movement and combat are wip, unseen in a browser |
+| `agent/bugs` | guards, HUD, pause, markers | Merged up to 42f2c85. Pause and hold-to-restart next to merge. D18: a guard freezes at a 7 cm crack by the gate tower (fort suite 21/22 on some runs) |
+| `agent/visuals` | rendering, materials, people, weapons | Not merged (33e7e40). New Arman, people, light, trees done; picture washed out, no contact shadow, frame cost a third too high |
+| `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | All districts built, not yet looked at closely; merges last; contains visuals' commits |
+
+Merge order: pause, camera, level flow, movement and combat, visuals, map; then all suites and a play-through.
+Waiting for the user: the three "bigger ideas" from `docs/INSPIRATION.md` (guard hearing, joining the crowd, the Ghazanfar mission) and the map's
+slice 4 choices (ditch and river gate for the fort, breaking up the bazaar grid).
+Test runs beside other browsers fail falsely (load above about 20). The lead's `quiet` helper reserves all browser slots for merge checks.
+`lineOfSight` ignores boxes the eye is inside: never stage a guard inside a house. Run browser jobs three at a time and unit tests with `--maxWorkers=3`. `git stash` is shared by all worktrees: avoid it.
 
 ## Done (2026-12-06) — mission 1 in the fort
 Plan: `docs/FORT_MISSION.md`. Committed: 6869360 (fort rebuild, archers, knives, mini-map, climbing pose + free-run

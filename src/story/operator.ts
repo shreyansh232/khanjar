@@ -1,0 +1,187 @@
+// The camera operator: reads the place and the actors as they stand right now, asks the picker for a setup, and
+// turns it into a slow move toward the face. Remembers which side of two people it is on, so cuts do not flip them.
+import { Vector3, type Object3D } from 'three';
+import type { CollisionWorld } from '../core/collision';
+import { SUN_DIRECTION } from '../render/sun';
+import type { CameraKey } from './keyframes';
+import type { Face, Performer } from './performer';
+import { ELBOW_ROOM, framed, pickSingle, pickTwo, project, visibility, type Line, type Picked, type Surroundings } from './picker';
+import { spaceAround, type Space } from './space';
+
+/** How far around the actors the set is read, m; and how far they may move before it is read again. */
+const REACH = 6.5;
+const REREAD = 2;
+/** A two-shot scoring less than this hides one of the faces. */
+const HOPELESS = 0.05;
+/** Nothing solid for this far, m: that is sky. */
+const HORIZON = 60;
+
+/** Shot sizes, as the share of the frame's height a head fills. */
+export const SIZE = { extreme: 0.4, close: 0.3, medium: 0.19, pair: 0.13, wide: 0.085 } as const;
+
+export interface FrameOpts {
+  readonly size: number;
+  /** Length of the shot, s: the push-in lasts all of it. */
+  readonly seconds: number;
+  /** Who the subject is talking to: keeps the camera on one side of the line between them. */
+  readonly with?: string;
+  /** How far the camera creeps in, as a share of its distance. */
+  readonly push?: number;
+  /** Keeps the camera this far from everyone, m, where there is room to: someone is about to fall. */
+  readonly berth?: number;
+  /** Who should not be seen in this shot, by id. */
+  readonly without?: readonly string[];
+}
+
+/** One face the current shot is about, as the camera sees it. */
+export interface FramedFace {
+  readonly id: string;
+  readonly at: readonly [number, number, number];
+  readonly x: number;
+  readonly y: number;
+  /** 0..1 of the face in clear view. */
+  readonly seen: number;
+  readonly inFrame: boolean;
+}
+
+export interface Lens { readonly position: Vector3; readonly fov: number; readonly aspect: number; getWorldDirection(v: Vector3): Vector3 }
+
+export class Operator {
+  private space: Space | null = null;
+  private readonly center = new Vector3();
+  private readonly sides = new Map<string, number>();
+  private subjects: string[] = [];
+  private shaded = 0;
+
+  constructor(
+    private readonly scene: Object3D, private readonly collision: CollisionWorld, private readonly lens: Lens,
+    private readonly cast: () => ReadonlyMap<string, Performer>,
+  ) {}
+
+  /** Forgets the last scene. */
+  reset(): void {
+    this.space = null;
+    this.sides.clear();
+    this.subjects = [];
+  }
+
+  /** A shot that does not follow anyone's face (a wide, an insert). */
+  release(): void {
+    this.subjects = [];
+    this.shaded = 0;
+  }
+
+  /** 0..1: how dark the faces of this shot are to the lens, light being behind them. */
+  get shade(): number {
+    return this.shaded;
+  }
+
+  /** The shot is about one person only. */
+  get alone(): boolean {
+    return this.subjects.length === 1;
+  }
+
+  /** One face. */
+  single(id: string, opts: FrameOpts): CameraKey[] {
+    const subject = this.performer(id).face();
+    const around = this.surroundings(subject.at, new Map([[id, subject]]), opts.without);
+    const picked = pickSingle({ subject, size: opts.size, line: this.line(id, opts.with) }, around);
+    this.subjects = [id];
+    this.shaded = picked.shade;
+    this.keepSide(id, opts.with, picked.side);
+    return move(picked, opts);
+  }
+
+  /** Two faces in one frame, or `a` alone where no place shows both. */
+  two(a: string, b: string, opts: FrameOpts): CameraKey[] {
+    const faces = [this.performer(a).face(), this.performer(b).face()] as const;
+    const middle = faces[0].at.clone().add(faces[1].at).multiplyScalar(0.5);
+    const around = this.surroundings(middle, new Map([[a, faces[0]], [b, faces[1]]]), opts.without);
+    const line = this.line(a, b);
+    const brief = { subjects: faces, size: opts.size, line: line && { ...line, side: line.side || betterSide(faces, line, around) } };
+    let picked = pickTwo(brief, { ...around, berth: opts.berth });
+    // Tighter than asked is still better than losing a face.
+    for (let berth = (opts.berth ?? 0) * 0.7; picked.score < HOPELESS && berth > ELBOW_ROOM; berth *= 0.7) picked = pickTwo(brief, { ...around, berth });
+    // No room for both (a stair, a doorway): the one who matters, alone, beats two halves.
+    if (picked.score < HOPELESS) return this.single(a, { ...opts, size: SIZE.medium, with: b });
+    this.subjects = [a, b];
+    this.shaded = picked.shade;
+    this.keepSide(a, b, picked.side);
+    return move(picked, opts);
+  }
+
+  /** The set around `at`, for blocking actors as well as cameras. */
+  spaceAt(at: Vector3): Space {
+    if (!this.space || this.center.distanceTo(at) > REREAD) {
+      this.scene.updateMatrixWorld();
+      this.space = spaceAround(this.scene, this.collision.colliders, at, REACH);
+      this.center.copy(at);
+    }
+    return this.space;
+  }
+
+  /** How the faces this shot is about look through the lens now. */
+  framing(): FramedFace[] {
+    const { position: pos, fov, aspect } = this.lens;
+    const look = this.lens.getWorldDirection(new Vector3()).add(pos);
+    return this.subjects.map((id) => {
+      const face = this.performer(id).face();
+      const around = this.surroundings(face.at, new Map([[id, face]]));
+      const { x, y } = project(face.at, { pos, look, fov }, aspect);
+      return {
+        id, at: face.at.toArray(), x, y, seen: visibility(face, pos, around), inFrame: framed(face, { pos, look, fov }, aspect),
+      };
+    });
+  }
+
+  /** Where an actor's face is on screen, from 0 to 1 across and down, and how big: for the focus of the picture. */
+  locate(id: string): { x: number; y: number; size: number } {
+    const { position: pos, fov, aspect } = this.lens;
+    const { x, y, depth } = project(this.performer(id).face().at, { pos, look: this.lens.getWorldDirection(new Vector3()).add(pos), fov }, aspect);
+    return { x: (x + 1) / 2, y: (1 - y) / 2, size: 0.12 / (Math.max(0.1, depth) * Math.tan((fov * Math.PI) / 360)) };
+  }
+
+  faceOf(id: string): Vector3 {
+    return this.performer(id).face().at;
+  }
+
+  private performer(id: string): Performer {
+    const performer = this.cast().get(id);
+    if (!performer) throw new Error(`no actor ${id} on the set to frame`);
+    return performer;
+  }
+
+  /** `faces` are the ones being judged: the picker must be able to tell a face from its own head. */
+  private surroundings(at: Vector3, faces: ReadonlyMap<string, Face>, without: readonly string[] = []): Surroundings {
+    const people = new Map([...this.cast()].map(([id, p]) => [faces.get(id) ?? p.face(), p.limbs()] as const));
+    return {
+      space: this.spaceAt(at), people, floor: this.collision.groundAt(at.x, at.z, at.y), aspect: this.lens.aspect, sun: SUN_DIRECTION,
+      sky: (from, toward) => this.collision.lineOfSight(from, from.clone().addScaledVector(toward, HORIZON)),
+      without: without.filter((id) => this.cast().has(id)).map((id) => this.performer(id).face()),
+    };
+  }
+
+  private line(a: string, b: string | undefined): Line | undefined {
+    if (!b || !this.cast().has(b)) return undefined;
+    const [from, to] = [a, b].sort().map((id) => this.performer(id).face().at);
+    return { from, to, side: this.sides.get(pairOf(a, b)) ?? 0 };
+  }
+
+  private keepSide(a: string, b: string | undefined, side: number): void {
+    if (b && side !== 0 && !this.sides.has(pairOf(a, b))) this.sides.set(pairOf(a, b), side);
+  }
+}
+
+/** The side of the line from which both close-ups that will follow look best. */
+function betterSide(faces: readonly [Face, Face], line: Line, around: Surroundings): number {
+  const worst = (side: number): number => Math.min(...faces.map((subject) => pickSingle({ subject, size: SIZE.close, line: { ...line, side } }, around).score));
+  return worst(1) >= worst(-1) ? 1 : -1;
+}
+
+const pairOf = (a: string, b: string): string => [a, b].sort().join('|');
+
+/** A setup as a slow push toward the subject; the way in was already checked, it is the line of sight. */
+function move({ pos, look, fov }: Picked, { seconds, push = 0.07 }: FrameOpts): CameraKey[] {
+  const closer = pos.clone().lerp(look, push);
+  return [{ t: 0, pos: pos.toArray(), look: look.toArray(), fov }, { t: seconds, pos: closer.toArray(), look: look.toArray(), fov }];
+}

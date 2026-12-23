@@ -3,6 +3,7 @@
 // hand-over-hand ledge climbing, the leap strike, and scripted moves (strikes, blocks, dodges) handed in
 // by the combat system, which also sets the fighting stance.
 import { Vector3 } from 'three';
+import type { Collider } from '../core/collision';
 import { events, type Surface } from '../core/events';
 import type {
   AnimName, Character, Gait, GameContext, Player, PlayerAction, PlayerMode, Stance,
@@ -234,9 +235,14 @@ class PlayerController implements Player {
     this.character.setLimbTargets(this.body.mode === 'climb' ? frame.targets : null);
   }
 
+  /** Colliders near enough to vault, mount or land beyond. */
+  private reachable(): readonly Collider[] {
+    return this.ctx.collision.near(this.position.x, this.position.z, PARKOUR.senseRadius);
+  }
+
   private tryVault(dir: Vec2): boolean {
     const { collision } = this.ctx;
-    const landing = vaultLanding(collision.colliders, this.position, dir, RADIUS);
+    const landing = vaultLanding(this.reachable(), this.position, dir, RADIUS);
     if (!landing) return false;
     const p = this.position;
     const rise = collision.groundAt(p.x + dir.x * 0.9, p.z + dir.z * 0.9, p.y + 2) - p.y;
@@ -247,7 +253,7 @@ class PlayerController implements Player {
 
   /** Scrambles up onto a tall prop (a stall against a facade), from where the wall's ledges can be caught. */
   private tryMount(dir: Vec2): boolean {
-    const top = mountLanding(this.ctx.collision.colliders, this.position, dir, RADIUS);
+    const top = mountLanding(this.reachable(), this.position, dir, RADIUS);
     if (!top) return false;
     this.startAction(vault(this.position.clone(), top, 0.4, PARKOUR.mountTime), true);
     events.emit('jump', { at: this.position.clone() });

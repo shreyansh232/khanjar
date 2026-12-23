@@ -140,10 +140,11 @@ try {
   check('a post archer stays at his height (a tower top) and shoots the player below', post.y >= 8 && Math.abs(tower - post.y) < 0.05 && (await events('arrowLoose')).length >= 1, { postY: post.y, nowY: tower });
 
   // --- Dodging: running sideways makes the aimed shot miss; the arrow sticks in the ground -------------------
+  // Staged outside the gate: the sprint needs a clear lane, or he pulls up against a wall into the led shot.
   await fresh();
-  await game.teleport(0, 0, -36);
+  await game.teleport(-70, 0, -12);
   await park([a0]);
-  await place(a0, 0, -10, [0, -36]);
+  await place(a0, -70, 14, [-70, -12]);
   await hunt(a0);
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('KeyA');
@@ -213,9 +214,9 @@ try {
 
   // --- Arrows fade after a while ----------------------------------------------------------------------------
   await fresh();
-  await game.teleport(0, 0, -36);
+  await game.teleport(-70, 0, -12);
   await park([a0]);
-  await place(a0, 0, -10, [0, -36]);
+  await place(a0, -70, 14, [-70, -12]);
   await hunt(a0);
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('KeyA');

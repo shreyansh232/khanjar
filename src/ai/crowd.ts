@@ -100,7 +100,7 @@ export class Crowd {
         x: body.position.x + Math.sin(away) * FLEE_LOOKAHEAD,
         z: body.position.z + Math.cos(away) * FLEE_LOOKAHEAD,
       };
-      body.navigate(this.ctx.collision, goal, FLEE_SPEED, dt);
+      body.dash(this.ctx.collision, goal, FLEE_SPEED, dt);
       body.animate('run');
     }
   }

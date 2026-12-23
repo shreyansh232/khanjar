@@ -1,17 +1,33 @@
 // The gate crowd: porters carrying sacks from the maidan through the fort gate to the magazine and back.
 // They are the only crowd the player can blend into inside the fort. Pure route logic is in `walkAlong`.
-import type { Vector3 } from 'three';
+// Each porter walks to his place in the group through the world, gives way to whoever is there, and the
+// group waits for him; from violence they can see, they turn back along their road.
+import { Vector3 } from 'three';
 import type { GameContext } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Body } from './body';
-import { headingTo, type P2 } from './geometry';
+import { distanceXZ, headingTo, type P2 } from './geometry';
 import { stepToward } from './path';
+import { type Fixed, keepApart } from './separation';
 
 const SPEED = 1.3;
 /** Seconds a group waits at either end of the route (unloading, loading). */
 const WAIT = 2;
 /** Seconds between group departures from the same end, so the gate is rarely empty. */
 const SPACING = 2.2;
+/** A porter out of his place hurries; further out than `NEAR` he needs a path back to it, m and m/s. */
+const HURRY = 2.2;
+const BEHIND = 0.4;
+const NEAR = 2.5;
+/** The group halts for a man this far behind, but not for ever, m and s. */
+const STRAGGLE = 1.8;
+const LONGEST_HALT = 6;
+/** How long a fright lasts, and the pace they make off at, s and m/s. */
+const PANIC_SECONDS = 12;
+const PANIC_SPEED = 3.2;
+const EYE = 1.6;
+const FROM = new Vector3();
+const TO = new Vector3();
 
 /** A point travelling a polyline back and forth at `speed`, waiting `wait` s at each end. */
 export interface Walker {
@@ -50,17 +66,29 @@ export function walkAlong(w: Walker, route: readonly Vec2[], speed: number, wait
   return true;
 }
 
+/** Sends `w` back the way he came, from wherever on a leg he is. */
+export function turnBack(w: Walker, route: readonly Vec2[]): void {
+  w.index = Math.min(route.length - 1, Math.max(0, w.index + w.direction));
+  w.direction = w.direction === 1 ? -1 : 1;
+  w.waiting = 0;
+}
+
 interface Group {
   walker: Walker;
   members: { body: Body; side: number; ahead: number }[];
+  /** Seconds the group has stood waiting for a straggler, and seconds of fright left. */
+  halted: number;
+  panic: number;
 }
 
 export class Porters {
   private readonly groups: Group[];
 
-  constructor(ctx: GameContext, private readonly route: readonly Vec2[], groups = 2, size = 3) {
+  constructor(private readonly ctx: GameContext, private readonly route: readonly Vec2[], groups = 2, size = 3) {
     this.groups = Array.from({ length: groups }, (_, g) => ({
       walker: newWalker(route, 0),
+      halted: 0,
+      panic: 0,
       members: Array.from({ length: size }, (_, m) => ({
         body: new Body(ctx, 'civilian', 300 + g * size + m), side: (m % 2 === 0 ? -0.7 : 0.7), ahead: -m * 1.2,
       })),
@@ -81,6 +109,8 @@ export class Porters {
   reset(): void {
     this.groups.forEach((group, g) => {
       group.walker = newWalker(this.route, 0);
+      group.halted = 0;
+      group.panic = 0;
       // Groups leave staggered and wait apart, so the gate is never a wall of people.
       group.walker.waiting = g * SPACING * 3;
       if (g % 2 === 1) group.walker = this.midway(group.walker);
@@ -95,16 +125,46 @@ export class Porters {
     return { ...w, at: { x, z }, index: i, direction: 1, waiting: 0 };
   }
 
-  update(dt: number): void {
+  /** Violence at `at`: every group with a man within `radius` who can see it turns back and hurries off. */
+  scare(at: P2 & { y?: number }, radius: number): void {
+    TO.set(at.x, (at.y ?? 0) + 1, at.z);
     for (const group of this.groups) {
-      const walking = walkAlong(group.walker, this.route, SPEED, WAIT, dt);
-      for (const m of group.members) {
-        if (m.body.alive) {
-          this.follow(group, m);
-          m.body.animate(walking ? 'walk' : 'idle');
-        }
-        m.body.update(dt);
-      }
+      const saw = group.members.some(({ body }) => body.alive && distanceXZ(body.position, at) <= radius
+        && this.ctx.collision.lineOfSight(FROM.copy(body.position).setY(body.position.y + EYE), TO));
+      if (!saw) continue;
+      if (group.panic <= 0) this.retreat(group, at);
+      group.panic = PANIC_SECONDS;
+    }
+  }
+
+  /** Turns the group round if the violence lies the way it is walking. */
+  private retreat({ walker }: Group, at: P2): void {
+    const [x, z] = this.route[Math.min(this.route.length - 1, Math.max(0, walker.index + walker.direction))];
+    const ahead = (x - walker.at.x) * (at.x - walker.at.x) + (z - walker.at.z) * (at.z - walker.at.z) > 0;
+    if (ahead) turnBack(walker, this.route);
+    else walker.waiting = 0;
+  }
+
+  /** `others` are whom porters walk round: the player, the guards. */
+  update(dt: number, others: readonly Fixed[]): void {
+    for (const group of this.groups) this.walk(group, dt);
+    keepApart(this.living, others, dt);
+    for (const group of this.groups) for (const m of group.members) m.body.update(dt);
+  }
+
+  private walk(group: Group, dt: number): void {
+    group.panic = Math.max(0, group.panic - dt);
+    const speed = group.panic > 0 ? PANIC_SPEED : SPEED;
+    const straggler = group.members.some((m) => m.body.alive && distanceXZ(m.body.position, this.slot(group, m)) > STRAGGLE);
+    group.halted = straggler ? group.halted + dt : 0;
+    const waiting = straggler && group.halted < LONGEST_HALT;
+    // Having fled to the end of the road, they stop there until the fright has worn off.
+    const cowering = group.panic > 0 && group.walker.waiting > 0;
+    const walking = !waiting && !cowering && walkAlong(group.walker, this.route, speed, WAIT, dt);
+    for (const m of group.members) {
+      if (!m.body.alive) continue;
+      const moving = this.follow(group, m, speed, dt) || walking;
+      m.body.animate(!moving ? 'idle' : group.panic > 0 ? 'run' : 'walk');
     }
   }
 
@@ -120,11 +180,15 @@ export class Porters {
     m.body.place(slot.x, slot.z, group.walker.heading);
   }
 
-  /** Moves to the slot beside the leader without restarting the walk clip. */
-  private follow(group: Group, m: Group['members'][number]): void {
+  /** A step towards his place beside the leader; true while he is out of it. */
+  private follow(group: Group, m: Group['members'][number], speed: number, dt: number): boolean {
     const slot = this.slot(group, m);
-    m.body.position.x = slot.x;
-    m.body.position.z = slot.z;
-    m.body.facing = group.walker.heading;
+    const gap = distanceXZ(m.body.position, slot);
+    const pace = gap > BEHIND ? Math.max(HURRY, speed + 0.5) : speed;
+    if (gap > NEAR) m.body.navigate(this.ctx.collision, { ...slot, y: 0 }, pace, dt);
+    else if (gap > 0.05) m.body.dash(this.ctx.collision, slot, pace, dt);
+    if (gap > 0.2) return true;
+    m.body.turnTo(group.walker.heading, dt);
+    return false;
   }
 }

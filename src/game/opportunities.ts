@@ -85,7 +85,7 @@ export function buildOpportunities(d: OpportunityDeps): Opportunities {
       d.prisoners.release();
       d.done.add('cells');
       for (const g of d.guards) {
-        if (g.alive && g.position.y < 1 && g.position.x > OUTER_WARD_WEST) g.lure({ x: gate.x + 3, z: gate.z }, BREAKOUT_SECONDS);
+        if (g.alive && g.position.y < 1 && g.position.x > OUTER_WARD_WEST) g.lure({ x: gate.x + 3, y: 0, z: gate.z }, BREAKOUT_SECONDS);
       }
     },
   };

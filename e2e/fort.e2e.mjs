@@ -126,7 +126,7 @@ await at(POSTERN.x, 0, FORT_BOUNDS.north - 2, NORTH);
 await game.waitGame(0.2);
 const shut = await game.holdUntil(['KeyW'], (p) => p.z > FORT_BOUNDS.north + 1, 4);
 check('the postern is a closed door until opened', shut.z < FORT_BOUNDS.north && shut.z > FORT_BOUNDS.north - 1.5, shut);
-await run(() => { const c = window.__khanjar.collision; const i = c.colliders.findIndex((k) => k.tag === 'fort-postern'); if (i >= 0) c.colliders.splice(i, 1); });
+await run(() => window.__khanjar.collision.remove('fort-postern').length);
 await at(POSTERN.x, 0, FORT_BOUNDS.north - 2, NORTH);
 const out = await game.holdUntil(['KeyW'], (p) => p.z > FORT_BOUNDS.north + 1.5, 4);
 check('the postern lets a runner out once opened', out.z > FORT_BOUNDS.north + 1.5, out);
@@ -188,6 +188,30 @@ await game.restart();
 await at(-70.5, 0, -16, NORTH);
 const spotted = await game.until(() => false, 4).then(() => run(() => window.__khanjar.mission.guards[4].detection));
 check('gate guards notice a player in front of them', spotted > 0, spotted.toFixed(2));
+
+// The whole garrison, roused, finds its way to a player in the palace court: through gates, round walls and
+// down the stair. The south-wall lookout is excepted: his only way down is the long way round the rampart.
+await game.setInvulnerable(true, { blind: false });
+await game.restart();
+const roused = await run(() => new Promise((done) => {
+  const { mission: m, player: p } = window.__khanjar;
+  p.teleport(-140, 0, 3, 0);
+  const melee = m.guards.filter((g, i) => i >= 4 && g.archetype !== 'archer');
+  for (const g of melee) g.fighter.beginAttack = () => false;
+  const lookout = melee.find((g) => g.position.z < -20 && g.position.y > 10);
+  const from = lookout.position.clone();
+  const waiting = new Set(melee.filter((g) => g !== lookout));
+  const started = performance.now();
+  const tick = () => {
+    for (const g of melee) if (g.state !== 'alert') g.alert({ x: p.position.x, y: p.position.y, z: p.position.z });
+    for (const g of waiting) if (g.position.distanceTo(p.position) < 10) waiting.delete(g);
+    const seconds = (performance.now() - started) / 1000;
+    if (waiting.size && seconds < 40) return requestAnimationFrame(tick);
+    done({ seconds: +seconds.toFixed(1), late: [...waiting].map((g) => g.position.toArray().map(Math.round)), lookoutCame: +lookout.position.distanceTo(from).toFixed(0) });
+  };
+  tick();
+}));
+check('a roused garrison finds its way to the palace court', roused.late.length === 0 && roused.lookoutCame > 30, roused);
 
 check('no page errors', game.errors.length === 0, game.errors.join('\n'));
 process.exit((await game.finish()) ? 1 : 0);

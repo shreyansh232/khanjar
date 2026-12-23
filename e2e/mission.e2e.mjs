@@ -322,17 +322,34 @@ try {
   check('every visible alert ring is on a guard’s head', rings.shown > 0 && rings.orphans === 0, rings);
 
   await fresh();
+  // Beside a porter, facing the way where nobody stands: the group keeps clear of him, so which way that is varies.
   const crowdCase = await run(() => {
     const { mission, player } = window.__khanjar;
-    const p = mission.porters[0];
-    // 0.8 m behind a porter, facing away from him.
-    player.teleport(p.x, 0, p.z, Math.PI);
-    return { x: p.x, z: p.z };
+    const [porter] = mission.porters;
+    const spots = Array.from({ length: 24 }, (_, i) => {
+      const yaw = (i / 24) * Math.PI * 2;
+      const at = { x: porter.x + Math.sin(yaw) * 0.8, z: porter.z + Math.cos(yaw) * 0.8 };
+      const ahead = mission.porters.map((p) => {
+        const off = Math.atan2(p.x - at.x, p.z - at.z) - yaw;
+        return Math.cos(off) > 0 ? Math.hypot(p.x - at.x, p.z - at.z) : Infinity;
+      });
+      return { yaw, ...at, clear: Math.min(...ahead) };
+    });
+    const best = spots.reduce((a, c) => (c.clear > a.clear ? c : a));
+    player.teleport(best.x, 0, best.z, best.yaw);
+    return best;
   });
-  await game.waitGame(0.4);
-  const prompts = () => run(() => [...document.querySelectorAll('.kh-prompt:not(.kh-hidden):not(.kh-action)')].length);
-  const behindNo = await prompts();
-  check('standing in a crowd with nobody in front shows no strike prompt', behindNo === 0, { behindNo, crowdCase });
+  await game.waitGame(0.2);
+  const around = await run(() => {
+    const { mission, player } = window.__khanjar;
+    const { x, z } = player.position;
+    const inFront = mission.porters.filter((p) => Math.hypot(p.x - x, p.z - z) < 2
+      && Math.cos(Math.atan2(p.x - x, p.z - z) - player.yaw) > 0.5).length;
+    const close = mission.porters.filter((p) => Math.hypot(p.x - x, p.z - z) < 2).length;
+    return { inFront, close, prompts: document.querySelectorAll('.kh-prompt:not(.kh-hidden):not(.kh-action)').length };
+  });
+  check('standing in a crowd with nobody in front shows no strike prompt',
+    around.close > 0 && around.inFront === 0 && around.prompts === 0, { ...around, crowdCase });
 
   // --- Death fails the contract -----------------------------------------------------------------------------------------------------------------------
   await game.restart();
