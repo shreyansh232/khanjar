@@ -9,6 +9,8 @@ export const RIG = {
   armReach: 0.46,
   wristBelowGrip: 0.05,
   wristIntoWall: 0,
+  /** A knuckle's middle, above the edge it lies on. */
+  knuckle: 0.01,
   /** Ankle height above the sole. */
   ankle: 0.09,
 } as const;

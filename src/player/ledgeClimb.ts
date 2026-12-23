@@ -11,7 +11,7 @@ import { type LedgeFace, uOf } from '../world/ledges';
 import { FootPlant, footHold, torsoTargets } from './climbPose';
 import { type Frame, type Move, frameOf, newMove, wristsHanging } from './ledgeMoves';
 import { crossesShelf, mantlePath } from './ledgePath';
-import { type Hand, type Pose, bodyPoint, poseAt } from './ledgePose';
+import { type Hand, type Pose, RIG, bodyPoint, poseAt } from './ledgePose';
 
 export const LEDGE = {
   /** A standing body reaches this high with its hands. */
@@ -226,7 +226,7 @@ export class LedgeClimb {
     }
     const goal = this.move ? bodyPoint(this.face, this.move.to) : feet;
     const soles = this.plant.update(this.face, feet, u, this.dt, goal);
-    return { ...hands, ...torso, footL: soles.L, footR: soles.R };
+    return { ...hands, ...torso, footL: soles.L, footR: soles.R, knuckles: RIG.wristBelowGrip + RIG.knuckle };
   }
 
   private overheadHands(feet: Vector3): Record<Hand, Vector3> {
