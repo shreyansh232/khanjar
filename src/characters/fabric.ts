@@ -24,6 +24,7 @@ export async function loadFabric(skins: readonly string[]): Promise<Fabric> {
     const t = await loader.loadAsync(url(path));
     t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
     t.anisotropy = 4;
+    t.flipY = false; // pictures here follow the GLBs' convention, top row first
     return t;
   };
   const [weave, strands, ...faces] = await Promise.all([

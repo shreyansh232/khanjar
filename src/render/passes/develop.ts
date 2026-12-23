@@ -49,7 +49,7 @@ vec3 filmCurve( vec3 c ) {
 	// The look: more contrast through the middle, colour kept honest.
 	float luma = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c = pow( max( c, 0.0 ), vec3( 1.22 ) ) * 1.06;
-	c = mix( vec3( pow( luma, 1.22 ) * 1.06 ), c, 1.22 );
+	c = mix( vec3( pow( luma, 1.22 ) * 1.06 ), c, 1.06 );
 	return clamp( OUT * c, 0.0, 1.0 );
 }
 

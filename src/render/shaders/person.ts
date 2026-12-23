@@ -1,5 +1,7 @@
 // GLSL for people. Garments carry no pictures: each vertex says how sheltered, how rough and how woven or metallic
 // it is, and the weave itself is laid on by position in the tailor's (rest) pose, so it moves with the cloth.
+import { SLOTS } from '../../characters/dye';
+
 export const PERSON_VERTEX_PARS = /* glsl */`
 attribute vec4 _look;
 varying vec4 vLook;
@@ -14,6 +16,7 @@ export const PERSON_VERTEX = /* glsl */`
 `;
 
 export const PERSON_FRAGMENT_PARS = /* glsl */`
+#define KH_MAIL ${SLOTS.indexOf('mail')}.0
 uniform sampler2D uNoise;
 uniform sampler2D uWeave;
 varying vec4 vLook;
@@ -23,6 +26,9 @@ varying vec3 vRestNormal;
 
 /** Colour, before lighting. \`vLook\`: slot, shelter, roughness, then weave (0..0.5) or metal (0.5..1). */
 export const GARMENT_COLOR = /* glsl */`
+	// Mail: rows of rings, each half hidden by the next; the holes between show the dark coat beneath.
+	bool khMail = abs( vLook.r * 255.0 - KH_MAIL ) < 0.5;
+	vec3 khRing = vec3( 0.0, 0.0, 1.0 );
 	float khMetal = clamp( vLook.a * 2.0 - 1.0, 0.0, 1.0 );
 	float khWeave = khMetal > 0.0 ? 0.0 : clamp( vLook.a * 2.0, 0.0, 1.0 );
 	vec3 khFacing = abs( vRestNormal );
@@ -38,16 +44,36 @@ export const GARMENT_COLOR = /* glsl */`
 	float khDusty = smoothstep( 0.42, 0.0, vRest.y - 0.16 * khFade ) * ( 0.25 + 0.55 * khSpot );
 	khDye = mix( khDye, vec3( 0.30, 0.215, 0.135 ), khDusty * 0.6 * ( 1.0 - khMetal ) );
 	khDye *= 0.62 + 0.38 * vLook.g;
+	if ( khMail ) {
+		float khSharp = smoothstep( 7.0, 2.5, length( vViewPosition ) );
+		vec2 khAt = khThread * vec2( 105.0, 125.0 );
+		khAt.x += 0.5 * mod( floor( khAt.y ), 2.0 );
+		vec2 khCell = fract( khAt ) - 0.5;
+		float khR = length( khCell );
+		float khBand = 1.0 - smoothstep( 0.08, 0.17, abs( khR - 0.34 ) );
+		khRing = vec3( khCell / max( khR, 1e-3 ) * ( khR - 0.34 ) * 6.0 * khBand * khSharp, 1.0 );
+		khDye *= mix( 0.62, mix( 0.16, 1.15, khBand ), khSharp );
+	}
 	diffuseColor.rgb = khDye;
 `;
 
 export const GARMENT_ROUGHNESS = /* glsl */`float roughnessFactor = clamp( vLook.b + ( khSpot - 0.5 ) * 0.25 * ( 1.0 - khWeave ), 0.08, 1.0 );`;
 export const GARMENT_METALNESS = /* glsl */`float metalnessFactor = khMetal;`;
 
-/** Relief of the threads, tilted into view space along the surface's own screen-space slopes. */
+/** Relief of the threads and of the small creases every worn cloth has, tilted into view space along the surface's slopes. */
 export const GARMENT_NORMAL = /* glsl */`
-	if ( khWeave > 0.0 ) {
-		vec2 khPick = ( khCloth.rg * 2.0 - 1.0 ) * khWeave * smoothstep( 6.0, 1.0, length( vViewPosition ) ) * 0.9;
+	{
+		float khNear = length( vViewPosition );
+		vec2 khPick = ( khCloth.rg * 2.0 - 1.0 ) * khWeave * smoothstep( 5.0, 1.0, khNear ) * 0.9;
+		// Creases run across the thread at two sizes; leather and plate have only the faintest unevenness.
+		vec2 khCrease = vec2( 0.0 );
+		const float KH_E = 0.006;
+		vec2 khC = khThread * vec2( 1.0, 0.55 ) * 0.42; vec2 khF = khThread.yx * vec2( 0.7, 1.0 ) * 1.1;
+		float khHere = texture2D( uNoise, khC ).b + 0.4 * texture2D( uNoise, khF ).a;
+		khCrease.x = texture2D( uNoise, khC + vec2( KH_E, 0.0 ) ).b + 0.4 * texture2D( uNoise, khF + vec2( 0.0, KH_E ) ).a - khHere;
+		khCrease.y = texture2D( uNoise, khC + vec2( 0.0, KH_E ) ).b + 0.4 * texture2D( uNoise, khF + vec2( KH_E, 0.0 ) ).a - khHere;
+		khPick -= khCrease * mix( 1.2, 7.0, khWeave );
+		khPick += khRing.xy;
 		vec3 khQ0 = dFdx( - vViewPosition ); vec3 khQ1 = dFdy( - vViewPosition );
 		vec2 khS0 = dFdx( khThread ); vec2 khS1 = dFdy( khThread );
 		vec3 khT = cross( khQ1, normal ) * khS0.x + cross( normal, khQ0 ) * khS1.x;
@@ -73,8 +99,9 @@ export const SKIN_COLOR = /* glsl */`
 export const SKIN_ROUGHNESS = /* glsl */`float roughnessFactor = vLook.b;`;
 /** Light that enters skin comes back out redder and a little further round. */
 export const SKIN_LIGHT = /* glsl */`
-	reflectedLight.indirectDiffuse *= vLook.g * vec3( 1.10, 0.98, 0.93 );
-	reflectedLight.indirectSpecular *= vLook.g;
+	reflectedLight.indirectDiffuse *= vLook.g * vec3( 1.04, 0.99, 0.96 );
+	// Lids and brows hide most of the sky from an eye; without this it mirrors nothing but white.
+	reflectedLight.indirectSpecular *= vLook.g * ( vLook.b < 0.2 ? 0.22 : 0.6 );
 	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
 		float khRound = dot( normal, directLight.direction );
 		float khThrough = smoothstep( - 0.35, 0.1, khRound ) * smoothstep( 0.45, 0.05, khRound );

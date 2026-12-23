@@ -7,6 +7,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { AnimName } from '../core/types';
 import { dyed } from './dye';
 import type { Library } from './library';
+import { dressOldModel } from './oldPeople';
 import { drawnTalwarProp, khanjarProp, sheathedTalwarProp, spearProp } from './props';
 import { attachAtWorld, worldPosition } from './rig';
 import type { Variant } from './variants';
@@ -35,14 +36,10 @@ const SKIN_MEAN = new Color(0.31, 0.155, 0.085);
 const REACH = new Sphere(new Vector3(0, 0.95, 0), 1.9);
 
 export function buildTemplate(lib: Library, v: Variant, clips: Readonly<Record<AnimName, AnimationClip>>): Group {
-  const rig = cloneSkinned(lib.people[v.person]);
-  dress(rig, lib, v);
-  const fit = new Group();
-  fit.add(rig);
+  const rig = lib.people.has(v.person) ? tailored(lib, v) : dressOldModel(lib.old, v);
   const root = new Group();
   root.name = 'character';
-  root.add(fit);
-  fit.scale.setScalar(v.height / (rig.getObjectByName('Armature')!.userData.height as number));
+  root.add(rig);
   root.updateMatrixWorld(true);
   if (v.weapon === 'spear') attachSpears(root, rig, clips.idle, v.swordLength > 0);
   if (v.weapon === 'khanjar') attachKhanjars(root, rig, clips.stab);
@@ -82,6 +79,15 @@ function attachInGrip(rig: Object3D, prop: Object3D): void {
   const side = new Vector3().crossVectors(back, along);
   const basis = new Matrix4().makeBasis(back, along, side).setPosition(grip);
   attachAtWorld(boneOf(rig, 'hand_r'), prop, basis);
+}
+
+/** The person's own model, dyed and scaled; its feet already stand on y = 0. */
+function tailored(lib: Library, v: Variant): Group {
+  const rig = new Group();
+  rig.add(cloneSkinned(lib.people.get(v.person)!));
+  dress(rig, lib, v);
+  rig.scale.setScalar(v.height / (rig.getObjectByName('Armature')!.userData.height as number));
+  return rig;
 }
 
 /** Dyes every mesh and gives it its material. Skin is painted, so close up its "dye" is only a change of tone. */

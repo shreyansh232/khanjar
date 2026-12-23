@@ -8,6 +8,10 @@ import type { Fabric } from './fabric';
 /** Within the first distance (m) people are drawn in full; past the second they are stand-ins again. */
 const DETAIL_ON = 13;
 const DETAIL_OFF = 15;
+/** Within this (m) the full garment casts its own shadow; a stand-in's shadow would not follow its folds. */
+const OWN_SHADOW = 6;
+/** Cloth is worth moving out to here (m); beyond it hangs as it was cut. */
+const CLOTH_REACH = 26;
 
 interface Player {
   readonly root: Object3D;
@@ -16,6 +20,10 @@ interface Player {
   readonly cloth: HangingCloth;
   detailed: boolean;
 }
+
+/** Strands are cut out by the hair shader, which a shadow would not know. */
+const HAIR = 'hair';
+const SHADOW_REACH = 24;
 
 const cast = new Set<Player>();
 let fabric: Fabric | undefined;
@@ -46,8 +54,10 @@ export function attend(camera: PerspectiveCamera): void {
     const distance = AT.setFromMatrixPosition(p.root.matrixWorld).distanceTo(camera.position) * zoom;
     const detailed = distance < (p.detailed ? DETAIL_OFF : DETAIL_ON);
     if (detailed !== p.detailed) show(p, detailed, fabric);
-    if (detailed) p.cloth.update(dt);
-    for (const mesh of p.near) mesh.castShadow = false;
+    if (distance < CLOTH_REACH) p.cloth.update(dt);
+    const own = distance < OWN_SHADOW;
+    for (const mesh of p.near) mesh.castShadow = own && mesh.name !== HAIR;
+    p.far.castShadow = !own && distance < SHADOW_REACH;
   }
 }
 

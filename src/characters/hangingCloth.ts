@@ -15,8 +15,12 @@ const NATURE = {
   sash: { spring: 26, keep: 0.972 },
   tail: { spring: 34, keep: 0.965 },
 } as const;
-const THIGH = 0.082;
-const SHIN = 0.062;
+/** Legs in their cloth, metres, and how far down each skirt panel they are felt. */
+const THIGH = 0.105;
+const SHIN = 0.085;
+/** Panels this much wider than the leg still feel it: cloth stretches across from one to the next. */
+const SPAN = 1.6;
+const FELT_AT = [0.35, 0.7, 1] as const;
 
 interface Link {
   readonly bone: Object3D;
@@ -31,6 +35,8 @@ interface Link {
 interface Chain {
   readonly kind: keyof typeof NATURE;
   readonly links: Link[];
+  /** Which way is out from the body here, in the parent bone's frame. */
+  readonly outward: Vector3;
 }
 
 const ANCHOR = new Vector3();
@@ -42,7 +48,10 @@ const FROM = new Vector3();
 const LINK_TURN = new Quaternion();
 const PARENT_TURN = new Quaternion();
 const SWING = new Quaternion();
+const SCRATCH = new Quaternion();
 const SCALE = new Vector3();
+const OUT = new Vector3();
+const SIDE = new Vector3();
 const LOCAL = new Matrix4();
 const WORLD = new Matrix4();
 
@@ -62,7 +71,8 @@ export class HangingCloth {
     });
     for (const [name, bones] of joints) {
       const kind = name.replace(/\d+$/, '') as keyof typeof NATURE;
-      this.chains.push({ kind, links: bones.slice(0, -1).map((bone, i) => link(bone, bones[i + 1])) });
+      const outward = bones[bones.length - 1].getWorldPosition(new Vector3()).sub(root.getWorldPosition(new Vector3())).setY(0).normalize();
+      this.chains.push({ kind, links: bones.slice(0, -1).map((bone, i) => link(bone, bones[i + 1])), outward });
     }
     for (const side of ['l', 'r']) {
       const [thigh, calf, foot] = ['thigh', 'calf', 'foot'].map((b) => root.getObjectByName(`${b}_${side}`));
@@ -82,10 +92,11 @@ export class HangingCloth {
     for (const chain of this.chains) this.swing(chain, steps, fresh);
   }
 
-  private swing({ kind, links }: Chain, steps: number, fresh: boolean): void {
+  private swing({ kind, links, outward }: Chain, steps: number, fresh: boolean): void {
     const { spring, keep } = NATURE[kind];
     const parent = links[0].bone.parent!;
     WORLD.copy(parent.matrixWorld);
+    OUT.copy(outward).transformDirection(WORLD);
     for (const l of links) {
       // Where the cut of the cloth would put this joint and the next, given the joint above.
       WORLD.multiply(LOCAL.compose(l.bone.position, l.rest, l.bone.scale));
@@ -99,7 +110,7 @@ export class HangingCloth {
         l.at.addScaledVector(TIP.subVectors(TARGET, l.at), Math.min(1, spring * STEP * STEP));
         l.at.y += GRAVITY * STEP * STEP;
         l.before.copy(KEPT);
-        if (kind !== 'tail') this.keepOffLegs(l.at);
+        if (kind !== 'tail') this.layOverLegs(ANCHOR, l.at);
         l.at.sub(ANCHOR).setLength(length).add(ANCHOR);
       }
       FROM.subVectors(TARGET, ANCHOR).normalize();
@@ -112,19 +123,34 @@ export class HangingCloth {
     links[0].bone.updateMatrixWorld(true);
   }
 
-  private keepOffLegs(p: Vector3): void {
+  /**
+   * Cloth lies over a leg on the side it hangs from, however high the knee comes: in front of a standing leg, on top
+   * of a lifted one. Each felt point is moved to that side of the leg and the joint below follows in proportion.
+   */
+  private layOverLegs(anchor: Vector3, joint: Vector3): void {
     for (const { from, to, radius } of this.legs) {
       FROM.setFromMatrixPosition(from.matrixWorld);
       AXIS.setFromMatrixPosition(to.matrixWorld).sub(FROM);
-      const t = Math.min(1, Math.max(0, TIP.subVectors(p, FROM).dot(AXIS) / AXIS.lengthSq()));
-      TIP.addScaledVector(AXIS, -t);
-      const d = TIP.length();
-      if (d < radius && d > 1e-5) p.addScaledVector(TIP, (radius - d) / d);
+      const length = AXIS.length();
+      AXIS.divideScalar(length);
+      // A leg lifted towards this panel carries it on top; one lifted away leaves it hanging behind.
+      SIDE.copy(OUT);
+      SIDE.y += Math.min(1, Math.max(0, OUT.dot(AXIS) * 3));
+      SIDE.addScaledVector(AXIS, -SIDE.dot(AXIS)).normalize();
+      for (const share of FELT_AT) {
+        TIP.lerpVectors(anchor, joint, share).sub(FROM);
+        const along = TIP.dot(AXIS);
+        if (along < 0 || along > length + radius) continue;
+        const above = TIP.dot(SIDE);
+        const beside2 = TIP.lengthSq() - along * along - above * above;
+        const reach2 = (radius * SPAN) ** 2;
+        if (beside2 > reach2) continue;
+        const surface = radius * Math.sqrt(1 - beside2 / reach2);
+        if (above < surface) joint.addScaledVector(SIDE, (surface - above) / share);
+      }
     }
   }
 }
-
-const SCRATCH = new Quaternion();
 
 function link(bone: Object3D, next: Object3D): Link {
   return {

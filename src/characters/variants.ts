@@ -2,11 +2,13 @@
 import type { AnimName, CharacterRole } from '../core/types';
 import type { Palette } from './dye';
 
-/** Tailored people: one GLB each in public/assets/characters/, dressed and dyed per variant. */
+/** Everyone the game can cast. */
 export const PERSON_IDS = [
   'arman', 'guard_mail', 'guard_quilt', 'brute', 'agile', 'archer', 'mukund', 'man_jama', 'man_dhoti', 'man_old', 'woman_ghagra', 'woman_peshwaz',
 ] as const;
 export type PersonId = (typeof PERSON_IDS)[number];
+/** Those with a tailored GLB of their own in public/assets/characters/; the rest still use oldPeople.ts. */
+export const TAILORED: readonly PersonId[] = ['arman'];
 export type Weapon = 'spear' | 'khanjar';
 
 /** Clip names inside animations.glb. */
@@ -39,7 +41,7 @@ export interface Variant {
 export const CIVILIAN_CLOTH = [0xb8702c, 0x2c3c66, 0x8a2f26, 0xd6ccb4, 0xb98f3a, 0x55683f, 0xa9605c, 0x5a3350, 0x6b4a34] as const;
 /** Arman's own colours. Some townsmen and porters wear them too, so he can lose himself among them. */
 export const ARMAN_DYES = {
-  main: 0x232d52, second: 0x2b3862, pale: 0xcfc4a8, sash: 0x8f2a1e, turban: 0x28335a, trim: 0xa98046, leather: 0x4a2f1e,
+  main: 0x1f2436, second: 0x272d42, pale: 0xc4bba2, sash: 0x7a271c, turban: 0x242a3e, trim: 0x9a7848, leather: 0x46301f,
 } as const satisfies Palette;
 const SKIN_TONES = [0xffffff, 0xe2d2c4, 0xc4aa96, 0xf6e6d6] as const;
 

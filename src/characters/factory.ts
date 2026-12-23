@@ -6,6 +6,7 @@ import { AnimatedCharacter, type NaturalSpeeds } from './character';
 import { measureGroundSpeed } from './stride';
 import { type Library, loadLibrary } from './library';
 import { enter, wear } from './onStage';
+import { oldRig } from './oldPeople';
 import { scalePelvis, shareSkeleton } from './rig';
 import { buildTemplate, FAR_MESH, NEAR_MESHES } from './template';
 import { type ClipName, type PersonId, type Variant, pickVariant, variantKey } from './variants';
@@ -44,7 +45,7 @@ export async function loadCharacters(): Promise<CharacterFactory> {
       const root = cloneSkinned(template);
       shareSkeleton(root);
       const mesh = (name: string): SkinnedMesh => root.getObjectByName(name) as SkinnedMesh;
-      enter(root, NEAR_MESHES.map(mesh), mesh(FAR_MESH));
+      if (lib.people.has(variant.person)) enter(root, NEAR_MESHES.map(mesh), mesh(FAR_MESH));
       return new AnimatedCharacter(root, clips, natural);
     },
   };
@@ -56,7 +57,7 @@ const pelvisRatios = new Map<PersonId, number>();
 function fittedClips(lib: Library, v: Variant): Record<AnimName, AnimationClip> {
   let ratio = pelvisRatios.get(v.person);
   if (ratio === undefined) {
-    ratio = pelvisHeight(lib.people[v.person]) / pelvisHeight(lib.animRig);
+    ratio = pelvisHeight(lib.people.get(v.person) ?? oldRig(lib.old, v)) / pelvisHeight(lib.animRig);
     pelvisRatios.set(v.person, ratio);
   }
   const out = {} as Record<AnimName, AnimationClip>;

@@ -64,15 +64,19 @@ export const SURFACE_COLOR = /* glsl */`
 
 	#ifdef KH_PATCH
 		// Where the skin has gone: more of it low down and in blotches, with a broken edge that follows the texture.
-		vec2 khPuv = vMapUv * KH_PATCH_SCALE;
-		vec3 khPatchTexel = texture2D( uPatchMap, khPuv ).rgb;
-		vec3 khPatchNra = texture2D( uPatchDetail, khPuv ).rgb;
 		float khLow = ( 1.0 - khLevel ) * exp( - max( 0.0, khAt.y ) * 0.8 ) * 0.16;
 		float khMask = khBroad * 0.62 + khFine * 0.38 + khLow + ( dot( khTexel, vec3( 0.333 ) ) - dot( uMean, vec3( 0.333 ) ) ) * - 0.25;
 		khMask = smoothstep( KH_PATCH, KH_PATCH + 0.035, khMask * mix( 0.8, 1.0, khOpenSky ) );
-		vec3 khUnder = mix( khTint, uPatchTint, KH_PATCH_OWN ) * khVariation( khPatchTexel, uPatchMean );
-		khColor = mix( khColor, khUnder, khMask );
-		khDetail = mix( khDetail, khPatchNra, khMask );
+		// Most of a wall is whole; only worn pixels pay for the second surface.
+		if ( khMask > 0.0 ) {
+			vec2 khPuv = vMapUv * KH_PATCH_SCALE;
+			vec2 khPdx = khDx * KH_PATCH_SCALE; vec2 khPdy = khDy * KH_PATCH_SCALE;
+			vec3 khPatchTexel = textureGrad( uPatchMap, khPuv, khPdx, khPdy ).rgb;
+			vec3 khPatchNra = textureGrad( uPatchDetail, khPuv, khPdx, khPdy ).rgb;
+			vec3 khUnder = mix( khTint, uPatchTint, KH_PATCH_OWN ) * khVariation( khPatchTexel, uPatchMean );
+			khColor = mix( khColor, khUnder, khMask );
+			khDetail = mix( khDetail, khPatchNra, khMask );
+		}
 	#endif
 
 	khColor *= mix( 1.0, 0.72 + 0.56 * khBroad, KH_MACRO );
