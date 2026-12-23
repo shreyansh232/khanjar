@@ -105,6 +105,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] D18 A roused lookout stood for good beside a gate tower: two of the fort's boxes leave a 7 cm crack, the
   planner stepped over it and the body saw a 14 m drop. Both now ask `NavGrid.footing`; a body that still refuses
   a clear way for 2 s is set back on the grid and counted (`Pathfinder.balks`, asserted to stay 0).
+- [x] D19 A guard 14 m off with his back turned knew of a killing at once: witnesses needed only a clear line. They now
+  need it in their view cone, or to be within 2.5 m.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
 quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.
