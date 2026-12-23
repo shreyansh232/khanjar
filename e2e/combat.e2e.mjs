@@ -262,6 +262,24 @@ try {
   check('civilians scream and flee after a kill', fleeing > 0 && (await events('civilianScream')).length > 0, { fleeing });
   await game.shot('c07-crowd-flees.png');
 
+  // A guard is after him, too far off to strike, and the mark stands at arm's length: the strike is the mark's.
+  await fresh();
+  await faceOff(0, { gap: 6 });
+  await run(() => {
+    const { guards, target } = window.__khanjar.mission;
+    for (const still of [guards[0], target]) still.update = () => undefined;
+    target.position.set(0, 0, -31);
+  });
+  await game.waitGame(0.4);
+  const chased = await run(() => ({
+    inFight: window.__khanjar.mission.combat.inFight,
+    prompt: [...document.querySelectorAll('.kh-prompt:not(.kh-hidden)')].map((e) => e.textContent).join(),
+  }));
+  await page.keyboard.press('KeyE');
+  const struck = await game.waitState('escape', 5000);
+  check('a strike reaches the mark while the guards are far off', chased.inFight && /Strike/.test(chased.prompt) && struck, { ...chased, struck });
+  await run(() => { const { guards, target } = window.__khanjar.mission; delete guards[0].update; delete target.update; });
+
   // Escaping: out of sight for ~5 s and the hunter gives up the chase.
   await fresh();
   await game.teleport(0, 0, -32);
