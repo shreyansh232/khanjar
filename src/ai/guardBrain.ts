@@ -2,7 +2,7 @@
 // Perception comes in, an intent (where to go / look) comes out. Fighting at close range is the
 // combat system's job; the brain only decides who is hunting and when the trail goes cold.
 import { stepMeter } from './detection';
-import type { P2 } from './geometry';
+import type { Goal } from './pathSearch';
 
 export type GuardState = 'patrol' | 'suspicious' | 'alert' | 'search';
 
@@ -21,14 +21,14 @@ export const GUARD_TUNING = {
 export interface Perception {
   /** Meter fill per second; 0 when the guard cannot see the player. */
   rate: number;
-  playerPos: P2;
+  playerPos: Goal;
 }
 
 export type GuardIntent =
   | { kind: 'patrol' }
-  | { kind: 'watch'; at: P2 }
-  | { kind: 'chase'; at: P2 }
-  | { kind: 'search'; at: P2 };
+  | { kind: 'watch'; at: Goal }
+  | { kind: 'chase'; at: Goal }
+  | { kind: 'search'; at: Goal };
 
 /** What changed this step, for shouts and sounds. */
 export type BrainChange = 'spotted' | 'lostTrail' | null;
@@ -36,12 +36,12 @@ export type BrainChange = 'spotted' | 'lostTrail' | null;
 export class GuardBrain {
   state: GuardState = 'patrol';
   meter = 0;
-  private lastSeen: P2 = { x: 0, z: 0 };
+  private lastSeen: Goal = { x: 0, z: 0 };
   private unseenTime = 0;
   private searchTime = 0;
 
   /** Forces the alert state (a shout, a body, a blow) with the player last seen at `at`. */
-  alert(at: P2): void {
+  alert(at: Goal): void {
     this.state = 'alert';
     this.meter = 1;
     this.lastSeen = { ...at };

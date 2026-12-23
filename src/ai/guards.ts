@@ -11,9 +11,10 @@ import { Archery } from './archery';
 import { Body } from './body';
 import { Volley } from './bowman';
 import { detectionRate, inViewCone } from './detection';
-import { headingTo, type P2, wrapAngle } from './geometry';
+import { closestOnRoute, headingTo, type P2, wrapAngle } from './geometry';
 import { type BrainChange, GUARD_TUNING, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
 import { RouteCursor } from './path';
+import type { Goal } from './pathSearch';
 
 const WALK_SPEED = 1.4;
 const SEARCH_SPEED = 2.2;
@@ -85,7 +86,7 @@ export class Guard implements GuardView, Combatant {
   private holdsKey: boolean;
   private readonly keyHolder: boolean;
   /** Drawn away from his route (prisoners breaking out): where, and for how long yet. */
-  private lureAt: P2 | null = null;
+  private lureAt: Goal | null = null;
   private lureLeft = 0;
   /** What the brain noticed this frame ('spotted' → shout, 'lostTrail'). */
   change: BrainChange = null;
@@ -132,7 +133,7 @@ export class Guard implements GuardView, Combatant {
   }
 
   /** Draws an unaware guard to `at` for `seconds` (a commotion); an alerted one ignores it. */
-  lure(at: P2, seconds: number): void {
+  lure(at: Goal, seconds: number): void {
     this.lureAt = at;
     this.lureLeft = seconds;
   }
@@ -206,7 +207,7 @@ export class Guard implements GuardView, Combatant {
     this.setShown(true);
   }
 
-  moveToward(goal: P2, speed: number, dt: number): boolean {
+  moveToward(goal: Goal, speed: number, dt: number): boolean {
     return this.body.navigate(this.ctx.collision, goal, speed, dt);
   }
 
@@ -258,6 +259,22 @@ export class Guard implements GuardView, Combatant {
     return true;
   }
 
+  /** An archer posted on a wall or roof hunts from it: he never leaves it for the ground. */
+  private get holdsWall(): boolean {
+    return this.archery !== null && this.level > 0;
+  }
+
+  /** Moves along his own walk to the point nearest `at` and faces that way. */
+  private manWall(at: P2, speed: number, dt: number): void {
+    const goal = { ...closestOnRoute(this.points, at), y: this.level };
+    if (this.body.navigate(this.ctx.collision, goal, speed, dt)) {
+      this.body.animate('idle');
+      this.body.turnTo(headingTo(this.position, at), dt);
+    } else {
+      this.body.animate('run');
+    }
+  }
+
   /** Hunting a live player the guard is allowed to watch. */
   private hunting({ player, watching }: PlayerSighting): boolean {
     return watching && this.brain.state === 'alert' && player.mode !== 'dead';
@@ -270,7 +287,7 @@ export class Guard implements GuardView, Combatant {
   }
 
   private perceive({ player, blended, watching, rateScale }: PlayerSighting, dt: number): Perception {
-    const playerPos = { x: player.position.x, z: player.position.z };
+    const playerPos = { x: player.position.x, y: player.position.y, z: player.position.z };
     const eye = EYE.copy(this.position);
     eye.y += EYE_HEIGHT;
     const chest = TARGET_POINT.copy(player.position);
@@ -296,11 +313,13 @@ export class Guard implements GuardView, Combatant {
         this.body.turnTo(Math.atan2(intent.at.x - this.position.x, intent.at.z - this.position.z), dt);
         break;
       case 'chase': {
+        if (this.holdsWall) return this.manWall(intent.at, GUARD_TUNING.chaseSpeed, dt);
         const arrived = this.body.navigate(collision, intent.at, GUARD_TUNING.chaseSpeed, dt);
         this.body.animate(arrived ? 'guard' : 'run');
         break;
       }
       case 'search':
+        if (this.holdsWall) return this.manWall(intent.at, SEARCH_SPEED, dt);
         this.search(intent.at, dt);
         break;
     }
@@ -312,18 +331,23 @@ export class Guard implements GuardView, Combatant {
       this.holdPost(dt);
       return;
     }
-    if (this.body.navigate(this.ctx.collision, this.route.point, WALK_SPEED, dt)) this.route.next();
+    if (this.body.navigate(this.ctx.collision, this.waypoint, WALK_SPEED, dt)) this.route.next();
     this.body.animate('walk');
   }
 
   /** A post guard returns to his spot, then stands watching the way he faces. */
   private holdPost(dt: number): void {
-    if (this.body.navigate(this.ctx.collision, this.route.point, WALK_SPEED, dt)) {
+    if (this.body.navigate(this.ctx.collision, this.waypoint, WALK_SPEED, dt)) {
       this.body.animate('idle');
       this.body.turnTo(this.postFacing ?? 0, dt);
     } else {
       this.body.animate('walk');
     }
+  }
+
+  /** The next point of the route, on the floor it is walked at. */
+  private get waypoint(): Goal {
+    return { ...this.route.point, y: this.level };
   }
 
   /** After a search the guard may be far from its route; head for the nearest waypoint. */

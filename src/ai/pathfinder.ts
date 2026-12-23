@@ -1,0 +1,142 @@
+// Routes bodies that cannot see their way. One `Pathfinder` per world searches for one body at a time, a slice
+// per frame, so a roused garrison never stalls a frame; each body's `PathFollower` caches its own path and asks
+// again only when the goal moves, it stops making headway, or a door changes.
+import type { CollisionWorld } from '../core/collision';
+import { distanceXZ, type P2 } from './geometry';
+import { NavGrid, type NavPoint } from './navGrid';
+import { type Goal, LEVEL_TOLERANCE, type PathResult, PathSearch } from './pathSearch';
+
+/** Cells expanded per frame. */
+const SLICE = 2500;
+/** A goal that has moved this far since the path was planned gets a new one, m. */
+const REPLAN_DISTANCE = 1.5;
+/** Less than `STALL_PROGRESS` m in `STALL_SECONDS` counts as stuck. */
+const STALL_PROGRESS = 0.3;
+const STALL_SECONDS = 0.7;
+/** A corner this close has been reached, m. */
+const WAYPOINT_REACHED = 0.25;
+
+const finders = new WeakMap<CollisionWorld, Pathfinder>();
+
+export function pathfinderFor(world: CollisionWorld): Pathfinder {
+  let finder = finders.get(world);
+  if (!finder) finders.set(world, (finder = new Pathfinder(world)));
+  return finder;
+}
+
+export class Pathfinder {
+  readonly grid: NavGrid;
+  private readonly queue = new Set<PathFollower>();
+  private active: { follower: PathFollower; search: PathSearch; version: number } | null = null;
+
+  constructor(world: CollisionWorld) {
+    this.grid = new NavGrid(world);
+  }
+
+  request(follower: PathFollower): void {
+    this.queue.add(follower);
+  }
+
+  /** Call once a frame. */
+  tick(): void {
+    this.grid.refresh();
+    // A door changed under a half-finished search: start it again.
+    if (this.active && this.active.version !== this.grid.version) {
+      this.queue.add(this.active.follower);
+      this.active = null;
+    }
+    this.active ??= this.next();
+    if (!this.active) return;
+    const result = this.active.search.run(SLICE);
+    if (!result) return;
+    this.active.follower.receive(this.grid, result);
+    this.active = null;
+  }
+
+  private next(): Pathfinder['active'] {
+    for (const follower of this.queue) {
+      this.queue.delete(follower);
+      const search = follower.search(this.grid);
+      if (search) return { follower, search, version: this.grid.version };
+    }
+    return null;
+  }
+}
+
+export class PathFollower {
+  /** The goal cannot be walked to: the path ends as near as one can get. */
+  unreachable = false;
+  private points: NavPoint[] = [];
+  /** The goal of the path held or being searched for; null while walking straight. */
+  private planned: Goal | null = null;
+  private version = -1;
+  private answered = false;
+  private stalledFor = 0;
+  private readonly mark = { x: 0, z: 0 };
+
+  /** `position` is the body's live position. */
+  constructor(private readonly position: NavPoint) {}
+
+  /** Where to head this frame on the way to `goal` (the goal itself when the way is clear), or null to wait. */
+  steer(finder: Pathfinder, goal: Goal, dt: number): P2 | null {
+    finder.grid.refresh();
+    const stalled = this.stalled(dt);
+    if (this.clear(finder.grid, goal)) {
+      this.reset();
+      return goal;
+    }
+    if (!this.planned || stalled || this.version !== finder.grid.version || moved(this.planned, goal)) {
+      this.planned = { x: goal.x, y: goal.y, z: goal.z };
+      this.version = finder.grid.version;
+      finder.request(this);
+    }
+    while (this.points.length && distanceXZ(this.position, this.points[0]) < WAYPOINT_REACHED) this.points.shift();
+    if (this.points.length) return this.points[0];
+    if (!this.answered || !this.unreachable) return goal;
+    // As near as he can get: standing here is not being stuck.
+    this.stalledFor = 0;
+    return null;
+  }
+
+  /** The search for the latest goal, or null when it is no longer wanted. */
+  search(grid: NavGrid): PathSearch | null {
+    if (!this.planned) return null;
+    return new PathSearch(grid, grid.settle(this.position), this.planned);
+  }
+
+  receive(grid: NavGrid, result: PathResult): void {
+    if (!this.planned) return;
+    this.points = result.points;
+    this.unreachable = !result.reached;
+    this.answered = true;
+    // The body kept walking while the search ran: skip corners already passed.
+    const from = grid.settle(this.position);
+    while (this.points.length > 1 && grid.walk(from, this.points[1].x, this.points[1].z) !== null) this.points.shift();
+  }
+
+  reset(): void {
+    this.points = [];
+    this.planned = null;
+    this.answered = false;
+    this.unreachable = false;
+  }
+
+  private clear(grid: NavGrid, goal: Goal): boolean {
+    const end = grid.walk(grid.settle(this.position), goal.x, goal.z);
+    return end !== null && (goal.y === undefined || Math.abs(end - goal.y) <= LEVEL_TOLERANCE);
+  }
+
+  private stalled(dt: number): boolean {
+    this.stalledFor += dt;
+    if (this.stalledFor < STALL_SECONDS) return false;
+    this.stalledFor = 0;
+    const progress = distanceXZ(this.position, this.mark);
+    this.mark.x = this.position.x;
+    this.mark.z = this.position.z;
+    return progress < STALL_PROGRESS;
+  }
+}
+
+function moved(from: Goal, to: Goal): boolean {
+  return distanceXZ(from, to) > REPLAN_DISTANCE || Math.abs((from.y ?? 0) - (to.y ?? 0)) > LEVEL_TOLERANCE;
+}

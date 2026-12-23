@@ -169,7 +169,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
 
   /** The mark is dead: everyone alive in the fort hunts the killer, and archers will shoot. */
   function rouseFort(): void {
-    const at = { x: player.position.x, z: player.position.z };
+    const at = { x: player.position.x, y: player.position.y, z: player.position.z };
     for (const guard of guards) {
       if (!guard.alive || guard.aware) continue;
       guard.alert(at);

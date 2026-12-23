@@ -60,8 +60,9 @@ export class Alarms {
     }
   }
 
-  private playerSpot(): { x: number; z: number } {
-    return { x: this.player.position.x, z: this.player.position.z };
+  private playerSpot(): { x: number; y: number; z: number } {
+    const { x, y, z } = this.player.position;
+    return { x, y, z };
   }
 }
 
