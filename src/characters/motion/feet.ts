@@ -2,6 +2,7 @@
 // the clip lifts it; when the body turns or is shoved away from it, he takes a step. The hips follow the lower foot.
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import { type Limb, solveTwoBone } from '../ik';
+import type { SolidAt } from './limp';
 
 /** Height of the ground at (x, z), looking no higher than `y`. */
 export type GroundAt = (x: number, z: number, y: number) => number;
@@ -27,6 +28,10 @@ export const FEET = {
   biggestStair: 0.6,
   /** How fast the feet take hold when he lands and let go when he leaves the ground, 1/s. */
   hold: 14,
+  /** The toes end this far past the ball of the foot, m; a foot is drawn back from a wall by up to `drawn`, at `clear`, 1/s. */
+  toes: 0.1,
+  drawn: 0.4,
+  clear: 30,
   /** Share of the lower foot's drop the hips follow. */
   hipShare: 0.8,
 } as const;
@@ -48,6 +53,8 @@ interface Foot {
   rise: number;
   /** Extra height while it hurries after a body that left it behind, m. */
   lift: number;
+  /** How far it is drawn back out of a wall ahead, m. */
+  drawn: number;
   readonly lastBall: Vector3;
   readonly goal: Vector3;
 }
@@ -76,7 +83,7 @@ export class Feet {
       if (!thigh || !calf || !foot || !ball) return null;
       const resting = ball.getWorldPosition(BALL).y - root.getWorldPosition(ANKLE).y;
       return {
-        limb: { root: thigh, mid: calf, end: foot }, ball, resting, held: false, spent: false, step: 1, rise: 0, lift: 0,
+        limb: { root: thigh, mid: calf, end: foot }, ball, resting, held: false, spent: false, step: 1, rise: 0, lift: 0, drawn: 0,
         spot: new Vector3(), slip: new Vector3(), stepFrom: new Vector3(), lastBall: new Vector3(), goal: new Vector3(),
       };
     });
@@ -95,7 +102,7 @@ export class Feet {
     for (const foot of this.feet) {
       foot.held = foot.spent = false;
       foot.step = 1;
-      foot.rise = foot.lift = 0;
+      foot.rise = foot.lift = foot.drawn = 0;
       foot.slip.set(0, 0, 0);
     }
   }
@@ -103,14 +110,16 @@ export class Feet {
   /**
    * After the pose is on the skeleton and its matrices are up to date. `unposed` takes a world point of the shown pose
    * back to where the clip alone had it (posture must not drag the feet); `standing` is false in the air or on the floor.
+   * Toes are kept out of what `solid` reports.
    */
-  plant(dt: number, ground: GroundAt, unposed: Matrix4, standing: boolean, speed: number): void {
+  plant(dt: number, ground: GroundAt, solid: SolidAt, unposed: Matrix4, standing: boolean, speed: number): void {
     const floor = this.root.position.y;
     this.follow(dt, floor, standing);
     if (this.grip <= 0.01) return;
     let lowest = 0;
     this.feet.forEach((foot, i) => {
       this.track(foot, this.feet[1 - i], dt, ground, unposed, speed);
+      this.drawBack(foot, dt, solid);
       SOLES[i].copy(foot.limb.end.getWorldQuaternion(TURN)).premultiply(PARENT.setFromRotationMatrix(unposed));
       lowest = Math.min(lowest, foot.rise);
     });
@@ -153,6 +162,18 @@ export class Feet {
     foot.lift += ((foot.spent ? FEET.stepLift : 0) - foot.lift) * follow(FEET.riseFollow, dt);
     foot.goal.copy(ANKLE).add(foot.slip);
     foot.goal.y += foot.rise + foot.lift + Math.sin(foot.step * Math.PI) * FEET.stepLift;
+  }
+
+  /** Toes do not go through a wall: the foot is drawn back until they are clear of it. Low things he can step on do not count. */
+  private drawBack(foot: Foot, dt: number, solid: SolidAt): void {
+    const { x, y, z } = this.root.position;
+    const ahead = AWAY.set(0, 0, 1).applyQuaternion(this.root.quaternion);
+    const toe = (BALL.x + foot.slip.x - x) * ahead.x + (BALL.z + foot.slip.z - z) * ahead.z + FEET.toes;
+    const [sideX, sideZ] = [BALL.x + foot.slip.x - ahead.x * (toe - FEET.toes), BALL.z + foot.slip.z - ahead.z * (toe - FEET.toes)];
+    let over = 0;
+    while (over < FEET.drawn && toe - over > 0 && solid(sideX + ahead.x * (toe - over), y + FEET.reach, sideZ + ahead.z * (toe - over))) over += 0.02;
+    foot.drawn += (over - foot.drawn) * (this.fresh ? 1 : follow(FEET.clear, dt));
+    foot.goal.addScaledVector(ahead, -foot.drawn);
   }
 
   private slide(foot: Foot, other: Foot, dt: number, speed: number): void {

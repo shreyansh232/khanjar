@@ -27,6 +27,10 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   /** Where the pelvis goes, and the point the torso leans toward (a climber hugging a wall). */
   pelvis?: Vector3;
   chest?: Vector3;
+  /** Hands are laid flat on a wall that faces this way (unit), fingers up. */
+  palm?: Vector3;
+  /** How far the limbs are on their way from the animated pose to their targets, 0..1; missing: all the way. */
+  ease?: number;
 };
 
 export interface Character {

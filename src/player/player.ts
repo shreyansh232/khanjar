@@ -18,6 +18,7 @@ import {
 } from './locomotion';
 import { driveAccel, Momentum, travelDirection, turnFirst, turnRateAt } from './motion';
 import { edgeAhead, mountLanding, PARKOUR, vaultLanding } from './parkour';
+import { brakeFor, roomToDrop, STOP, stopLength } from './stopping';
 import { WallClimbing } from './wallClimbing';
 
 /** How fast the camera swings behind a climber, rad/s, once the mouse has been idle for CLIMB_LOOK_IDLE s. */
@@ -65,6 +66,8 @@ class PlayerController implements Player {
   private action: PlayerAction | null = null;
   /** Seconds until a jump already asked for leaves the ground (his knees are bending); 0 when none is. */
   private gathering = 0;
+  /** Braking hard at the lip of a drop. */
+  private teetering = false;
   /** How fast he turned last frame, rad/s. */
   private turning = 0;
   stance: Stance | null = null;
@@ -227,13 +230,34 @@ class PlayerController implements Player {
     const off = moving && running ? Math.abs(wrapAngle(yawOf(dir.x, dir.z) - body.yaw)) : 0;
     const speed = planting ? 0 : top * turnFirst(off);
     const travel = moving && !circling ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
-    const accel = body.mode === 'air' ? MOVE.airAccel : planting ? MOVE.plantBrake
-      : moving ? driveAccel(body.groundSpeed, top) : MOVE.brake;
+    const accel = body.mode === 'air' ? MOVE.airAccel : planting ? this.brake(MOVE.plantBrake)
+      : moving ? this.push(dir, top, running) : this.brake(this.stance ? STOP.fight : MOVE.brake);
     const { x: vx, z: vz } = body.velocity;
     const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
     if (body.lastWall) this.bump(vx, vz);
     this.currentGait = gaitOfSpeed(body.groundSpeed);
     if (landing > 0) this.touchDown(landing, freeDown);
+  }
+
+  /** What his legs give toward `dir`, m/s²: a step turned straight back, or slowed from a run, is braked first. */
+  private push(dir: Vec2, top: number, running: boolean): number {
+    const { velocity, groundSpeed } = this.body;
+    if (!running && velocity.x * dir.x + velocity.z * dir.z < 0) return STOP.turnBack;
+    if (!running && groundSpeed > top * 1.1) return this.stance ? STOP.fight : MOVE.brake;
+    return driveAccel(groundSpeed, top);
+  }
+
+  /** How hard he brakes, m/s²: `usual`, but short of a drop he digs in and teeters, unless his knees are bent to jump. */
+  private brake(usual: number): number {
+    const { body } = this;
+    const speed = body.groundSpeed;
+    if (speed < MOVE.walkSpeed * 0.5 || this.gathering > 0) return usual;
+    const way = { x: body.velocity.x / speed, z: body.velocity.z / speed };
+    const room = roomToDrop((x, z, y) => this.ctx.collision.groundAt(x, z, y), body.position, way, stopLength(speed, usual));
+    const brake = brakeFor(speed, room, usual);
+    if (brake > STOP.teeterFrom && room < Infinity && !this.teetering) this.character.flinch(way, STOP.teeterForce);
+    this.teetering = brake > STOP.teeterFrom;
+    return brake;
   }
 
   /** Stopped by a wall at (`vx`, `vz`) m/s: his body carries on into it, his knees give, and he rocks back. */

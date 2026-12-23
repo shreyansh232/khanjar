@@ -3,6 +3,7 @@ import { Object3D, Vector3 } from 'three';
 import type { LimbTargets } from '../core/types';
 import { findTorso, leanSpine, placePelvis, type Torso } from './bodyPose';
 import { type Limb, solveTwoBone } from './ik';
+import { Palm } from './palm';
 
 /** How fast the climber's torso pose blends in (when a hold is taken) and out (over the parapet: slower, so he straightens up rather than pops), per second. */
 const BODY_POSE_IN = 9;
@@ -17,6 +18,7 @@ const LIMB_BONES: Record<(typeof LIMB_KEYS)[number], [string, string, string]> =
 };
 
 const FORWARD = new Vector3();
+const TARGET = new Vector3();
 const PELVIS = new Vector3();
 const CHEST = new Vector3();
 const POLE = new Vector3();
@@ -25,6 +27,7 @@ export class LimbPins {
   targets: LimbTargets | null = null;
   private readonly limbs: Partial<Record<(typeof LIMB_KEYS)[number], Limb>> = {};
   private readonly torso: Torso | null;
+  private readonly palms: Partial<Record<(typeof LIMB_KEYS)[number], Palm>> = {};
   private bodyWeight = 0;
   /** The torso targets last given, in the root's frame. */
   private readonly heldPelvis = new Vector3();
@@ -35,6 +38,8 @@ export class LimbPins {
     for (const key of LIMB_KEYS) {
       const [r, m, e] = LIMB_BONES[key].map((n) => root.getObjectByName(n));
       if (r && m && e) this.limbs[key] = { root: r, mid: m, end: e };
+      const palm = e && key.startsWith('hand') ? Palm.of(e) : null;
+      if (palm) this.palms[key] = palm;
     }
   }
 
@@ -71,6 +76,7 @@ export class LimbPins {
   /** Elbows bend back and down, knees toward the wall the character faces. */
   private pinLimbs(targets: LimbTargets): void {
     const forward = FORWARD.set(0, 0, 1).applyQuaternion(this.root.quaternion);
+    const ease = targets.ease ?? 1;
     for (const key of LIMB_KEYS) {
       const target = targets[key];
       const limb = this.limbs[key];
@@ -78,7 +84,8 @@ export class LimbPins {
       limb.mid.getWorldPosition(POLE);
       const arm = key === 'handL' || key === 'handR';
       POLE.addScaledVector(forward, arm ? -0.4 : 0.5).y += arm ? -0.3 : 0.1;
-      solveTwoBone(limb, target, POLE);
+      solveTwoBone(limb, limb.end.getWorldPosition(TARGET).lerp(target, ease), POLE);
+      if (targets.palm) this.palms[key]?.lay(targets.palm, ease);
     }
   }
 }

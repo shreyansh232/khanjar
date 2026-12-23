@@ -5,6 +5,7 @@ import { events } from '../core/events';
 import type { AnimName, Character, Gait, GameContext, Stance } from '../core/types';
 import type { PlayerBody } from './body';
 import { locomotionAnim } from './locomotion';
+import { WallHand } from './wallHand';
 
 /** He looks this far along the camera's view when nobody threatens him, m, and at this height on an enemy. */
 const GAZE_DISTANCE = 12;
@@ -18,10 +19,12 @@ export class PlayerFigure {
   readonly character: Character;
   /** Last animation started; null forces the next one to play from the start. */
   private anim: AnimName | null = 'idle';
+  private readonly wallHand: WallHand;
 
   constructor(private readonly ctx: GameContext, private readonly body: PlayerBody) {
     this.character = ctx.characters.create('player', 0);
     ctx.scene.add(this.character.root);
+    this.wallHand = new WallHand(ctx.collision);
     this.stand(ctx.collision);
     this.follow();
   }
@@ -59,6 +62,8 @@ export class PlayerFigure {
   update(dt: number, stance: Stance | null): void {
     this.follow();
     this.look(stance);
+    // On a climb his hands belong to the ledges.
+    if (this.body.mode !== 'climb') this.character.setLimbTargets(this.wallHand.update(dt, this.body, stance === null));
     this.character.update(dt);
   }
 
