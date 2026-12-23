@@ -45,6 +45,7 @@ export function clampPitch(pitch: number): number {
 
 const TARGET = new Vector3();
 const TO_LENS = new Vector3();
+const LENS = new Vector3();
 const VIEW = new Vector3();
 const AIM = new Vector3();
 const OFF = new Vector3();
@@ -171,14 +172,21 @@ export class SpringArmCamera {
     this.wanted = this.path.choose(this.pivot, this.yaw + this.viewSideNow, this.pitchFor, this.wanted, wanted);
     this.ease(swingBlend, shoulderBlend);
     let arm = this.stretch(wanted);
-    if (arm.allowed < arm.distance * CAMERA.cutBelow && !this.settled) {
+    // Easing toward a view that shows him must not drag him through more that do not.
+    const cuts = this.path.lost && this.hiddenAt(Math.min(arm.allowed, this.armLength));
+    if (!this.settled && (cuts || arm.allowed < arm.distance * CAMERA.cutBelow)) {
       this.ease(1, 1);
       arm = this.stretch(wanted);
     }
     // Pull in at once so nothing covers the player; ease back out.
-    this.armLength += (arm.allowed - this.armLength) * (arm.allowed < this.armLength ? 1 : outBlend);
+    this.armLength += (arm.allowed - this.armLength) * (cuts || arm.allowed < this.armLength ? 1 : outBlend);
     this.camera.position.copy(this.pivot).addScaledVector(TO_LENS, this.armLength);
     this.aim(arm.yaw, arm.pitch);
+  }
+
+  /** The lens would not see him from `along` the arm as it stands. */
+  private hiddenAt(along: number): boolean {
+    return this.path.chestHidden(LENS.copy(this.pivot).addScaledVector(TO_LENS, along));
   }
 
   /** Moves the arm in use toward the chosen option. */
