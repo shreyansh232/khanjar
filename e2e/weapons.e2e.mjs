@@ -9,7 +9,7 @@ let failed = 1;
 
 /** Restarts the mission, un-parks guards, and logs ranged events into window.__ev. */
 async function fresh() {
-  await page.keyboard.press('KeyR');
+  await game.holdRestart();
   await game.waitState('stalk', 5000);
   await game.waitGame(0.2);
   await run(async () => {
@@ -214,9 +214,9 @@ try {
 
   // --- Arrows fade after a while ----------------------------------------------------------------------------
   await fresh();
-  await game.teleport(0, 0, -36);
+  await game.teleport(-70, 0, -12);
   await park([a0]);
-  await place(a0, 0, -10, [0, -36]);
+  await place(a0, -70, 14, [-70, -12]);
   await hunt(a0);
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('KeyA');

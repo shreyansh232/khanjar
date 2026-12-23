@@ -204,7 +204,7 @@ try {
   await page.waitForFunction(() => window.__khanjar.mission.combat.inFight, null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(1500);
   const fighting = await drumLevel();
-  await page.keyboard.press('KeyR');
+  await game.holdRestart();
   await game.waitState('stalk', 5000);
   await page.waitForTimeout(300);
   check('restart mid-fight turns the drums off', fighting > 0 && (await drumLevel()) === 0, { fighting });

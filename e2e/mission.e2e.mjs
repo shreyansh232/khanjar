@@ -26,7 +26,7 @@ const hasCollider = (tag) => run((tag) => window.__khanjar.collision.colliders.s
 
 /** Restart, then make every guard blind (they ignore the player) unless `blind` is false. */
 async function fresh({ blind = true } = {}) {
-  await page.keyboard.press('KeyR');
+  await game.holdRestart();
   await game.waitState('stalk', 5000);
   await game.waitGame(0.3);
   await run(({ blind }) => {

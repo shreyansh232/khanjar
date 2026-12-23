@@ -18,6 +18,7 @@ import type { GameContext, Mission, MissionState, Player } from '../core/types';
 import { FORT_PLAN } from '../world/fortPlan';
 import { PLAYER_SPAWN, SAFEHOUSE, type Vec2 } from '../world/layout';
 import { Hud } from '../ui/hud';
+import { HoldToRestart } from '../ui/restartHold';
 import { Markers } from '../ui/markers';
 import { type MapFrame, type MapMarker, Minimap } from '../ui/minimap';
 import { footprintsOf } from '../ui/minimapMath';
@@ -56,6 +57,8 @@ export interface KhanjarMission extends Mission {
    * rule fires; guards stay blind for a moment after the scene too.
    */
   ambient(dt: number): void;
+  /** Starts the contract over. */
+  restart(): void;
 }
 
 /** Seconds an end screen shows before Space / Enter / A can restart. */
@@ -129,6 +132,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   let restricted = false;
   /** End screens ignore input briefly, so a mashed jump doesn't skip them. */
   let screenTime = 0;
+  const restartHold = new HoldToRestart();
   /** Seconds left before guards may notice the player again (after a cutscene). */
   let blindTime = 0;
   placeMunshi();
@@ -149,10 +153,12 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     return ready && (ctx.input.wasPressed('Enter') || ctx.input.wasPressed('Space'));
   }
 
-  function handleScreens(): void {
+  /** End pages restart on one press; in play R has to be held. */
+  function handleScreens(dt: number): void {
+    const over = state === 'complete' || state === 'failed';
+    const held = restartHold.update(dt, ctx.input.isDown('KeyR'), isLive(state));
     if (state === 'title' && confirmPressed()) titleScreen.begin();
-    else if ((state === 'complete' || state === 'failed') && confirmPressed()) restart();
-    else if (state !== 'title' && ctx.input.wasPressed('KeyR')) restart();
+    else if (held || (over && (confirmPressed() || ctx.input.wasPressed('KeyR')))) restart();
   }
 
   function dispatch(event: MissionEvent): void {
@@ -318,7 +324,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     update(realDt: number) {
       const dt = realDt * timeWarp.factor;
       screenTime = state === 'complete' || state === 'failed' ? screenTime + realDt : 0;
-      handleScreens();
+      handleScreens(realDt);
       restricted = inRestricted(player.position, FORT_PLAN.restricted);
       blended = isLive(state) && playerBlended();
       blindTime = Math.max(0, blindTime - realDt);
@@ -335,6 +341,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       blindTime = WATCH_GRACE;
       updateActors(dt, false);
     },
+    restart,
   };
 }
 

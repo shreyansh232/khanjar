@@ -62,15 +62,21 @@ export async function bootGame({ cutscenes = false } = {}) {
       return s;
     },
     /** Presses R and waits until the restart has run (the state may already read 'stalk' before it). */
+    /** R: one press on an end page, held in play. */
+    async holdRestart() {
+      await page.keyboard.down('KeyR');
+      await game.waitGame(1);
+      await page.keyboard.up('KeyR');
+    },
     async restart() {
-      await page.keyboard.press('KeyR');
+      await game.holdRestart();
       await game.waitState('stalk');
       await game.waitGame(0.2);
     },
     /** A guard may spot the player mid-check; restart so the next check starts in 'stalk'. */
     async freshStalk() {
       if ((await game.missionState()) === 'stalk') return;
-      await page.keyboard.press('KeyR');
+      await game.holdRestart();
       await game.waitState('stalk', 5000);
     },
     /**
