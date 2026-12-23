@@ -118,7 +118,7 @@ try {
   await page.keyboard.press('KeyE');
   await game.waitGame(1.5);
   const kill = diff(await counts(), before);
-  if (await run(() => window.__kills)) check('a kill makes stab and body-fall sounds', (kill.stab ?? 0) > 0 && (kill.body_fall ?? 0) > 0, kill);
+  if (await run(() => window.__kills)) check('a kill is weight, blade and cloth, then the body and his gear going down', ['hit_body', 'hit_cut', 'hit_cloth', 'body_fall', 'gear_fall'].every((b) => (kill[b] ?? 0) > 0), kill);
   else console.log('SKIP a stab kill emits no kill event yet', kill);
 
   // Combat and crowd events, emitted directly on the bus: each must map to a sound.
@@ -140,17 +140,45 @@ try {
   });
   await page.waitForTimeout(300);
   const synthetic = diff(await counts(), before);
-  const expected = ['swing_khanjar', 'swing_sword', 'stab', 'hurt_thud', 'body_fall', 'block', 'parry', 'hurt',
-    'knife_draw', 'sword_draw', 'shout', 'scream', 'stinger_complete'];
+  const expected = ['swing_light', 'swing_blade', 'hit_cut', 'hit_body', 'body_fall', 'clash', 'parry', 'hurt',
+    'knife_draw', 'sword_draw', 'shout', 'startle', 'guard_hurt', 'stinger_complete'];
   const missing = expected.filter((b) => !synthetic[b]);
   check(`${emitted} synthetic combat events all sound`, missing.length === 0, { missing });
+
+  // A fight in a busy street: the crowd cries out once, not at every blow; the men who are struck are the ones heard.
+  await game.setInvulnerable(true, { blind: false });
+  await game.restart();
+  await run(async () => {
+    const { events } = await import('/src/core/events.ts');
+    window.__hits = 0;
+    events.on('hit', ({ victim, lethal }) => { if (victim === 'guard' && !lethal) window.__hits++; });
+  });
+  await game.teleport(0, 0, -20);
+  before = await counts();
+  await run(() => {
+    [0, 1, 2].forEach((i) => {
+      const g = window.__khanjar.mission.guards[i];
+      g.position.set((i - 1) * 2, 0, -16);
+      g.fighter.rand = () => 0.99; // never blocks or sidesteps, so blows land whatever the dice say
+      g.provoke({ x: 0, z: -20 });
+    });
+  });
+  for (let i = 0; i < 24; i++) {
+    await page.keyboard.press('KeyE');
+    await page.waitForTimeout(400);
+  }
+  const brawl = diff(await counts(), before);
+  const hits = await run(() => window.__hits);
+  check('a ten-second street fight startles the crowd at most once', (brawl.startle ?? 0) <= 1 && !brawl.scream, brawl);
+  check('guards who are struck cry out themselves', hits > 0 && (brawl.guard_hurt ?? 0) + (brawl.guard_pain ?? 0) > 0, { hits, brawl });
+  await game.setInvulnerable(false);
 
   // A dodge whooshes and a guard's wind-up gives a cue.
   before = await counts();
   await run(async () => (await import('/src/core/events.ts')).events.emit('dodge', { at: { x: 0, y: 0, z: -28 }, by: 'player' }));
   await page.waitForTimeout(150);
   const dodgeSound = diff(await counts(), before);
-  check('a dodge plays a whoosh and cloth', (dodgeSound.swing_sword ?? 0) > 0 && (dodgeSound.cloth ?? 0) > 0, dodgeSound);
+  check('a dodge plays a whoosh and cloth', (dodgeSound.swing_heavy ?? 0) > 0 && (dodgeSound.cloth ?? 0) > 0, dodgeSound);
   before = await counts();
   await run(async () => (await import('/src/core/events.ts')).events.emit('windup', { at: { x: 0, y: 0, z: -28 }, archetype: 'regular', seconds: 0.75 }));
   await page.waitForTimeout(150);
