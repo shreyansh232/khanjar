@@ -160,11 +160,14 @@ function normalize(root: Group, fit: Group, rig: Object3D, height: number): void
   root.updateMatrixWorld(true);
 }
 
+/** The middle of the headwear sits this far below the crown of the head, m, and tips back by this much (rad): it rests high on the brow and low on the neck, so the eyes stay free. */
+const HEADWEAR = { depth: 0.05, tip: 0.3 } as const;
+
 function attachHeadwear(rig: Object3D, headMeshes: SkinnedMesh[], prop: Object3D): void {
   const box = new Box3();
   for (const m of headMeshes) expandByDrawnVertices(box, m);
   const centre = box.getCenter(new Vector3());
-  const world = new Matrix4().makeTranslation(centre.x, box.max.y - 0.085, centre.z);
+  const world = new Matrix4().makeTranslation(centre.x, box.max.y - HEADWEAR.depth, centre.z).multiply(new Matrix4().makeRotationX(-HEADWEAR.tip));
   attachAtWorld(boneOf(rig, 'Head'), prop, world);
 }
 

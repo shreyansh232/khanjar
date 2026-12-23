@@ -147,7 +147,7 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] E3 The last page of a man killed in the bazaar or on the maidan said he lay "in the dust of the fort". It now
   says only that he lies in the dust.
 
-- [ ] E4 (visuals) Turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
+- [x] E4 (visuals) Fixed for the old heads: headwear sits higher and tips back. Was: turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
   the last words. The rebuilt people were not yet in the build played; not checked against them.
 - [ ] E5 (story, visuals) Last words: the shot answering Mukund shows the top of Arman's turban and no face.
 - [ ] E6 (render) A scene cutting to a view not yet drawn stalls for up to 2 s (measured with the machine loaded at
