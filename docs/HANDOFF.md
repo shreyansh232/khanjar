@@ -34,13 +34,16 @@ The user expects every change verified in the browser and the motion actually lo
 Five agents work in git worktrees under `/Users/shreyanshpandey/khanjar-worktrees/<name>` on `agent/<name>`; the lead reviews and merges into
 `v1-browser`. Nothing from this round is pushed. `integration` and `integration-index` there are the lead's own test copies.
 
-| Branch | Owns | State at 22:30 |
+The weekly usage limit stopped all five at 22:32 (it said: resets Dec 25, 00:30). Their unfinished work is saved as `wip: snapshot` commits on each
+branch, and they were resumed at 22:36. If they stop again, look for newer uncommitted work in each worktree first.
+
+| Branch | Owns | State at 22:36 |
 |---|---|---|
-| `agent/story` | sound, story, first level | Sound merged (no more crowd screams, layered blows). Scene cameras: wip 59e1adf |
-| `agent/mechanics` | movement, combat, falls, camera | Collision index merged. Camera 8b03acc is next to merge. Then movement, combat, earned kill streak, corner-wrap drop |
-| `agent/bugs` | guards, HUD, pause, markers | Pathfinding (b25fb3d, 92182cd, b74361c) **held back**: wall archers stopped shooting (weapons suite). Fix requested |
-| `agent/visuals` | rendering, materials, people, weapons | Renderer 7549c50, materials wip 04f96bf. Street too dark; people come next |
-| `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | River, far bank, edges, mohalla done; mosque, square, mansion, ghat wip 5fd470d. Merges last; contains visuals' commits |
+| `agent/story` | sound, story, first level | Sound merged (no more crowd screams, layered blows). Scene cameras, score, drone: wip 021e6f1, 4 type errors |
+| `agent/mechanics` | movement, combat, falls, camera | Collision index merged. Camera 8b03acc **held back**: Arman hidden for 10 frames in the fight at the hall plinth (camera suite 6/7). wip 0c53be1 has 9 type errors. Then movement, combat, earned kill streak, corner-wrap drop |
+| `agent/bugs` | guards, HUD, pause, markers | Pathfinding (b25fb3d, 92182cd, b74361c) **held back**: wall archers stopped shooting (weapons suite). Fix in wip bf4ef1d with corpses, porters, prisoners |
+| `agent/visuals` | rendering, materials, people, weapons | Renderer 7549c50, materials wip 04f96bf. New Arman, cloth, brighter street: wip f6b7325 |
+| `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | River, far bank, edges, mohalla done; mosque, square, mansion, ghat wip 5fd470d; Nakhas, marble yard wip 015e77a. Merges last; contains visuals' commits |
 
 Merge order: camera, pathfinding once weapons and fort pass, story, visuals, map; then all suites and a play-through.
 Waiting for the user: the three "bigger ideas" from `docs/INSPIRATION.md` (guard hearing, joining the crowd, the Ghazanfar mission) and the map's
