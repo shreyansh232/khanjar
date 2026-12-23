@@ -33,20 +33,26 @@ export const BANKS = {
   scrape: variants('scrape', 2, 0.5, 2),
   effort: variants('effort', 5, 0.5, 2),
   hurt: variants('hurt', 2, 0.8, 2),
-  hurt_thud: variants('hurt_thud', 3, 0.8, 2),
   guard_hurt: variants('guard_hurt', 4, 0.4, 2),
   guard_pain: variants('guard_pain', 4, 0.45, 2),
   guard_die: variants('guard_die', 4, 0.5, 2),
   rattle: variants('rattle', 2, 0.3, 2),
   shout: variants('shout', 2, 0.6, 3),
   startle: variants('startle', 3, 0.5, 1),
-  swing_khanjar: variants('swing_khanjar', 2, 0.5),
-  swing_sword: variants('swing_sword', 3, 0.5),
-  stab: variants('stab', 2, 0.8),
-  body_fall: variants('body_fall', 2, 0.9),
-  block: variants('block', 2, 0.7, 3),
-  clang: variants('clang', 3, 0.5, 3),
-  parry: variants('parry', 2, 0.7, 2),
+  swing_light: variants('swing_light', 3, 0.3, 3),
+  swing_blade: variants('swing_blade', 3, 0.35, 3),
+  swing_heavy: variants('swing_heavy', 3, 0.5, 3),
+  // A blow is layered from these by audio/impacts.ts.
+  hit_body: variants('hit_body', 4, 0.75, 4),
+  hit_cut: variants('hit_cut', 4, 0.6, 4),
+  hit_cloth: variants('hit_cloth', 3, 0.35, 3),
+  hit_mail: variants('hit_mail', 3, 0.5, 3),
+  hit_bone: variants('hit_bone', 3, 0.5, 2),
+  body_fall: variants('body_fall', 3, 0.7),
+  gear_fall: variants('gear_fall', 3, 0.35, 3),
+  // Steel on steel: a blocked cut is short and dead, a parry rings on.
+  clash: variants('clash', 4, 0.5, 3),
+  parry: variants('parry', 3, 0.55, 2),
   knife_draw: variants('knife_draw', 3, 0.5, 2),
   sword_draw: variants('sword_draw', 1, 0.6, 2),
   sword_sheath: variants('sword_sheath', 1, 0.6, 2),
@@ -64,7 +70,7 @@ export const BANKS = {
 
 export type BankName = keyof typeof BANKS;
 
-interface Tone { bank: BankName; rate: number; gain: number }
+export interface Tone { bank: BankName; rate: number; gain: number }
 
 const FOOTSTEPS: Record<Surface, Tone> = {
   street: { bank: 'step_stone', rate: 1, gain: 1 },
@@ -83,8 +89,11 @@ const LANDINGS: Record<Surface, BankName> = {
 export const footstepFor = (surface: Surface): Tone => FOOTSTEPS[surface];
 export const landingFor = (surface: Surface): BankName => LANDINGS[surface];
 
-export function swingFor(weapon: Weapon): BankName {
-  return weapon === 'sword' ? 'swing_sword' : weapon === 'khanjar' ? 'swing_khanjar' : 'cloth';
+/** How a swing moves the air: a dagger flicks, a talwar sweeps, and a brute's or a finishing blow is slow and low. */
+export function swingFor(weapon: Weapon, heavy: boolean): Tone {
+  if (weapon === 'fists') return { bank: 'cloth', rate: 0.9, gain: 1.2 };
+  if (weapon === 'khanjar') return { bank: 'swing_light', rate: 1, gain: 1 };
+  return heavy ? { bank: 'swing_heavy', rate: 1, gain: 1 } : { bank: 'swing_blade', rate: 1, gain: 1 };
 }
 
 export function drawFor(weapon: Weapon): BankName {

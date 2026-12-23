@@ -1,34 +1,56 @@
 // Combat and crowd sounds. Each listener is a one-liner over the shared bank names; positional
 // sounds pass `at` so the engine pans and attenuates them relative to the camera.
+import type { Archetype, Point } from '../core/events';
 import { swingFor, drawFor } from './banks';
 import type { AudioEngine } from './engine';
+import { HEAVY_BLOW, impactLayers } from './impacts';
 import { onGameEvent } from './listen';
 
 const BODY_FALL_DELAY = 0.45;
-/** A blow this hard draws a cry of pain; lighter ones a grunt. */
-const HEAVY_BLOW = 30;
+/** His blade and gear reach the ground just after him, s. */
+const GEAR_FALL_DELAY = 0.6;
 /** The last breath leaves after the body is down, s. */
 const RATTLE_DELAY = 0.8;
+/** The third blow of the player's chain is the big one. */
+const FINISHING_STEP = 3;
 
-export function listenCombat(engine: AudioEngine): void {
-  onGameEvent('swing', ({ at, weapon = 'fists' }) => engine.play(swingFor(weapon), { at }));
-  onGameEvent('hit', ({ at, weapon, victim, lethal, damage = 0 }) => {
-    if (victim === 'player' || weapon === 'fists') engine.play('hurt_thud', { at });
-    else engine.play('stab', { at });
+/** Which kind of guard stands at a point (the blow and the swing depend on it), or null when nobody does. */
+export type WhoIsAt = (at: Point) => Archetype | null;
+
+export function listenCombat(engine: AudioEngine, whoIsAt: WhoIsAt): void {
+  onGameEvent('swing', ({ at, weapon = 'fists', combo = 0 }) => {
+    const heavy = combo >= FINISHING_STEP || (combo === 0 && !!at && whoIsAt(at) === 'brute');
+    const { bank, rate, gain } = swingFor(weapon, heavy);
+    engine.play(bank, { at, rate, gain });
+  });
+  onGameEvent('hit', ({ at, weapon = 'fists', victim, lethal = false, damage = 0 }) => {
+    const onPlayer = victim === 'player';
+    const archetype = !onPlayer && at ? whoIsAt(at) : null;
+    for (const { bank, ...opts } of impactLayers({ weapon, damage, lethal, onPlayer, archetype })) engine.play(bank, { at, ...opts });
     // The man who is struck is the one who cries out.
-    if (victim !== 'player' && !lethal) engine.play(damage >= HEAVY_BLOW ? 'guard_pain' : 'guard_hurt', { at });
+    if (!onPlayer && !lethal) engine.play(damage >= HEAVY_BLOW ? 'guard_pain' : 'guard_hurt', { at });
   });
   onGameEvent('kill', ({ at, stealth }) => {
     engine.play('body_fall', { at, delay: BODY_FALL_DELAY });
+    engine.play('gear_fall', { at, delay: GEAR_FALL_DELAY, gain: stealth ? 0.5 : 1 });
     // A man killed unseen has no breath to cry with: only the last of it leaves him.
     if (!stealth) engine.play('guard_die', { at });
     engine.play('rattle', { at, delay: stealth ? 0.1 : RATTLE_DELAY });
   });
-  onGameEvent('block', ({ at }) => { engine.play('block', { at }); engine.play('clang', { at }); });
-  for (const name of ['counter', 'parry']) onGameEvent(name, ({ at }) => engine.play('parry', { at }));
-  // A roll or sidestep: a low whoosh and a rustle of cloth. A guard's wind-up is a rising blade scrape, the tell.
+  onGameEvent('block', ({ at }) => engine.play('clash', { at }));
+  // A brute smashes through a raised blade: the clash is dead and his weight arrives with it.
+  onGameEvent('parry', ({ at, broken }) => {
+    engine.play(broken ? 'clash' : 'parry', { at, rate: broken ? 0.8 : 1 });
+    if (broken) engine.play('hit_body', { at, rate: 0.85 });
+  });
+  onGameEvent('counter', ({ at }) => engine.play('parry', { at }));
+  onGameEvent('guardBreak', ({ at }) => {
+    engine.play('hit_body', { at });
+    engine.play('hit_mail', { at, gain: 0.6 });
+  });
+  // A roll or sidestep: a low rush of air and a rustle of cloth. A guard's wind-up is a rising blade scrape, the tell.
   onGameEvent('dodge', ({ at }) => {
-    engine.play('swing_sword', { at, rate: 0.6, gain: 0.7 });
+    engine.play('swing_heavy', { at, gain: 0.5 });
     engine.play('cloth', { at, gain: 1.4 });
   });
   onGameEvent('windup', ({ at }) => engine.play('sword_draw', { at, rate: 1.25, gain: 0.8 }));

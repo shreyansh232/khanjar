@@ -118,7 +118,7 @@ try {
   await page.keyboard.press('KeyE');
   await game.waitGame(1.5);
   const kill = diff(await counts(), before);
-  if (await run(() => window.__kills)) check('a kill makes stab and body-fall sounds', (kill.stab ?? 0) > 0 && (kill.body_fall ?? 0) > 0, kill);
+  if (await run(() => window.__kills)) check('a kill is weight, blade and cloth, then the body and his gear going down', ['hit_body', 'hit_cut', 'hit_cloth', 'body_fall', 'gear_fall'].every((b) => (kill[b] ?? 0) > 0), kill);
   else console.log('SKIP a stab kill emits no kill event yet', kill);
 
   // Combat and crowd events, emitted directly on the bus: each must map to a sound.
@@ -140,7 +140,7 @@ try {
   });
   await page.waitForTimeout(300);
   const synthetic = diff(await counts(), before);
-  const expected = ['swing_khanjar', 'swing_sword', 'stab', 'hurt_thud', 'body_fall', 'block', 'parry', 'hurt',
+  const expected = ['swing_light', 'swing_blade', 'hit_cut', 'hit_body', 'body_fall', 'clash', 'parry', 'hurt',
     'knife_draw', 'sword_draw', 'shout', 'startle', 'guard_hurt', 'stinger_complete'];
   const missing = expected.filter((b) => !synthetic[b]);
   check(`${emitted} synthetic combat events all sound`, missing.length === 0, { missing });
@@ -178,7 +178,7 @@ try {
   await run(async () => (await import('/src/core/events.ts')).events.emit('dodge', { at: { x: 0, y: 0, z: -28 }, by: 'player' }));
   await page.waitForTimeout(150);
   const dodgeSound = diff(await counts(), before);
-  check('a dodge plays a whoosh and cloth', (dodgeSound.swing_sword ?? 0) > 0 && (dodgeSound.cloth ?? 0) > 0, dodgeSound);
+  check('a dodge plays a whoosh and cloth', (dodgeSound.swing_heavy ?? 0) > 0 && (dodgeSound.cloth ?? 0) > 0, dodgeSound);
   before = await counts();
   await run(async () => (await import('/src/core/events.ts')).events.emit('windup', { at: { x: 0, y: 0, z: -28 }, archetype: 'regular', seconds: 0.75 }));
   await page.waitForTimeout(150);
