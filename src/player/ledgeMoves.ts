@@ -7,8 +7,8 @@ import type { AnimName } from '../core/types';
 import { CLIMBER } from '../world/ledgeRows';
 import { type LedgeFace, facePoint, uOf } from '../world/ledges';
 import { leanedShoulder } from './climbPose';
-import { bodyPath, mantlePath, PARAPET_GRIP, ramp, smooth } from './ledgePath';
-import { type Hand, type Pose, bodyPoint, withinReach, wristTarget } from './ledgePose';
+import { bodyPath, mantlePath, PARAPET_CLEARANCE, PARAPET_GRIP, ramp, smooth } from './ledgePath';
+import { type Hand, type Pose, RIG, bodyPoint, withinReach, wristTarget } from './ledgePose';
 
 export type MoveKind = 'catch' | 'reach' | 'mantle' | 'lower' | 'leap' | 'wrap';
 
@@ -24,8 +24,8 @@ export interface Move {
   cross: boolean;
   /** Hands that have closed on their new grip during this move (for grip sounds). */
   gripped: Set<Hand>;
-  /** How far the body swings out from the wall at mid-move (leaps clear balconies), m. */
-  arc: number;
+  /** How far and which way the body swings out at mid-move: clear of a balcony, or of a building's corner, m. */
+  swing: Vector3;
 }
 
 /** Which limbs the IK pins: everything, the hands only (feet free), or nothing (the stance settles on its own). */
@@ -36,6 +36,8 @@ export interface Frame {
   wrists: Record<Hand, Vector3>;
   anim: AnimName;
   pin: Pin;
+  /** Where his right ankle stands on the parapet as he steps over it. */
+  step?: Vector3;
   /** The move is over (mantled onto the roof). */
   finished: boolean;
 }
@@ -47,6 +49,8 @@ const NORMAL = new Vector3();
 
 /** Lowering himself, he has reached the edge this far into the move. */
 const LAST_STEP = 0.3;
+/** His right foot goes up onto the parapet, his body with it, and off it again; how far to the side it stands, m. */
+const STEP_UP = { from: 0.24, over: 0.4, off: 0.5, aside: 0.12 } as const;
 /** Once the body is over the parapet the soles, then the hands, stop being pinned. */
 const OVER = { feet: 0.5, hands: 0.75 } as const;
 
@@ -61,7 +65,7 @@ export function frameOf(face: LedgeFace, m: Move): Frame {
 
 function reachFrame(face: LedgeFace, m: Move): Frame {
   const toFeet = bodyPoint(face, m.to);
-  const feet = bodyPath(face, m.fromPos, toFeet, m.t, m.cross);
+  const feet = bodyPath(face, m.fromPos, toFeet, m.t, m.cross).addScaledVector(m.swing, Math.sin(Math.PI * m.t));
   // A catch is a jump: up and over, then the arms take the weight with a small dip.
   if (m.kind === 'catch') feet.y += 0.18 * Math.sin(Math.PI * m.t) - 0.05 * Math.sin(Math.PI * ramp(m.t, 0.75, 1));
   // A pull: the body sags on the arms as the reach starts, then drives up past the hold.
@@ -100,15 +104,22 @@ function leapFrame(face: LedgeFace, m: Move): Frame {
   const toFeet = bodyPoint(face, m.to);
   const feet = m.fromPos.clone().lerp(toFeet, smooth(m.t));
   const swing = Math.sin(Math.PI * m.t);
-  feet.addScaledVector(NORMAL.set(face.normal.x, 0, face.normal.z), m.arc * swing).y += 0.35 * swing;
+  feet.addScaledVector(m.swing, swing).y += 0.35 * swing;
   const wrists = handPath(face, m, feet);
   return { feet, wrists, anim: m.t < 0.7 ? 'jump' : 'hang', pin: 'legs-follow', finished: false };
 }
 
 /** Back over the parapet into a hang, after a last step from where he stood to the edge. */
 function lowerFrame(face: LedgeFace, m: Move): Frame {
+  const u = m.to.bodyU;
   const frame = parapetFrame(face, m, 1 - m.t);
-  frame.feet.addScaledVector(NORMAL.subVectors(m.fromPos, mantlePath(face, m.to.bodyU, 1)), 1 - ramp(m.t, 0, LAST_STEP));
+  frame.feet.addScaledVector(NORMAL.subVectors(m.fromPos, mantlePath(face, u, 1)), 1 - ramp(m.t, 0, LAST_STEP));
+  // He turns with his feet on the roof, and only then steps up.
+  frame.feet.y = Math.min(frame.feet.y, face.top + PARAPET_CLEARANCE * ramp(m.t, STEP_UP.from, STEP_UP.over));
+  if (m.t > STEP_UP.from && m.t < STEP_UP.off) {
+    const on = facePoint(face, u + STEP_UP.aside, face.top + PARAPET_GRIP.rise + RIG.ankle, PARAPET_GRIP.out);
+    frame.step = new Vector3(on.x, on.y, on.z);
+  }
   return frame;
 }
 
@@ -138,7 +149,7 @@ export function wristsHanging(face: LedgeFace, pose: Pose): Record<Hand, Vector3
 export function newMove(kind: MoveKind, to: Pose, lead: Hand, duration: number, from: Vector3, hands: Record<Hand, Vector3>): Move {
   if (kind === 'mantle') events.emit('mantle', { at: from.clone() });
   return {
-    kind, to, lead, duration, t: 0, cross: false, gripped: new Set(), arc: 0,
+    kind, to, lead, duration, t: 0, cross: false, gripped: new Set(), swing: new Vector3(),
     fromPos: from.clone(), fromHands: { L: hands.L.clone(), R: hands.R.clone() },
   };
 }

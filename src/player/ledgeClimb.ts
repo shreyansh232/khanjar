@@ -11,7 +11,7 @@ import { type LedgeFace, uOf } from '../world/ledges';
 import { FootPlant, footHold, type Soles, torsoTargets } from './climbPose';
 import { type Frame, type Move, frameOf, newMove, wristsHanging } from './ledgeMoves';
 import { crossesShelf } from './ledgePath';
-import { type Hand, type Pose, bodyPoint, poseAt } from './ledgePose';
+import { type Hand, type Pose, bodyPoint, outAt, poseAt } from './ledgePose';
 
 export const LEDGE = {
   /** A standing body reaches this high with its hands. */
@@ -33,8 +33,10 @@ export const LEDGE = {
   chainAt: 0.55,
   /** A leap along a row covers up to this far, m, taking leapTime. */
   leapRange: 4,
+  /** How far he swings out from the wall in a leap, clear of a balcony, m. */
+  leapSwing: 0.9,
   leapTime: 0.6,
-  wrapTime: 0.6,
+  wrapTime: 0.75,
 } as const;
 
 export interface ClimbInput { up: boolean; down: boolean; side: number; fast: boolean }
@@ -88,6 +90,11 @@ export class LedgeClimb {
   static wrapped(face: LedgeFace, row: number, u: number, from: LedgeClimb): LedgeClimb {
     const climb = new LedgeClimb(face, row, u, from.position, from.limbs, 'catch', from.yaw);
     climb.move = newMove('wrap', climb.pose, 'L', LEDGE.wrapTime, from.position, from.wrists);
+    // Straight from wall to wall would take him through the corner: he swings out as far as he hangs off either wall.
+    const to = bodyPoint(face, climb.pose);
+    for (const [wall, near, far] of [[face, to, from.position], [from.face, from.position, to]] as const) {
+      climb.move.swing.add(new Vector3(wall.normal.x, 0, wall.normal.z).multiplyScalar((outAt(wall, near) - outAt(wall, far)) / 2));
+    }
     return climb;
   }
 
@@ -126,7 +133,7 @@ export class LedgeClimb {
     const target = spanFrom(row, uOf(this.face, this.bodyNow), direction, LEDGE.leapRange);
     if (target === null) return false;
     const move = newMove('leap', poseAt(this.pose.bodyRow, target), direction > 0 ? 'R' : 'L', LEDGE.leapTime, this.bodyNow, this.handsNow);
-    move.arc = 0.9;
+    move.swing.set(this.face.normal.x, 0, this.face.normal.z).multiplyScalar(LEDGE.leapSwing);
     this.move = move;
     return true;
   }
@@ -221,11 +228,11 @@ export class LedgeClimb {
   }
 
   private targets(frame: Frame): LimbTargets | null {
-    const { feet, wrists, pin } = frame;
-    if (pin === 'none') return null;
+    const { feet, wrists, pin, step } = frame;
+    if (pin === 'none') return step ? { footR: step } : null;
     const u = uOf(this.face, feet);
     const hands = { handL: wrists.L, handR: wrists.R };
-    if (pin === 'hands') return hands;
+    if (pin === 'hands') return { ...hands, footR: step };
     const torso = torsoTargets(this.face, feet, u);
     if (pin === 'legs-follow') {
       return { ...hands, ...torso, footL: footHold(this.face, feet, u, -1), footR: footHold(this.face, feet, u, 1) };

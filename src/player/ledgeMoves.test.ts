@@ -37,6 +37,14 @@ describe('parapet moves', () => {
     expect(at('lower', 0.4, stood).feet.distanceTo(at('lower', 0.4).feet)).toBeLessThan(1e-6);
   });
 
+  it('steps over with a foot on the parapet, having turned on the roof', () => {
+    expect(at('lower', 0.2).feet.y).toBeCloseTo(face.top);
+    expect(at('lower', 0.2).step).toBeUndefined();
+    const over = at('lower', 0.4);
+    expect(over.step!.y).toBeGreaterThan(face.top + 0.2);
+    expect(over.feet.y).toBeGreaterThan(over.step!.y);
+  });
+
   it('only a mantle finishes the climb', () => {
     expect(at('mantle', 1).finished).toBe(true);
     expect(at('lower', 1).finished).toBe(false);
@@ -47,7 +55,7 @@ describe('leap', () => {
   it('arcs out from the wall and ends on the new hold', () => {
     const to = poseAt(1, 2);
     const move = newMove('leap', to, 'R', 1, bodyPoint(face, poseAt(1, -1)), hands);
-    move.arc = 0.9;
+    move.swing.set(face.normal.x, 0, face.normal.z).multiplyScalar(0.9);
     move.t = 0.5;
     const mid = frameOf(face, move);
     const out = (p: Vector3) => (p.x - face.origin.x) * face.normal.x + (p.z - face.origin.z) * face.normal.z;

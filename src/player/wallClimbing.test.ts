@@ -5,6 +5,7 @@ import type { Input } from '../core/input';
 import { facePoint, ledgeFaceOf } from '../world/ledges';
 import { PlayerBody } from './body';
 import { inputDirection } from './locomotion';
+import { outAt } from './ledgePose';
 import { WallClimbing } from './wallClimbing';
 
 /** A body hanging on the east wall of b13, 1.2 m from its corner, with the camera behind it. */
@@ -35,7 +36,14 @@ describe('holding a direction round a corner', () => {
     };
     for (let i = 0; i < 90; i++) step(0);
     const yaw = body.yaw;
-    for (let i = 0; i < 210; i++) step(1);
+    const [from, on] = [{ x: 1, z: 0 }, { x: 0, z: -1 }].map((normal) => ledgeFaceOf('b13', normal)!);
+    let nearest = Infinity;
+    for (let i = 0; i < 210; i++) {
+      step(1);
+      // Off the wall he came along, or off the one he goes on to: his body keeps clear of the corner between them.
+      nearest = Math.min(nearest, Math.max(outAt(from, body.position), outAt(on, body.position)));
+    }
+    expect(nearest).toBeGreaterThan(0.25);
     for (let i = 0; i < 60; i++) step(0);
     expect(body.mode).toBe('climb');
     expect(Math.cos(body.yaw - yaw)).toBeCloseTo(0);
