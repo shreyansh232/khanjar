@@ -116,8 +116,9 @@ try {
     Object.defineProperty(story, 'playing', { configurable: true, get: () => 'target' });
   });
   await page.keyboard.press('KeyP');
-  const offered = await page.locator('.kh-pause [data-act="restart"]').isVisible();
-  check('no restart is offered from under a cutscene', (await paused()) && !offered);
+  await page.waitForTimeout(200);
+  const underScene = { open: await paused(), offered: await page.locator('.kh-pause [data-act="restart"]').isVisible() };
+  check('no restart is offered from under a cutscene', underScene.open && !underScene.offered, underScene);
   await page.keyboard.press('KeyP');
   await run(() => Object.defineProperty(window.__khanjar.story, 'playing', window.__playing));
 
