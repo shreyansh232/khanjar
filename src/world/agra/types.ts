@@ -16,7 +16,7 @@ export interface Dir {
 export const OUTWARD: Record<Side, Dir> = { n: { x: 0, z: 1 }, e: { x: -1, z: 0 }, s: { x: 0, z: -1 }, w: { x: 1, z: 0 } };
 
 /** What stands on a roof terrace. */
-export type Topping = 'bare' | 'room' | 'kiosk' | 'loft' | 'awning';
+export type Topping = 'bare' | 'room' | 'storey' | 'kiosk' | 'loft' | 'awning';
 
 /** A house of the new quarters: a solid mass like the bazaar's, with the sides that carry shops named. */
 export interface House extends BuildingSpec {

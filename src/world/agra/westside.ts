@@ -23,7 +23,7 @@ const LEANERS: readonly House[] = [
   house('sr-shop1', [31.5, 4.6, 42, 14.5], 6.8, 'plaster', { shops: 'se', topping: 'awning' }),
   house('sr-lean1', [33, 16.2, 46, 26], 6.1, 'brick', { shops: 'e', topping: 'loft' }),
   house('sr-shop2', [30.8, -14.5, 41, -4.4], 7.1, 'sandstone', { shops: 'ne', topping: 'kiosk' }),
-  house('sr-lean2', [32, -26.5, 46, -16.4], 6.3, 'plaster', { topping: 'room' }),
+  house('sr-lean2', [32, -26.5, 46, -16.4], 6.3, 'plaster', { topping: 'storey' }),
   house('sr-lean3', [55, 26.5, 66, 34.5], 6.2, 'plaster', { shops: 'n', topping: 'awning' }),
 ];
 
@@ -44,16 +44,16 @@ export const KATRA_HOUSES: readonly House[] = [
   // The east lane.
   house('kt-n1', [37.2, 65, 48, 76], 6.4, 'plaster', { shops: 's', topping: 'awning' }),
   house('kt-n2', [48, 64.4, 57.5, 75], 7, 'brick', { shops: 'sw', topping: 'kiosk' }),
-  house('kt-s1', [37.2, 50, 47, 61], 6.6, 'sandstone', { shops: 'n', topping: 'room' }),
+  house('kt-s1', [37.2, 50, 47, 61], 6.6, 'sandstone', { shops: 'n', topping: 'storey' }),
   house('kt-s2', [47, 48.5, 56.5, 60.2], 7.2, 'plaster', { shops: 'n', topping: 'loft' }),
   house('kt-s3', [56.5, 50.5, 68, 59], 6.3, 'brick', { shops: 'n', topping: 'awning' }),
   // Round the dyers' court.
-  house('kt-c1', [58.5, 77.5, 69, 88], 6.9, 'plaster', { shops: 's', topping: 'room' }),
+  house('kt-c1', [58.5, 77.5, 69, 88], 6.9, 'plaster', { shops: 's', topping: 'storey' }),
   house('kt-c2', [69.5, 49, 80.5, 64.8], 7.3, 'sandstone', { shops: 'ne', topping: 'kiosk' }),
   // The west lane.
   house('kt-n3', [71, 69, 81, 80], 6.7, 'plaster', { shops: 'se', topping: 'awning' }),
   house('kt-n4', [81, 68.2, 90, 79], 6.1, 'brick', { shops: 's', topping: 'loft' }),
-  house('kt-s4', [80.5, 53, 90, 65.4], 6.5, 'plaster', { shops: 'n', topping: 'bare' }),
+  house('kt-s4', [80.5, 53, 90, 65.4], 6.5, 'plaster', { shops: 'n', topping: 'storey' }),
 ];
 
 export const KATRA_PATHS: readonly (readonly Vec2[])[] = [

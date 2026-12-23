@@ -61,8 +61,8 @@ const onPath = (x: number, z: number, margin: number): boolean => FIELD_PATHS.so
   const t = Math.min(1, Math.max(0, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2)));
   return Math.hypot(x - a[0] - (b[0] - a[0]) * t, z - a[1] - (b[1] - a[1]) * t) < 1.1 + margin * 0.35;
 }));
-const NEAR_FIELDS = patchwork([37, -124, 97, -49], 12.5, 1658, (x, z, margin) =>
-  Math.hypot(x - VILLAGE[0], z - VILLAGE[1]) < 9.5 + margin * 0.4 || Math.hypot(x - WELL[0], z - WELL[1]) < 4.5 + margin * 0.4 || onPath(x, z, margin));
+const NEAR_FIELDS = patchwork([36.5, -124, 98, -49], 8.8, 1658, (x, z, margin) =>
+  Math.hypot(x - VILLAGE[0], z - VILLAGE[1]) < 10.5 + margin * 0.3 || Math.hypot(x - WELL[0], z - WELL[1]) < 4.4 + margin * 0.3 || onPath(x, z, margin));
 
 export function addFields(kit: CityKit): void {
   kit.deco((batch) => {

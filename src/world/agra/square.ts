@@ -4,13 +4,14 @@ import { colour, cs } from '../fortKit';
 import { place } from '../batch';
 import { DYES, basket, brassPot, piece, pot, sack, spiceHeap } from '../props';
 import { createRng, hashSeed, pick, range, type Rng } from '../rand';
-import { UNIT_BOX, UNIT_CYLINDER } from '../shapes';
+import { UNIT_BOX, UNIT_CYLINDER, merlonGeometry } from '../shapes';
 import { STONE, type CityKit } from './cityKit';
 import { gateLeaves, greatGate, type GateSpec } from './gateworks';
 import { archRow, floor, marketShade } from './parts';
 import { SQUARE, TRIPOLIA } from './sites';
 import type { TreeSpec } from './trees';
-import type { Rect } from './types';
+import { roofKiosk } from './toppings';
+import type { Rect, Side } from './types';
 import { bullockCart, fodder } from './yard';
 
 const W = SQUARE[2];
@@ -29,6 +30,7 @@ const ARCADES: readonly { id: string; rect: Rect; front: 'n' | 's' | 'e' | 'w' }
   { id: 'sq-east-s', rect: [-118, 48.5, -112, 66], front: 'w' },
 ];
 const SHOP_ROOF = 5.5;
+const MERLON = merlonGeometry().translate(0, 0, -0.5);
 
 /** Where goods are sold off the ground: [x, z, wide, deep]. */
 const PITCHES: readonly (readonly [number, number, number, number])[] = [
@@ -76,6 +78,7 @@ function shopRange(kit: CityKit, id: string, [x0, z0, x1, z1]: Rect, front: 'n' 
   const line = { n: z1, s: z0, w: x1, e: x0 }[front];
   archRow(kit, { side: front, line, from: (along ? x0 : z0) + 0.4, to: (along ? x1 : z1) - 0.4, y: 0.35, bay: 2.8, open: 2, spring: 1.35, color, trim: STONE.buff });
   kit.skin([x0 - 0.1, h, z0 - 0.1, x1 + 0.1, h + 0.14, z1 + 0.1], 'plaster', '#d8bb90');
+  rangeRoof(kit, [x0, z0, x1, z1], h, front);
   const n = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[front];
   const [mx, mz] = along ? [(x0 + x1) / 2, line + n[1] * 0.45] : [line + n[0] * 0.45, (z0 + z1) / 2];
   kit.solid(along ? cs(mx, 0, mz, x1 - x0, 0.35, 0.9) : cs(mx, 0, mz, 0.9, 0.35, z1 - z0), 'sandstone', '#c98a68', { tag: 'shop-step' });
@@ -94,6 +97,28 @@ function shopRange(kit: CityKit, id: string, [x0, z0, x1, z1]: Rect, front: 'n' 
         else if (goods === pot || goods === brassPot) goods(batch, base, x, 0, range(rng, -0.12, 0.12), range(rng, 0.28, 0.42), rng);
         else (goods as typeof sack)(batch, base, x, 0, range(rng, -0.1, 0.1), rng);
       }
+    }
+  });
+}
+
+/** Over the shops: a low merlon wall toward the square, a kiosk at each end, and store-rooms at the back between them. */
+function rangeRoof(kit: CityKit, [x0, z0, x1, z1]: Rect, h: number, front: Side): void {
+  const along = front === 'n' || front === 's';
+  const [from, to] = along ? [x0, x1] : [z0, z1];
+  const across = along ? (z0 + z1) / 2 : (x0 + x1) / 2;
+  const back = { n: z0 + 1.25, s: z1 - 1.25, w: x0 + 1.25, e: x1 - 1.25 }[front];
+  for (const u of [from + 1.6, to - 1.6]) roofKiosk(kit, along ? u : across, h + 0.14, along ? across : u, true, 1.1);
+  for (let u = from + 6.5, i = 0; u < to - 6; u += 6.4, i++) {
+    const [long, tall] = [3.2 + (i % 2) * 1.2, 1.9 + (i % 3) * 0.2];
+    kit.solid(along ? cs(u, h, back, long, tall, 2.1) : cs(back, h, u, 2.1, tall, long), 'plaster', i % 2 ? '#e3cba0' : '#d9b98c', { tag: 'terrace-room', grime: 0.8 });
+    kit.skin(along ? cs(u, h + tall, back, long + 0.3, 0.1, 2.4) : cs(back, h + tall, u, 2.4, 0.1, long + 0.3), 'sandstone', STONE.buff);
+  }
+  const line = { n: z1, s: z0, w: x1, e: x0 }[front];
+  kit.deco((batch) => {
+    const count = Math.floor((to - from) / 0.62);
+    for (let i = 0; i < count; i++) {
+      const u = from + ((to - from) * (i + 0.5)) / count;
+      batch.add('sandstone', MERLON, along ? place(u, h + 0.14, line, 0, 0.44, 0.34, 0.14) : place(line, h + 0.14, u, Math.PI / 2, 0.44, 0.34, 0.14), { color: colour(STONE.buff), worldUV: true });
     }
   });
 }

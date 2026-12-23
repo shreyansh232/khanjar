@@ -15,11 +15,11 @@ export const MOHALLA_HOUSES: readonly House[] = [
   // East of it.
   house('mh-baker', [-13, -59, -3, -47.5], 6.4, 'brick', { shops: 'nw', topping: 'loft' }),
   house('mh-tailor', [-22, -57.5, -13, -46], 7.4, 'plaster', { shops: 'n', topping: 'kiosk' }),
-  house('mh-saddler', [-34, -59, -24, -47.5], 6.5, 'sandstone', { shops: 'n' }),
-  house('mh-scribe', [-44.5, -60, -36, -46.5], 7.2, 'plaster', { shops: 'n', topping: 'room' }),
+  house('mh-saddler', [-34, -59, -24, -47.5], 6.5, 'sandstone', { shops: 'n', topping: 'storey' }),
+  house('mh-scribe', [-44.5, -60, -36, -46.5], 7.2, 'plaster', { shops: 'n', topping: 'storey' }),
   house('mh-gunner', [-57, -61, -46.5, -48], 6.2, 'brick', { topping: 'awning' }),
   // Round the well.
-  house('mh-east1', [-58, -76.5, -47, -63.5], 7, 'plaster', { topping: 'room' }),
+  house('mh-east1', [-58, -76.5, -47, -63.5], 7, 'plaster', { topping: 'storey' }),
   house('mh-east2', [-57, -91, -46.5, -78.5], 6.1, 'brick'),
   house('mh-east3', [-44.5, -93, -34.5, -81], 7.3, 'plaster', { topping: 'awning' }),
   // West of the well, along the second stretch.
@@ -29,12 +29,12 @@ export const MOHALLA_HOUSES: readonly House[] = [
   // South end.
   house('mh-smith', [-9.5, -101, -0.5, -90.5], 6.3, 'brick', { shops: 'w', topping: 'loft' }),
   house('mh-carter', [-10.5, -115, -0.5, -103], 5.7, 'plaster'),
-  house('mh-hakim', [-21.5, -116, -12.5, -103.5], 7, 'plaster', { topping: 'room' }),
+  house('mh-hakim', [-21.5, -116, -12.5, -103.5], 7, 'plaster', { topping: 'storey' }),
   house('mh-south1', [-34, -118, -23.5, -105], 6.4, 'brick', { topping: 'awning' }),
   house('mh-south2', [-46, -112, -36, -96], 7.2, 'plaster', { topping: 'kiosk' }),
-  house('mh-south3', [-58, -116, -48, -94], 6.2, 'brick'),
+  house('mh-south3', [-58, -116, -48, -94], 6.2, 'brick', { topping: 'storey' }),
   house('mh-farm1', [24, -97, 33, -83], 6, 'brick', { topping: 'loft' }),
-  house('mh-farm2', [24, -114, 34, -99.5], 5.6, 'plaster'),
+  house('mh-farm2', [24, -114, 34, -99.5], 5.6, 'plaster', { topping: 'storey' }),
 ];
 
 export const MOHALLA_HAVELIS: readonly Haveli[] = [

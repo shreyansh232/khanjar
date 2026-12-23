@@ -1,5 +1,6 @@
 // The city beyond the bazaar, played: every quarter is walked along its own lane, climbed by the handholds the player
 // sees, crossed by its planks, found full of people and guards, and closed at the edges of the world.
+// `node e2e/map.e2e.mjs [foot] [walls] [planks] [people] [edges]`: the parts named, or all of them.
 import { bootGame } from './harness.mjs';
 
 const game = await bootGame();
@@ -24,28 +25,19 @@ async function follow(points) {
   return null;
 }
 
-let failed = 1;
-try {
-  await game.begin();
-  await game.setInvulnerable(true);
-  const { districts, planks } = await run(async () => {
-    const { DISTRICTS } = await import('/src/world/agra/districts.ts');
-    const { PLANKS } = await import('/src/world/agra/planks.ts');
-    return { districts: DISTRICTS.map(({ id, name, paths, gatherings, rounds }) => ({ id, name, paths, gatherings, rounds })), planks: PLANKS };
-  });
-
-  // --- On foot --------------------------------------------------------------------------------------------------------
+async function onFoot({ districts }) {
   for (const { id, name, paths } of districts.filter((d) => d.paths.length > 0)) {
     await game.freshStalk();
     const stuck = await follow(paths[0]);
     check(`${name}: its first lane can be run from end to end`, stuck === null, stuck ?? '');
     await game.shot(`map-${id}.png`);
   }
+}
 
-  // --- Up the walls ---------------------------------------------------------------------------------------------------
+async function upTheWalls() {
   const climbs = await run(async () => {
     const { LEDGE_FACES } = await import('/src/world/ledges.ts');
-    const ids = ['mh-smith', 'tripolia', 'mansion-gate', 'my-house', 'sarai-gate', 'garden-gate', 'gd-s2', 'mn-south'];
+    const ids = ['mh-smith', 'tripolia-0', 'mansion-gate-0', 'my-house', 'sarai-gate-0', 'garden-gate-1', 'gd-s2', 'mn-south'];
     return ids.map((id) => {
       const f = LEDGE_FACES.filter((l) => l.buildingId === id).sort((a, b) => b.width - a.width)[0];
       return f ? { id, x: f.origin.x, z: f.origin.z, nx: f.normal.x, nz: f.normal.z, ax: f.along.x, az: f.along.z, width: f.width } : { id };
@@ -66,8 +58,9 @@ try {
     }
     check(`${c.id} can be climbed to its roof`, best.onRoof && best.y > 4, best);
   }
+}
 
-  // --- Over the planks ------------------------------------------------------------------------------------------------
+async function overThePlanks({ planks }) {
   for (const [from, to, y] of planks) {
     await game.freshStalk();
     const yaw = yawTo(from, to);
@@ -77,20 +70,15 @@ try {
     const over = await game.holdUntil(['KeyW'], (s) => Math.hypot(s.x - from[0], s.z - from[1]) > Math.hypot(to[0] - from[0], to[1] - from[1]) + 0.5 || s.y < y - 1.6, 8);
     check(`the plank at ${from} carries a walker across`, over.y > y - 1.6 && Math.hypot(over.x - to[0], over.z - to[1]) < 1.8, over);
   }
+}
 
-  // --- People and the watch ------------------------------------------------------------------------------------------
+async function peopleAndWatch({ districts }) {
   for (const { name, gatherings } of districts.filter((d) => d.gatherings.length > 0)) {
     await game.freshStalk();
     const [x, z] = gatherings[0].at;
     await at(x, 0, z);
     await game.waitGame(1.2);
-    const seen = await run(() => {
-      const { mission, scene, player } = window.__khanjar;
-      let near = 0;
-      scene.traverseVisible((o) => { if (o.isSkinnedMesh && o !== player.character?.root) near++; });
-      return { blended: mission.blended, drawn: near };
-    });
-    check(`${name}: standing in its first gathering hides the player`, seen.blended, seen);
+    check(`${name}: standing in its first gathering hides the player`, await run(() => window.__khanjar.mission.blended));
   }
   const beats = async () => run(() => window.__khanjar.mission.watch.map((g) => [g.position.x, g.position.y, g.position.z]));
   const before = await beats();
@@ -98,8 +86,9 @@ try {
   const after = await beats();
   const walked = after.map(([x, , z], i) => Math.hypot(x - before[i][0], z - before[i][2]));
   check('the watch of the quarters walks its beats', walked.every((d) => d > 1), walked.map((d) => d.toFixed(1)).join(' '));
+}
 
-  // --- The edges of the world ------------------------------------------------------------------------------------------
+async function edgesOfTheWorld() {
   const edges = [['west, past the toll bar', [94, -42], [120, -42]], ['north, along the city road', [-58, 128], [-58, 160]], ['south, over the fields', [90, -116], [90, -150]], ['east, into the river', [-158, 113], [-230, 113]]];
   for (const [name, from, toward] of edges) {
     await game.freshStalk();
@@ -110,7 +99,21 @@ try {
     const inside = end.x > CITY[0] - 6 && end.x < CITY[2] + 6 && end.z > CITY[1] - 6 && end.z < CITY[3] + 6 && end.y > -8;
     check(`the world ends ${name}, without a fall through it`, inside, end);
   }
+}
 
+const PARTS = { foot: onFoot, walls: upTheWalls, planks: overThePlanks, people: peopleAndWatch, edges: edgesOfTheWorld };
+const asked = process.argv.slice(2);
+
+let failed = 1;
+try {
+  await game.begin();
+  await game.setInvulnerable(true);
+  const city = await run(async () => {
+    const { DISTRICTS } = await import('/src/world/agra/districts.ts');
+    const { PLANKS } = await import('/src/world/agra/planks.ts');
+    return { districts: DISTRICTS.map(({ id, name, paths, gatherings, rounds }) => ({ id, name, paths, gatherings, rounds })), planks: PLANKS };
+  });
+  for (const [name, part] of Object.entries(PARTS)) if (!asked.length || asked.includes(name)) await part(city);
   check('no page errors', game.errors.length === 0, game.errors.join('\n'));
   failed = 0;
 } finally {

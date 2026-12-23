@@ -7,6 +7,7 @@ import type { Vec2 } from '../layout';
 import { LEDGE_FACES } from '../ledges';
 import { DISTRICTS } from './districts';
 import { haveliHouses } from './haveli';
+import { PLANKS } from './planks';
 import { CITY } from './sites';
 import type { District, House, Rect } from './types';
 
@@ -111,6 +112,19 @@ describe.each(walked)('$name on foot', (d) => {
       if (!edge && !closed && !beyond && yard.length > 3 && !hasExit(yard, ground)) traps.push(`${x.toFixed(1)}, ${z.toFixed(1)} (${yard.length} cells)`);
     }
     expect(traps).toEqual([]);
+  });
+});
+
+describe('the planks', () => {
+  it.each(PLANKS.map(([from, to, y]) => ({ from, to, y })))('lands clear at both ends of $from', ({ from, to, y }) => {
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const [dx, dz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+    for (const [x, z] of [[from[0] - dx * 0.9, from[1] - dz * 0.9], [to[0] + dx * 0.9, to[1] + dz * 0.9]]) {
+      const inTheWay = world.colliders.filter(({ box, tag }) => tag !== 'plank' && box.max.y > y + BODY.step && box.min.y < y + BODY.height
+        && box.max.x > x - 0.3 && box.min.x < x + 0.3 && box.max.z > z - 0.3 && box.min.z < z + 0.3);
+      expect(inTheWay.map((c) => `${c.tag} at ${x.toFixed(1)}, ${z.toFixed(1)}`)).toEqual([]);
+      expect(world.groundAt(x, z, y + 0.3), 'a roof to step onto').toBeGreaterThan(y - 1.2);
+    }
   });
 });
 

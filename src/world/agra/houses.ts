@@ -19,7 +19,7 @@ import { addTopping } from './toppings';
 import { type House } from './types';
 
 const LIME = ['#efe2c6', '#e8cf9d', '#e3bf9a', '#eee6d4', '#d9c39a', '#e6d3b4'];
-const BRICK = ['#ffffff', '#f2dccb', '#e2cdbd'];
+const BRICK = ['#e8b896', '#dca684', '#edc6a6'];
 const RED = ['#b2593b', '#a84f35', '#bd6a49'];
 const BUFF = ['#dcb48a', '#e2c29a', '#cfa076'];
 const DOORS = ['#7b5a3e', '#5f4a3a', '#50626a', '#4f6a55', '#7a4a32'];

@@ -2,6 +2,7 @@
 import { Group, type Material, type Object3D } from 'three';
 import type { MaterialKey } from '../materials';
 import { herd } from './beasts';
+import { GHAT_PIPAL } from './ghat';
 import { edgeTrees } from './edges';
 import { farLand, farPlants, fieldPlants } from './fields';
 import { gardenTrees } from './garden';
@@ -20,7 +21,7 @@ import { plantTrees, type TreeSpec } from './trees';
 import { riverMesh } from './water';
 
 const TREES = (): TreeSpec[] => [
-  ...edgeTrees(), ...SQUARE_TREES, ...mansionPlants(), ...NAKHAS_TREES, ...MARBLE_TREES, ...SARAI_TREES, ...KATRA_TREES, ...gardenTrees(), LANE_PIPAL,
+  ...edgeTrees(), ...SQUARE_TREES, ...mansionPlants(), ...NAKHAS_TREES, ...MARBLE_TREES, ...SARAI_TREES, ...KATRA_TREES, ...gardenTrees(), LANE_PIPAL, GHAT_PIPAL,
   ...fieldPlants(), ...farPlants(),
 ];
 

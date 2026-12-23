@@ -13,11 +13,15 @@ import { OCTAGON } from './forms';
 import { archRow, floor, steps } from './parts';
 import { WATER_LEVEL } from './river';
 import { GHAT } from './sites';
+import { pitch, treeSeat } from './square';
 import { roofKiosk } from './toppings';
+import type { TreeSpec } from './trees';
+import { bullockCart } from './yard';
 
 const [WATER, S, STREET, N] = GHAT;
 /** The terrace: from the head of the street stairs to the brink. */
 const TOP = { y: 2.7, west: STREET - 4, east: STREET - 17 } as const;
+export const GHAT_PIPAL: TreeSpec = { species: 'pipal', x: -137.8, z: 107.4, h: 10.5 };
 const UMBRELLA = new ConeGeometry(1, 0.42, 14, 1, true);
 /** Curved temple tower of the north, unit base and height. */
 const SHIKHARA = new LatheGeometry([[0.5, 0], [0.5, 0.12], [0.485, 0.3], [0.44, 0.5], [0.36, 0.7], [0.25, 0.86], [0.15, 0.95], [0.13, 1]].map(([x, y]) => new Vector2(x, y)), 4, Math.PI / 4);
@@ -38,6 +42,7 @@ export function addGhat(kit: CityKit): void {
   for (const z of [S + 2.2, S + 8, N - 13, N - 7.4]) roofKiosk(kit, TOP.east + 1.6, TOP.y, z, false, 1.25);
   temple(kit, TOP.east + 6.4, N - 4.2);
   washing(kit);
+  street(kit);
   bathersThings(kit);
   addBoat(kit, { kind: 'ferry', x: WATER - 6.2, z: S + 4 });
   addBoat(kit, { kind: 'dugout', x: WATER - 4.6, z: N - 6, turned: true });
@@ -75,6 +80,15 @@ function temple(kit: CityKit, x: number, z: number): void {
     batch.add('sandstone', UNIT_BOX, place(x - 2.5, y + 2.8, z, 0, 1.4, 0.2, 3), { color: colour(STONE.buff) });
     batch.add('brass', UNIT_CYLINDER, place(x - 2.6, y + 2.3, z, 0, 0.3, 0.34, 0.3));
   });
+}
+
+/** What a bather needs on the way: flowers, vermilion, brass jars for river water, a barber in the shade of a pipal. */
+function street(kit: CityKit): void {
+  const rng = createRng(1644);
+  for (const [x, z, w, d, i] of [[-127, 106.6, 3.2, 2.6, 4], [-132.4, 107, 3, 2.8, 0], [-143.4, 106.4, 3.4, 2.6, 1], [-149, 107.2, 3, 2.6, 2]] as const) pitch(kit, x, z, w, d, i, rng);
+  treeSeat(kit, GHAT_PIPAL.x, GHAT_PIPAL.z);
+  bullockCart(kit, -122.6, 107.4, 'x', 1, 'empty');
+  kit.beast('zebu', -140.8, 117.6, 1.9);
 }
 
 /** Washermen's stones in the shallows and their cloth spread on the bank downstream. */

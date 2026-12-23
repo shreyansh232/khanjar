@@ -13,7 +13,7 @@ export const NORTHSIDE_HOUSES: readonly House[] = [
   house('ns-hall1', [17, 63, 28, 74], 6.8, 'brick', { shops: 's', topping: 'loft' }),
   house('ns-hall2', [18, 76, 28.5, 87.5], 7.3, 'plaster', { topping: 'kiosk' }),
   house('ns-hall3', [17, 90, 27, 102], 6.2, 'plaster', { topping: 'awning' }),
-  house('ns-hall4', [18, 104, 28, 117], 7, 'brick', { topping: 'room' }),
+  house('ns-hall4', [18, 104, 28, 117], 7, 'brick', { topping: 'awning' }),
   // The north row: behind the mosque and the square.
   house('ns-row1', [12, 123, 25, 134], 6.6, 'plaster', { topping: 'room' }),
   house('ns-row2', [-1, 124, 10, 135], 7.4, 'brick', { shops: 's' }),

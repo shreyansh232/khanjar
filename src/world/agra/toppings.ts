@@ -3,12 +3,14 @@
 import { Color, Matrix4 } from 'three';
 import { place } from '../batch';
 import { colour, cs } from '../fortKit';
+import type { BoxSpec } from '../fortLayout';
 import { DYES, pot } from '../props';
 import { createRng, hashSeed, pick, range, type Rng } from '../rand';
 import { chhatri } from '../roofs';
 import { UNIT_BOX, UNIT_GROUND, UNIT_PLANE, archPanel, pishtaq } from '../shapes';
 import { STONE, type CityKit } from './cityKit';
-import type { House } from './types';
+import { archRow } from './parts';
+import type { House, Side } from './types';
 
 const ROOM = { w: 3.6, d: 3, h: 2.35 } as const;
 const DOOR = archPanel(0.95, 1.35);
@@ -16,6 +18,7 @@ const DOOR_FRAME = pishtaq(0.95, 1.35, 0.14, 0.07);
 
 export function addTopping(kit: CityKit, h: House): void {
   const rng = createRng(hashSeed(`${h.id}:top`));
+  if (h.topping === 'storey') return upperStorey(kit, h, rng);
   const corner = cornerOf(h, rng, h.topping === 'room' ? 2.1 : 1.4);
   if (h.topping === 'room') sleepingRoom(kit, h, corner, rng);
   else if (h.topping === 'kiosk') roofKiosk(kit, corner.x, h.h, corner.z, h.style === 'plaster');
@@ -43,6 +46,42 @@ function sleepingRoom(kit: CityKit, h: House, at: { x: number; z: number }, rng:
     batch.add('sandstone', DOOR_FRAME, front.clone().multiply(place(0.4, 0, 0)), { color: colour(STONE.buff), worldUV: true });
     batch.add('dark', UNIT_BOX, front.clone().multiply(place(-1, 1.1, 0, 0, 0.45, 0.6, 0.02)));
   });
+}
+
+/** Walk left clear between an upper storey and the edge of the roof, so whoever climbs up has somewhere to stand. */
+const EDGE_WALK = 1.15;
+/** Low enough to pull up onto from the terrace. */
+const STOREY = 2.5;
+
+/** A second floor over part of the terrace, added when the family grew: rooms on the long side, a lower stair-head beside. */
+function upperStorey(kit: CityKit, h: House, rng: Rng): void {
+  const alongX = h.w >= h.d;
+  const [long, across] = alongX ? [h.w, h.d] : [h.d, h.w];
+  const length = (long - EDGE_WALK * 2) * range(rng, 0.52, 0.66);
+  const depth = Math.min(5.2, across - EDGE_WALK * 2);
+  const end = rng() < 0.5 ? -1 : 1;
+  const back = rng() < 0.5 ? -1 : 1;
+  const u = end * (long / 2 - EDGE_WALK - length / 2);
+  const v = back * (across / 2 - EDGE_WALK - depth / 2);
+  const at = (a: number, b: number): [number, number] => (alongX ? [h.x + a, h.z + b] : [h.x + b, h.z + a]);
+  const box = (a: number, b: number, sa: number, sb: number, y: number, top: number): BoxSpec => {
+    const [x, z] = at(a, b);
+    return alongX ? cs(x, y, z, sa, top, sb) : cs(x, y, z, sb, top, sa);
+  };
+  const [mat, tone] = h.style === 'sandstone' ? ['plaster', '#e6d0a8'] as const : [h.style, h.style === 'brick' ? '#e4b594' : pick(rng, ['#eadfca', '#e3cba0', '#dfc0a0'])] as const;
+  kit.mass(box(u, v, length, depth, h.h, STOREY), mat, tone, 'terrace-storey');
+  kit.skin(box(u, v, length + 0.24, depth + 0.24, h.h + STOREY - 0.16, 0.16), 'sandstone', STONE.buff);
+  const stair = u - end * (length / 2 + 0.8);
+  kit.solid(box(stair, v, 1.6, Math.min(2.6, depth), h.h, 1.9), mat, tone, { tag: 'terrace-room', grime: 0.8 });
+  // Doors to the open side of the terrace, windows to the street behind.
+  const front: Side = alongX ? (back > 0 ? 's' : 'n') : back > 0 ? 'e' : 'w';
+  const [mx, mz] = at(u, v);
+  const line = (s: Side): number => ({ s: mz - depth / 2, n: mz + depth / 2, e: mx - depth / 2, w: mx + depth / 2 })[s];
+  const middle = alongX ? mx : mz;
+  const row = { from: middle - length / 2 + 0.2, to: middle + length / 2 - 0.2, color: tone, trim: STONE.buff, depth: 0.1 };
+  archRow(kit, { ...row, side: front, line: line(front), y: h.h, bay: 1.9, open: 0.95, spring: 1.25, shade: ['door', 'interior', 'door'] });
+  const rear: Side = ({ s: 'n', n: 's', e: 'w', w: 'e' } as const)[front];
+  archRow(kit, { ...row, side: rear, line: line(rear), y: h.h + 0.85, bay: 2.1, open: 0.7, spring: 0.6, shade: ['screen', 'dark'] });
 }
 
 /** A chhatri standing on `y`: deck and pillars are solid, the canopy is overhead. */
