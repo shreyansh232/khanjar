@@ -39,7 +39,7 @@ export class PlayerControl {
 
   constructor(
     private readonly ctx: GameContext, private readonly arena: Arena, private readonly blows: Blows,
-    private readonly ranged: Ranged, private readonly victims: () => Victim[],
+    private readonly ranged: Ranged, private readonly victims: () => Victim[], private readonly marks: () => Victim[],
   ) {}
 
   /** Yaw the player is pushing toward (stick / WASD relative to the camera), or null without input. */
@@ -256,12 +256,19 @@ export class PlayerControl {
   }
 
   /**
-   * Who a strike goes for. In a fight it is always the locked man, and the lock moves to whoever that is; bystanders
-   * are never struck by accident. Outside one, whoever is in arm's reach.
+   * Who a strike goes for. In a fight it is the locked man, and the lock moves to whoever that is; with no guard near
+   * enough it is the mark, but never a bystander by accident. Outside one, whoever is in arm's reach.
    */
   private pickTarget(inFight: boolean): Victim | null {
-    if (inFight) return this.arena.lockNearest(this.intent(), PLAYER.lungeRange);
+    if (inFight) return this.arena.lockNearest(this.intent(), PLAYER.lungeRange) ?? this.markInReach();
     return victimInReach(this.arena.player, this.victims(), this.ctx.collision);
+  }
+
+  /** The mark at arm's length, with every guard in the fight too far off to strike instead. */
+  markInReach(): Victim | null {
+    const { fighters, player } = this.arena;
+    if (fighters.some((f) => f.alive && this.arena.distanceTo(f.position) <= PLAYER.lungeRange)) return null;
+    return victimInReach(player, this.marks(), this.ctx.collision);
   }
 
   /** During a streak: anyone close and in front, except a brute still standing firm. */

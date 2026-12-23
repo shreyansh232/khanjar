@@ -63,7 +63,8 @@ export class Combat implements CombatView {
     this.arena = new Arena(player, this.effects, (v): v is Combatant => known.has(v));
     const blows = new Blows(this.arena, setup);
     this.rangedFire = new Ranged(ctx, this.arena, blows, this.effects, setup);
-    this.playerControl = new PlayerControl(ctx, this.arena, blows, this.rangedFire, () => setup.victims());
+    this.playerControl = new PlayerControl(ctx, this.arena, blows, this.rangedFire, () => setup.victims(),
+      () => setup.victims().filter((v) => setup.kindOf(v) === 'target'));
     this.enemyControl = new EnemyControl(this.arena, blows);
     this.armory = new Armory(player.character.root);
     events.on('land', ({ speed, cushion = 'none' }) => blows.fallHurts(fallHurt(speed, cushion)));
@@ -117,7 +118,7 @@ export class Combat implements CombatView {
     }
   }
 
-  /** The strike prompt: someone in reach (or below) outside a fight (refreshed ~10 times a second). */
+  /** The strike prompt: someone in reach (or below) outside a fight, or the mark in one (refreshed ~10 times a second). */
   strikeReady(): boolean {
     return this.promptVictim !== null;
   }
@@ -127,7 +128,8 @@ export class Combat implements CombatView {
    * Civilians only count when Arman is facing them closely (a crowd is not a target list).
    */
   private strikeable(): Victim | null {
-    if (this.fighting || this.player.mode === 'dead') return null;
+    if (this.player.mode === 'dead') return null;
+    if (this.fighting) return this.player.mode === 'ground' ? this.playerControl.markInReach() : null;
     const living = this.setup.victims();
     const below = victimBelow(this.player, living, this.ctx.collision);
     if (below) return below;
