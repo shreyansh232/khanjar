@@ -244,6 +244,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     });
     markers.update({
       camera: ctx.camera,
+      viewer: player.position,
       target: state === 'stalk' && target.alive ? target.position : null,
       safehouse: state === 'escape' ? SAFEHOUSE_MARKER : null,
       guards: isLive(state) ? visibleGuards(realDt) : [],
