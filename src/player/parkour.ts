@@ -78,7 +78,7 @@ export function vaultLanding(colliders: readonly Collider[], pos: Vec3, dir: Vec
     if (c.climbable || !bodyWidthHits(c.box, pos, dir, radius + PARKOUR.probe, radius)) continue;
     const rise = c.box.max.y - pos.y;
     if (rise < PARKOUR.vaultMin || rise > PARKOUR.vaultMax) continue;
-    const depth = depthAlong(c.box, pos, dir);
+    const depth = depthAlong(c.box, pos, dir, radius);
     const beyond = ahead(pos, dir, depth + radius * 2 + 0.25);
     const blocked = colliders.some((o) => o !== c && containsXZ(o.box, beyond) && o.box.max.y > pos.y + 0.3);
     if (depth <= PARKOUR.vaultMaxDepth && !blocked) return { x: beyond.x, y: pos.y, z: beyond.z };
@@ -98,7 +98,7 @@ export function mountLanding(colliders: readonly Collider[], pos: Vec3, dir: Vec
     if (c.climbable || !bodyWidthHits(c.box, pos, dir, radius + PARKOUR.probe, radius)) continue;
     const rise = c.box.max.y - pos.y;
     if (rise <= PARKOUR.vaultMax || rise > PARKOUR.mountMax) continue;
-    const onTop = ahead(pos, dir, Math.min(depthAlong(c.box, pos, dir) * 0.5, radius + PARKOUR.probe + 0.2));
+    const onTop = ahead(pos, dir, Math.min(depthAlong(c.box, pos, dir, radius) * 0.5, radius + PARKOUR.probe + 0.2));
     return { x: onTop.x, y: c.box.max.y, z: onTop.z };
   }
   return null;
@@ -110,9 +110,14 @@ export function edgeAhead(groundAt: (x: number, z: number, y: number) => number,
   return pos.y - groundAt(probe.x, probe.z, pos.y) >= PARKOUR.edgeDrop;
 }
 
-/** Distance from `pos` to the far side of `box` measured along `dir` (axis-aligned dirs work best). */
-function depthAlong(box: Box3, pos: Vec3, dir: Vec2): number {
-  const far = (lo: number, hi: number, p: number, d: number): number => (d > 0 ? hi - p : d < 0 ? p - lo : 0);
+/**
+ * Distance from `pos` to the far side of `box` measured along `dir` (axis-aligned dirs work best). A box he only brushes
+ * with a shoulder lies beside his line: it is then as wide as his body, or its far side would seem to be behind him.
+ */
+function depthAlong(box: Box3, pos: Vec3, dir: Vec2, radius: number): number {
+  const beside = (lo: number, hi: number, p: number, d: number): boolean => (p < lo && d <= 0) || (p > hi && d >= 0);
+  const wide = beside(box.min.x, box.max.x, pos.x, dir.x) || beside(box.min.z, box.max.z, pos.z, dir.z) ? radius : 0;
+  const far = (lo: number, hi: number, p: number, d: number): number => (d > 0 ? hi + wide - p : d < 0 ? p - lo + wide : 0);
   const dx = Math.abs(dir.x) > 1e-3 ? far(box.min.x, box.max.x, pos.x, dir.x) / Math.abs(dir.x) : Infinity;
   const dz = Math.abs(dir.z) > 1e-3 ? far(box.min.z, box.max.z, pos.z, dir.z) / Math.abs(dir.z) : Infinity;
   return Math.min(dx, dz);
