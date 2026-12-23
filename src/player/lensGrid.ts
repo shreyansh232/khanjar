@@ -74,10 +74,16 @@ export class LensGrid {
     return block !== undefined && block.filled[cellIn(i, j, k)] === 1;
   }
 
-  /** Distance from `from` along unit `dir` to the first filled cell, or `max`; the first `skip` metres are ignored. */
-  hit(from: Vector3, dir: Vector3, max: number, skip = 0): number {
-    for (let d = skip; d < max; d += CELL * 0.5) {
-      if (this.filled(from.x + dir.x * d, from.y + dir.y * d, from.z + dir.z * d)) return d;
+  /**
+   * Distance from `from` along unit `dir` to the first filled cell, or `max`. When `from` is itself inside something
+   * (his head brushes an awning or the edge of an arch) that much is let through, up to `inside` metres.
+   */
+  hit(from: Vector3, dir: Vector3, max: number, inside = 0): number {
+    let leaving = inside > 0;
+    for (let d = 0; d < max; d += CELL * 0.5) {
+      const filled = this.filled(from.x + dir.x * d, from.y + dir.y * d, from.z + dir.z * d);
+      if (!filled) leaving = false;
+      else if (!leaving || d > inside) return d;
     }
     return max;
   }

@@ -61,8 +61,8 @@ export const ARM_COST = {
   noShoulder: 0.08,
   /** Something in the middle of the view in front of the player (a pillar, a wall face): all of this when it touches the lens. */
   blockedView: 0.9,
-  /** Cloth or an arch left between the lens and the player. */
-  veiled: 0.4,
+  /** Cloth, an arch or a wall between the lens and his head or chest. */
+  veiled: 0.7,
   /** A lens nearer the player than this shows a close-up. */
   closeUp: 0.35,
   closeUpBelow: 1.3,
@@ -74,6 +74,4 @@ export const ARM_COST = {
 export const ARM_OPTIONS: ReadonlyArray<readonly [swing: number, lift: number]> = [
   [0, 0], [0, 0.12], [0.4, 0], [-0.4, 0], [0, -0.25], [0, -0.5], [0.4, 0.12], [-0.4, 0.12], [0.8, 0], [-0.8, 0], [0.8, 0.12], [-0.8, 0.12],
   [1.2, 0], [-1.2, 0], [1.45, 0.12], [-1.45, 0.12],
-  // Last resort, from the front quarter: he stands in a slot with stone on every other side.
-  [2.2, 0], [-2.2, 0], [2.2, 0.2], [-2.2, 0.2],
 ];

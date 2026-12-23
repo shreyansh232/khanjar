@@ -10,10 +10,13 @@ export interface ArmChoice { swing: number; lift: number; side: number }
 
 export const PLAIN_ARM: Readonly<ArmChoice> = { swing: 0, lift: 0, side: 1 };
 const SHOULDERS = [1, -1, 0] as const;
-/** Drawn scenery this close to the head (he may stand right under an awning) does not cut the arm, m. */
+/** His head may be inside the edge of drawn scenery (an awning, an arch) by this much without it cutting the arm, m. */
 const HEAD_ROOM = 0.45;
+/** The same for his chest, which has far less reason to touch anything. */
+const CHEST_ROOM = 0.15;
 
 const LENS = new Vector3();
+const CHEST = new Vector3();
 const TO_LENS = new Vector3();
 const VIEW = new Vector3();
 const RAY = new Ray();
@@ -24,27 +27,30 @@ const RAY = new Ray();
  */
 export function firstHitDistance(ray: Ray, colliders: readonly Collider[], maxDistance: number, inflate = 0): number {
   const { origin: o, direction: d } = ray;
+  // Runs hundreds of times a frame: the axes are written out, and dividing by a zero direction gives the infinities
+  // the slab test needs (the nudge keeps 0/0 out of it).
+  const [ix, iy, iz] = [1 / (d.x || 1e-12), 1 / (d.y || 1e-12), 1 / (d.z || 1e-12)];
   let nearest = maxDistance;
-  for (const { box: { min, max } } of colliders) {
-    let enter = 0;
-    let leave = nearest;
-    let inside = true;
-    for (const axis of ['x', 'y', 'z'] as const) {
-      const lo = min[axis] - inflate - o[axis];
-      const hi = max[axis] + inflate - o[axis];
-      if (lo > 0 || hi < 0) inside = false;
-      if (Math.abs(d[axis]) < 1e-9) {
-        if (lo > 0 || hi < 0) leave = -1;
-        continue;
-      }
-      const a = lo / d[axis];
-      const b = hi / d[axis];
-      enter = Math.max(enter, Math.min(a, b));
-      leave = Math.min(leave, Math.max(a, b));
-    }
-    if (!inside && enter <= leave) nearest = enter;
+  for (let c = 0; c < colliders.length; c++) {
+    const { min, max } = colliders[c].box;
+    const x0 = (min.x - inflate - o.x) * ix;
+    const x1 = (max.x + inflate - o.x) * ix;
+    const y0 = (min.y - inflate - o.y) * iy;
+    const y1 = (max.y + inflate - o.y) * iy;
+    const z0 = (min.z - inflate - o.z) * iz;
+    const z1 = (max.z + inflate - o.z) * iz;
+    const enter = Math.max(Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1));
+    const leave = Math.min(Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1));
+    // Entering behind the start means the ray starts inside (or the box is behind it).
+    if (enter > 0 && enter <= leave && enter < nearest) nearest = enter;
   }
   return nearest;
+}
+
+/** The most an option can score: a full arm with nothing in the way. */
+function bestCase(swing: number, lift: number, side: number): number {
+  return 1 - Math.abs(swing) * ARM_COST.swing - Math.abs(lift) * ARM_COST.lift
+    - (side < 0 ? ARM_COST.leftShoulder : side === 0 ? ARM_COST.noShoulder : 0);
 }
 
 export class LensPath {
@@ -60,6 +66,7 @@ export class LensPath {
     for (const c of this.world) {
       if (pivot.x < c.box.min.x - reach || pivot.x > c.box.max.x + reach) continue;
       if (pivot.z < c.box.min.z - reach || pivot.z > c.box.max.z + reach) continue;
+      if (pivot.y < c.box.min.y - reach || pivot.y > c.box.max.y + reach) continue;
       this.near.push(c);
     }
   }
@@ -92,6 +99,16 @@ export class LensPath {
     return this.drawn?.hit(from, dir, solid) ?? solid;
   }
 
+  /** Something stands between a lens at `lens` and the chest of the man whose head is at `pivot`. */
+  private chestHidden(pivot: Vector3, lens: Vector3): boolean {
+    CHEST.copy(pivot).setY(pivot.y - CAMERA.pivotHeight + CAMERA.chest);
+    const distance = VIEW.subVectors(lens, CHEST).length();
+    VIEW.divideScalar(distance);
+    RAY.set(CHEST, VIEW);
+    if (firstHitDistance(RAY, this.near, distance) < distance) return true;
+    return !!this.drawn && this.drawn.hit(CHEST, VIEW, distance, CHEST_ROOM) < distance;
+  }
+
   /** Unit vector and length from the head to a lens at (`yaw`, `pitch`) round him, `length` back and `shoulder` m to his right. */
   static toLens(yaw: number, pitch: number, length: number, shoulder: number, out: Vector3): number {
     const flat = Math.cos(pitch) * length;
@@ -106,14 +123,12 @@ export class LensPath {
     const pitch = pitchOf(choice.lift);
     const distance = LensPath.toLens(yaw + choice.swing, pitch, wanted, choice.side * CAMERA.shoulder, TO_LENS);
     const free = this.reach(pivot, TO_LENS, distance);
-    const veil = this.veiled ? ARM_COST.veiled : 0;
     LENS.copy(pivot).addScaledVector(TO_LENS, free);
+    const veil = this.veiled || this.chestHidden(pivot, LENS) ? ARM_COST.veiled : 0;
     const flat = Math.cos(pitch);
     VIEW.set(Math.sin(yaw + choice.swing) * flat, -Math.sin(pitch), Math.cos(yaw + choice.swing) * flat);
     const blocked = 1 - this.ahead(LENS, VIEW, free) / free;
-    return free / distance - veil
-      - Math.abs(choice.swing) * ARM_COST.swing - Math.abs(choice.lift) * ARM_COST.lift
-      - (choice.side < 0 ? ARM_COST.leftShoulder : choice.side === 0 ? ARM_COST.noShoulder : 0)
+    return bestCase(choice.swing, choice.lift, choice.side) - (1 - free / distance) - veil
       - blocked * ARM_COST.blockedView
       - (free < ARM_COST.closeUpBelow ? ARM_COST.closeUp * (1 - free / ARM_COST.closeUpBelow) : 0);
   }
@@ -122,15 +137,18 @@ export class LensPath {
   choose(pivot: Vector3, yaw: number, pitchOf: (lift: number) => number, current: ArmChoice, wanted: number): ArmChoice {
     const plain = this.score(pivot, yaw, pitchOf, PLAIN_ARM, wanted);
     if (plain > 0.9) return PLAIN_ARM;
+    const inUse = current === PLAIN_ARM ? plain : this.score(pivot, yaw, pitchOf, current, wanted);
     let best: ArmChoice = PLAIN_ARM;
     let bestScore = plain;
     for (const [swing, lift] of ARM_OPTIONS) {
       for (const side of SHOULDERS) {
+        // Most options cannot win however clear they are: only a real improvement is worth looking at.
+        if (bestCase(swing, lift, side) <= Math.max(bestScore, inUse + ARM_COST.hysteresis)) continue;
         const choice = { swing, lift, side };
         const score = this.score(pivot, yaw, pitchOf, choice, wanted);
         if (score > bestScore) { best = choice; bestScore = score; }
       }
     }
-    return this.score(pivot, yaw, pitchOf, current, wanted) >= bestScore - ARM_COST.hysteresis ? current : best;
+    return inUse >= bestScore - ARM_COST.hysteresis ? current : best;
   }
 }
