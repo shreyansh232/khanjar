@@ -25,8 +25,15 @@ const SIZE = new Vector3();
 const COLUMN = new Vector3();
 let farTown: Promise<Material> | undefined;
 
+/** Lamps, pools and dust are never welded, but so few triangles that wide plots, m, cost less than many draws. */
+const WIDE_PLOT = 160;
+
 /** A batch whose pieces can be taken out again by plot. */
 class Plots extends Batcher {
+  constructor() {
+    super(WIDE_PLOT);
+  }
+
   /** Every piece that can be welded, by plot. The rest stays in the batch. */
   take(): FarPiece[][] {
     const plots = new Map<string, FarPiece[]>();
