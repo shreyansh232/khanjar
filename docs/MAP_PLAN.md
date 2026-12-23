@@ -25,7 +25,7 @@ the fort "west" of the bazaar. The new code (`src/world/agra/`) uses the true co
 | Mohalla | Courtyard houses, crooked lanes, few windows | Uneven terraces, wind-catching rooms | Jogging lanes, blind alleys, courts | Continuous, with planks | Shortest unseen way south; hiding courts | Domes to the north |
 | Sarai | Walled inn, a cupola over each cell | Long wall of small domes, tall gate | Gate, court, well, stables | All four ranges | Travellers, rumours, horses | Old gate, mosque |
 | Cloth market | Katra: gated court named for its trade | Two gates, awnings across | Straight through, gate to gate | Shop ranges, awnings to drop on | Goods, crowd, roofs to run | Mosque domes |
-| Nakhas | Livestock and slaves sold below the fort each morning | Sheds, tethered elephants and camels | Between the pens | Shed roofs up to the mohalla | Loud cover close to the fort's south wall | Fort from the south |
+| Nakhas | Livestock market below the fort each morning | Sheds, tethered elephants and camels | Between the pens | Shed roofs up to the mohalla | Loud cover close to the fort's south wall | Fort from the south |
 | Marble yard | Makrana stone landed for the works | Crane, white blocks | Between stacked blocks | Blocks and sheds | Rai Mukund's own yard | The tomb it was cut for |
 | Walled garden | Charbagh of a noble | Pavilion among trees | Water channels, pavilion | Wall walk, corner towers | Quiet; fruit thieves; a way round | Sarai domes |
 | Fields | City with no wall: gardens and fields between | Thorn fences, bullock well | Field paths | Hut roofs, trees | Open ground without guards | The whole skyline |

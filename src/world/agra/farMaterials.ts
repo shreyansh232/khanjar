@@ -11,7 +11,8 @@ export function farMaterials(near: Record<MaterialKey, Material>): Record<Materi
 
 export function thinHaze(base: MeshStandardMaterial): Material {
   const far = base.clone();
-  // `clone` drops shader hooks; keep the base material's own and add ours after it.
+  // `clone` drops shader hooks and defines; keep the base material's own and add ours after them.
+  far.defines = { ...base.defines };
   far.onBeforeCompile = (shader, renderer) => {
     base.onBeforeCompile(shader, renderer);
     shader.fragmentShader = shader.fragmentShader.replace(
