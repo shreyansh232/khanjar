@@ -7,6 +7,7 @@ export interface Payload {
   weapon?: Weapon;
   victim?: string;
   lethal?: boolean;
+  damage?: number;
   stealth?: boolean;
   /** Why a guard was alerted: sight, shout or body. */
   cause?: string;

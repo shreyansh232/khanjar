@@ -5,17 +5,24 @@ import type { AudioEngine } from './engine';
 import { onGameEvent } from './listen';
 
 const BODY_FALL_DELAY = 0.45;
+/** A blow this hard draws a cry of pain; lighter ones a grunt. */
+const HEAVY_BLOW = 30;
+/** The last breath leaves after the body is down, s. */
+const RATTLE_DELAY = 0.8;
 
 export function listenCombat(engine: AudioEngine): void {
   onGameEvent('swing', ({ at, weapon = 'fists' }) => engine.play(swingFor(weapon), { at }));
-  onGameEvent('hit', ({ at, weapon, victim }) => {
+  onGameEvent('hit', ({ at, weapon, victim, lethal, damage = 0 }) => {
     if (victim === 'player' || weapon === 'fists') engine.play('hurt_thud', { at });
     else engine.play('stab', { at });
+    // The man who is struck is the one who cries out.
+    if (victim !== 'player' && !lethal) engine.play(damage >= HEAVY_BLOW ? 'guard_pain' : 'guard_hurt', { at });
   });
-  onGameEvent('kill', ({ at, victim }) => {
-    engine.play('stab', { at });
+  onGameEvent('kill', ({ at, stealth }) => {
     engine.play('body_fall', { at, delay: BODY_FALL_DELAY });
-    if (victim === 'civilian') engine.play('scream', { at });
+    // A man killed unseen has no breath to cry with: only the last of it leaves him.
+    if (!stealth) engine.play('guard_die', { at });
+    engine.play('rattle', { at, delay: stealth ? 0.1 : RATTLE_DELAY });
   });
   onGameEvent('block', ({ at }) => { engine.play('block', { at }); engine.play('clang', { at }); });
   for (const name of ['counter', 'parry']) onGameEvent(name, ({ at }) => engine.play('parry', { at }));
@@ -28,12 +35,11 @@ export function listenCombat(engine: AudioEngine): void {
   onGameEvent('playerHurt', () => engine.play('hurt', { gain: 0.8 }));
   onGameEvent('weaponSwitch', ({ weapon = 'fists' }) => engine.play(drawFor(weapon), { gain: 0.6 }));
   onGameEvent('shout', ({ at }) => engine.play('shout', { at }));
-  // A guard who spots the player also shouts (played above); finding a body is a sharp gasp instead.
+  // A guard who spots the player also shouts (played above); one who finds a body shouts for the others.
   onGameEvent('alert', ({ at, cause }) => {
-    if (cause === 'body') engine.play('gasp', { at });
+    if (cause === 'body') engine.play('shout', { at });
   });
   listenRanged(engine);
-  onGameEvent('civilianScream', ({ at }) => engine.play('scream', { at }));
 }
 
 /** Bows, arrows and thrown knives. Body hits and kills already sound through 'hit' and 'kill' above. */
