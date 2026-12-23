@@ -69,14 +69,23 @@ async function follow(points) {
       steer();
     }), [to, KEEP_RIGHT_OF_WAY]);
     if (!reached) {
-      const { x, y, z } = await game.player();
-      stuck = { stoppedAt: [x, y, z].map((v) => +v.toFixed(1)), going: to };
+      stuck = { going: to, ...(await whereHeStuck()) };
       break;
     }
   }
   await pace(1);
   return stuck;
 }
+
+/** Where he has been in the last seconds, and who stands near enough to be in his way. */
+const whereHeStuck = () => run(() => {
+  const { player, mission } = window.__khanjar;
+  const { position } = player;
+  const round = (p) => [p.x, p.y, p.z].map((v) => +v.toFixed(1));
+  const people = [...mission.guards, ...mission.watch].filter((g) => g.position.distanceTo(position) < 3).map((g) => round(g.position));
+  const trail = window.__trail.filter((_, i, all) => (all.length - i) % 40 === 0).slice(-14).map((s) => `${round(s).join(',')} ${s.mode} ${s.gait}`);
+  return { stoppedAt: round(position), mode: player.mode, guardsNear: people, trail };
+});
 
 async function firstLanes(quarters) {
   for (const { id, name, paths } of quarters.filter((q) => q.paths.length > 0)) {
