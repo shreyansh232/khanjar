@@ -226,7 +226,7 @@ try {
 
   // Pausing quiets the world, and it comes back.
   const loudness = () => run(async () => {
-    const { output } = window.__khanjar.audio;
+    const output = window.__khanjar.audio.taps.mix;
     const probe = output.context.createAnalyser();
     output.connect(probe);
     const samples = new Float32Array(probe.fftSize);
