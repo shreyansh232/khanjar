@@ -77,7 +77,7 @@ export class Alarms {
       if (!guard.canSee(body, BODY_HEIGHT)) continue;
       witnesses.push(guard);
       guard.alert(this.playerSpot());
-      events.emit('alert', { at: head(guard.position), cause: 'body' });
+      events.emit('alert', { at: head(guard.position), cause: 'body', reason: 'killing' });
     }
     this.corpses.add(body, witnesses);
     this.scare(body, BODY_PANIC_RANGE);

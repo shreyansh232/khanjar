@@ -2,8 +2,8 @@
 // effects can react without the gameplay code knowing about them. Payload positions are world space.
 // Add new events here with a clear name and payload; emitters and listeners share these types.
 
-/** Why a guard who saw the player took against him. */
-export type AlertReason = 'seen' | 'running' | 'roof' | 'climbing' | 'trespassing';
+/** Why a guard who saw the player, or what he did, took against him. */
+export type AlertReason = 'seen' | 'running' | 'roof' | 'climbing' | 'trespassing' | 'killing';
 
 export interface Point { x: number; y: number; z: number }
 
@@ -49,7 +49,7 @@ export interface GameEvents {
   /** Open fighting began (a guard closed in on the player) / ended. */
   combatStart: { at: Point; enemies: number };
   combatEnd: { at: Point; outcome: 'won' | 'escaped' | 'died' };
-  /** A guard spotted the player (`sight`), heard a shout, or found a body. `at` is the guard. `reason`: what gave the player away. */
+  /** A guard spotted the player (`sight`), heard a shout, or saw a killing or its body. `at` is the guard. `reason`: what gave the player away. */
   alert: { at: Point; cause: 'sight' | 'shout' | 'body'; reason?: AlertReason };
   /** An alerted guard calls out to others within earshot. `at` is the shouter. */
   shout: { at: Point };

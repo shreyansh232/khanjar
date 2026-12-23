@@ -47,10 +47,9 @@ const REASONS: Record<AlertReason | 'body', string> = {
   roof: 'Spotted on the rooftops',
   climbing: 'Spotted climbing',
   trespassing: 'Spotted on forbidden ground',
+  killing: 'Seen at the killing',
   body: 'A body has been found',
 };
-/** One line for a hunt, not one for every man who joins it, ms. */
-const REASON_GAP_MS = 10_000;
 
 type GazeLevel = 'unseen' | 'watched' | 'hunted';
 const GAZE_LABELS: Record<GazeLevel, string> = { unseen: 'Unseen', watched: 'Watched', hunted: 'Hunted' };
@@ -79,7 +78,8 @@ export class Hud {
   private readonly knives = element('div', 'kh-knives');
   private readonly knifeKey = element('span', '');
   private readonly pips: HTMLElement[] = [];
-  private lastReason = -REASON_GAP_MS;
+  /** A hunt was on last frame: its cause has been told. */
+  private hunted = false;
   private lastHealth = Infinity;
   private hurtTimer = 0;
   /** What each DOM write last set; the HUD touches the DOM only when a value changes. */
@@ -100,7 +100,7 @@ export class Hud {
     this.vigour.append(element('div', 'kh-vigour-label', 'Arman'), vigourBar, this.blade, this.knives);
     this.root.append(card, this.toastEl, this.gaze, this.action, this.prompt, this.vigour);
     document.body.append(this.root);
-    events.on('alert', ({ cause, reason }) => this.explain(cause === 'body' ? 'body' : reason));
+    events.on('alert', ({ cause, reason }) => this.explain(reason ?? (cause === 'body' ? 'body' : undefined)));
   }
 
   /** True when `value` differs from what `key` last showed (and remembers it). */
@@ -111,6 +111,7 @@ export class Hud {
   }
 
   update(m: HudModel): void {
+    this.hunted = m.hunted;
     const objective = OBJECTIVES[m.state];
     if (this.changed('visible', !!objective)) this.root.classList.toggle('kh-hidden', !objective);
     if (!objective) return;
@@ -158,10 +159,9 @@ export class Hud {
     }
   }
 
+  /** One line when a hunt starts, not one for every man who joins it. */
   private explain(reason: keyof typeof REASONS | undefined): void {
-    if (!reason || performance.now() - this.lastReason < REASON_GAP_MS) return;
-    this.lastReason = performance.now();
-    this.toast(REASONS[reason]);
+    if (reason && !this.hunted) this.toast(REASONS[reason]);
   }
 
   /** A short line of feedback in the manuscript style (a key lifted, a door unbarred), shown for a few seconds. */
