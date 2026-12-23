@@ -117,6 +117,11 @@ export class Projectiles {
     }
   }
 
+  /** Takes every arrow out of the air, leaving those already stuck. */
+  dropArrows(): void {
+    for (const flight of this.flights.filter((f) => f.kind === 'arrow')) this.dispose(flight);
+  }
+
   clear(): void {
     for (const f of this.flights) f.mesh.removeFromParent();
     for (const s of this.stuck) s.mesh.removeFromParent();

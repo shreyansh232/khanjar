@@ -57,6 +57,12 @@ export class Archery {
     this.gear.restore();
   }
 
+  /** Lets the string down: nothing half drawn or loosed is held over. */
+  lower(): void {
+    this.bow.reset();
+    this.shot = null;
+  }
+
   /** Drops the bow beside the fallen archer. */
   fall(): void {
     this.bow.reset();

@@ -114,6 +114,11 @@ export class Combat implements CombatView {
     return this.promptVictim !== null;
   }
 
+  /** The prompt is about a man worth striking, not a passer-by who happens to stand there: what lessons go by. */
+  foeAtHand(): boolean {
+    return this.promptVictim !== null && !this.promptVictim.bystander;
+  }
+
   /** Who a strike would land on right now: someone below to drop onto, else the man at arm's length. */
   private strikeable(): Victim | null {
     if (this.player.mode === 'dead') return null;

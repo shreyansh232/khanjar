@@ -30,6 +30,8 @@ const PAGRI_HEIGHT = 0.17;
 const MAX_TURN = 0.95;
 /** How quickly the gaze moves, 1/s. */
 const GAZE_RATE = 4.5;
+/** A man on his back who can still speak holds his head this far up off the floor, rad. */
+const HEAD_UP = 0.4;
 
 export class Performer {
   private readonly head: Object3D | undefined;
@@ -91,13 +93,17 @@ export class Performer {
     this.turned = false;
   }
 
-  /** Turns neck and head toward `point` (null: back to the pose), on top of this frame's animation. */
-  lookAt(point: Vector3 | null, dt: number): void {
+  /**
+   * Turns neck and head toward `point` (null: back to the pose), on top of this frame's animation; with `headUp` from
+   * the raised head of a man lying on his back, however the fall left it.
+   */
+  lookAt(point: Vector3 | null, dt: number, headUp = false): void {
     const { head, neck } = this;
     if (!head || !neck) return;
     this.untouched[0].copy(neck.quaternion);
     this.untouched[1].copy(head.quaternion);
     this.turned = true;
+    if (headUp) this.liftHead();
     const goal = new Quaternion();
     if (point) {
       const { at, dir } = this.face();
@@ -107,9 +113,26 @@ export class Performer {
       if (angle > MAX_TURN) goal.slerp(new Quaternion(), 1 - MAX_TURN / angle);
     }
     this.gaze.slerp(goal, dt > 0 ? 1 - Math.exp(-GAZE_RATE * dt) : 1);
-    const half = new Quaternion().slerp(this.gaze, 0.5);
-    turnInWorld(neck, half);
-    turnInWorld(head, half);
+    this.turnHead(this.gaze);
+  }
+
+  /** Crown in line with the body and off the floor, face to the sky and a little toward the feet. */
+  private liftHead(): void {
+    const hips = this.root.getObjectByName('pelvis');
+    if (!hips || !this.neck) return;
+    const { dir, up } = this.face();
+    const along = this.neck.getWorldPosition(new Vector3()).sub(hips.getWorldPosition(new Vector3())).setY(0).normalize();
+    const sky = new Vector3(0, 1, 0);
+    const crown = along.clone().multiplyScalar(Math.cos(HEAD_UP)).addScaledVector(sky, Math.sin(HEAD_UP));
+    const face = sky.multiplyScalar(Math.cos(HEAD_UP)).addScaledVector(along, -Math.sin(HEAD_UP));
+    this.turnHead(attitude(face, crown).multiply(attitude(dir, up).invert()));
+  }
+
+  /** A turn in the world, half of it made by the neck. */
+  private turnHead(turn: Quaternion): void {
+    const half = new Quaternion().slerp(turn, 0.5);
+    turnInWorld(this.neck!, half);
+    turnInWorld(this.head!, half);
     this.root.updateMatrixWorld(true);
   }
 
@@ -128,6 +151,11 @@ export class Performer {
     this.restDir.set(0, 0, 1).transformDirection(toHead);
     this.restUp.set(0, 1, 0).transformDirection(toHead);
   }
+}
+
+/** The rotation that takes a face looking along +Z, crown up, to this one. */
+function attitude(dir: Vector3, up: Vector3): Quaternion {
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(up, dir).normalize(), up, dir));
 }
 
 /** Rotates a bone by a world-space rotation, whatever its parents are doing. */

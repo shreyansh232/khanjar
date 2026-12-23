@@ -6,7 +6,7 @@ import { onTheFrame } from './onTheFrame.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
-const { strikeFromBehind, dodgeWhenDue, tapWhenDue } = onTheFrame(run);
+const { strikeFromBehind, dodgeWhenDue, tapWhenDue, mashUntilDead } = onTheFrame(run);
 let failed = 1;
 
 /** Restarts the mission and starts logging combat events into window.__ev. */
@@ -176,7 +176,7 @@ try {
   await faceOff(0, { gap: 2.6 });
   sweep.push({ lead: 'same frame', ...(await dodgeWhenDue(0.3, 0.002)) });
   check('dodging avoids the blow however late (0.3 s .. same frame as impact)',
-    sweep.every((r) => r.health === 100 && r.dodged === 1), sweep);
+    sweep.every((r) => r.lost === 0 && r.dodged === 1), sweep);
 
   // A dodge also cancels the recovery of a strike just thrown.
   await fresh();
@@ -194,12 +194,7 @@ try {
     await faceOff(0, { gap: 2.2 });
     await run(() => { window.__khanjar.mission.guards[0].fighter.rand = Math.random; });
     await page.keyboard.press('KeyQ');
-    const t0 = await game.gameTime();
-    for (let i = 0; i < 40 && (await guard(0)).alive; i++) {
-      await page.keyboard.press('KeyE');
-      await game.waitGame(0.22);
-    }
-    times.push(+((await game.gameTime()) - t0).toFixed(2));
+    times.push(await mashUntilDead());
   }
   times.sort((x, y) => x - y);
   check('khanjar kills a regular in an open fight within ~4 s (median of 5)', times[2] <= 4, { times });

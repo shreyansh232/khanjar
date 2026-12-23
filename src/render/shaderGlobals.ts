@@ -29,6 +29,8 @@ export const sharedUniforms = {
   uVolumeMin: { value: new Vector3() },
   uVolumeSize: { value: new Vector3(1, 1, 1) },
   uBounceScale: { value: 1 },
+  /** The player's chest in camera space: tree crowns between it and the lens thin out. */
+  uHim: { value: new Vector3() },
 };
 
 export type ShaderParameters = WebGLProgramParametersWithUniforms;
@@ -37,6 +39,9 @@ export type ShaderParameters = WebGLProgramParametersWithUniforms;
 export function useSharedUniforms(shader: ShaderParameters): void {
   Object.assign(shader.uniforms, sharedUniforms);
 }
+
+const LAMP_LOOP_MARK = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+const LIGHT_IT = 'RE_Direct( directLight';
 
 const SUN_LOOP_MARK = '#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n\tDirectionalLightShadow directionalLightShadow;';
 
@@ -71,6 +76,10 @@ export function installShaderGlobals(): void {
       const loop = cut.indexOf('#pragma unroll_loop_start');
       return `${cut.slice(0, loop)}${SUN_LIGHT_LOOP}${cut.slice(loop)}\n\t#endif`;
     },
+  );
+  // Most pixels stand outside every lamp's reach: three works out the full reflection of its darkness all the same.
+  ShaderChunk.lights_fragment_begin = splice(
+    ShaderChunk.lights_fragment_begin, LAMP_LOOP_MARK, LIGHT_IT, (cut) => cut.replace(LIGHT_IT, `if ( directLight.visible ) ${LIGHT_IT}`),
   );
   ShaderChunk.lights_fragment_maps += SKY_LIGHT_FRAGMENT;
   ShaderChunk.lights_physical_pars_fragment += SKY_LIGHT_PARS;

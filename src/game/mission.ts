@@ -237,7 +237,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     return isBlended({ mode: player.mode, gait: player.gait, onRoof: player.onRoof, neighbours });
   }
 
-  function updateActors(dt: number, watching: boolean, markHeld = false): void {
+  function updateActors(dt: number, watching: boolean, scene?: { markHeld: boolean }): void {
     const obstacles = [player.position, target.position, ...guards.map((g) => g.position)];
     crowd.update(dt, obstacles);
     porters.update(dt, [
@@ -247,10 +247,10 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     prisoners.update(dt);
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
-    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale });
+    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale, scene: !!scene });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
-    if (!markHeld) target.update(dt, guards, player);
+    if (!scene?.markHeld) target.update(dt, guards, player);
     clerk.update(dt);
     munshi.update(dt);
   }
@@ -306,13 +306,13 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');
-      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: mostAlert(guards), inFight: combat.inFight, strikeReady: combat.strikeReady() });
+      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: mostAlert(guards), inFight: combat.inFight, strikeReady: combat.foeAtHand() });
       updateOverlay(realDt);
       timeWarp.tick(realDt);
     },
     ambient(dt: number, markHeld = false) {
       blindTime = WATCH_GRACE;
-      updateActors(dt, false, markHeld);
+      updateActors(dt, false, { markHeld });
     },
     restart,
   };
