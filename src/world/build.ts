@@ -4,9 +4,9 @@ import { Group, type Scene } from 'three';
 import type { CollisionWorld } from '../core/collision';
 import { addAtmosphere } from '../render/atmosphere';
 import { addAgra } from './agra';
+import { FadingBatcher } from './agra/fading';
 import type { GlowSource } from '../render/bounceGrid';
 import { gatherStillLight } from '../render/stillLight';
-import { Batcher } from './batch';
 import { addBuildings } from './buildings';
 import { flameMesh } from './flames';
 import { addFort } from './fort';
@@ -30,7 +30,7 @@ const LAMP_FILL = 48;
  */
 export async function buildWorld(scene: Scene, collision: CollisionWorld): Promise<void> {
   const [atmosphere, materials] = await Promise.all([addAtmosphere(scene), createMaterials(), loadPlants()]);
-  const batch = new Batcher();
+  const batch = new FadingBatcher();
   addGround(batch);
   addBuildings(batch);
   addRoofs(batch, collision);

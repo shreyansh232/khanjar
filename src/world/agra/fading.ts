@@ -5,10 +5,8 @@ import { Group, InstancedMesh, LOD, Matrix4, Vector3, type BufferGeometry, type 
 import { Batcher, type PieceOptions } from '../batch';
 import type { MaterialKey } from '../materials';
 
-/** Pieces no longer than this in any direction are detail... */
-const DETAIL_SIZE = 0.95;
-/** ...and are not drawn when the middle of their plot is farther off than this, metres. */
-const DETAIL_RANGE = 88;
+/** Pieces no longer than `size` in any direction are not drawn when the middle of their plot is farther off than `range`, metres. */
+const TIERS = [{ size: 0.95, range: 88 }, { size: 2.1, range: 165 }] as const;
 /** Openings read as holes from afar, so they stay whatever their size. */
 const ALWAYS: ReadonlySet<MaterialKey> = new Set<MaterialKey>(['dark', 'interior', 'glow']);
 
@@ -16,20 +14,24 @@ const SIZE = new Vector3();
 const COLUMN = new Vector3();
 
 export class FadingBatcher extends Batcher {
-  private readonly detail = new Batcher();
+  private readonly tiers = TIERS.map((tier) => ({ ...tier, batch: new Batcher() }));
 
   override add(key: MaterialKey, source: BufferGeometry, matrix: Matrix4, opts: PieceOptions = {}): void {
-    if (!ALWAYS.has(key) && longestSide(source, matrix) <= DETAIL_SIZE) this.detail.add(key, source, matrix, opts);
+    const long = ALWAYS.has(key) ? Infinity : longestSide(source, matrix);
+    const tier = this.tiers.find(({ size }) => long <= size);
+    if (tier) tier.batch.add(key, source, matrix, opts);
     else super.add(key, source, matrix, opts);
   }
 
   override build(parent: Object3D, materials: Record<MaterialKey, Material>, shadows: boolean): void {
     super.build(parent, materials, shadows);
-    const small = new Group();
-    this.detail.build(small, materials, shadows);
-    for (const mesh of [...small.children] as Mesh[]) {
-      mesh.geometry.computeBoundingSphere();
-      parent.add(fading(mesh));
+    for (const { batch, range } of this.tiers) {
+      const pieces = new Group();
+      batch.build(pieces, materials, shadows);
+      for (const mesh of [...pieces.children] as Mesh[]) {
+        mesh.geometry.computeBoundingSphere();
+        parent.add(fading(mesh, range));
+      }
     }
   }
 }
@@ -41,7 +43,7 @@ function longestSide(source: BufferGeometry, matrix: Matrix4): number {
 }
 
 /** `mesh` shown only within `range` metres of its own middle. */
-export function fading(mesh: Mesh, range = DETAIL_RANGE): LOD {
+export function fading(mesh: Mesh, range: number): LOD {
   const sphere = mesh instanceof InstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere;
   if (!sphere) throw new Error(`fading needs the bounding sphere of ${mesh.name || 'a mesh'}`);
   const lod = new LOD();
