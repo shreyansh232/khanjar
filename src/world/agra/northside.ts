@@ -38,12 +38,12 @@ export const NORTHSIDE_HOUSES: readonly House[] = [
 
 export const NORTHSIDE_PATHS: readonly (readonly Vec2[])[] = [
   [[0, 44], [0, 59], [-57, 58.5], [-62, 70]],
-  [[0, 59], [15.5, 58.8], [15.5, 121.1], [-8, 121.2], [-58, 121.2]],
+  [[0, 59], [15.2, 58.8], [14.4, 88], [15.4, 121], [-8, 121.2], [-29, 120.5], [-58, 121.2]],
   [[-60, 120.5], [-110, 119.5], [-117, 113], [-158, 113]],
 ];
 
 export const NORTHSIDE_GATHERINGS: readonly Gathering[] = [
   { at: [5.5, 59.5], count: 3, radius: 0.75 },
-  { at: [-36, 121], count: 3, radius: 0.75 },
+  { at: [-39, 121], count: 3, radius: 0.75 },
   { at: [-124, 117], count: 4, radius: 0.85 },
 ];

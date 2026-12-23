@@ -116,7 +116,7 @@ function dressFace(kit: CityKit, g: GateSpec, face: number, piers: [number, numb
       }
     }
     batch.add('sandstone', UNIT_BOX, front.clone().multiply(place(0, g.height - 0.55, 0.12, 0, g.width + 0.5, 0.35, 0.24)), { color: colour(trim), worldUV: true });
-    batch.add('sandstone', UNIT_BOX, front.clone().multiply(place(0, 0, 0.1, 0, g.width + 0.3, 0.55, 0.2)), { color: colour(STONE.deep), worldUV: true });
+    for (const [a, b] of piers) batch.add('sandstone', UNIT_BOX, front.clone().multiply(place(((a + b) / 2) * flip, 0, 0.1, 0, b - a, 0.55, 0.2)), { color: colour(STONE.deep), worldUV: true });
   });
 }
 

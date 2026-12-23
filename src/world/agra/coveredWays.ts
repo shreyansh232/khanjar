@@ -9,6 +9,7 @@ import { createRng, hashSeed, pick, range } from '../rand';
 import { UNIT_BOX, archHeight } from '../shapes';
 import { STONE, faceOf, specOf, tint, type CityKit } from './cityKit';
 import { cuspedScreen } from './forms';
+import { gateLeaves, greatGate, type GateSpec } from './gateworks';
 import type { Rect } from './types';
 
 export interface CoveredWay {
@@ -27,15 +28,27 @@ export const COVERED_WAYS: readonly CoveredWay[] = [
   way('cw-mohalla', [-3, -57, 3, -52.4], 6.5, 'z', 3.7), way('cw-east', [-46.2, -88, -44, -84], 6.6), way('cw-corner', [23.4, -72.5, 25.6, -68.5], 6.8),
   // By the old gate and behind the prayer hall.
   way('cw-gate', [-40.2, 49.4, -38, 53], 6.7), way('cw-hall', [18.8, 82.4, 26.2, 84.6], 6.7, 'x'), way('cw-hall2', [19.8, 105, 24.2, 107.4], 6.8, 'x'),
+  way('cw-garden', [28.4, 99, 31, 103], 6.6),
   // Into the yards of the north row and the ghat street.
   way('cw-row1', [10.4, 126, 12.6, 130], 7), way('cw-row2', [-12.8, 126.6, -10.5, 130], 7.1), way('cw-row3', [-45.6, 126, -43.4, 129.6], 7.1),
   way('cw-row4', [-85.4, 126.4, -83, 130.4], 6.9), way('cw-ghat', [-137.4, 124.2, -135, 128], 6.9),
+];
+
+/** Gates the neighbours shut across their lane at night, and leave standing open by day. */
+const NIGHT_GATE = { width: 4.8, depth: 1.3, height: 5.2, kiosks: 0, color: '#c9a077' } as const;
+const NIGHT_GATES: readonly GateSpec[] = [
+  { ...NIGHT_GATE, id: 'lane-gate-hall', x: 14.4, z: 88, through: 'z', openings: [{ at: 0, half: 1.6, soffit: 3.7 }] },
+  { ...NIGHT_GATE, id: 'lane-gate-north', x: -29, z: 120.4, through: 'x', openings: [{ at: 0, half: 1.6, soffit: 3.7 }] },
 ];
 
 const WALLS = ['#e8cf9d', '#e3bf9a', '#eee6d4', '#d9c39a'];
 
 export function addCoveredWays(kit: CityKit): void {
   for (const w of COVERED_WAYS) coveredWay(kit, w);
+  for (const g of NIGHT_GATES) {
+    greatGate(kit, g);
+    gateLeaves(kit, g, false);
+  }
 }
 
 function coveredWay(kit: CityKit, { id, rect: [x0, z0, x1, z1], soffit, top, through }: CoveredWay): void {
