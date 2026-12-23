@@ -75,6 +75,9 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   hidden for good before, none now. `e2e/camera.e2e.mjs` stands him at four of them. Left: the 0.6 m gap between the west
   wall (x -154.3) and the gallery floor (`fp-daftar.deck`, y 3.35-3.9, x from -154.0): climbing past it, slab or stone
   screen is in the way. Closing the gap, or no handholds there, would settle it.
+- [ ] C6 **The cameras of scenes do not see trees** (`story/space.ts`): trees are drawn in one batch (`treeStand.ts`), which the
+  scene's reader leaves out, so a scene played under a tree could get a bough in the picture. No scene of today stands under
+  one. It would have to read each tree at its place, as `player/` knows trunks and main boughs.
 
 ## D. Lead's playtest of build d08ebf8 (owner: bug fixer)
 - [x] D1 **Guards cannot find their way inside the fort.** Only the bazaar's cross of streets is routed; elsewhere they
