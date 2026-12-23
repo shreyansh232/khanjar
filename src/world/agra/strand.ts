@@ -1,10 +1,10 @@
 // The strand between the fort's river wall and the water: where the elephants fought for the emperor's window, and on
 // every other day the fishermen's and washermen's ground. Lines of wash to slip behind, nets on poles, two huts, a boat
 // turned over for caulking.
-import { Matrix4, SphereGeometry } from 'three';
-import { place } from '../batch';
+import { Matrix4, PlaneGeometry, SphereGeometry, type Color } from 'three';
+import { place, type Batcher } from '../batch';
 import { colour, cs } from '../fortKit';
-import { DYES, basket, hangingCloth, pot } from '../props';
+import { DYES, basket, pot } from '../props';
 import { createRng, pick, range, type Rng } from '../rand';
 import { UNIT_BOX, UNIT_CYLINDER } from '../shapes';
 import type { CityKit } from './cityKit';
@@ -52,11 +52,25 @@ function washLine(kit: CityKit, x: number, z: number, length: number, rng: Rng):
   kit.deco((batch) => {
     batch.add('plain', UNIT_BOX, base.clone().multiply(place(0, 2.02, 0, 0, length, 0.02, 0.02)), { color: colour('#8a7658') });
     for (let u = -length / 2 + 0.5; u < length / 2 - 0.4;) {
-      const w = range(rng, 0.8, 1.15);
-      hangingCloth(batch, base, u, 2.02, 0, w, range(rng, 1.45, 1.85), range(rng, -0.06, 0.06), rng() < 0.55 ? colour('#efe6d2') : pick(rng, DYES).clone().lerp(colour('#efe6d2'), 0.35));
-      u += w + 0.06;
+      const w = range(rng, 0.55, 1.15);
+      const color = rng() < 0.55 ? colour('#efe6d2') : pick(rng, DYES).clone().lerp(colour('#efe6d2'), 0.35);
+      wash(batch, base.clone().multiply(place(u, 2.02 - 0.12 * (1 - (2 * u / length) ** 2), 0)), w, range(rng, 0.8, 1.7), color, rng);
+      u += w + range(rng, 0.05, 0.35);
     }
   });
+}
+
+/** One wet length over the rope: gathered at the top, folded, a little blown, its hem never level. */
+function wash(batch: Batcher, at: Matrix4, w: number, h: number, color: Color, rng: Rng): void {
+  const cloth = new PlaneGeometry(w, h, 8, 3).translate(0, -h / 2, 0);
+  const p = cloth.getAttribute('position');
+  const [folds, lean, phase] = [range(rng, 2, 4), range(rng, -0.16, 0.16), rng() * 6];
+  for (let i = 0; i < p.count; i++) {
+    const down = -p.getY(i) / h;
+    p.setXYZ(i, p.getX(i) * (0.9 + 0.1 * down), p.getY(i) * (1 + 0.06 * Math.sin(p.getX(i) * 5 + phase)), Math.sin((p.getX(i) / w) * folds * Math.PI * 2 + phase) * (0.02 + 0.05 * down) + lean * down * down);
+  }
+  cloth.computeVertexNormals();
+  batch.add('cloth', cloth, at, { color });
 }
 
 /** Four poles with a net looped between them in long slack swags. */

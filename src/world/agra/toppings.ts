@@ -89,7 +89,13 @@ function upperStorey(kit: CityKit, h: House, rng: Rng): void {
   const row = { from: middle - length / 2 + 0.2, to: middle + length / 2 - 0.2, color: tone, trim: STONE.buff, depth: 0.1 };
   archRow(kit, { ...row, side: front, line: line(front), y: h.h, bay: 1.9, open: 0.95, spring: 1.25, shade: ['door', 'interior', 'door'] });
   const rear: Side = ({ s: 'n', n: 's', e: 'w', w: 'e' } as const)[front];
-  archRow(kit, { ...row, side: rear, line: line(rear), y: h.h + 0.85, bay: 2.1, open: 0.7, spring: 0.6, shade: ['screen', 'dark'] });
+  const window = { y: h.h + 0.85, bay: 2.1, open: 0.7, spring: 0.6, shade: ['screen', 'dark'] } as const;
+  archRow(kit, { ...row, ...window, side: rear, line: line(rear) });
+  const cross = alongX ? mz : mx;
+  for (const s of [-1, 1]) {
+    const side: Side = alongX ? (s < 0 ? 'e' : 'w') : s < 0 ? 's' : 'n';
+    archRow(kit, { ...row, ...window, from: cross - depth / 2 + 0.2, to: cross + depth / 2 - 0.2, side, line: middle + (s * length) / 2 });
+  }
 }
 
 /** A chhatri standing on `y`: deck and pillars are solid, the canopy is overhead. */

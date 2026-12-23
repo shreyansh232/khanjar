@@ -11,6 +11,7 @@ import { UNIT_BOX, UNIT_GROUND } from '../shapes';
 import { STONE, faceOf, tint, type CityKit } from './cityKit';
 import { paletteOf } from './houses';
 import { drawParapet } from './parapets';
+import { archRow } from './parts';
 import { roofKiosk } from './toppings';
 import { SIDES, type House, type Side } from './types';
 
@@ -59,7 +60,14 @@ function summerRoom(kit: CityKit, b: House, front: Side, seed: number): void {
   const [x, z] = [b.x + (seed % 2 ? 1 : -1) * (b.w / 2 - w / 2 - 0.5), b.z];
   const roof = b.h + 2.7;
   for (const u of [-0.5, -0.17, 0.17, 0.5]) for (const v of [-0.5, 0.5]) kit.skin([x + u * w - 0.16, b.h, z + v * d - 0.16, x + u * w + 0.16, roof, z + v * d + 0.16], 'sandstone', STONE.buff);
-  kit.skin([x - w * 0.3, b.h, z - d * 0.3, x + w * 0.3, roof, z + d * 0.3], 'interior', '#8a6f58');
+  // Behind the verandah a plastered room, its arches shaded or shuttered.
+  const [rw, rd] = [w * 0.3, d * 0.27];
+  kit.skin([x - rw, b.h, z - rd, x + rw, roof, z + rd], 'plaster', '#d9bf97');
+  const arches = { y: b.h, bay: 1.35, open: 0.8, spring: 1.3, color: '#d9bf97', trim: STONE.buff, depth: 0.08, shade: ['door', 'interior'] } as const;
+  for (const s of [-1, 1]) {
+    archRow(kit, { ...arches, side: s < 0 ? 's' : 'n', line: z + s * rd, from: x - rw, to: x + rw });
+    archRow(kit, { ...arches, side: s < 0 ? 'e' : 'w', line: x + s * rw, from: z - rd, to: z + rd });
+  }
   kit.skin([x - w / 2 - 0.6, roof, z - d / 2 - 0.6, x + w / 2 + 0.6, roof + 0.16, z + d / 2 + 0.6], 'sandstone', STONE.buff);
   kit.skin([x - w / 2 - 0.1, roof + 0.16, z - d / 2 - 0.1, x + w / 2 + 0.1, roof + 0.55, z + d / 2 + 0.1], 'plaster', '#e3cba0');
 }
