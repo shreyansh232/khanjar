@@ -112,6 +112,14 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] D18 A roused lookout stood for good beside a gate tower: two of the fort's boxes leave a 7 cm crack, the
   planner stepped over it and the body saw a 14 m drop. Both now ask `NavGrid.footing`; a body that still refuses
   a clear way for 2 s is set back on the grid and counted (`Pathfinder.balks`, asserted to stay 0).
+- [x] D19 A guard 14 m off with his back turned knew of a killing at once: witnesses needed only a clear line. They now
+  need it in their view cone, or to be within 2.5 m.
+- [x] D20 Guards stood off staring at a man who had climbed down, until he walked 3 m from where he had stood on the
+  roof. Coming down now ends the standoff.
+- [x] D21 "Restart contract" from the pause menu reopened the menu (5 of 10 tries): Chrome reports a free pointer
+  twice, and the second report read as a new loss. Only the loss of a held lock pauses now.
+- [x] D22 A roll took its direction from the drawn lens, walking from the mouse's yaw: with the lens swung round to see
+  past scenery, a roll pressed sideways went forward or back, into the arrow. Both now read `Player.controlYaw`.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
 quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.

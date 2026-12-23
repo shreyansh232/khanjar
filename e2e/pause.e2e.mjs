@@ -65,6 +65,10 @@ try {
   await page.waitForTimeout(150);
   check('a later Esc resumes', !(await paused()));
   check('with no pointer held after a pause, a click is asked for', await page.locator('.kh-relock').isVisible());
+  // Chrome can report a free pointer twice; the second report once reopened the menu after a restart.
+  await run(() => document.dispatchEvent(new Event('pointerlockchange')));
+  await page.waitForTimeout(150);
+  check('being told again that the pointer is free does not pause', !(await paused()));
 
   await run(() => window.dispatchEvent(new Event('blur')));
   check('losing the window pauses', await paused());

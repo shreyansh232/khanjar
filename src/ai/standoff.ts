@@ -58,7 +58,10 @@ export class Standoff {
   /** True while standing off is still the thing to do about a quarry now at `at`, for a hunter at `from`. */
   holds(at: Goal, from: NavPoint): boolean {
     if (!this.quarry) return false;
-    return (at.y ?? from.y) - from.y > LEVEL_TOLERANCE || distanceXZ(at, this.quarry) < MOVED;
+    const y = at.y ?? from.y;
+    if (y - from.y > LEVEL_TOLERANCE) return true;
+    // Once he has come down he can be chased, however close to where he was.
+    return this.quarry.y - y <= LEVEL_TOLERANCE && distanceXZ(at, this.quarry) < MOVED;
   }
 
   begin(ground: Ground, at: Goal, from: NavPoint): void {
