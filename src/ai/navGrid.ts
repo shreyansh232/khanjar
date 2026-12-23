@@ -95,6 +95,16 @@ export class NavGrid {
     );
   }
 
+  /**
+   * Moving to (x, z) would lift a body at `y` by the edge of its footprint onto something more than a step over the
+   * ground under its centre, as along the side of a stair. `step` refuses such a place, so a walker must too: once
+   * up there he can neither go on nor drop off.
+   */
+  creeps(x: number, z: number, y: number): boolean {
+    const held = this.ground(x, z, y, BODY_RADIUS);
+    return held > y && held - this.footing(x, z, y) > REACH;
+  }
+
   /** The height a body standing at `y` has after moving to (x, z), or null: a wall, a low beam or a drop. */
   step(x: number, z: number, y: number): number | null {
     let floor = 0;
