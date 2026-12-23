@@ -10,6 +10,7 @@ import { UNIT_GROUND, archPanel, pishtaq } from '../shapes';
 import { STONE, tint } from './cityKit';
 import { OCTAGON } from './forms';
 import { bankX } from './river';
+import { TRACKS } from './roads';
 import { NEAR_BANK } from './sites';
 import type { TreeSpec } from './trees';
 import type { Rect } from './types';
@@ -22,13 +23,28 @@ interface Suburb {
 }
 
 const SUBURBS: readonly Suburb[] = [
-  { area: [-150, 152, 96, 246], heart: [-52, 138], reach: 124 },
-  { area: [-60, -216, 48, -136], heart: [-6, -122], reach: 84 },
-  { area: [112, -26, 172, 74], heart: [106, 28], reach: 56 },
+  { area: [-168, 151, 112, 262], heart: [-48, 130], reach: 150 },
+  { area: [-62, -222, 74, -134], heart: [2, -118], reach: 100 },
+  { area: [114, -30, 196, 118], heart: [98, 40], reach: 92 },
 ];
+/** The lords' river fronts, from just above the bathing steps to the haze: [south end, north end, wall height]. */
+export const ESTATES: readonly (readonly [z0: number, z1: number, h: number])[] = [[150, 196, 4.4], [204, 262, 5.2], [270, 318, 4], [330, 392, 5.6], [404, 452, 4.4], [466, 530, 5]];
+/** From the water back to the garden's rear wall. */
+export const DEPTH = 46;
+
+export const inEstate = (x: number, z: number, margin: number): boolean =>
+  ESTATES.some(([z0, z1]) => z > z0 - margin && z < z1 + margin && x < bankX(NEAR_BANK, z) + DEPTH + 8 + margin);
+
 /** Middle of a house plot to the next, before each is pushed about. */
-const PLOT = 11.5;
+const PLOT = 10.6;
 const LANE = 3.4;
+const ROADS = TRACKS.flatMap(({ points }) => points.slice(1).map((b, i) => [points[i], b] as const));
+
+/** The roads out keep their width between the houses (countryside.ts draws them). */
+const onRoad = (x: number, z: number): boolean => ROADS.some(([[ax, az], [bx, bz]]) => {
+  const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+  return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < 9.5;
+});
 
 export interface OuterHouse {
   readonly x: number;
@@ -48,7 +64,7 @@ export const OUTER_HOUSES: readonly OuterHouse[] = SUBURBS.flatMap(({ area: [x0,
       const px = x + range(rng, -1, 1);
       const pz = z + Math.sin(x * 0.045 + s) * 6 + range(rng, -1.4, 1.4);
       const far = Math.hypot(px - heart[0], (pz - heart[1]) * 1.15) / reach;
-      if (rng() < far ** 2 * 1.15 || (s === 0 && Math.abs(px + 58) < 5.5 + PLOT / 2)) continue;
+      if (rng() < far ** 2.6 * 1.2 || onRoad(px, pz) || inEstate(px, pz, 6)) continue;
       houses.push({ x: px, z: pz, w: range(rng, 6.6, PLOT + 0.4), d: range(rng, 6.4, PLOT + 0.2), h: range(rng, 3, 7.4) * (1 - far * 0.25) });
     }
   }
@@ -61,15 +77,6 @@ export function builtUp(x: number, z: number): number {
   for (const h of OUTER_HOUSES) near = Math.min(near, Math.max(Math.abs(x - h.x) - h.w / 2, Math.abs(z - h.z) - h.d / 2));
   return Math.min(1, Math.max(0, 1 - (near - 3) / 7));
 }
-
-// --- the lords' river fronts upstream ----------------------------------------------------------------------------
-
-/** From just above the bathing steps to the haze: [south end, north end, wall height]. */
-const ESTATES: readonly (readonly [z0: number, z1: number, h: number])[] = [[150, 196, 4.4], [204, 262, 5.2], [270, 318, 4], [330, 392, 5.6], [404, 452, 4.4], [466, 530, 5]];
-const DEPTH = 46;
-
-export const inEstate = (x: number, z: number, margin: number): boolean =>
-  ESTATES.some(([z0, z1]) => z > z0 - margin && z < z1 + margin && x < bankX(NEAR_BANK, z) + DEPTH + 8 + margin);
 
 const PLAIN = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const BAY = archPanel(2, 1.8);

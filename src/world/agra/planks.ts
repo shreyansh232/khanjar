@@ -6,7 +6,7 @@ import { plank } from './parts';
 
 export const PLANKS: readonly (readonly [from: Vec2, to: Vec2, y: number])[] = [
   // The bazaar to the mohalla, over the lane's first stretch, and on to the courtyard houses.
-  [[8, -40], [8, -47], 6.6], [[6, -57], [6, -65], 6.75], [[6, -84.5], [6, -90], 6.5],
+  [[8, -40], [8, -46.2], 6.6], [[6, -58.4], [6, -65], 6.75], [[6, -84.5], [6, -90], 6.75], [[-7.5, -82], [-13, -82], 7.2],
   // The bazaar to the streets round the mosque.
   [[-22, 40], [-22, 44], 7.15], [[22, 40], [22, 44.4], 7.3], [[22, 55.4], [22, 61.4], 7.15], [[19, 117.4], [19, 122.8], 6.7],
   // Along the north row, over the city road and the head of the ghat street.

@@ -3,7 +3,9 @@
 // corner lies where and what grows there. fields.ts draws it.
 import type { Vec2 } from '../layout';
 import { createRng, range } from '../rand';
+import { noise } from './noise';
 import { inland } from './river';
+import { TRACKS } from './roads';
 import { CITY } from './sites';
 import { builtUp, inEstate } from './suburbs';
 import type { Rect } from './types';
@@ -53,19 +55,10 @@ function drawnIn(corners: readonly Vec2[]): Vec2[] {
   });
 }
 
-/** Cart roads out of the city, each a bent line with its width. */
-export const TRACKS: readonly { readonly points: readonly Vec2[]; readonly width: number }[] = [
-  { points: [[98, -41.5], [126, -44], [162, -34], [205, -40], [250, -28]], width: 6 },
-  { points: [[-58, 136], [-59, 170], [-48, 214], [-54, 262], [-40, 330]], width: 6 },
-  { points: [[70, -126], [76, -158], [62, -196], [80, -248], [70, -330]], width: 4 },
-  { points: [[162, -34], [158, 20], [176, 84], [150, 150], [96, 196], [-48, 214]], width: 3.4 },
-  { points: [[76, -158], [128, -132], [168, -90], [162, -34]], width: 3.4 },
-];
-
 export interface Hamlet { readonly at: Vec2; readonly huts: number; readonly tank: boolean }
 export const HAMLETS: readonly Hamlet[] = [
-  { at: [140, -62], huts: 9, tank: true }, { at: [186, 62], huts: 8, tank: false }, { at: [112, -172], huts: 8, tank: true }, { at: [20, -238], huts: 7, tank: false },
-  { at: [118, 214], huts: 9, tank: true },  { at: [196, 138], huts: 6, tank: true }, { at: [-20, 262], huts: 6, tank: false },
+  { at: [140, -62], huts: 9, tank: true }, { at: [214, 62], huts: 8, tank: false }, { at: [112, -172], huts: 8, tank: true }, { at: [20, -262], huts: 7, tank: false },
+  { at: [150, 206], huts: 9, tank: true },  { at: [196, 138], huts: 6, tank: true }, { at: [-20, 262], huts: 6, tank: false },
 ];
 const HAMLET_REACH = 15;
 
@@ -86,11 +79,16 @@ const nearEdge = (x: number, z: number, margin: number): boolean => (z > CITY[3]
 const taken = (x: number, z: number, margin: number): boolean =>
   nearTrack(x, z, margin) || inHamlet(x, z, margin) || inland(x, z) < 16 + margin || inEstate(x, z, margin) || builtUp(x, z) > 0.25 || nearEdge(x, z, margin);
 
-/** North, west and south of the walls, and across the river behind the garden fronts. */
+/** The city itself, its edge plots and the ravines. */
+const inCity = (x: number, z: number, margin: number): boolean => x < CITY[2] + 4 + margin && z > CITY[1] - 2 - margin && z < CITY[3] + 2 + margin || (x < -58 + margin && z > -148 - margin && z < 0);
+
+/** Toward the haze more and more ground lies waste, so the farmland has no edge of its own. */
+const waste = (x: number, z: number): boolean => noise(x, z, 34) < (Math.max(Math.abs(x - 32) / 238, Math.abs(z - 5) / 335) - 0.62) * 1.9;
+
+/** All round the city as one plain, and across the river behind the garden fronts. */
 export function farFields(): Field[] {
   return [
-    ...patchwork([-182, 141, 260, 330], 21, 11, taken), ...patchwork([105, -126, 260, 141], 19, 12, taken),
-    ...patchwork([-60, -330, 260, -131], 21, 13, taken), ...patchwork([-205, -330, -60, -150], 23, 14, taken),
+    ...patchwork([-206, -330, 270, 340], 16.5, 11, (x, z, margin) => inCity(x, z, margin) || waste(x, z) || taken(x, z, margin)),
     ...patchwork([-560, -60, -340, 250], 30, 15, (x, z, margin) => inland(x, z) < 70 + margin),
   ];
 }

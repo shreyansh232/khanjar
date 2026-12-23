@@ -24,7 +24,7 @@ const way = (id: string, rect: Rect, top: number, through: 'x' | 'z' = 'z', soff
 
 export const COVERED_WAYS: readonly CoveredWay[] = [
   // Into the mohalla from the bazaar, and over two of its lanes.
-  way('cw-mohalla', [-3, -57, 3, -52.4], 6.5, 'z', 3.7), way('cw-east', [-46.5, -88, -44.5, -84], 6.6), way('cw-corner', [22, -72.5, 24, -68.5], 6.8),
+  way('cw-mohalla', [-3, -57, 3, -52.4], 6.5, 'z', 3.7), way('cw-east', [-46.2, -88, -44, -84], 6.6), way('cw-corner', [23.4, -72.5, 25.6, -68.5], 6.8),
   // By the old gate and behind the prayer hall.
   way('cw-gate', [-40.2, 49.4, -38, 53], 6.7), way('cw-hall', [18.8, 82.4, 26.2, 84.6], 6.7, 'x'), way('cw-hall2', [19.8, 105, 24.2, 107.4], 6.8, 'x'),
   // Into the yards of the north row and the ghat street.

@@ -5,15 +5,16 @@ import { createServer } from 'vite';
 
 const OUT = process.argv[2] ?? 'docs/map-plan.svg';
 const SCALE = 3.2;
-const VIEW = { x0: -420, x1: 112, z0: -246, z1: 176 };
+const VIEW = { x0: -420, x1: 190, z0: -250, z1: 236 };
 const INK = '#3a2a1e';
 
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 const load = (path) => vite.ssrLoadModule(path);
-const [layout, fort, sites, districts, haveli, registry] = await Promise.all([
+const [layout, fort, sites, districts, haveli, registry, country, suburbs, roads, river] = await Promise.all([
   load('/src/world/layout.ts'), load('/src/world/fortLayout.ts'), load('/src/world/agra/sites.ts'),
   load('/src/world/agra/districts.ts'), load('/src/world/agra/haveli.ts'),
-  load('/src/world/agra/registry.ts').catch(() => null),
+  load('/src/world/agra/registry.ts').catch(() => null), load('/src/world/agra/countryside.ts'), load('/src/world/agra/suburbs.ts'),
+  load('/src/world/agra/roads.ts'), load('/src/world/agra/river.ts'),
 ]);
 
 const px = (x) => ((VIEW.x1 - x) * SCALE).toFixed(1);
@@ -28,13 +29,22 @@ const text = (x, z, words, size = 13, style = '') => out.push(
 rect([VIEW.x0, VIEW.z0, VIEW.x1, VIEW.z1], 'fill="#ead9b8"');
 const water = [...sites.NEAR_BANK, ...[...sites.FAR_BANK].reverse()].map(([x, z]) => `${px(x)},${py(z)}`).join(' ');
 out.push(`<polygon points="${water}" fill="#9dbcc0"/>`);
-rect(sites.CITY, 'fill="#f1e4c8" fill-opacity="0.65" stroke="#8a6a4c" stroke-dasharray="8 5"');
+const CROPS = { wheat: '#bccb8a', greens: '#aebf80', mustard: '#dccf74', plough: '#cdab82', stubble: '#e2cd98', fallow: '#dcc094' };
+for (const f of country.farFields()) out.push(`<polygon points="${f.corners.map(([x, z]) => `${px(x)},${py(z)}`).join(' ')}" fill="${CROPS[f.crop]}"/>`);
+for (const t of roads.TRACKS) line(t.points, `stroke="#f1e4c8" stroke-width="${t.width * SCALE * 0.7}"`);
+for (const [z0, z1] of suburbs.ESTATES) {
+  const x = river.bankX(sites.NEAR_BANK, (z0 + z1) / 2) + 9;
+  rect([x + 16, z0, x + suburbs.DEPTH, z1], 'fill="#cfe0b8" stroke="#a8764e" stroke-width="0.8"');
+  rect([x, z0, x + 16, z1], 'fill="#c98a68" stroke="#a8764e" stroke-width="0.8"');
+}
+for (const h of suburbs.OUTER_HOUSES) rect([h.x - h.w / 2, h.z - h.d / 2, h.x + h.w / 2, h.z + h.d / 2], 'fill="#dcc3a0" stroke="#a88c6c" stroke-width="0.5"');
+rect(sites.CITY, 'fill="#f1e4c8" fill-opacity="0.65" stroke="#8a6a4c" stroke-width="0.6" stroke-dasharray="4 7"');
 line(sites.NEAR_BANK, 'stroke="#6f9296" stroke-width="2"');
 
 const SHADES = { mansion: '#cfe0b8', garden: '#cfe0b8', fields: '#dfe2ac', mosque: '#e6b9a2', square: '#f3dfb4' };
 const GREAT = ['mosque', 'square', 'mansion', 'ghat', 'nakhas', 'marble', 'sarai', 'katra', 'garden', 'fields'];
 for (const d of districts.DISTRICTS) {
-  if (GREAT.includes(d.id)) rect(d.area, `fill="${SHADES[d.id] ?? '#ecd2ae'}" stroke="#a8764e" stroke-width="1.2"`);
+  if (GREAT.includes(d.id)) rect(d.area, `fill="${SHADES[d.id] ?? '#ecd2ae'}" fill-opacity="0.8"`);
 }
 const box = (b, fill) => rect([b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2], `fill="${fill}" stroke="${INK}" stroke-width="0.6"`);
 for (const p of registry?.agraKit?.().pieces ?? []) {

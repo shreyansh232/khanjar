@@ -9,37 +9,37 @@ export const PIPAL: Vec2 = [-40, -73.5];
 
 export const MOHALLA_HOUSES: readonly House[] = [
   // West of the lane's first stretch.
-  house('mh-dyer', [3, -57, 13, -47], 6.6, 'plaster', { shops: 'ne', topping: 'awning' }),
-  house('mh-potter', [13, -56, 22, -46.5], 5.6, 'brick', { shops: 'n' }),
-  house('mh-clerk', [24, -58, 33, -47], 6.9, 'plaster', { topping: 'room' }),
+  house('mh-dyer', [3, -58.4, 13, -46.2], 6.6, 'plaster', { shops: 'ne', topping: 'awning' }),
+  house('mh-potter', [13, -55, 21, -46.6], 5.6, 'brick', { shops: 'n' }),
+  house('mh-clerk', [23.2, -59, 32.4, -47.8], 6.9, 'plaster', { topping: 'room' }),
   // East of it.
   house('mh-baker', [-13, -59, -3, -47.5], 6.4, 'brick', { shops: 'nw', topping: 'loft' }),
-  house('mh-tailor', [-22, -57.5, -13, -46], 7.4, 'plaster', { shops: 'n', topping: 'kiosk' }),
-  house('mh-saddler', [-34, -59, -24, -47.5], 6.5, 'sandstone', { shops: 'n', topping: 'storey' }),
-  house('mh-scribe', [-44.5, -60, -36, -46.5], 7.2, 'plaster', { shops: 'n', topping: 'storey' }),
-  house('mh-gunner', [-57, -61, -46.5, -48], 6.2, 'brick', { topping: 'awning' }),
+  house('mh-tailor', [-22.2, -56.4, -13, -45], 7.4, 'plaster', { shops: 'n', topping: 'kiosk' }),
+  house('mh-saddler', [-35, -58.6, -24.4, -46.2], 6.5, 'sandstone', { shops: 'n', topping: 'storey' }),
+  house('mh-scribe', [-44, -60.6, -35, -47.6], 7.2, 'plaster', { shops: 'n', topping: 'storey' }),
+  house('mh-gunner', [-58, -60, -47.4, -48.6], 6.2, 'brick', { topping: 'awning' }),
   // Round the well.
-  house('mh-east1', [-58, -76.5, -47, -63.5], 7, 'plaster', { topping: 'storey' }),
-  house('mh-east2', [-57, -91, -46.5, -78.5], 6.1, 'brick'),
-  house('mh-east3', [-44.5, -93, -34.5, -81], 7.3, 'plaster', { topping: 'awning' }),
+  house('mh-east1', [-57, -75.4, -47.6, -62.2], 7, 'plaster', { topping: 'storey' }),
+  house('mh-east2', [-58, -91.4, -46.2, -77.6], 6.1, 'brick'),
+  house('mh-east3', [-44, -92, -35, -80.6], 7.3, 'plaster', { topping: 'awning' }),
   // West of the well, along the second stretch.
-  house('mh-weaver', [12.5, -75.5, 22, -64.5], 6.7, 'plaster', { topping: 'awning' }),
-  house('mh-midwife', [12.5, -86, 21, -77.5], 5.8, 'brick'),
-  house('mh-corner', [24, -80, 33.5, -63], 7.1, 'sandstone', { shops: 'w', topping: 'kiosk' }),
+  house('mh-weaver', [12.5, -74.6, 23.4, -64.5], 6.7, 'plaster', { topping: 'awning' }),
+  house('mh-midwife', [12.5, -87, 20, -74.6], 5.8, 'brick'),
+  house('mh-corner', [25.6, -79, 34.6, -63.4], 7.1, 'sandstone', { shops: 'w', topping: 'kiosk' }),
   // South end.
-  house('mh-smith', [-9.5, -101, -0.5, -90.5], 6.3, 'brick', { shops: 'w', topping: 'loft' }),
-  house('mh-carter', [-10.5, -115, -0.5, -103], 5.7, 'plaster'),
-  house('mh-hakim', [-21.5, -116, -12.5, -103.5], 7, 'plaster', { topping: 'storey' }),
-  house('mh-south1', [-34, -118, -23.5, -105], 6.4, 'brick', { topping: 'awning' }),
-  house('mh-south2', [-46, -112, -36, -96], 7.2, 'plaster', { topping: 'kiosk' }),
-  house('mh-south3', [-58, -116, -48, -94], 6.2, 'brick', { topping: 'storey' }),
-  house('mh-farm1', [24, -97, 33, -83], 6, 'brick', { topping: 'loft' }),
-  house('mh-farm2', [24, -114, 34, -99.5], 5.6, 'plaster', { topping: 'storey' }),
+  house('mh-smith', [-10.2, -100, -0.8, -90], 6.3, 'brick', { shops: 'w', topping: 'loft' }),
+  house('mh-carter', [-12.7, -113.4, -1.6, -103.8], 5.7, 'plaster'),
+  house('mh-hakim', [-22, -117, -12.7, -103.6], 7, 'plaster', { topping: 'storey' }),
+  house('mh-south1', [-34.6, -116.4, -24, -104.6], 6.4, 'brick', { topping: 'awning' }),
+  house('mh-south2', [-46.4, -110, -36.6, -94.4], 7.2, 'plaster', { topping: 'kiosk' }),
+  house('mh-south3', [-59, -114.6, -48.6, -93.6], 6.2, 'brick', { topping: 'storey' }),
+  house('mh-farm1', [24.2, -95, 33, -81], 6, 'brick', { topping: 'loft' }),
+  house('mh-farm2', [22, -114, 32.6, -96.5], 5.6, 'plaster', { topping: 'storey' }),
 ];
 
 export const MOHALLA_HAVELIS: readonly Haveli[] = [
   {
-    id: 'hv-west', rect: [-7.5, -84.5, 10.5, -65], court: [-2, -78.5, 5, -70.5], heights: [6.8, 7.6, 6.4, 7],
+    id: 'hv-west', rect: [-7.5, -84.5, 10.5, -65], court: [-2, -78.5, 5, -70.5], heights: [6.8, 7.6, 6.9, 7],
     gate: 'e', gateAt: -74.5, style: 'plaster', toppings: ['kiosk', 'bare', 'awning', 'room'],
   },
   {
@@ -55,7 +55,7 @@ export const MOHALLA_HAVELIS: readonly Haveli[] = [
 export const MOHALLA_PATHS: readonly (readonly Vec2[])[] = [
   [[0, -44], [0.5, -61.5], [-10, -62.5], [-10.3, -87.5], [1.5, -88.5], [1.8, -116]],
   [[34.8, -61], [11, -61.5], [-10, -62.5], [-24, -64], [-45.5, -62.5]],
-  [[-45.6, -46], [-45.6, -78], [-33.4, -79.2], [-33.4, -103], [-11.5, -102]],
+  [[-45.6, -46], [-45.8, -62], [-44.6, -77.4], [-33.4, -79.2], [-33.4, -103], [-11.5, -102]],
 ];
 
 export const MOHALLA_GATHERINGS: readonly Gathering[] = [
