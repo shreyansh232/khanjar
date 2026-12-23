@@ -22,6 +22,8 @@ const TILE = new Color('#6f9a9c');
 const DIM = new Color('#ffffff');
 const DOME = domeGeometry(20);
 const ONION = onionDome(24);
+/** Stretches of the bank drawn, or left out, together, metres: from the city most of it is in view at once. */
+const SHORE_PLOT = 240;
 const ARCH = { w: 2.2, spring: 2 };
 const BAY = archPanel(ARCH.w, ARCH.spring);
 const FRAME = pishtaq(ARCH.w, ARCH.spring, 0.5, 0.15);
@@ -112,7 +114,7 @@ function plantBank(): TreeSpec[] {
 }
 
 export function farShore(near: Record<MaterialKey, Material>): Group {
-  const batch = new Batcher();
+  const batch = new Batcher(SHORE_PLOT);
   addTaj(batch, place(TAJ.x, 0, TAJ.z, 0, TAJ.scale, TAJ.scale, TAJ.scale));
   riverFront(batch, 116, 168, 4, RED);
   riverFront(batch, 186, 236, 4.6, RED);

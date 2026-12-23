@@ -149,8 +149,8 @@ export function farPlants(): TreeSpec[] {
   return [...banks, ...groves];
 }
 
-/** Plots of far land drawn, or left out, together, metres. */
-const FAR_PLOT = 120;
+/** Plots of far land drawn, or left out, together, metres: it is thin, and draws cost more than its triangles. */
+const FAR_PLOT = 260;
 
 /** Suburbs, fields, tracks and hamlets nobody walks to: no colliders, no shadows cast, lit and hazed like everything else. */
 export function farLand(materials: Record<MaterialKey, Material>): Group {
