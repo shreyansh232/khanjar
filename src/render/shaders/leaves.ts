@@ -18,7 +18,12 @@ export const LEAF_SWAY = /* glsl */`
 /** Cards are seen from both sides, but their normals describe the crown, so they never flip. */
 export const LEAF_NORMAL = /* glsl */`
 	float faceDirection = 1.0;
-	vec3 normal = normalize( vNormal );
+	#ifdef KH_BLADES
+		// Grass is lit as the lawn it stands in, or each tuft would be a dark mark on it.
+		vec3 normal = normalize( mix( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz, vNormal, 0.25 ) );
+	#else
+		vec3 normal = normalize( vNormal );
+	#endif
 	vec3 nonPerturbedNormal = normal;
 `;
 
@@ -32,11 +37,11 @@ export const LEAF_ALPHA = /* glsl */`
 	}
 `;
 
-/** Sun behind a leaf comes through it yellow-green; leaves deep in the crown see less of the sky. */
+/** Sun behind a leaf comes through it yellow-green; leaves deep in the crown see less of the sky, but light goes from leaf to leaf. */
 export const LEAF_LIGHT = /* glsl */`
-	reflectedLight.indirectDiffuse *= 0.35 + 0.65 * vColor.g;
+	reflectedLight.indirectDiffuse *= 0.8 + 0.9 * vColor.g;
 	reflectedLight.indirectSpecular *= 0.4 * vColor.g;
-	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
+	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
 		float khBehind = 0.5 - 0.5 * dot( normal, directLight.direction );
 		float khToward = pow( clamp( dot( - normalize( vViewPosition ), directLight.direction ), 0.0, 1.0 ), 3.0 );
 		reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.25, 0.35 ) * RECIPROCAL_PI * ( 0.35 + 0.65 * khToward ) * khBehind;

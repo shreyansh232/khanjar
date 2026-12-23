@@ -40,6 +40,7 @@ const SPARSE = { leaves: 0.3, spread: 1.7, wood: 0.35 };
 /** Low plants are not drawn at all beyond this (m). */
 const LOW_REACH = 48;
 const LOW: ReadonlySet<Species> = new Set<Species>(['grass', 'reed', 'marigold', 'rose', 'hedge']);
+const BLADES: ReadonlySet<Species> = new Set<Species>(['grass', 'reed']);
 /** How far (as a share of height) wind carries the top. */
 const SWAY: Partial<Record<Species, number>> = { palm: 0.02, cypress: 0.012, grass: 0.12, reed: 0.1, rose: 0.03, marigold: 0.03, hedge: 0.01 };
 const TREE_SWAY = 0.007;
@@ -106,7 +107,7 @@ function leafMaterial(species: Species): MeshStandardMaterial {
   if (material) return material;
   material = new MeshStandardMaterial({ map: leafPicture, alphaTest: 0.42, side: DoubleSide, roughness: 0.62, vertexColors: true });
   material.name = 'leaves';
-  material.defines = { ...material.defines, KH_SWAY: (SWAY[species] ?? TREE_SWAY).toFixed(4) };
+  material.defines = { ...material.defines, KH_THROUGH: 1, KH_SWAY: (SWAY[species] ?? TREE_SWAY).toFixed(4), ...(BLADES.has(species) && { KH_BLADES: 1 }) };
   material.onBeforeCompile = (shader) => {
     useSharedUniforms(shader);
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform float uTime;\nvoid main() {')

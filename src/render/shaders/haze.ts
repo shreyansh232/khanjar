@@ -16,9 +16,13 @@ vec3 khHazeColor( vec3 ray ) {
 	return base * 0.92 + vec3( 1.5, 0.92, 0.46 ) * 0.55 * pow( toSun, 10.0 );
 }
 
-/** Share of a surface's light lost to haze: exponential in distance, thinning with height (scale 26 m). */
+/**
+ * Share of a surface's light lost to haze: exponential in distance, thinning with height (scale 26 m). The first sixty
+ * metres count for little, so nothing across a street or a courtyard has a veil over it.
+ */
 float khHazeAmount( vec3 eye, vec3 toPoint, float density ) {
 	float dist = length( toPoint );
+	dist *= dist / ( dist + 60.0 );
 	const float FALL = 0.038;
 	float dy = toPoint.y;
 	float lift = abs( dy ) < 0.01 ? 1.0 : ( 1.0 - exp( - FALL * dy ) ) / ( FALL * dy );

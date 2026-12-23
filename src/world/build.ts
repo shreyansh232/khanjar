@@ -22,7 +22,7 @@ import { addStalls } from './stalls';
 import { addStreetLife } from './streetlife';
 
 /** Strength of the glow a lamp leaves in the air around it, beside its direct light. */
-const LAMP_FILL = 14;
+const LAMP_FILL = 48;
 
 /**
  * Building and plank colliders already exist (colliders.ts); this only adds

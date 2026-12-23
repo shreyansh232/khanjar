@@ -18,7 +18,7 @@ const LIME_OVER_BRICK = { texture: 'brick', tile: 1.15, tint: '#8a4a33', own: 1 
 const SURFACES = {
   /** Dressed blocks: fort, trims, better houses. Weathered courses have lost their face. */
   sandstone: {
-    texture: 'ashlar', tile: 2.9, level: 0.8, tint: 0.62, hue: 0.7, macro: 0.6, weather: 1, bump: 2,
+    texture: 'ashlar', tile: 2.9, level: 0.76, tint: 0.88, hue: 0.7, macro: 0.6, weather: 1, bump: 2,
     patch: { texture: 'rubble', tile: 2.6, from: 0.66, tint: '#a8745a', own: 0.25 },
   },
   plaster: {
@@ -30,7 +30,7 @@ const SURFACES = {
     patch: { texture: 'limewash', tile: 2.2, from: 0.6, tint: '#c9b394', own: 1 },
   },
   paving: {
-    texture: 'slabs', tile: 2.6, level: 0.7, tint: 0.65, hue: 0.7, macro: 0.8, weather: 0.8, dust: 0.75,
+    texture: 'slabs', tile: 2.6, level: 0.7, tint: 0.5, hue: 0.7, macro: 0.8, weather: 0.8, dust: 0.75,
     patch: { texture: 'earth', tile: 3, from: 0.63, tint: '#8a6a4c', own: 1 },
   },
   dirt: {

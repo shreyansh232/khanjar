@@ -47,9 +47,12 @@ export const SURFACE_COLOR = /* glsl */`
 		float khBlur = 0.0012 * khFar + 0.0016;
 		khJoint = ( 1.0 - smoothstep( 0.002, 0.002 + khBlur, min( khEdge.x, khEdge.y ) ) ) * clamp( 6.0 / khFar, 0.0, 1.0 );
 		khUv += khLot * 3.7;
+		vec3 khTexel = textureGrad( map, khUv, khDx, khDy ).rgb;
+		vec3 khDetail = textureGrad( normalMap, khUv, khDx, khDy ).rgb;
+	#else
+		vec3 khTexel = texture2D( map, khUv ).rgb;
+		vec3 khDetail = texture2D( normalMap, khUv ).rgb;
 	#endif
-	vec3 khTexel = textureGrad( map, khUv, khDx, khDy ).rgb;
-	vec3 khDetail = textureGrad( normalMap, khUv, khDx, khDy ).rgb;
 	vec3 khTint = vColor.rgb * KH_LEVEL;
 	float khTintLuma = dot( khTint, vec3( 0.2126, 0.7152, 0.0722 ) );
 	khTint = mix( vec3( khTintLuma ), khTint, KH_TINT );
