@@ -11,7 +11,7 @@ export const POSTURE = {
   /** The same when he checks himself: he sits back against his own speed, further than he leans into a start. */
   brakeLean: 0.024,
   maxBrakeLean: 0.36,
-  brakeSink: 0.006,
+  brakeSink: 0.0035,
   accelFollow: 9,
   /** How fast his weight comes onto his feet and off them, 1/s. */
   settle: 14,

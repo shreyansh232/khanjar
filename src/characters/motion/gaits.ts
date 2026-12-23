@@ -42,6 +42,11 @@ const STEPPING = 0.6;
 const FLOW_FOLLOW = 13;
 /** Shortest time from standing to a full step, or back, s. */
 const STEP_IN = 0.16;
+/**
+ * Checking a run, he strides out against it instead of pattering: with a foot out in front the cycle slows to this
+ * share, over this window either side of a landing (share of a step), when he loses more than this much speed, m/s².
+ */
+const CHECK = { pace: 0.35, window: 0.3, from: 5, full: 11 } as const;
 
 /** One clip's share of the blend. */
 interface Part { gait: GaitClip; weight: number }
@@ -58,6 +63,8 @@ export class GaitBlend {
   /** How far he is into stepping, 0..1, before easing. */
   private stepping = 0;
   private resting = true;
+  /** How hard he is checking himself, 0..1. */
+  private checking = 0;
   private readonly parts: Part[] = [];
   private readonly scratch = new Pose();
   private readonly forward: readonly GaitClip[];
@@ -88,11 +95,21 @@ export class GaitBlend {
       right += weight * fraction(gait.right - gait.left);
     }
     const cadence = Math.min(CADENCE.fastest, Math.max(CADENCE.slowest, speed / this.legRatio / stride));
-    this.advance(cadence * dt, right, landed);
+    this.advance(cadence * dt * this.stridingOut(right), right, landed);
     this.lay(pose, smoothstep(this.stepping), right);
   }
 
+  /** Slows the cycle while a foot is out in front of a man who is stopping hard. */
+  private stridingOut(right: number): number {
+    if (this.checking <= 0) return 1;
+    const half = this.phase < right ? this.phase / right : (this.phase - right) / (1 - right);
+    const near = 1 - smoothstep(Math.min(half, 1 - half) / CHECK.window);
+    return 1 - (1 - CHECK.pace) * near * this.checking;
+  }
+
   private follow(left: number, ahead: number, speed: number, dt: number): void {
+    const lost = dt > 0 && !this.resting ? (Math.hypot(this.left, this.ahead) - speed) * FLOW_FOLLOW : 0;
+    this.checking = smoothstep((lost - CHECK.from) / (CHECK.full - CHECK.from));
     const goal = Math.min(1, Math.max(0, (speed - STANDING) / (STEPPING - STANDING)));
     // He stands with his left foot forward, so the right one takes the first step: the cycle at the left's contact.
     if (this.stepping <= 0) this.phase = 0;
