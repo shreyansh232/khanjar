@@ -1,5 +1,5 @@
-// Collects many small transformed pieces per material and merges them into one
-// mesh each, so the whole bazaar costs a few dozen draw calls.
+// Collects many small transformed pieces per material and merges them into one mesh per material and plot of
+// ground, so a street costs a few dozen draw calls and whatever is out of sight costs nothing.
 import {
   BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Mesh, Quaternion, Vector3, type Material, type Object3D,
 } from 'three';
@@ -7,6 +7,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { NO_SHADOW, type MaterialKey } from './materials';
 
 const WHITE = new Color(1, 1, 1);
+const CENTRE = new Vector3();
+/** Side of a plot, metres: big enough to merge well, small enough to leave out what the camera or the sun cannot see. */
+const PLOT = 40;
 const KEEP = new Set(['position', 'normal', 'uv']);
 
 export interface PieceOptions {
@@ -34,18 +37,34 @@ export class Batcher {
   /** Merges everything into meshes under `parent`. `shadows: false` suits distant scenery. */
   build(parent: Object3D, materials: Record<MaterialKey, Material>, shadows: boolean): void {
     for (const [key, list] of this.parts) {
-      const merged = mergeGeometries(list);
-      if (!merged) throw new Error(`Could not merge geometry for ${key}`);
-      const mesh = new Mesh(merged, materials[key]);
-      mesh.name = `world:${key}`;
-      mesh.castShadow = shadows && !NO_SHADOW.has(key);
-      mesh.receiveShadow = shadows;
-      mesh.matrixAutoUpdate = false;
-      parent.add(mesh);
+      for (const plot of byPlot(list)) {
+        const merged = mergeGeometries(plot);
+        if (!merged) throw new Error(`Could not merge geometry for ${key}`);
+        const mesh = new Mesh(merged, materials[key]);
+        mesh.name = `world:${key}`;
+        mesh.castShadow = shadows && !NO_SHADOW.has(key);
+        mesh.receiveShadow = shadows;
+        mesh.matrixAutoUpdate = false;
+        parent.add(mesh);
+      }
       for (const g of list) g.dispose();
     }
     this.parts.clear();
   }
+}
+
+/** Pieces grouped by the plot their middle stands on. */
+function byPlot(pieces: BufferGeometry[]): BufferGeometry[][] {
+  const plots = new Map<string, BufferGeometry[]>();
+  for (const g of pieces) {
+    g.computeBoundingBox();
+    g.boundingBox?.getCenter(CENTRE);
+    const id = `${Math.floor(CENTRE.x / PLOT)},${Math.floor(CENTRE.z / PLOT)}`;
+    const plot = plots.get(id);
+    if (plot) plot.push(g);
+    else plots.set(id, [g]);
+  }
+  return [...plots.values()];
 }
 
 /** Translation, Y rotation and scale in one matrix (the common case for props). */

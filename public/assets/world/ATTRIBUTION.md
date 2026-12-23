@@ -17,4 +17,10 @@ Files are unmodified.
 License: https://creativecommons.org/publicdomain/zero/1.0/
 
 Procedural textures (jali lattice, carpet weave, dust) are drawn at runtime in
-`src/world/canvasTextures.ts`; the sky is three.js `Sky` (MIT).
+`src/world/canvasTextures.ts`.
+
+## Sky
+
+`sky_4k.webp` is [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) by Greg Zaal and
+Jarod Guest, Poly Haven, CC0 1.0. Changes: turned so its sun is in the middle, cut a little below the horizon, and
+stored log-encoded (`log2(1 + 8x) / 7`) in eight bits.

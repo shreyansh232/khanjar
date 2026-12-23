@@ -5,6 +5,7 @@ import {
   Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader,
   type Material, type Texture,
 } from 'three';
+import { useSharedUniforms } from '../render/shaderGlobals';
 import { carpetTexture, dustTexture, jaliTexture } from './canvasTextures';
 
 export type MaterialKey =
@@ -103,6 +104,7 @@ function addTextureDetail(material: MeshStandardMaterial, spec: PbrSpec): void {
   diffuseColor *= texel;
 #endif`;
   material.onBeforeCompile = (shader) => {
+    useSharedUniforms(shader);
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', chunk);
   };
   material.customProgramCacheKey = () => `detail:${spec.file}`;
