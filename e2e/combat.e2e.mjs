@@ -126,7 +126,7 @@ try {
   await game.waitGame(1);
   const stealthKill = (await events('kill'))[0];
   check('khanjar from behind kills an unaware guard in one strike', !(await guard(0)).alive && stealthKill?.stealth === true,
-    stealthKill);
+    stealthKill ?? { guard: await guard(0), ...(await combat()) });
   check('a lone stealth kill does not trigger slow-motion', (await run(() => window.__slowCalls)) === 0);
 
   // Open fight: a plain talwar cut wounds but doesn't kill.
@@ -154,10 +154,11 @@ try {
   await faceOff(0, { gap: 2.6 });
   await page.keyboard.down('KeyF');
   const parried = await untilGame(async () => (await events('parry')).length > 0, 6);
-  await game.waitGame(0.2);
+  // Read before the picture: held long enough his guard gives way, and a slow picture leaves time for more blows.
+  const first = { ...(await combat()), blows: (await events('parry')).map((e) => ({ broken: e.broken })) };
   await game.shot('c03-block.png');
   await page.keyboard.up('KeyF');
-  check('block negates the damage', parried && (await combat()).health === 100, await combat());
+  check('block negates the damage', parried && first.health === 100, first);
 
   // Counter-kill: attack while blocking as the blow is about to land.
   await fresh();
