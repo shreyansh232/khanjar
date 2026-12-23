@@ -5,6 +5,9 @@ import type { Collider } from '../core/collision';
 import { ARM_COST, ARM_OPTIONS, CAMERA, LAST_RESORTS } from './cameraTuning';
 import type { LensGrid } from './lensGrid';
 
+/** A wall the camera must stay in front of: a point on it, its outward normal, and the relief depth to clear. */
+export interface WallPlane { x: number; z: number; nx: number; nz: number; clearance: number }
+
 /** An arm option: swing and lift from `ARM_OPTIONS`, and the shoulder it looks over (+1 right, -1 left, 0 straight behind). */
 export interface ArmChoice { swing: number; lift: number; side: number }
 
@@ -21,6 +24,12 @@ const CHEST = new Vector3();
 const TO_LENS = new Vector3();
 const VIEW = new Vector3();
 const RAY = new Ray();
+
+/** Pushes `position` out along the wall's normal, at most `room` m, until it is `clearance` in front of the wall plane. */
+export function keepInFront(position: Vector3, wall: WallPlane, room = Infinity): void {
+  const shortfall = Math.min(room, wall.clearance - ((position.x - wall.x) * wall.nx + (position.z - wall.z) * wall.nz));
+  if (shortfall > 0) position.x += wall.nx * shortfall, position.z += wall.nz * shortfall;
+}
 
 /**
  * Distance along `ray` to the first box it enters within `maxDistance`, ignoring boxes the
@@ -69,6 +78,8 @@ export class LensPath {
   private hidden = false;
   /** Length of arm the option last scored would have, m. */
   private free = 0;
+  /** The facade he climbs: the lens is pushed out in front of it, wherever the arm would have put it. */
+  private wall: WallPlane | null = null;
   /** Where he stands, and how far a fight leans the lens off the plain arm: options are judged with both. */
   private readonly feet = new Vector3();
   private readonly lean = new Vector3();
@@ -76,7 +87,8 @@ export class LensPath {
   constructor(private readonly world: readonly Collider[], private readonly drawn: LensGrid | null) {}
 
   /** Before judging or sweeping this frame: collects what is within `reach` of `pivot`. */
-  gather(pivot: Vector3, reach: number, feet: Vector3, lean: Vector3): void {
+  gather(pivot: Vector3, reach: number, feet: Vector3, lean: Vector3, wall: WallPlane | null = null): void {
+    this.wall = wall;
     this.feet.copy(feet);
     this.lean.copy(lean);
     this.near.length = 0;
@@ -99,6 +111,21 @@ export class LensPath {
     const scenery = (this.drawn?.hit(pivot, dir, exact, HEAD_ROOM) ?? exact) - CAMERA.lensRadius;
     this.veiled = scenery < Math.min(solid, CAMERA.sceneryYields);
     return Math.max(CAMERA.minDistance, Math.min(solid, Math.max(scenery, CAMERA.sceneryYields)));
+  }
+
+  /** Where a lens `along` the arm from `pivot` really ends up. */
+  lensAt(pivot: Vector3, dir: Vector3, along: number, out: Vector3): Vector3 {
+    return this.standClear(out.copy(pivot).addScaledVector(dir, along));
+  }
+
+  /** Moves a lens out in front of the facade he climbs, but not into whatever stands before it (a gallery's floor). */
+  standClear(lens: Vector3): Vector3 {
+    const { wall } = this;
+    if (!wall) return lens;
+    RAY.origin.copy(lens);
+    RAY.direction.set(wall.nx, 0, wall.nz);
+    keepInFront(lens, wall, firstHitDistance(RAY, this.near, wall.clearance * 2, CAMERA.lensRadius));
+    return lens;
   }
 
   /** Highest the pivot may ride at (`x`, `z`) over `floor` and still leave the lens room under a ceiling, at most `wanted`. */
@@ -148,7 +175,7 @@ export class LensPath {
     const pitch = pitchOf(choice.lift);
     const distance = this.toLens(yaw + choice.swing, pitch, wanted, choice.side * CAMERA.shoulder, TO_LENS);
     const free = this.free = this.reach(pivot, TO_LENS, distance);
-    LENS.copy(pivot).addScaledVector(TO_LENS, free);
+    this.lensAt(pivot, TO_LENS, free, LENS);
     const flat = Math.cos(pitch);
     VIEW.set(Math.sin(yaw + choice.swing) * flat, -Math.sin(pitch), Math.cos(yaw + choice.swing) * flat);
     const blocked = 1 - this.ahead(LENS, VIEW, free) / free;

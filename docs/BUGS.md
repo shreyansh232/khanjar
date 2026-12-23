@@ -69,13 +69,13 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   frame (animationLod.ts, plugged into ai/body.ts) and characters beyond 20 m cast no shadow. Street 276 -> 159 draw
   calls, fight 530 -> 281, main-thread 6.4 -> 3.5 ms/frame, garbage 38 -> 18 MB/s. Left: ~15k triangles per character
   (boots are 9k of them); a decimated far mesh would be the next step.
-- [ ] C5 **Camera loses the player in the daftar** (fort records office). Scripted fights without a browser, 80 per place:
-  12 fail here (0.2 s or more without a clear view of him) against 3 at the hall plinth and 2 at the tents.
-  Eight of the 12 are on one spot, climbing the wall at about x -154.3, z 11.9-13.5: the lens picks its view first and
-  the stand-off from the climbed wall (`camera.standOff`) then pushes it out to x -152.7, where furniture or a pier
-  hides him; the search does not know about that push. Fix: apply the stand-off to each view before judging it.
-  The other four are on the floor near (-152.5, 12), three with the lens at 0.5-0.7 m and him hidden, one with it
-  jammed over his head in a jump; cause not established. A clear view existed in every bad frame examined.
+- [ ] C5 **Camera loses the player in the daftar** (fort records office), partly fixed. Views are now judged from where the
+  climbed wall's stand-off leaves the lens, and it pushes the lens no further than there is room. Same 40 scripted fights,
+  no browser: longest time without a view of him 1.2 s before, 0.55 s now; bad samples 2.3 % before, 1.6 % now; fights
+  with more than 0.2 s without a view 7 before, 6 now. Left: the 0.6 m gap between the west wall (x -154.3) and the
+  gallery floor (`fp-daftar.deck`, y 3.35-3.9, x from -154.0): climbing past it, slab or lens room is always in the way.
+  Closing the gap, or no handholds there, would settle it. Two more on the floor near (-152.5, 12); cause not
+  established.
 
 ## D. Lead's playtest of build d08ebf8 (owner: bug fixer)
 - [x] D1 **Guards cannot find their way inside the fort.** Only the bazaar's cross of streets is routed; elsewhere they
