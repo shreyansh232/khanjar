@@ -1,0 +1,9 @@
+/* The title page's folded list of controls. */
+.kh-keys { margin-top: clamp(12px, 2.4vh, 22px); font-size: 16px; color: var(--ink-soft); }
+.kh-keys summary { cursor: pointer; font-family: var(--caps); letter-spacing: 0.16em; list-style: none; }
+.kh-keys summary::-webkit-details-marker { display: none; }
+.kh-keys summary::after { content: ' +'; color: var(--gold); }
+.kh-keys[open] summary::after { content: ' −'; }
+.kh-keys summary:focus-visible { outline: 2px solid var(--lapis); outline-offset: 4px; }
+.kh-keys .kh-controls { margin: 12px auto 0; }
+.kh-keys .kh-hint { margin: 12px 0 0; }

@@ -71,6 +71,8 @@ export interface GameEvents {
   // Story. Play is frozen between start and end (audio can duck under the scene).
   cutsceneStart: { scene: CutsceneId };
   cutsceneEnd: { scene: CutsceneId; skipped: boolean };
+  /** A scene asks for a sound: a bank of audio/banks.ts, or `music:<phrase>` of the score (`music:` alone: let it go). */
+  sceneCue: { sound: string; at?: Point; gain?: number; rate?: number };
   /** Play stopped or resumed (pause menu, lost focus): the world is frozen while `paused`. */
   pause: { paused: boolean };
   /** A foot touched the ground (`speed`: ground speed, m/s; `by`: whose). */

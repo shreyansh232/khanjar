@@ -10,7 +10,7 @@ export interface Listener {
   fz: number;
 }
 
-export interface Placement { gain: number; pan: number }
+export interface Placement { gain: number; pan: number; distance: number }
 
 /** Inside this distance (m) a sound plays at full level. */
 const REFERENCE_DISTANCE = 4;
@@ -18,20 +18,24 @@ const REFERENCE_DISTANCE = 4;
 const MAX_DISTANCE = 60;
 const MAX_PAN = 0.85;
 
-/** Volume and stereo position of a sound at `at`, heard by `listener` and never as if nearer than `minDistance`. */
-export function spatialize(listener: Listener, at: { x: number; y: number; z: number }, minDistance = 0): Placement {
+/**
+ * Volume and stereo position of a sound at `at`, heard by `listener` and never as if nearer than `minDistance`.
+ * A sound that `carries` twice as far fades half as fast.
+ */
+export function spatialize(listener: Listener, at: { x: number; y: number; z: number }, minDistance = 0, carries = 1): Placement {
   const dx = at.x - listener.x;
   const dz = at.z - listener.z;
   const dy = at.y - listener.y;
   const distance = Math.max(minDistance, Math.hypot(dx, dy, dz));
-  if (distance >= MAX_DISTANCE) return { gain: 0, pan: 0 };
-  const gain = REFERENCE_DISTANCE / Math.max(distance, REFERENCE_DISTANCE);
+  if (distance >= MAX_DISTANCE * carries) return { gain: 0, pan: 0, distance };
+  const reference = REFERENCE_DISTANCE * carries;
+  const gain = reference / Math.max(distance, reference);
   const ground = Math.hypot(dx, dz);
   const facing = Math.hypot(listener.fx, listener.fz);
-  if (ground < 1 || facing === 0) return { gain, pan: 0 };
+  if (ground < 1 || facing === 0) return { gain, pan: 0, distance };
   // Right-hand vector of a forward (fx, fz) on the XZ plane is (-fz, fx).
   const side = (dx * -listener.fz + dz * listener.fx) / (ground * facing);
-  return { gain, pan: side * MAX_PAN };
+  return { gain, pan: side * MAX_PAN, distance };
 }
 
 /** Random playback rate and gain around 1, so repeated sounds don't sound identical. */

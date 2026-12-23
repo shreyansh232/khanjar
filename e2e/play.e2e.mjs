@@ -263,7 +263,9 @@ try {
       const angle = (i / 16) * Math.PI * 2;
       finder.position.set(body.x + Math.sin(angle) * 8, 0, body.z + Math.cos(angle) * 8);
       eye.copy(finder.position).y += 1.6;
-      if (collision.lineOfSight(eye, body.clone().setY(0.5))) break;
+      // In the open: from inside a house the walls round him do not count against his line of sight.
+      const indoors = collision.colliders.some(({ box }) => box.clone().expandByScalar(0.3).containsPoint(eye));
+      if (!indoors && collision.lineOfSight(eye, body.clone().setY(0.5))) break;
     }
     finder.faceToward(body, 100);
   });

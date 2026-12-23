@@ -28,6 +28,8 @@ export interface TargetView {
   readonly fleeing: boolean;
   /** His body in the scene, for cutscene framing (read only). */
   readonly character: Character;
+  /** After a cutscene borrowed his body: back to what he was doing. */
+  resume(): void;
 }
 
 export class Target implements TargetView {
@@ -65,6 +67,10 @@ export class Target implements TargetView {
   /** Struck down: plays the death and stays where he fell. */
   kill(): void {
     this.body.kill();
+  }
+
+  resume(): void {
+    if (this.body.alive) this.body.animate(this.pause > 0 ? 'idle' : 'walk', false, true);
   }
 
   update(dt: number, guards: readonly Guard[], player: Player): void {

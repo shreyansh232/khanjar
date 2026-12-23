@@ -225,9 +225,9 @@ try {
 
   // --- Arrows fade after a while ----------------------------------------------------------------------------
   await fresh();
-  await game.teleport(0, 0, -36);
+  await game.teleport(-70, 0, -12);
   await park([a0]);
-  await place(a0, 0, -10, [0, -36]);
+  await place(a0, -70, 14, [-70, -12]);
   await hunt(a0);
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('KeyA');
