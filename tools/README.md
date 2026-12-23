@@ -29,3 +29,60 @@ To check the tool, write to another file and compare: from these sources the res
 
 A changed clip needs its numbers changed in the game too: a gait's speed and the moments its feet land in
 `src/characters/motion/gaits.ts`, a cut's start and speed in `src/characters/motion/clipTable.ts`.
+
+## people
+
+Builds, into `public/assets/characters/`: a `.glb` and a `_skin.webp` for each of the twelve people, `arms.glb` (weapons),
+`hair.webp` (brows, lashes, strands) and `weave.webp` (threads). A person is a Makehuman body dressed by script: garments are
+cut from the body's own measurements and fall over it in Blender's cloth simulation, which is why it needs `bpy`.
+
+```sh
+python3 -I tools/people/build.py <folder with the sources> public/assets/characters arman
+python3 -I tools/people/build.py <folder with the sources> <another folder> guard_mail woman_ghagra --look <folder for pictures>
+```
+
+Any names out of `arman`, `mukund`, `guard_mail`, `guard_quilt`, `brute`, `agile`, `archer`, `man_jama`, `man_dhoti`, `man_old`,
+`woman_ghagra`, `woman_peshwaz`, `arms`, `hair`, `weave`, or `all`. `--look` also draws each person from three sides.
+
+Python 3.11.14 with bpy 5.0.1, numpy 1.26.4, scipy 1.17.1, Pillow 13.0.0. No Blender is needed besides the `bpy` package.
+
+The sources are not in the project. Put them into one folder under these names:
+
+| Name in the folder | From | Licence |
+|---|---|---|
+| `makehuman/` | `git clone https://github.com/makehumancommunity/makehuman.git`, commit `a8bc2d5`. Used: `makehuman/data/3dobjs/base.obj` and `makehuman/data/targets/` (body and face shapes). | assets CC0 1.0 |
+| `mpfb2/` | `git clone https://github.com/makehumancommunity/mpfb2.git`, commit `30c159e`. Used: the `game_engine` rig and its weights in `src/mpfb/data/rigs/standard/`. | assets CC0 1.0 |
+| `system_assets/` | Unpack https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip into it (281 MB, SHA-256 `b542127a…28a0107`). Used: skins, eyes, brows, lashes. | CC0 1.0 |
+| `male_body.glb` | This project's history: `git show 35989de:public/assets/characters/male_body.glb > male_body.glb`. Universal Base Characters [Standard] by Quaternius, https://quaternius.itch.io/universal-base-characters. Used: only the names, parents and rest pose of its bones, which all clips are made for. | CC0 1.0 |
+
+Who wears what is in `people.py` and `arman.py`; how soldiers, townsmen and women are dressed in `looks.py`; one module for each
+kind of garment. Dyes are not in these files: a vertex carries the number of its material (`SLOTS` in `assemble.py`, the same
+order as in `src/characters/dye.ts`), and the game colours it.
+
+To check the tool, build into another folder and compare: from these sources every file is the shipped one, byte for byte. A
+person takes about a minute.
+
+## world
+
+Builds, into `public/assets/world/`: the surfaces (`<name>_c.webp`, `<name>_n.webp`), `leaves.webp`, `plants.glb`, `sky_4k.webp`
+and `ripples.webp`. Leaves, plants and ripples are drawn and grown by script and need no download.
+
+```sh
+python3 -I tools/world/fetch.py <folder for the sources>
+python3 -I tools/world/build.py <folder with the sources> public/assets/world textures sky
+```
+
+Any of `textures`, `leaves`, `plants`, `sky`, `ripples`, or `all`. Python 3.11.14 with numpy 1.26.4 and Pillow 13.0.0.
+
+`fetch.py` downloads these (about 100 MB):
+
+| What | From | Licence |
+|---|---|---|
+| Seventeen surfaces, colour, normal and `arm` picture of each in 1K or 2K | https://polyhaven.com/a/ and the name in `SETS` in `textures.py`; authors in `public/assets/world/ATTRIBUTION.md` | CC0 1.0 |
+| Marble | https://ambientcg.com/a/Marble012, 1K-JPG | CC0 1.0 |
+| Sky | https://polyhaven.com/a/kloppenheim_06_puresky, 4K HDR | CC0 1.0 |
+
+`textures` prints the mean colour of each surface. A changed surface needs that number in `src/world/surfaces.ts`, or it is drawn
+too light or too dark. `plants.py` cuts its cards out of `leaves.webp` by `CELLS` in `leaves.py`: change both together.
+
+To check it, build into another folder and compare, as above: these files come out byte for byte as well.
