@@ -2,12 +2,12 @@
 
 import numpy as np
 
+from arms_parts import bit, blade, circ, ring_on, rod, turned, turnz
 from assemble import SLOTS, joined_faces, occlusion
 from bows import arrow, bow, quiver
 from gltf import BYTE, FLOAT, INDICES, UBYTE, Glb, indices, packed
-from paths import result
-from arms_parts import bit, blade, circ, ring_on, rod, turned, turnz
 from mesh import grid, sweep
+from paths import result
 
 
 def talwar_hilt():

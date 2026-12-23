@@ -1,9 +1,11 @@
 """Veil, dhoti, beads, feathers and the odds and ends that tell one person from another."""
 
 import numpy as np
+from scipy.sparse import csr_matrix
 
 from cloth import drape
 from figure import head_shape, rigid
+from garments import shell
 from mesh import Part, adjacency, boundary, compact, grid, normals, smooth, sweep
 
 
@@ -55,8 +57,6 @@ def veil(F, slot="second", back=0.72, front=0.16, wide=0.44, frames=55, n=46, m=
     H = np.zeros_like(W)
     H[:, F.bone("head")] = 1
     W = W * (1 - hw) + H * hw
-    from scipy.sparse import csr_matrix
-
     adj = adjacency(len(w), f)
     r = [i for i, s in enumerate(adj) for _ in s]
     cc = [j for s in adj for j in s]
@@ -76,9 +76,7 @@ def dhoti(F, waist, length=0.50, slot="pale", loose=0.035):
     W = F.tW
     hemy = max(knee - 0.21, waist - length)
     keep = (F.tv[:, 1] < waist + 0.03) & (F.tv[:, 1] > hemy) & (F.is_arm(W, "_l") + F.is_arm(W, "_r") < 0.3)
-    from wear import _shell
-
-    v, f = _shell(
+    v, f = shell(
         F,
         keep,
         lambda p, w: (

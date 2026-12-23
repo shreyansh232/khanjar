@@ -5,7 +5,7 @@ import mathutils
 import numpy as np
 from mathutils.bvhtree import BVHTree
 
-from gltf import FLOAT, INDICES, UBYTE, BYTE, Glb, indices, packed
+from gltf import BYTE, FLOAT, INDICES, UBYTE, Glb, indices, packed
 from mesh import normals, tris
 from rig import MHN, rest_pose, rest_rig
 from thinning import beard_far, lighter, single, slim, split_flat

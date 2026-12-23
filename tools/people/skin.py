@@ -1,7 +1,8 @@
 """The skin sheet (two of Makehuman's blended and toned, with the eyes in a corner) and the bare parts it covers."""
 
-from PIL import Image
 import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter
 
 from makehuman import fit, proxy
 from mesh import Part, normals
@@ -100,8 +101,6 @@ def paint_stubble(F, mask, strength=0.62, root=(0.030, 0.021, 0.016)):
             v = m[0] * (1 - b - c) + m[1] * b + m[2] * c
             w = M[y0 : y1 + 1, x0 : x1 + 1]
             w[k] = np.maximum(w[k], v[k])
-    from scipy.ndimage import gaussian_filter
-
     r = np.random.default_rng(7)
     M = gaussian_filter(M, 2.2)
     hairs = gaussian_filter(r.random((S, S)), (1.5, 0.5))

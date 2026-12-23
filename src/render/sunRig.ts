@@ -2,7 +2,8 @@
 // unmoving world sharply round the camera, `far` the same world to the haze, and `moving` everything that moves. Only
 // the last is drawn every frame. See shaders/sunShadow.ts.
 import {
-  DirectionalLight, Matrix4, PerspectiveCamera, Vector3, WebGLRenderTarget, type Object3D, type Scene, type WebGLRenderer,
+  DepthTexture, DirectionalLight, Matrix4, NearestFilter, PerspectiveCamera, UnsignedShortType, Vector3, WebGLRenderTarget, type Object3D,
+  type Scene, type WebGLRenderer,
 } from 'three';
 import { sharedUniforms } from './shaderGlobals';
 import { SUN_DIRECTION } from './sun';
@@ -24,6 +25,11 @@ export class SunRig {
   private readonly nearCentre = new Vector3(Infinity, 0, 0);
   private readonly farCentre = new Vector3(Infinity, 0, 0);
   private readonly focus = new Vector3();
+  /**
+   * Depth buffers by size. A map needs one only while it is drawn, so maps of one size share it: at 4096 that saves 96 MB.
+   * It only sorts; what the shaders read is the finer depth kept in the map's colours, so 16 bits do.
+   */
+  private readonly depths = new Map<number, DepthTexture>();
   private readonly nothing = new WebGLRenderTarget(1, 1);
   /** Sees nothing, so drawing with it fills shadow maps and no picture. */
   private readonly blind = new PerspectiveCamera(1, 1, 0.01, 0.02);
@@ -31,7 +37,7 @@ export class SunRig {
   private readonly stillCasters = new Set<Object3D>();
 
   constructor(scene: Scene) {
-    this.far.shadow.mapSize.setScalar(FAR.size);
+    this.resize(this.far, FAR.size);
     this.setQuality(4096);
     this.near.shadow.autoUpdate = this.far.shadow.autoUpdate = false;
     sharedUniforms.uSunRange.value.set(NEAR.depth, NEAR.half * 2, FAR.depth, FAR.half * 2);
@@ -42,9 +48,20 @@ export class SunRig {
   /** Texels along a side of the sharp map; the one for what moves has half as many over a smaller ground. */
   setQuality(size: number): void {
     if (this.near.shadow.mapSize.x === size) return;
-    resizeMap(this.near, size);
-    resizeMap(this.moving, size / 2);
+    this.resize(this.near, size);
+    this.resize(this.moving, size / 2);
     this.nearCentre.x = Infinity;
+  }
+
+  private resize({ shadow }: DirectionalLight, size: number): void {
+    if (shadow.map) {
+      shadow.map.depthTexture = null; // others may be drawn with it
+      shadow.map.dispose();
+    }
+    let depthTexture = this.depths.get(size);
+    if (!depthTexture) this.depths.set(size, (depthTexture = new DepthTexture(size, size, UnsignedShortType)));
+    shadow.mapSize.setScalar(size);
+    shadow.map = new WebGLRenderTarget(size, size, { minFilter: NearestFilter, magFilter: NearestFilter, depthTexture });
   }
 
   /** Aims the moving map, and draws a still map again if the camera has left the middle of it. Call when everything is in place. */
@@ -64,6 +81,22 @@ export class SunRig {
     }
   }
 
+  /** What casts in the still world, for whoever warms it up piece by piece. */
+  casters(still: Object3D): readonly Object3D[] {
+    this.sweep(still);
+    return [...this.stillCasters];
+  }
+
+  /**
+   * Draws some of the still casters round the camera for the sake of their first use only: their shapes are uploaded and
+   * their programs built. The map holds nothing useful afterwards; `follow` draws it whole as it would have anyway.
+   */
+  warm(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, still: Object3D, casters: readonly Object3D[]): void {
+    place(this.far, aim(this.focus, camera, FAR.lead), FAR.distance);
+    this.farCentre.x = Infinity;
+    this.drawStill(this.far, renderer, scene, still, camera, casters);
+  }
+
   /** Moves `focus` by whole texels only, so edges do not crawl. */
   private snapped(focus: Vector3, light: DirectionalLight, half: number): Vector3 {
     const texel = (half * 2) / light.shadow.mapSize.x;
@@ -79,11 +112,13 @@ export class SunRig {
     for (const o of this.stillCasters) o.castShadow = false;
   }
 
-  private drawStill(light: DirectionalLight, renderer: WebGLRenderer, scene: Scene, still: Object3D, camera: PerspectiveCamera): void {
+  private drawStill(
+    light: DirectionalLight, renderer: WebGLRenderer, scene: Scene, still: Object3D, camera: PerspectiveCamera, casters?: readonly Object3D[],
+  ): void {
     this.sweep(still);
     const hidden = scene.children.filter((c) => c !== still && c.visible && !(c as DirectionalLight).isLight);
     for (const child of hidden) child.visible = false;
-    for (const o of this.stillCasters) o.castShadow = true;
+    for (const o of casters ?? this.stillCasters) o.castShadow = true;
     this.blind.position.copy(camera.position);
     this.moving.shadow.autoUpdate = false;
     light.shadow.needsUpdate = true;
@@ -102,12 +137,6 @@ function aim(out: Vector3, camera: PerspectiveCamera, lead: number): Vector3 {
   return out.normalize().multiplyScalar(lead).add(camera.position);
 }
 
-function resizeMap(light: DirectionalLight, size: number): void {
-  light.shadow.mapSize.setScalar(size);
-  light.shadow.map?.dispose();
-  light.shadow.map = null;
-}
-
 function sunLight(half: number, depth: number, bias: number, normalBias: number): DirectionalLight {
   const light = new DirectionalLight(SUN_COLOR, SUN_INTENSITY);
   light.castShadow = true;
@@ -118,6 +147,7 @@ function sunLight(half: number, depth: number, bias: number, normalBias: number)
   cam.right = cam.top = half;
   cam.near = 1;
   cam.far = depth + 1;
+  cam.updateProjectionMatrix(); // three would do it only for maps it makes itself
   return light;
 }
 

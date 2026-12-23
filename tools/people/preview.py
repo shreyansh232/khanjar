@@ -1,8 +1,11 @@
 """A quick Cycles picture of a figure, to look at before it goes into the game."""
 
-import bpy
 import math
+
+import bpy
+import mathutils
 import numpy as np
+from PIL import Image
 
 from paths import shipped
 
@@ -44,16 +47,12 @@ def render(path, cams, size=(520, 900), samples=24, lens=50):
     lo = bpy.data.objects.new("sun", l)
     lo.rotation_euler = (math.radians(50), 0, math.radians(35))
     s.collection.objects.link(lo)
-    from PIL import Image
-
     ims = []
     for i, (eye, at) in enumerate(cams):
         c = bpy.data.cameras.new("c")
         c.lens = lens
         co = bpy.data.objects.new("c", c)
         s.collection.objects.link(co)
-        import mathutils
-
         e = mathutils.Vector((eye[0], -eye[2], eye[1]))
         a = mathutils.Vector((at[0], -at[2], at[1]))
         co.location = e

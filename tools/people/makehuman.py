@@ -1,8 +1,9 @@
 """Makehuman base mesh, morph targets, clothes proxies and the game_engine rig (all CC0), in metres, Y up, +Z forward."""
 
 import json
-import numpy as np
 import os
+
+import numpy as np
 
 from paths import makehuman_data, rig_file
 

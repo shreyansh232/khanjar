@@ -1,8 +1,9 @@
 """Brows, lashes and beards, all from one small alpha picture."""
 
-from PIL import Image
-from scipy.spatial import cKDTree
 import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter
+from scipy.spatial import cKDTree
 
 from makehuman import fit, proxy
 from mesh import Part, compact, normals
@@ -27,8 +28,6 @@ def hair_atlas(brow="eyebrow012", lash="eyelashes01"):
         O[y0 : y0 + a.shape[0], x0 : x0 + a.shape[1], :3] = 0.8
     h = int(0.74 * S)
     g = r.random((h // 2, S // 2))
-    from scipy.ndimage import gaussian_filter
-
     g = np.maximum(gaussian_filter(r.random((h, S)), (4, 0.55), mode="wrap"), 0)
     g = (g - g.min()) / (g.max() - g.min())
     rank = np.argsort(np.argsort(g.ravel())).reshape(g.shape) / g.size

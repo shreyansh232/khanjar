@@ -1,6 +1,7 @@
 """Triangle and quad soup: parts, normals, neighbours, sweeps and noise."""
 
 import numpy as np
+from scipy.sparse import csr_matrix
 
 
 class Part:
@@ -46,8 +47,6 @@ def adjacency(n, f):
 
 
 def smooth(v, f, steps=4, k=0.5, fixed=None):
-    from scipy.sparse import csr_matrix
-
     adj = adjacency(len(v), f)
     r = [i for i, s in enumerate(adj) for _ in s]
     c = [j for s in adj for j in s]

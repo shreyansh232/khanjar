@@ -1,6 +1,7 @@
 """Bow, arrow and quiver."""
 
 import numpy as np
+from scipy.interpolate import splev, splprep
 
 from arms_parts import bit, circ, rod, turned
 from mesh import grid, normals, sweep
@@ -21,8 +22,6 @@ def bow():
             [0, 0.665, -0.180],
         ]
     )
-    from scipy.interpolate import splprep, splev
-
     for s in (1, -1):
         tck, _ = splprep((pts * [1, s, 1]).T, s=0)
         u = np.linspace(0, 1, 26)
