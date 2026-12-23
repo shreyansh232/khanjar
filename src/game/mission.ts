@@ -305,7 +305,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');
-      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: mostAlert(guards), inFight: combat.inFight, strikeReady: combat.strikeReady() });
+      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: mostAlert(guards), inFight: combat.inFight, strikeReady: combat.foeAtHand() });
       updateOverlay(realDt);
       timeWarp.tick(realDt);
     },

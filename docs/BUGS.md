@@ -135,5 +135,10 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   A scene now takes no time from a hunt: hunting guards stand through it (`PlayerSighting.scene`), and arrows in the
   air are taken away as it starts. The 1.5 s grace after it stays.
 
+## E. Play-through of the combined build (owner: bug fixer)
+
+- [x] E1 In the first street, a passer-by at arm's length set off the lesson "Behind him, unseen: one strike is
+  enough." The lesson now needs a foe at hand (`Combat.foeAtHand`); the prompt still names him.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
