@@ -28,15 +28,15 @@ export interface Plant {
 }
 
 interface Model {
-  readonly parts: readonly { geometry: BufferGeometry; far: BufferGeometry | null; part: Part }[];
+  /** `far` has the shape for each step of `SPARSE`; low plants have none. */
+  readonly parts: readonly { geometry: BufferGeometry; far: readonly BufferGeometry[]; part: Part }[];
 }
 type Part = 'leaves' | 'wood' | 'bloom';
 
 /** Side of the squares of ground whose plants are drawn, or left out, together (m). */
 const PLOT = 40;
-/** Beyond this (m) a tree is drawn with a share of its leaves, each larger, and only its main boughs. */
-const SPARSE_FROM = 55;
-const SPARSE = { leaves: 0.3, spread: 1.7, wood: 0.35 };
+/** Beyond each distance (m) a tree is drawn with a smaller share of its leaves, each larger, and only its main boughs. */
+const SPARSE = [{ from: 55, leaves: 0.3, spread: 1.7, wood: 0.35 }, { from: 130, leaves: 0.1, spread: 2.9, wood: 0.1 }] as const;
 /** Low plants are not drawn at all beyond this (m). */
 const LOW_REACH = 48;
 const LOW: ReadonlySet<Species> = new Set<Species>(['grass', 'reed', 'marigold', 'rose', 'hedge']);
@@ -65,11 +65,11 @@ export async function loadPlants(): Promise<void> {
   picture.anisotropy = 4;
   picture.flipY = false;
   leafPicture = picture;
-  const parts = new Map<Species, { geometry: BufferGeometry; far: BufferGeometry | null; part: Part }[]>();
+  const parts = new Map<Species, { geometry: BufferGeometry; far: BufferGeometry[]; part: Part }[]>();
   for (const node of scene.children) {
     const [species, part] = node.name.split('_') as [Species, Part];
     const { geometry } = node as Mesh;
-    const far = LOW.has(species) ? null : part === 'wood' ? firstShare(geometry, SPARSE.wood) : sparse(geometry);
+    const far = LOW.has(species) ? [] : SPARSE.map(({ leaves, spread, wood }) => (part === 'wood' ? firstShare(geometry, wood) : sparse(geometry, leaves, spread)));
     parts.set(species, [...(parts.get(species) ?? []), { geometry, far, part }]);
   }
   for (const [species, list] of parts) models.set(species, { parts: list });
@@ -85,9 +85,9 @@ function firstShare(source: BufferGeometry, share: number): BufferGeometry {
 }
 
 /** A crown of fewer cards, each grown about its middle to cover the same sky. Cards are four corners, in random order. */
-function sparse(source: BufferGeometry): BufferGeometry {
+function sparse(source: BufferGeometry, share: number, spread: number): BufferGeometry {
   if (source.getAttribute('position').count % 4) return source;
-  const out = firstShare(source, SPARSE.leaves);
+  const out = firstShare(source, share);
   const position = (source.getAttribute('position') as BufferAttribute).clone();
   const [middle, corner] = [new Vector3(), new Vector3()];
   for (let card = 0; card < position.count; card += 4) {
@@ -95,7 +95,7 @@ function sparse(source: BufferGeometry): BufferGeometry {
     for (let i = 0; i < 4; i++) middle.add(corner.fromBufferAttribute(position, card + i));
     middle.divideScalar(4);
     for (let i = 0; i < 4; i++) {
-      corner.fromBufferAttribute(position, card + i).sub(middle).multiplyScalar(SPARSE.spread).add(middle);
+      corner.fromBufferAttribute(position, card + i).sub(middle).multiplyScalar(spread).add(middle);
       position.setXYZ(card + i, corner.x, corner.y, corner.z);
     }
   }
@@ -145,16 +145,18 @@ export function plantAll(
     if (!model) continue;
     const { species } = own[0];
     const centre = own.reduce((sum, p) => sum.add(new Vector3(p.x, p.y ?? 0, p.z)), new Vector3()).divideScalar(own.length);
-    const [near, far] = [new Group(), new Group()];
+    const near = new Group();
+    const far = SPARSE.map(() => new Group());
     for (const { geometry, far: thin, part } of model.parts) {
       const material = part === 'wood' ? patch(bark as MeshStandardMaterial) : patch(leafMaterial(species));
       near.add(instances(geometry, material, own, centre, part, shadows));
-      if (thin) far.add(instances(thin, material, own, centre, part, shadows));
+      thin.forEach((shape, step) => far[step].add(instances(shape, material, own, centre, part, shadows)));
     }
     const lod = new LOD();
     lod.position.copy(centre);
     lod.addLevel(near, 0);
-    lod.addLevel(far, LOW.has(species) ? LOW_REACH : SPARSE_FROM, 0.08);
+    if (LOW.has(species)) lod.addLevel(new Group(), LOW_REACH, 0.08);
+    else far.forEach((group, step) => lod.addLevel(group, SPARSE[step].from, 0.08));
     group.add(lod);
   }
   return group;

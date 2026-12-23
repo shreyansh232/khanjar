@@ -16,7 +16,7 @@ class Open extends Batcher {
 function far(key: MaterialKey, shape: BufferGeometry, at: Matrix4, color = new Color(1, 1, 1)): BufferGeometry {
   const batch = new Open();
   batch.add(key, shape, at, { color });
-  return weldFar(batch.pieces());
+  return weldFar(batch.pieces(), 0.45);
 }
 
 const triangles = (g: BufferGeometry): number => g.getAttribute('position').count / 3;

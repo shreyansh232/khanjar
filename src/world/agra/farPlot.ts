@@ -1,4 +1,4 @@
-// A plot of town as it looks from more than a hundred metres off: every large piece, whatever it is made of, welded on a
+// A plot of town as it looks from a good way off: every large piece, whatever it is made of, welded on a
 // coarse grid and painted into one mesh. A block with dressed edges falls back to its twelve triangles, a dome or a
 // cusped arch to a few dozen, and the whole plot costs one draw.
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
@@ -10,8 +10,6 @@ export interface FarPiece {
   readonly geometry: BufferGeometry;
 }
 
-/** Corners nearer to each other than about this become one, m: under a pixel or two at the distance these are seen from. */
-const WELD = 0.45;
 /** More cells than any piece has along one side, so a cell's three numbers fit in one. */
 const CELLS = 4096;
 /** Brightness of the materials that are not photographed surfaces. */
@@ -25,10 +23,11 @@ type Triple = readonly [number, number, number];
 interface Corner { readonly at: Triple; readonly paint: Triple }
 interface Triangles { readonly position: number[]; readonly normal: number[]; readonly color: number[] }
 
-export function weldFar(pieces: readonly FarPiece[]): BufferGeometry {
+/** One mesh of all `pieces`, corners nearer to each other than about `weld` metres joined. */
+export function weldFar(pieces: readonly FarPiece[], weld: number): BufferGeometry {
   const out: Triangles = { position: [], normal: [], color: [] };
   for (const piece of pieces) {
-    const { corners, own } = joinCorners(piece);
+    const { corners, own } = joinCorners(piece, weld);
     keepTriangles(piece.geometry, corners, own, out);
   }
   const geometry = new BufferGeometry();
@@ -38,7 +37,7 @@ export function weldFar(pieces: readonly FarPiece[]): BufferGeometry {
 }
 
 /** Corners that share a cell meet in their middle; `own` tells which joined corner each old one went to. */
-function joinCorners({ key, geometry }: FarPiece): { corners: Corner[]; own: number[] } {
+function joinCorners({ key, geometry }: FarPiece, weld: number): { corners: Corner[]; own: number[] } {
   const position = geometry.getAttribute('position');
   const color = geometry.getAttribute('color');
   if (!geometry.boundingBox) geometry.computeBoundingBox();
@@ -47,7 +46,7 @@ function joinCorners({ key, geometry }: FarPiece): { corners: Corner[]; own: num
   const sums: number[][] = [];
   const own = Array.from({ length: position.count }, (_, i) => {
     const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
-    const [cx, cy, cz] = [x - min.x, y - min.y, z - min.z].map((v) => Math.round(v / WELD));
+    const [cx, cy, cz] = [x - min.x, y - min.y, z - min.z].map((v) => Math.round(v / weld));
     const cell = cx + CELLS * (cy + CELLS * cz);
     let at = byCell.get(cell);
     if (at === undefined) byCell.set(cell, at = sums.push([0, 0, 0, 0, 0, 0, 0]) - 1);

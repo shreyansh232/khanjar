@@ -1,8 +1,9 @@
 // Everyone on stage, looked after once a frame just before drawing: whoever is near is drawn in full and has cloth
 // that swings; whoever is far is drawn as a light stand-in, which also casts the shadows for both.
-import type { Object3D, PerspectiveCamera, SkinnedMesh } from 'three';
+import type { BufferGeometry, Object3D, PerspectiveCamera, SkinnedMesh } from 'three';
 import { Vector3 } from 'three';
 import { HangingCloth } from './hangingCloth';
+import { thinned } from './distant';
 import type { Fabric } from './fabric';
 import { contactBones, placeContacts } from '../render/contacts';
 
@@ -11,6 +12,8 @@ const DETAIL_ON = 9;
 const DETAIL_OFF = 10.5;
 /** Within this (m) the full garment casts its own shadow; a stand-in's shadow would not follow its folds. */
 const OWN_SHADOW = 6;
+/** Past this (m) even the stand-in is drawn with a fraction of its triangles. */
+const THIN_FROM = 32;
 /** Cloth is worth moving out to here (m); beyond it hangs as it was cut. */
 const CLOTH_REACH = 26;
 /** Out to here (m) people darken the ground they stand on. */
@@ -20,6 +23,8 @@ interface Player {
   readonly root: Object3D;
   readonly near: readonly SkinnedMesh[];
   readonly far: SkinnedMesh;
+  /** What `far` is drawn with, nearer than THIN_FROM and beyond it. */
+  readonly shapes: readonly [stand: BufferGeometry, thin: BufferGeometry];
   readonly cloth: HangingCloth;
   readonly contacts: readonly Object3D[];
   distance: number;
@@ -43,7 +48,7 @@ export function wear(f: Fabric): void {
 /** Starts looking after a character. `near` and `far` are its meshes; `far` begins as the drawn one. */
 export function enter(root: Object3D, near: readonly SkinnedMesh[], far: SkinnedMesh): void {
   for (const mesh of near) mesh.visible = false;
-  cast.add({ root, near, far, cloth: new HangingCloth(root), contacts: contactBones(root), distance: Infinity, detailed: false });
+  cast.add({ root, near, far, shapes: [far.geometry, thinned(far.geometry)], cloth: new HangingCloth(root), contacts: contactBones(root), distance: Infinity, detailed: false });
 }
 
 /** Call once a frame, after everyone has been posed and world matrices are up to date. */
@@ -60,6 +65,7 @@ export function attend(camera: PerspectiveCamera): void {
     const distance = p.distance = AT.setFromMatrixPosition(p.root.matrixWorld).distanceTo(camera.position) * zoom;
     const detailed = distance < (p.detailed ? DETAIL_OFF : DETAIL_ON);
     if (detailed !== p.detailed) show(p, detailed, fabric);
+    p.far.geometry = p.shapes[distance > THIN_FROM ? 1 : 0];
     if (distance < CLOTH_REACH) p.cloth.update(dt);
     if (distance < CONTACT_REACH) touching.push(p);
     const own = distance < OWN_SHADOW;

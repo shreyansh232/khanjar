@@ -10,7 +10,7 @@ import { distanceXZ, type P2 } from './geometry';
 const FOLK_SEED = 1631;
 export const FOLK_TUNING = {
   /** Characters shared by all the quarters. */
-  company: 64,
+  company: 30,
   /** Groups nearer than this get bodies, and keep them until they are this much farther away, m. */
   reach: 92,
   release: 108,

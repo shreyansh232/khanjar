@@ -64,7 +64,7 @@ The real city is compressed about 8 to 1, unevenly: near things keep their size,
   gathering in the way. Every trunk is solid.
 - Long lanes are broken by covered ways (`coveredWays.ts`: a room across the lane, walked under and run over), houses set forward, and sheds against the foot of the walls (`sheds.ts`: a step up to the first handhold).
 - Buildings use the existing makers (facade, jharokha, chhatri, props), so better materials and parts from the visual work arrive here by themselves.
-- Budget: static pieces are cut into 40 m plots and drawn in two layers. Small pieces (under about a metre) vanish beyond 88 m, masses stay. Beyond 130 m each plot is one welded mesh (`farPlot.ts`). People of the new quarters are a company of 64 who take
+- Budget: static pieces are cut into 40 m plots and drawn in layers. Small pieces (under about a metre) vanish beyond 70 m, where each plot turns into one welded mesh, and beyond 150 m into a coarser one (`fading.ts`, `farPlot.ts`). People of the new quarters are a company of 30 who take
   places near the camera, only where nobody sees them arrive, so a larger city costs no more people. Nine watchmen walk fixed beats. Target 60 fps at every spot in `e2e/tools/perf.mjs`, load under 10 s.
 
 ## Where today's layout contradicts the real city

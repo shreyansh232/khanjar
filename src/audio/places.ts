@@ -12,9 +12,9 @@ export const DRAIN: Point = { x: CULVERT.x, y: 0.2, z: FORT_BOUNDS.south };
 export const LOFT: Point = { x: SAFEHOUSE.x + 1.6, y: SAFEHOUSE.y + 1.4, z: SAFEHOUSE.z + 1.4 };
 /** A coppersmith at the back of the brass stalls. */
 export const SMITH: Point = { x: -12, y: 1, z: 16 };
-/** Beyond the roofs: a temple to the north-west and the great mosque to the west; only ever heard from far off. */
+/** Beyond the roofs: a temple and the great mosque, both to the north; only ever heard from far off. */
 export const TEMPLE: Point = { x: -40, y: 14, z: 120 };
-export const MOSQUE: Point = { x: -70, y: 30, z: -110 };
+export const MOSQUE: Point = { x: -20, y: 22, z: 90 };
 
 /** 0 outside the walls to 1 inside the fort: the bazaar's noise gives way to the garrison's. */
 export function insideFort(x: number, z: number): number {
