@@ -5,14 +5,22 @@ export type { Archetype };
 /** The two blades Arman carries. Events call the talwar 'sword'. */
 export type PlayerWeapon = 'khanjar' | 'sword';
 
+/** One blow: when it lands, where from, and what it does to a body. */
 export interface StrikeStep {
-  /** Blade contact, from the start of the move. */
+  /** Blade contact, from the start of the move (matches the clip: characters/motion/clipTable.ts). */
   hitAt: number;
   /** Whole move; a buffered press starts the next step when it ends. */
   duration: number;
   damage: number;
-  /** Forward drive while lunging at a target out of arm's reach, m/s. */
-  lunge: number;
+  /** The blade bites best with the two bodies this far apart, m: footwork brings him there by contact. */
+  contact: number;
+  /** How far it drives a man back, m, and how much of that goes sideways (+ toward the striker's right). */
+  drive: number;
+  across: number;
+  /** How hard it rocks him (1: a solid cut); above `HARD_BLOW` it staggers him. */
+  force: number;
+  /** Strain on a raised guard: at 1 in all it gives way. */
+  strain: number;
 }
 
 export const PLAYER = {
@@ -20,26 +28,33 @@ export const PLAYER = {
   /** Out of combat and unhurt this long, health refills at `regenRate` per second. */
   regenDelay: 5,
   regenRate: 14,
-  /** Ground speed while circling in the fighting stance, m/s. */
-  stanceSpeed: 1.3,
-  /** Arm's reach of a strike, and how far a lunge closes in on a locked target. */
-  reach: { khanjar: 1.7, sword: 2.1 },
-  lungeRange: 3.2,
+  /** Ground speed while circling in the fighting stance, m/s; slower backing away. */
+  stanceSpeed: 1.9,
+  stanceBackSpeed: 1.4,
+  /** A strike goes for a locked man this near, m. */
+  lungeRange: 3.4,
+  /** Fastest step while the blade is on its way, and the run-in before it when that is not enough, m/s. */
+  lungeSpeed: 8,
+  runInSpeed: 7,
+  /** A blade still bites with the bodies this much farther apart than its best distance, m. */
+  slack: 0.55,
 } as const;
 
 /** The 3-step chains. The khanjar is quick and light; the talwar's third cut is the big one. */
 export const CHAIN: Readonly<Record<PlayerWeapon, readonly StrikeStep[]>> = {
   sword: [
-    { hitAt: 0.15, duration: 0.42, damage: 30, lunge: 6 },
-    { hitAt: 0.18, duration: 0.46, damage: 30, lunge: 6 },
-    { hitAt: 0.3, duration: 0.7, damage: 45, lunge: 6 },
+    { hitAt: 0.18, duration: 0.48, damage: 30, contact: 1.2, drive: 0.35, across: -0.5, force: 0.8, strain: 0.35 },
+    { hitAt: 0.2, duration: 0.5, damage: 30, contact: 1.2, drive: 0.35, across: 0.6, force: 0.8, strain: 0.35 },
+    { hitAt: 0.3, duration: 0.82, damage: 45, contact: 1.15, drive: 1.1, across: -0.3, force: 1.5, strain: 0.7 },
   ],
   khanjar: [
-    { hitAt: 0.16, duration: 0.34, damage: 22, lunge: 6 },
-    { hitAt: 0.12, duration: 0.3, damage: 22, lunge: 6 },
-    { hitAt: 0.14, duration: 0.38, damage: 34, lunge: 6 },
+    { hitAt: 0.17, duration: 0.34, damage: 22, contact: 0.95, drive: 0.15, across: 0.2, force: 0.6, strain: 0.2 },
+    { hitAt: 0.175, duration: 0.36, damage: 22, contact: 0.9, drive: 0.15, across: -0.4, force: 0.6, strain: 0.2 },
+    { hitAt: 0.18, duration: 0.46, damage: 34, contact: 1, drive: 0.6, across: -0.5, force: 1.1, strain: 0.4 },
   ],
 };
+/** A blow this forceful staggers a man instead of only rocking him. */
+export const HARD_BLOW = 1;
 
 /**
  * The khanjar is the close, deadly blade: its chain of three lands in ~1 s, and it executes any enemy
@@ -57,29 +72,40 @@ export const COMBO = {
 
 export const MOVES = {
   /** Counter-kill: attack pressed while blocking, from `lead` before a blow lands until `grace` after. */
-  counter: { lead: 0.45, grace: 0.15, duration: 1.05, hitAt: 0.42 },
+  counter: { lead: 0.45, grace: 0.3, duration: 1.15, hitAt: 0.43, contact: 1.1 },
   /** Finishing a weakened enemy: a slower, certain killing cut. */
-  finisher: { duration: 1.0, hitAt: 0.45 },
+  finisher: { duration: 1.05, hitAt: 0.45, contact: 1.15 },
   /** The khanjar's execution of a staggered or badly hurt enemy: a quick, certain stab. */
-  quickKill: { duration: 0.55, hitAt: 0.18 },
-  /** The guard-breaking shove (kick / hilt strike). */
-  shove: { duration: 0.55, hitAt: 0.22, reach: 1.9 },
+  quickKill: { duration: 0.6, hitAt: 0.18, contact: 0.85 },
+  /** The guard-breaking shove (kick / hilt strike): how far it drives a braced and a broken man, m. */
+  shove: { duration: 0.5, hitAt: 0.19, contact: 0.8, drive: 0.7, breakDrive: 0.9 },
   /** The evasive roll; blows pass through between `invulnerableFrom` and `invulnerableTo`. */
   dodge: { duration: 0.55, speed: 5.5, invulnerableFrom: 0, invulnerableTo: 0.42 },
-  /** Flinch after taking a blow: controls locked, pushed back. */
-  hurt: { duration: 0.45, pushSpeed: 3.4 },
-  /** A blow on a raised block still rocks the player back a little. */
-  blockRecoil: { duration: 0.28, pushSpeed: 1.4 },
+  /** Flinch after taking a blow: controls locked, driven back `push` m. A brute's takes longer to shake off. */
+  hurt: { duration: 0.42, push: 0.5, bruteDuration: 0.75, brutePush: 1.1 },
+  /** His blade met a raised one: the jolt back up his arm. */
+  recoil: { duration: 0.3, push: 0.25 },
 } as const;
 
-/** Black-flag-style chain kills: after a kill, the next attack on someone nearby and in front kills outright. */
+/**
+ * A block raised this short a time before the blow is a perfect parry, s: the attacker reels, wide open, and a counter
+ * may follow for longer. An early block only turns the blow aside.
+ */
+export const PARRY = { window: 0.2, stagger: 1.1, counter: 0.6 } as const;
+
+/**
+ * Chain kills must be earned: a counter-kill or a kill nobody saw coming opens the chain, then the next `chained`
+ * attacks on men close by and in front kill outright. Another guard starting his attack ends it.
+ */
 export const STREAK = {
   window: 3,
-  range: 5.5,
+  chained: 2,
+  range: 4.5,
   /** Half-angle of the aim cone, radians. */
   cone: (55 * Math.PI) / 180,
-  /** Dash time across the gap before the killing blow, s. */
-  dash: 0.24,
+  /** Dash time across the gap before the killing blow, s (the turning cut's contact). */
+  dash: 0.3,
+  duration: 0.8,
 } as const;
 
 export interface ArchetypeStats {
@@ -109,11 +135,11 @@ export interface ArchetypeStats {
 
 export const ARCHETYPES: Readonly<Record<Archetype, ArchetypeStats>> = {
   regular: {
-    health: 100, windup: 0.75, swingImpact: 0.7, damage: 15, block: { sword: 0.3, khanjar: 0.2 }, dodge: 0,
+    health: 100, windup: 0.8, swingImpact: 0.7, damage: 15, block: { sword: 0.3, khanjar: 0.2 }, dodge: 0,
     counterable: true, breaksBlock: false, steady: false, recover: 0.6, stagger: 1.4, approachSpeed: 2.6,
   },
   agile: {
-    health: 70, windup: 0.45, swingImpact: 0.34, damage: 10, block: { sword: 0.1, khanjar: 0.1 }, dodge: 0.45,
+    health: 70, windup: 0.55, swingImpact: 0.51, damage: 10, block: { sword: 0.1, khanjar: 0.1 }, dodge: 0.45,
     counterable: true, breaksBlock: false, steady: false, recover: 0.4, stagger: 1.1, approachSpeed: 3.4,
   },
   brute: {
@@ -128,36 +154,59 @@ export const ARCHETYPES: Readonly<Record<Archetype, ArchetypeStats>> = {
 };
 
 export const ENEMY = {
-  /** Fighters wait their turn on a ring this far from the player. */
-  ringRadius: 2.8,
-  /** The attacker steps in to this distance before winding up. */
-  strikeDistance: 1.5,
+  /** Fighters wait their turn on a ring this far from the player, circling him this fast, m and m/s. */
+  ringRadius: 2.9,
+  circleSpeed: 1.1,
+  /** They drift out of his front: at least this far round from where he faces, radians. */
+  flank: 1.1,
+  /** Now and then one steps in as if to strike, and back: seconds between, how long it lasts, how deep, m. */
+  feintEvery: [3.5, 7] as const,
+  feintTime: 0.8,
+  feintDepth: 1,
+  /** With their officer dead they fall back to this distance, m, and nobody attacks for this long, s. */
+  shaken: 2.5,
+  shakenRadius: 4.2,
+  /** The attacker starts his wind-up from here, steps in to `contact` with the blow, and stops tracking `commit` s before it. */
+  strikeDistance: 1.8,
+  contact: 1.2,
+  lungeTime: 0.34,
+  lungeSpeed: 4.2,
+  commit: 0.2,
   /** A blow connects if the player is still within this distance and in front when it lands. */
-  hitReach: 2.3,
-  /** Pause between one fighter's attack and the next fighter's wind-up. */
+  hitReach: 1.85,
+  /** Pause between one fighter's attack and the next fighter's wind-up; shorter with three or more around him. */
   attackGap: [0.6, 1.4] as const,
-  /** How long a raised block is held. */
+  crowdGap: 0.65,
+  /** How long a raised block is held, and how long strain on it takes to ease off. */
   blockHold: 0.8,
-  /** Flinch after a hit that didn't kill. */
-  hurt: 0.4,
+  strainEases: 2.5,
+  /** Flinch after a hit that didn't kill: rocked, or staggered by a hard blow. */
+  hurt: 0.42,
+  hurtHard: 0.8,
   dodge: 0.45,
+  /** A guard battered down opens him this long. */
+  broken: 1,
   /** A blocked blow knocks the attacker back this long, leaving him open to a counter. */
   recoil: 0.5,
   /** Hits while staggered do this much more damage. */
   staggerDamage: 1.5,
+  /** Bodies keep this far apart, m. */
+  bodyGap: 0.72,
 } as const;
 
 /** Game feel. */
 export const FEEL = {
-  hitStop: 0.06,
+  hitStop: 0.05,
+  hardHitStop: 0.09,
   /** Time scale during hit-stop and the slow-motion beat. */
   hitStopScale: 0.04,
   slowMo: 0.55,
   slowMoScale: 0.3,
-  /** Camera shake amplitude per event, m. */
-  shakeHit: 0.06,
-  shakeKill: 0.12,
-  shakeHurt: 0.14,
+  /** How far each event jolts the camera, m, along the blow. */
+  kickHit: 0.045,
+  kickHard: 0.09,
+  kickHurt: 0.12,
+  kickBlock: 0.04,
 } as const;
 
 /** Bows and thrown knives. Distances in metres, speeds in m/s, times in seconds. */

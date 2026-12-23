@@ -116,7 +116,7 @@ export class Ranged implements RangedView {
     const aim = this.pickAim();
     const face = (): number => (aim.target?.alive ? this.arena.yawTo(aim.target.position) : aim.yaw);
     const started = player.perform(strike({
-      anim: 'cross', hitAt: RELEASE_AT, duration: THROW_DURATION, face, lunge: 0, onHit: () => this.release(aim),
+      anim: 'cross', hitAt: RELEASE_AT, duration: THROW_DURATION, face, gap: () => 0, stepSpeed: 0, onHit: () => this.release(aim),
     }));
     if (!started) return false;
     this.sinceThrow = 0;

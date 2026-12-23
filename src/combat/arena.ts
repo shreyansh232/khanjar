@@ -3,12 +3,13 @@
 import { Vector3 } from 'three';
 import type { Point } from '../core/events';
 import type { Player } from '../core/types';
+import { easedSpeed } from '../player/combatMoves';
 import { AttackChain } from './chain';
 import type { Combatant } from './combatant';
 import type { Effects } from './effects';
 import { KillStreak } from './streak';
 import { type Intent, LOCK, pickLock } from './targeting';
-import type { PlayerWeapon } from './tuning';
+import { ENEMY, type PlayerWeapon } from './tuning';
 import { Vitals } from './vitals';
 
 /** Anyone a blade can reach. */
@@ -19,9 +20,12 @@ export interface Victim {
 }
 
 interface Knock {
-  vx: number;
-  vz: number;
-  left: number;
+  /** Unit direction, metres in all, seconds in all and so far. */
+  x: number;
+  z: number;
+  metres: number;
+  seconds: number;
+  time: number;
 }
 
 export class Arena {
@@ -35,22 +39,38 @@ export class Arena {
   /** The player's defence this frame, set by the player's controls. */
   blocking = false;
   invulnerable = false;
+  /** Seconds since the block now held was raised. */
+  blockedFor = 0;
+  /** The guards saw their officer die: they hang back for this long yet, s. */
+  shaken = 0;
   private readonly knocks = new Map<Combatant, Knock>();
 
   constructor(readonly player: Player, readonly effects: Effects, readonly isCombatant: (v: Victim) => v is Combatant) {}
 
-  /** Slides `who` along `yaw` at `speed` for `seconds` (knocked back, sidestepping). */
-  knock(who: Combatant, yaw: number, speed: number, seconds: number): void {
-    this.knocks.set(who, { vx: Math.sin(yaw) * speed, vz: Math.cos(yaw) * speed, left: seconds });
+  /** Drives `who` `metres` along `yaw` in `seconds`, hardest at first (knocked back, sidestepping). */
+  knock(who: Combatant, yaw: number, metres: number, seconds: number): void {
+    this.knocks.set(who, { x: Math.sin(yaw), z: Math.cos(yaw), metres, seconds, time: 0 });
   }
 
   applyKnocks(dt: number): void {
     for (const [who, k] of this.knocks) {
-      const step = Math.min(dt, k.left);
-      who.push(k.vx * step, k.vz * step);
-      k.left -= dt;
-      if (k.left <= 0) this.knocks.delete(who);
+      const step = easedSpeed(k.metres, k.time + dt / 2, k.seconds) * dt;
+      who.push(k.x * step, k.z * step);
+      k.time += dt;
+      if (k.time >= k.seconds) this.knocks.delete(who);
     }
+  }
+
+  /** Nobody stands inside anybody: enemies are kept a body's width from the player and from each other. */
+  separate(): void {
+    const { position, mode } = this.player;
+    this.fighters.forEach((f, i) => {
+      if (mode !== 'dead') keepApart(position, f, 1);
+      for (const other of this.fighters.slice(i + 1)) {
+        keepApart(other.position, f, 0.5);
+        keepApart(f.position, other, 1);
+      }
+    });
   }
 
   /** Yaw from the player to `at`. */
@@ -85,8 +105,19 @@ export class Arena {
     this.lock = null;
     this.blocking = false;
     this.invulnerable = false;
+    this.blockedFor = this.shaken = 0;
     this.knocks.clear();
   }
+}
+
+/** Moves `who` out of the body at `from` by `share` of how far they overlap. */
+function keepApart(from: { x: number; z: number }, who: Combatant, share: number): void {
+  const dx = who.position.x - from.x;
+  const dz = who.position.z - from.z;
+  const apart = Math.hypot(dx, dz);
+  const overlap = (ENEMY.bodyGap - apart) * share;
+  if (overlap <= 0 || apart < 1e-4) return;
+  who.push((dx / apart) * overlap, (dz / apart) * overlap);
 }
 
 /** A plain copy of a position at chest height, for event payloads. */

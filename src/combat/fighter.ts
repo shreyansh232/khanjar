@@ -1,7 +1,7 @@
 // Pure melee state of one enemy: health, the telegraphed attack (wind-up → blow → recovery),
 // blocking and dodging the player's strikes, flinching, and a broken guard. Movement is the caller's job.
 import {
-  ARCHETYPES, type Archetype, type ArchetypeStats, ENEMY, KHANJAR_EXECUTE_SHARE, MOVES, type PlayerWeapon,
+  ARCHETYPES, type Archetype, type ArchetypeStats, ENEMY, HARD_BLOW, KHANJAR_EXECUTE_SHARE, MOVES, PARRY, type PlayerWeapon,
 } from './tuning';
 
 export type FighterState =
@@ -12,9 +12,13 @@ export interface IncomingStrike {
   damage: number;
   /** Counters, finishers, chain kills and stealth kills can't be defended against. */
   certain?: boolean;
+  /** How hard it rocks him (1 and up staggers), and its strain on a raised guard. */
+  force?: number;
+  strain?: number;
 }
 
-export type StrikeResult = 'blocked' | 'dodged' | 'hit' | 'killed';
+/** `broken`: he had his blade up, and the blow battered it down. */
+export type StrikeResult = 'blocked' | 'broken' | 'dodged' | 'hit' | 'killed';
 export type ShoveResult = 'staggered' | 'shoved' | 'shrugged';
 
 /** States in which the fighter can still raise a block or sidestep. */
@@ -25,6 +29,11 @@ export class EnemyFighter {
   health: number;
   private timer = 0;
   private sinceBlocked = Infinity;
+  /** How long after the last block a counter still catches him, s. */
+  private counterFor: number = MOVES.counter.grace;
+  /** Strain on his guard so far, 0..1, and how long since the last blow on it. */
+  private strain = 0;
+  private sinceStrained = Infinity;
 
   constructor(readonly archetype: Archetype, private readonly rand: () => number = Math.random) {
     this.health = this.stats.health;
@@ -52,7 +61,7 @@ export class EnemyFighter {
   get counterable(): boolean {
     if (!this.stats.counterable) return false;
     if (this.state === 'windup') return this.timer <= MOVES.counter.lead;
-    return this.state === 'recoil' && this.sinceBlocked <= MOVES.counter.grace;
+    return (this.state === 'recoil' || this.state === 'stagger') && this.sinceBlocked <= this.counterFor;
   }
 
   /**
@@ -70,7 +79,8 @@ export class EnemyFighter {
     this.state = 'ready';
     this.health = this.stats.health;
     this.timer = 0;
-    this.sinceBlocked = Infinity;
+    this.strain = 0;
+    this.sinceBlocked = this.sinceStrained = Infinity;
   }
 
   /** Starts the telegraphed wind-up (only from 'ready'). */
@@ -83,6 +93,7 @@ export class EnemyFighter {
   /** Advances timers; returns 'impact' on the frame the blow lands. */
   step(dt: number): 'impact' | null {
     this.sinceBlocked += dt;
+    this.sinceStrained += dt;
     if (this.state === 'ready' || this.state === 'seized' || this.state === 'dead') return null;
     this.timer -= dt;
     if (this.timer > 0) return null;
@@ -94,9 +105,11 @@ export class EnemyFighter {
     return null;
   }
 
-  /** The player turned the blow aside: knocked back and briefly open to a counter. */
-  blocked(): void {
-    this.enter('recoil', ENEMY.recoil);
+  /** The player turned the blow aside: knocked back and briefly open to a counter. A `perfect` parry leaves him reeling. */
+  blocked(perfect = false): void {
+    if (perfect) this.enter('stagger', PARRY.stagger);
+    else this.enter('recoil', ENEMY.recoil);
+    this.counterFor = perfect ? PARRY.counter : MOVES.counter.grace;
     this.sinceBlocked = 0;
   }
 
@@ -104,13 +117,14 @@ export class EnemyFighter {
     if (!this.alive) return 'killed';
     if (strike.certain) return this.die();
     if (CAN_DEFEND.has(this.state)) {
-      const defence = this.defend(strike.weapon);
+      const defence = this.defend(strike.weapon, strike.strain ?? 0);
       if (defence) return defence;
     }
     this.health -= this.scaled(strike.damage);
     if (this.health <= 0) return this.die();
     const keepsSwinging = this.stats.steady && this.state === 'windup';
-    if (!keepsSwinging && this.state !== 'stagger') this.enter('hurt', ENEMY.hurt);
+    const hard = (strike.force ?? 0) >= HARD_BLOW;
+    if (!keepsSwinging && this.state !== 'stagger') this.enter('hurt', hard ? ENEMY.hurtHard : ENEMY.hurt);
     return 'hit';
   }
 
@@ -136,18 +150,30 @@ export class EnemyFighter {
     this.die();
   }
 
-  private defend(weapon: PlayerWeapon): StrikeResult | null {
-    if (this.state === 'block') return 'blocked';
+  private defend(weapon: PlayerWeapon, strain: number): StrikeResult | null {
+    if (this.state === 'block') return this.takeOnGuard(strain);
     const roll = this.rand();
     if (roll < this.stats.dodge) {
       this.enter('dodge', ENEMY.dodge);
       return 'dodged';
     }
     if (roll < this.stats.dodge + this.stats.block[weapon]) {
+      return this.takeOnGuard(strain);
+    }
+    return null;
+  }
+
+  /** The blow meets his blade: each one strains his guard until it is battered down. */
+  private takeOnGuard(strain: number): StrikeResult {
+    this.strain = (this.sinceStrained > ENEMY.strainEases ? 0 : this.strain) + strain;
+    this.sinceStrained = 0;
+    if (this.strain < 1) {
       this.enter('block', ENEMY.blockHold);
       return 'blocked';
     }
-    return null;
+    this.strain = 0;
+    this.enter('stagger', ENEMY.broken);
+    return 'broken';
   }
 
   private scaled(damage: number): number {

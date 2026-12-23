@@ -10,22 +10,23 @@ import { type Arena, chest, feet, type Victim } from './arena';
 import type { Blows, PlayerStrike } from './blows';
 import type { Combatant } from './combatant';
 import type { Ranged } from './ranged';
-import { canDodge, dodgeProtects } from './rules';
+import { canBlock, canDodge, dodgeProtects } from './rules';
 import { victimBelow, victimInReach } from './reach';
 import type { Intent } from './targeting';
-import { CHAIN, MOVES, PLAYER, STREAK, type PlayerWeapon } from './tuning';
+import { CHAIN, FEEL, MOVES, PLAYER, STREAK, type PlayerWeapon } from './tuning';
+
+/** When a move's blade lands, how long it takes, and how far apart the bodies are then. */
+interface Timing { hitAt: number; duration: number; contact: number }
 
 const CHAIN_ANIMS: Record<PlayerWeapon, readonly AnimName[]> = {
   sword: ['slash1', 'slash2', 'slash3'],
-  khanjar: ['stab', 'jab', 'cross'],
+  khanjar: ['cross', 'stab', 'slash1'],
 };
 /** Counters reach a little farther than a strike: the attacker is already stepping in. */
 const COUNTER_REACH = 3;
 const KILL_DAMAGE = 1000;
 /** An attack pressed during another move (shove, finisher, flinch) is kept this long and fires when it ends, s. */
 const ATTACK_BUFFER = 0.45;
-/** Lunges stop at this share of the blade's reach from the target, so the cut visibly lands. */
-const STRIKE_STANDOFF = 0.5;
 
 export class PlayerControl {
   /** A strike move of ours is playing (the khanjar shows in hand). */
@@ -61,6 +62,7 @@ export class PlayerControl {
   update(dt: number, inFight: boolean): void {
     const { player } = this.arena;
     this.sinceDodge += dt;
+    this.arena.blockedFor += dt;
     if (player.mode !== 'action') {
       this.striking = false;
       this.arena.blocking = false;
@@ -95,7 +97,7 @@ export class PlayerControl {
     if (attack && this.arena.blocking) this.counter();
     else if (attack) this.attack(inFight);
     else if (input.wasPressed('KeyG')) this.shove();
-    else if (blockHeld && !this.arena.blocking && this.arena.player.mode === 'ground') this.raiseBlock();
+    else if (blockHeld && !this.arena.blocking) this.raiseBlock();
   }
 
   /** Q / Y / D-pad up: the other blade. */
@@ -141,9 +143,8 @@ export class PlayerControl {
     if (!step) return;
     const weapon = this.arena.weapon;
     const move = CHAIN[weapon][step - 1];
-    const hit: PlayerStrike = { weapon, damage: move.damage, how: 'strike', certain: false };
-    this.strikeAt(target, CHAIN_ANIMS[weapon][step - 1], move.hitAt, move.duration, move.lunge,
-      () => this.land(target, hit, PLAYER.reach[weapon] + 0.4));
+    const hit: PlayerStrike = { ...move, weapon, how: 'strike', certain: false };
+    this.strikeAt(target, CHAIN_ANIMS[weapon][step - 1], move, () => this.land(target, hit, move.contact + PLAYER.slack));
     this.emitSwing(step);
   }
 
@@ -153,11 +154,10 @@ export class PlayerControl {
     this.arena.chain.break();
     const streak = how === 'streak';
     const quick = this.arena.weapon === 'khanjar';
-    const anim: AnimName = streak || quick ? (this.arena.weapon === 'sword' ? 'slash2' : 'stab') : 'finisher';
-    const move = quick ? MOVES.quickKill : MOVES.finisher;
-    const hitAt = streak ? STREAK.dash : move.hitAt;
-    const duration = streak ? STREAK.dash + 0.35 : move.duration;
-    this.strikeAt(foe, anim, hitAt, duration, streak ? 30 : 8, () => this.land(foe, this.certain(how), Infinity), true);
+    const anim: AnimName = streak ? 'slash3' : quick ? 'stab' : 'finisher';
+    const move = streak ? { hitAt: STREAK.dash, duration: STREAK.duration, contact: MOVES.finisher.contact }
+      : quick ? MOVES.quickKill : MOVES.finisher;
+    this.strikeAt(foe, anim, move, () => this.land(foe, this.certain(how), Infinity), true);
     this.emitSwing(1);
   }
 
@@ -171,8 +171,7 @@ export class PlayerControl {
     this.arena.lock = foe;
     this.arena.blocking = false;
     events.emit('counter', { at: chest(foe.position), weapon: this.arena.weapon, archetype: foe.archetype });
-    const { hitAt, duration } = MOVES.counter;
-    this.strikeAt(foe, 'counter', hitAt, duration, 6, () => this.land(foe, this.certain('counter'), Infinity), true);
+    this.strikeAt(foe, 'counter', MOVES.counter, () => this.land(foe, this.certain('counter'), Infinity), true);
   }
 
   /** G / B: shove or hilt-strike the locked enemy, breaking a raised guard. */
@@ -180,9 +179,8 @@ export class PlayerControl {
     const { player } = this.arena;
     if (player.mode !== 'ground') return;
     const foe = this.arena.lockNearest(this.intent(), PLAYER.lungeRange);
-    const { hitAt, duration, reach } = MOVES.shove;
-    this.strikeAt(foe, 'shove', hitAt, duration, 8, () => {
-      if (foe?.alive && this.arena.distanceTo(foe.position) <= reach + 0.4) this.shoveLands(foe);
+    this.strikeAt(foe, 'shove', MOVES.shove, () => {
+      if (foe?.alive && this.arena.distanceTo(foe.position) <= MOVES.shove.contact + PLAYER.slack) this.shoveLands(foe);
     });
     this.arena.chain.break();
   }
@@ -194,9 +192,12 @@ export class PlayerControl {
     if (result === 'shrugged') return;
     const staggered = result === 'staggered';
     events.emit('guardBreak', { at: chest(foe.position), archetype: foe.archetype, staggered });
+    const away = this.arena.yawTo(foe.position);
+    const way = { x: Math.sin(away), z: Math.cos(away) };
     foe.animate(staggered ? 'stagger' : 'hitChest', { once: true, restart: true });
-    this.arena.knock(foe, this.arena.yawTo(foe.position), staggered ? 2 : 3, 0.25);
-    this.arena.effects.addShake(0.05);
+    foe.flinch(way, staggered ? 1.3 : 0.9);
+    this.arena.knock(foe, away, staggered ? MOVES.shove.breakDrive : MOVES.shove.drive, 0.35);
+    this.arena.effects.kick(way, FEEL.kickHit);
   }
 
   /** Rolls away; true when it started. Cancels a strike's recovery (or a plain swing that hasn't landed yet). */
@@ -219,34 +220,42 @@ export class PlayerControl {
     return true;
   }
 
+  /** From the stance, or out of a strike whose blade has landed. */
   private raiseBlock(): void {
     const { input } = this.ctx;
+    const { player, chain } = this.arena;
+    if (!canBlock({ mode: player.mode, striking: this.striking, bladeLanded: this.bladeLanded })) return;
     const held = (): boolean => {
       const down = input.isDown('KeyF') || input.isDown('Mouse2');
       if (!down) this.arena.blocking = false;
       return down;
     };
     const face = (): number | undefined => (this.arena.lock ? this.arena.yawTo(this.arena.lock.position) : undefined);
-    if (this.arena.player.perform(block(held, face))) this.arena.blocking = true;
+    if (!player.perform(block(held, face), true)) return;
+    if (this.striking) chain.break();
+    this.striking = false;
+    this.arena.blocking = true;
+    this.arena.blockedFor = 0;
   }
 
-  /** Starts a strike move toward `target` (lunging to close the gap) or straight ahead. */
-  private strikeAt(target: Victim | null, anim: AnimName, hitAt: number, duration: number, maxLunge: number,
-    onHit: () => void, committed = false): void {
+  /** Starts a strike move toward `target` (stepping, or running in, to blade's length) or straight ahead. */
+  private strikeAt(target: Victim | null, anim: AnimName, move: Timing, onHit: () => void, committed = false): void {
     const { player } = this.arena;
     const yaw = player.yaw;
-    const reach = PLAYER.reach[this.arena.weapon] * STRIKE_STANDOFF;
-    const gap = target ? Math.max(0, this.arena.distanceTo(target.position) - reach) : 0;
+    const gap = (): number => (target ? this.arena.distanceTo(target.position) - move.contact : 0);
     const face = (): number => (target ? this.arena.yawTo(target.position) : yaw);
     const landed = (): void => {
       this.bladeLanded = true;
       onHit();
     };
-    if (player.perform(strike({ anim, hitAt, duration, face, lunge: Math.min(maxLunge, gap / hitAt), onHit: landed }), true)) {
-      this.striking = true;
-      this.committed = committed;
-      this.bladeLanded = false;
-    }
+    const { lungeSpeed: stepSpeed, runInSpeed: runSpeed } = PLAYER;
+    const runIn = Math.max(0, gap() - stepSpeed * move.hitAt * 0.8) / runSpeed;
+    const { hitAt, duration } = move;
+    if (!player.perform(strike({ anim, hitAt, duration, face, gap, stepSpeed, runIn, runSpeed, onHit: landed }), true)) return;
+    this.arena.chain.extend(runIn);
+    this.striking = true;
+    this.committed = committed;
+    this.bladeLanded = false;
   }
 
   /** The blade arrives: resolves on the target if still within `reach`, else it cuts air. */

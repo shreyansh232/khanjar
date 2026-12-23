@@ -23,8 +23,10 @@ export interface Combatant {
   readonly aware: boolean;
   /** Close enough to the hunted player that the combat system is steering him. */
   readonly engaged: boolean;
-  /** Walks/runs toward `goal` around obstacles; true on arrival. */
-  moveToward(goal: P2, speed: number, dt: number): boolean;
+  /** Walks/runs toward `goal` around obstacles, facing `watch` if given, else where he goes; true on arrival. */
+  moveToward(goal: P2, speed: number, dt: number, watch?: P2): boolean;
+  /** Rocks his body the way of a blow (unit `push`, ground plane; `force` 1: a solid cut). */
+  flinch(push: P2, force: number): void;
   faceToward(point: P2, dt: number): void;
   animate(name: AnimName, opts?: { once?: boolean; restart?: boolean }): void;
   /** Displaces him through the collision world (knockback, sidestep). */

@@ -185,6 +185,7 @@ export class Guard implements GuardView, Combatant {
     const archery = this.fighting || !this.archery ? 'idle' : this.archery.update(dt, sighting.player, this.hunting(sighting));
     if (!this.fighting && archery === 'idle' && !this.lured(intent.kind, dt)) this.act(intent, dt);
     this.armory.show(this.grip());
+    this.body.character.lookAt(this.brain.state === 'patrol' ? null : TARGET_POINT.copy(sighting.player.position).setY(sighting.player.position.y + EYE_HEIGHT));
     this.body.update(dt);
     if (archery !== 'shooting') this.archery?.carry();
   }
@@ -206,8 +207,12 @@ export class Guard implements GuardView, Combatant {
     this.setShown(true);
   }
 
-  moveToward(goal: P2, speed: number, dt: number): boolean {
-    return this.body.navigate(this.ctx.collision, goal, speed, dt);
+  moveToward(goal: P2, speed: number, dt: number, watch?: P2): boolean {
+    return this.body.navigate(this.ctx.collision, goal, speed, dt, watch);
+  }
+
+  flinch(push: P2, force: number): void {
+    this.body.character.flinch(push, force);
   }
 
   faceToward(point: P2, dt: number): void {

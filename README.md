@@ -58,10 +58,18 @@ one throw, an alerted one is badly hurt; knives lie where they land, so walk ove
 back, and knife caches in the fort's outer ward refill the kit. The round **mini-map** (top right) turns with the
 camera: guards are blue (calm), amber (suspicious) or red (hunting), archers are diamonds, the star is your mark.
 
-Guards attack one at a time with a readable wind-up (a glint on the blade, the lock ring under him turns red).
-Weakened guards die to a finisher; right after a kill, striking the next guard nearby kills him outright (a kill
-streak, broken if you're hit). The heavy guard in the maroon coat can't be countered — dodge him or break his
-guard. Run (guards are slower), break their line of sight for ~5 s or blend into a crowd to escape a chase.
+**Fighting:** Arman faces the man he has locked and steps round him; push toward another man to lock him instead.
+Guards circle, feint and attack one at a time with a readable wind-up (a glint on the blade, the lock ring under him
+turns red). In the last fifth of a second he is committed: step aside and he misses. A block raised early turns a blow
+away; one raised just before it lands (0.2 s) is a **perfect parry** that leaves him reeling and open to a counter for
+longer. You can dodge out of a swing at any time and block once your blade has landed. Guards who keep their blade up
+are battered down by blow after blow, or opened at once with a shove. Weakened guards die to a finisher.
+
+**Kill streaks are earned:** a counter-kill or a kill nobody saw coming opens one, and then your next two strikes on men
+close by and in front kill outright. It ends after 3 s, when you are hit, or when another guard starts his attack. The
+heavy guard in the maroon coat can't be countered — dodge him or break his guard; when he falls, the others hang back
+for a moment. **Falls** beyond about 4 m hurt and buckle your knees, and one from the fort's top kills; land running to
+roll out of it, come down with Shift + C, or land on hay. Run (guards are slower), break their line of sight for ~5 s or blend into a crowd to escape a chase.
 
 Walls can only be climbed where there are handholds: the stone sunshade and string courses on street and lane
 facades, and the drip course and string courses on the fort's outer walls. Alley walls, outer walls and the

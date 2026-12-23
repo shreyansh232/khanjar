@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EnemyFighter } from './fighter';
-import { ARCHETYPES, ENEMY, MOVES } from './tuning';
+import { ARCHETYPES, ENEMY, MOVES, PARRY } from './tuning';
 
 /** Rolls that never defend (1) or always pick the first defence (0). */
 const never = (): number => 0.999;
@@ -93,6 +93,41 @@ describe('EnemyFighter defence', () => {
   it('certain strikes kill outright', () => {
     const f = new EnemyFighter('brute', always);
     expect(f.receive({ weapon: 'khanjar', damage: 1, certain: true })).toBe('killed');
+  });
+});
+
+describe('EnemyFighter under pressure', () => {
+  const heavy = { weapon: 'sword', damage: 30, strain: 0.6 } as const;
+
+  it('a raised guard is battered down by blow after blow, unless it gets a rest', () => {
+    const f = new EnemyFighter('regular', always);
+    expect(f.receive(heavy)).toBe('blocked');
+    expect(f.receive(heavy)).toBe('broken');
+    expect(f.state).toBe('stagger');
+    const rested = new EnemyFighter('regular', always);
+    rested.receive(heavy);
+    stepFor(rested, ENEMY.strainEases + 0.1);
+    expect(rested.receive(heavy)).toBe('blocked');
+  });
+
+  it('a hard blow keeps him reeling longer than a light one', () => {
+    const f = new EnemyFighter('regular', never);
+    f.receive({ weapon: 'sword', damage: 30, force: 1.5 });
+    stepFor(f, ENEMY.hurt + 0.05);
+    expect(f.state).toBe('hurt');
+    stepFor(f, ENEMY.hurtHard - ENEMY.hurt);
+    expect(f.state).toBe('ready');
+  });
+
+  it('a perfect parry leaves him open longer, to a counter too', () => {
+    const f = new EnemyFighter('regular', never);
+    f.beginAttack();
+    f.blocked(true);
+    expect(f.state).toBe('stagger');
+    stepFor(f, PARRY.counter - 0.05);
+    expect(f.counterable).toBe(true);
+    stepFor(f, 0.1);
+    expect(f.counterable).toBe(false);
   });
 });
 

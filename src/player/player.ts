@@ -193,11 +193,13 @@ class PlayerController implements Player {
     // Shift + C: free-run down (lower over a roof edge into a hang, or hop down with a roll).
     const freeDown = running && !freeRun && input.isDown('KeyC');
     const fighting = this.stance !== null && !running;
+    // In a fight he keeps his front to the man he fights and steps round him.
+    const circling = fighting && !!this.stance?.face;
     const body = this.body;
     const planting = body.mode === 'ground' && this.momentum.plants(body.velocity, dir);
     const turnRate = planting ? MOVE.plantTurnRate : turnRateAt(body.groundSpeed);
-    if (moving) body.yaw = turnToward(body.yaw, yawOf(dir.x, dir.z), turnRate * dt);
-    else if (fighting) this.faceStanceTarget(dt);
+    if (circling) this.faceStanceTarget(dt);
+    else if (moving) body.yaw = turnToward(body.yaw, yawOf(dir.x, dir.z), turnRate * dt);
 
     // Mid-fight a dodge toward a facade must not latch onto it (an escape exploit): free-running still can.
     if (moving && (!fighting || freeRun) && this.climbing.tryGrab(body, dir, freeRun, { forward, strafe })) return;
@@ -217,11 +219,12 @@ class PlayerController implements Player {
     // Partial stick tilt walks slower.
     const tilt = Math.min(1, Math.hypot(forward, strafe));
     const jog = this.momentum.runSpeed(dt, running, body.groundSpeed, this.turning);
-    const top = fighting ? PLAYER.stanceSpeed * tilt : freeRun ? Math.max(MOVE.freeRunSpeed, jog)
+    const backing = Math.sin(body.yaw) * dir.x + Math.cos(body.yaw) * dir.z < -0.5;
+    const top = fighting ? (backing ? PLAYER.stanceBackSpeed : PLAYER.stanceSpeed) * tilt : freeRun ? Math.max(MOVE.freeRunSpeed, jog)
       : running ? jog : MOVE.walkSpeed * Math.max(0.4, tilt);
     const off = moving && running ? Math.abs(wrapAngle(yawOf(dir.x, dir.z) - body.yaw)) : 0;
     const speed = planting ? 0 : top * turnFirst(off);
-    const travel = moving ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
+    const travel = moving && !circling ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
     const accel = body.mode === 'air' ? MOVE.airAccel : planting ? MOVE.plantBrake
       : moving ? driveAccel(body.groundSpeed, top) : MOVE.brake;
     const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
@@ -238,7 +241,7 @@ class PlayerController implements Player {
     events.emit('jump', { at: this.position.clone() });
   }
 
-  /** Standing in a fight: turn to face the locked enemy. */
+  /** In a fight: turn to face the locked enemy. */
   private faceStanceTarget(dt: number): void {
     const face = this.stance?.face;
     if (!face) return;

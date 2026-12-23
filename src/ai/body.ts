@@ -155,14 +155,14 @@ export class Body {
   }
 
   /**
-   * Moves towards `goal` along the streets, sliding along walls. Never steps off a drop: a guard on a
+   * Moves towards `goal` along the streets, sliding along walls and facing `watch` if given (circling an enemy). Never steps off a drop: a guard on a
    * wall walk stops at its edge rather than walking off. True on arrival.
    */
-  navigate(collision: CollisionWorld, goal: P2, speed: number, dt: number): boolean {
+  navigate(collision: CollisionWorld, goal: P2, speed: number, dt: number, watch?: P2): boolean {
     if (distanceXZ(this.position, goal) <= ARRIVE_DISTANCE) return true;
     const waypoint = this.canWalkStraight(collision, goal) ? goal : detourWaypoint(this.position, goal);
     const next = stepToward(this.position, waypoint, speed * dt);
-    this.turnTo(headingTo(this.position, waypoint), dt);
+    this.turnTo(headingTo(this.position, watch ?? waypoint), dt);
     if (this.position.y - collision.groundAt(next.x, next.z, this.position.y, EDGE_PROBE) > STEP_HEIGHT) return false;
     const delta = STEP.set(next.x - this.position.x, -0.5 * dt, next.z - this.position.z);
     collision.move(this.position, delta, BODY_RADIUS, BODY_HEIGHT);
