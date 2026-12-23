@@ -66,6 +66,22 @@ async function untilBlowDue(i, lead, seconds = 6) {
   return false;
 }
 
+/** E from a step behind guard 0, 0.1 s after he is placed there and in the page: he is on his beat and soon out of reach. */
+const strikeFromBehind = () => run(() => new Promise((done) => {
+  const { player, mission } = window.__khanjar;
+  const guard = mission.guards[0];
+  player.teleport(0, 0, -32, 0);
+  guard.position.set(0, 0, -31);
+  guard.faceToward({ x: 0, z: 0 }, 100);
+  const at = window.__gameTime + 0.1;
+  const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' }));
+  window.__onFrame = () => {
+    if (window.__gameTime < at) return;
+    key('keydown');
+    window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; done(); };
+  };
+}));
+
 /**
  * Taps Space in the page on the very frame guard 0's blow is `lead` s away: a key sent from here arrives late on a busy
  * machine. `left` then brings the blow that close. False when no blow came.
@@ -115,18 +131,11 @@ try {
   await game.shot('c01-talwar-drawn.png');
 
   // Stealth: the khanjar from behind kills an unaware guard outright.
-  await game.teleport(0, 0, -32);
-  await run(() => {
-    const g = window.__khanjar.mission.guards[0];
-    g.position.set(0, 0, -31);
-    g.faceToward({ x: 0, z: 0 }, 100);
-  });
-  await game.waitGame(0.1);
-  await page.keyboard.press('KeyE');
+  await strikeFromBehind();
   await game.waitGame(1);
   const stealthKill = (await events('kill'))[0];
   check('khanjar from behind kills an unaware guard in one strike', !(await guard(0)).alive && stealthKill?.stealth === true,
-    stealthKill);
+    stealthKill ?? { guard: await guard(0), ...(await combat()) });
   check('a lone stealth kill does not trigger slow-motion', (await run(() => window.__slowCalls)) === 0);
 
   // Open fight: a plain talwar cut wounds but doesn't kill.
@@ -154,10 +163,11 @@ try {
   await faceOff(0, { gap: 2.6 });
   await page.keyboard.down('KeyF');
   const parried = await untilGame(async () => (await events('parry')).length > 0, 6);
-  await game.waitGame(0.2);
+  // Read before the picture: held long enough his guard gives way, and a slow picture leaves time for more blows.
+  const first = { ...(await combat()), blows: (await events('parry')).map((e) => ({ broken: e.broken })) };
   await game.shot('c03-block.png');
   await page.keyboard.up('KeyF');
-  check('block negates the damage', parried && (await combat()).health === 100, await combat());
+  check('block negates the damage', parried && first.health === 100, first);
 
   // Counter-kill: attack while blocking as the blow is about to land.
   await fresh();
@@ -298,14 +308,7 @@ try {
 
   // Civilians flee after a kill.
   await fresh();
-  await game.teleport(0, 0, -32);
-  await run(() => {
-    const g = window.__khanjar.mission.guards[0];
-    g.position.set(0, 0, -31);
-    g.faceToward({ x: 0, z: 0 }, 100);
-  });
-  await game.waitGame(0.1);
-  await page.keyboard.press('KeyE');
+  await strikeFromBehind();
   await game.waitGame(0.8);
   const fleeing = await run(() => window.__khanjar.mission.fleeing);
   check('civilians scream and flee after a kill', fleeing > 0 && (await events('civilianScream')).length > 0, { fleeing });
