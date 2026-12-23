@@ -19,7 +19,8 @@ import { FORT_PLAN } from '../world/fortPlan';
 import { PLAYER_SPAWN, type Vec2 } from '../world/layout';
 import type { Minimap } from '../ui/minimap';
 import { HoldToRestart } from '../ui/restartHold';
-import { EndScreen, TitleScreen } from '../ui/screens';
+import { EndScreen } from '../ui/screens';
+import type { TitlePage } from '../ui/titlePage';
 import { Alarms } from './alarms';
 import { Doors } from './doors';
 import { Flow } from './flow';
@@ -100,7 +101,7 @@ const BREAKOUT_ROUTE = [
   { x: FORT_PLAN.gate.x + 28, z: FORT_PLAN.gate.z + 8 },
 ];
 
-export function createMission(ctx: GameContext, player: Player): KhanjarMission {
+export function createMission(ctx: GameContext, player: Player, titlePage: TitlePage): KhanjarMission {
   const crowd = new Crowd(ctx);
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, FORT_PLAN.targetRoute, REFUGE, PAUSE_AT);
@@ -138,7 +139,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   let blindTime = 0;
   placeMunshi();
 
-  const titleScreen = new TitleScreen(() => {
+  titlePage.whenBegun(() => {
     ctx.input.lockPointer();
     flow.begin();
     dispatch('begin');
@@ -159,7 +160,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   function handleScreens(dt: number): void {
     const over = state === 'complete' || state === 'failed';
     const held = restartHold.update(dt, ctx.input.isDown('KeyR'), isLive(state));
-    if (state === 'title' && confirmPressed()) titleScreen.begin();
+    if (state === 'title' && confirmPressed()) titlePage.begin();
     else if (state === 'failed' && flow.checkpoint && confirmPressed()) resume();
     else if (held || (over && (confirmPressed() || ctx.input.wasPressed('KeyR')))) restart();
   }

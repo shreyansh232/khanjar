@@ -2,6 +2,7 @@
 // a voice limit per bank, and what distance, walls and the room do to them. Silent until `unlock`.
 import type { Point } from '../core/events';
 import { airCutoff, OPEN_AIR, throughWall, wetness, type Space } from './acoustics';
+import { soundContext } from './context';
 import { type Bank, BANKS, type BankName } from './banks';
 import { type Bus, Mixer } from './mixer';
 import { spatialize, vary, type Listener } from './mix';
@@ -60,7 +61,7 @@ const INAUDIBLE = 0.008;
 
 export class AudioEngine {
   readonly debug: AudioDebug;
-  readonly context = new AudioContext();
+  readonly context = soundContext();
   readonly mixer = new Mixer(this.context);
   private loading: Promise<void> | null = null;
   private readonly buffers = new Map<string, AudioBuffer>();
