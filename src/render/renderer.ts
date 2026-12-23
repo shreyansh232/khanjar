@@ -15,7 +15,7 @@ import { installShaderGlobals, sharedUniforms } from './shaderGlobals';
 import { bakeSkyVolume } from './skyVolume';
 
 const EXPOSURE = 0.82;
-const SKY_LIGHT = 5.2;
+const SKY_LIGHT = 1.9;
 
 class FrameRenderer implements Renderer {
   readonly renderer: WebGLRenderer;

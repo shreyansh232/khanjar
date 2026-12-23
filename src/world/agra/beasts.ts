@@ -1,11 +1,10 @@
 // The city's animals: pack camels, elephants, humped cattle and horses. One small file of models, drawn as instances cut
 // into plots so a far market costs nothing, and kept alive in the vertex shader: they breathe, nod and flick their tails.
 import {
-  Color, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Object3D,
+  CanvasTexture, ClampToEdgeWrapping, Color, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useSharedUniforms } from '../../render/shaderGlobals';
-import { DYES } from '../props';
 import { createRng, range } from '../rand';
 import { fading } from './fading';
 
@@ -29,6 +28,8 @@ const COATS: Record<Beast, readonly string[]> = {
   camel: ['#ffffff', '#e6d3bd', '#cdb8a0'], elephant: ['#ffffff', '#e2dcd6'],
   zebu: ['#ffffff', '#e8dccb', '#c39a72', '#b9b4ae', '#6e5a4a'], horse: ['#7a4a2c', '#a87f56', '#5a3a28', '#c9beb0'],
 };
+/** Saddle cloths, madder and indigo, under a printed border. */
+const CLOTHS = ['#a03a2c', '#3d4680', '#b27a2e', '#7a2842', '#3f6a50'];
 /** Beasts farther off than this (m, from the middle of their plot) are not drawn. */
 const RANGE = 170;
 const PLOT = 48;
@@ -41,9 +42,34 @@ export async function herd(specs: readonly BeastSpec[]): Promise<Object3D[]> {
   return parts.flatMap((part) => {
     const kind = part.name.split('_')[0] as Beast;
     const material = alive(part.material as MeshStandardMaterial, kind);
+    if (part.name.endsWith('_cloth')) material.map = clothPattern();
     part.geometry.applyMatrix4(part.matrixWorld);
     return byPlot(specs.filter((s) => s.kind === kind)).map((own) => fading(instances(part, material, own), RANGE));
   });
+}
+
+/** A saddle cloth's print: a wide border with a running line, and a scatter of flowers. */
+function clothPattern(): CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  if (!g) throw new Error('2D canvas unavailable for saddle cloths');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, size, size);
+  for (const [inset, width, tone] of [[7, 14, '#e9c877'], [24, 4, '#3a2c28'], [34, 5, '#f3e6c4']] as const) {
+    g.strokeStyle = tone;
+    g.lineWidth = width;
+    g.strokeRect(inset, -size, size - inset * 2, size * 2 - inset);
+  }
+  g.fillStyle = '#f0d9a0';
+  for (let y = 24; y < size - 50; y += 32) for (let x = 60; x < size - 50; x += 30) {
+    for (let p = 0; p < 5; p++) g.fillRect(x + ((y / 32) % 2) * 15 + Math.cos(p * 1.257) * 5 - 1.5, y + Math.sin(p * 1.257) * 5 - 1.5, 3.4, 3.4);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
+  return texture;
 }
 
 function byPlot(specs: readonly BeastSpec[]): BeastSpec[][] {
@@ -61,7 +87,7 @@ function instances(part: Mesh, material: MeshStandardMaterial, own: readonly Bea
     const rng = createRng(Math.abs(Math.round(s.x * 31 + s.z * 17)));
     const size = range(rng, 0.92, 1.06);
     mesh.setMatrixAt(i, new Matrix4().compose(new Vector3(s.x, 0, s.z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), s.yaw), new Vector3(size, size, size)));
-    const coats = part.name.endsWith('_cloth') ? DYES : COATS[s.kind];
+    const coats = part.name.endsWith('_cloth') ? CLOTHS : COATS[s.kind];
     mesh.setColorAt(i, part.name.endsWith('_horn') ? new Color(1, 1, 1) : new Color(coats[Math.floor(rng() * coats.length)]));
   });
   mesh.castShadow = mesh.receiveShadow = true;

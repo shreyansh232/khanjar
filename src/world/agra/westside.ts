@@ -61,3 +61,20 @@ export const KATRA_PATHS: readonly (readonly Vec2[])[] = [
 export const KATRA_GATHERINGS: readonly Gathering[] = [
   { at: [61, 63], count: 4, radius: 0.85 }, { at: [44, 63], count: 3, radius: 0.7 }, { at: [79, 66.7], count: 3, radius: 0.7 },
 ];
+
+/** Two houses that lean on the walled garden either side of its gate. */
+export const GARDEN_HOUSES: readonly House[] = [
+  house('gd-lean1', [31, 97, 38.7, 106.6], 6, 'plaster', { shops: 's', topping: 'awning', own: 'w' }),
+  house('gd-lean2', [31.8, 117.6, 38.7, 128], 6.4, 'brick', { topping: 'loft', own: 'w' }),
+];
+export const GARDEN_PATHS: readonly (readonly Vec2[])[] = [
+  [[30, 92], [29.6, 112], [43.5, 112], [43.5, 98.6], [60, 98.4]], [[33, 90], [56, 90], [76, 90.2]], [[29.6, 112], [29.6, 132], [58, 134]],
+];
+export const GARDEN_GATHERINGS: readonly Gathering[] = [{ at: [34.6, 109.6], count: 3, radius: 0.75 }];
+
+/** From the mohalla's last lane through the village to the fields; and up to the west road. */
+export const FIELD_PATHS: readonly (readonly Vec2[])[] = [
+  [[34.8, -61], [46, -64], [57, -73], [71, -78], [84, -96], [90, -118]],
+  [[57, -73], [64, -58], [69, -45]],
+  [[71, -78], [92, -74]],
+];

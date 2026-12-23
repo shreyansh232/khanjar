@@ -4,6 +4,8 @@ import { Box3, Vector3 } from 'three';
 import type { CollisionWorld } from '../../core/collision';
 import { CityKit, type ClimbFace } from './cityKit';
 import { addEdges } from './edges';
+import { addFields } from './fields';
+import { addGarden } from './garden';
 import { addGhat } from './ghat';
 import { addMansion } from './mansion';
 import { addMosque } from './mosque';
@@ -36,6 +38,8 @@ export function agraKit(): CityKit {
   addMarbleYard(k);
   addSarai(k);
   addKatra(k);
+  addGarden(k);
+  addFields(k);
   addPlanks(k);
   kit = k;
   return k;

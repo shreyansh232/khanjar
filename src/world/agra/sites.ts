@@ -28,14 +28,14 @@ export const SARAI: Rect = [30, -32, 98, 35];
 /** Cloth market: a walled court of shops with a gate at each end. */
 export const KATRA: Rect = [33, 48, 94, 88];
 /** A nobleman's walled garden, north of the cloth market. */
-export const GARDEN: Rect = [34, 96, 96, 132];
+export const GARDEN: Rect = [31, 91, 97, 133];
 
 /** Livestock market below the fort (Pelsaert's Nakhas) and the marble yard at the stone landing. */
 export const NAKHAS: Rect = [-126, -114, -66, -46];
 export const MARBLE_YARD: Rect = [-180, -108, -134, -48];
 
 /** Fields, a village and a bullock well where the city stops. */
-export const FIELDS: Rect = [42, -122, 100, -48];
+export const FIELDS: Rect = [36, -124, 99, -45];
 
 /** The old gate over the north end of the bazaar street: Akbar's gates "now stand in the middle of the city". */
 export const OLD_GATE = { x: 0, z: 54, half: 2.5, soffit: 7.5 } as const;

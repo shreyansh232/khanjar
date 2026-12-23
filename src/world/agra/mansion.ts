@@ -4,22 +4,25 @@
 import { place } from '../batch';
 import { colour, cs } from '../fortKit';
 import type { BoxSpec } from '../fortLayout';
-import { createRng, pick, range } from '../rand';
 import { UNIT_BOX, UNIT_CYLINDER, archHeight } from '../shapes';
+import { charbagh, crossingPool, gardenPlants, type Garden } from './charbagh';
 import { STONE, type CityKit } from './cityKit';
 import { OCTAGON, cuspedScreen } from './forms';
 import { gateLeaves, greatGate, octTower, type GateSpec } from './gateworks';
 import { archRow, floor, steps } from './parts';
 import { MANSION, MANSION_AXIS as AXIS, RIVER_TERRACE as TERRACE } from './sites';
 import type { TreeSpec } from './trees';
-import type { Side } from './types';
-import type { Rect } from './types';
+import type { Rect, Side } from './types';
 
 const [E, S, W, N] = MANSION;
 const WALL = { h: 5.6, t: 1.4 } as const;
 /** West edge of the river terrace, where the garden begins. */
 const TERRACE_WEST = E + 17;
 const TAG = 'mansion';
+const PLANTED: Rect = [TERRACE_WEST + 6, S + 3, W - 6.5, N - 3];
+const GARDEN: Garden = { rect: PLANTED, cx: (PLANTED[0] + PLANTED[2]) / 2, cz: AXIS, heart: 3.2, seed: 1640 };
+
+export const mansionPlants = (): TreeSpec[] => gardenPlants(GARDEN);
 
 const GATE: GateSpec = {
   id: 'mansion-gate', x: W - 2.5, z: AXIS, through: 'x', width: 13, depth: 6, height: 10.5,
@@ -32,7 +35,8 @@ export function addMansion(kit: CityKit): void {
   gateLeaves(kit, GATE, false);
   terrace(kit);
   pavilion(kit);
-  garden(kit);
+  charbagh(kit, GARDEN);
+  crossingPool(kit, GARDEN.cx, GARDEN.cz);
 }
 
 /** Garden walls: panelled plaster inside, stone outside, wide enough on top to walk. */
@@ -127,68 +131,4 @@ function octKiosk(kit: CityKit, x: number, y: number, z: number): void {
     batch.add('marble', UNIT_CYLINDER, place(x, y + 1.62, z, 0, 1.6, 0.3, 1.6), { color: colour(STONE.white) });
   });
   kit.collide(cs(x, y, z, 1.3, 1.6, 1.3), TAG);
-}
-
-const BED_TONES = ['#7f8a45', '#8a9150', '#74803f'];
-
-const WALK = 1.7;
-const CHANNEL = 0.8;
-
-/** The four planted quarters. */
-function quarters(): Rect[] {
-  const [x0, x1, z0, z1] = [TERRACE_WEST + 6, W - 6.5, S + 3, N - 3];
-  const cx = (x0 + x1) / 2;
-  const off = WALK + CHANNEL;
-  return [[x0, z0, cx - off, AXIS - off], [x0, AXIS + off, cx - off, z1], [cx + off, z0, x1, AXIS - off], [cx + off, AXIS + off, x1, z1]];
-}
-
-/** Four-part garden: raised walks of brick and stone, narrow channels between them, a pool where they cross. */
-function garden(kit: CityKit): void {
-  const [x0, x1, z0, z1] = [TERRACE_WEST + 6, W - 6.5, S + 3, N - 3];
-  const cx = (x0 + x1) / 2;
-  const [walk, water] = [WALK, CHANNEL];
-  const rng = createRng(1640);
-  for (const q of quarters()) quarter(kit, q, rng);
-  kit.pool([x0 - 1, AXIS - water, x1, AXIS + water], 0.05);
-  kit.pool([cx - water, z0, cx + water, z1], 0.052);
-  for (const s of [-1, 1]) {
-    const at = (c: number): [number, number] => [c + s * (water + walk / 2), walk];
-    const [az, aw] = at(AXIS);
-    const [ax] = at(cx);
-    for (const [a, b] of [[x0 - 1, cx - 3.2], [cx + 3.2, x1]]) kit.solid([a, 0, az - aw / 2, b, 0.16, az + aw / 2], 'brick', '#f0dccb', { tag: 'walk' });
-    for (const [a, b] of [[z0, AXIS - 3.2], [AXIS + 3.2, z1]]) kit.solid([ax - aw / 2, 0, a, ax + aw / 2, 0.16, b], 'brick', '#f0dccb', { tag: 'walk' });
-  }
-  kit.solid(cs(cx, 0, AXIS, 6.4, 0.36, 6.4), 'sandstone', STONE.red, { tag: 'pool' });
-  kit.pool([cx - 2.7, AXIS - 2.7, cx + 2.7, AXIS + 2.7], 0.375);
-  kit.solid(cs(cx, 0.36, AXIS, 0.8, 0.5, 0.8), 'marble', STONE.white, { tag: 'pool', round: true });
-  kit.skin(cs(cx, 0.86, AXIS, 1.5, 0.1, 1.5), 'marble', STONE.white, { round: true });
-}
-
-function quarter(kit: CityKit, [x0, z0, x1, z1]: Rect, rng: () => number): void {
-  floor(kit, [x0, z0, x1, z1], 0.02, 'turf', pick(rng, BED_TONES));
-  for (const [bx0, bz0, bx1, bz1] of [[x0, z0, x1, z0 + 0.3], [x0, z1 - 0.3, x1, z1], [x0, z0, x0 + 0.3, z1], [x1 - 0.3, z0, x1, z1]]) kit.skin([bx0, 0, bz0, bx1, 0.14, bz1], 'sandstone', STONE.buff);
-}
-
-/** Cypress along the walks, orange and mango in the quarters. */
-export function mansionTrees(): TreeSpec[] {
-  const [x0, x1] = [TERRACE_WEST + 6, W - 6.5];
-  const cx = (x0 + x1) / 2;
-  const trees: TreeSpec[] = [];
-  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
-    trees.push({ species: 'cypress', x: cx + s * 4.1, z: S + 6 + i * 4.2, h: 6.4 }, { species: 'cypress', x: cx + s * 4.1, z: N - 6 - i * 4.2, h: 6.4 });
-  }
-  for (const x of [x0 + 5, x0 + 11, x1 - 11, x1 - 5]) for (const z of [S + 9, S + 17, N - 9, N - 17]) trees.push({ species: 'neem', x, z, h: 5.4 });
-  return [...trees, ...quarters().flatMap(flowerBeds)];
-}
-
-/** Roses in drifts inside each quarter, marigolds thick along its kerbs. */
-function flowerBeds([x0, z0, x1, z1]: Rect): TreeSpec[] {
-  const rng = createRng(Math.round(x0 * 3 + z0));
-  const border = (at: number, from: number, to: number, alongX: boolean): TreeSpec[] => Array.from({ length: Math.round((to - from) / 0.55) }, (_, i) => {
-    const [u, v] = [from + (i + 0.5) * 0.55 + range(rng, -0.12, 0.12), at + range(rng, -0.16, 0.16)];
-    return { species: 'marigold', x: alongX ? u : v, z: alongX ? v : u, h: range(rng, 0.38, 0.62) };
-  });
-  const drifts = Array.from({ length: 5 }, () => [range(rng, x0 + 2.5, x1 - 2.5), range(rng, z0 + 2.5, z1 - 2.5)] as const);
-  const roses = drifts.flatMap(([x, z]) => Array.from({ length: 9 }, (): TreeSpec => ({ species: 'rose', x: x + range(rng, -1.7, 1.7), z: z + range(rng, -1.7, 1.7), h: range(rng, 0.7, 1.15) })));
-  return [...border(z0 + 0.8, x0 + 0.6, x1 - 0.6, true), ...border(z1 - 0.8, x0 + 0.6, x1 - 0.6, true), ...border(x0 + 0.8, z0 + 1.2, z1 - 1.2, false), ...border(x1 - 0.8, z0 + 1.2, z1 - 1.2, false), ...roses];
 }

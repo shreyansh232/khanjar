@@ -8,13 +8,14 @@ import { STONE, tint, type CityKit } from './cityKit';
 import { gateLeaves, greatGate, octTower, type GateSpec } from './gateworks';
 import { noise } from './noise';
 import { CITY, OLD_GATE } from './sites';
+import { tollGate } from './tollgate';
 import type { TreeSpec } from './trees';
 
 const [EAST, SOUTH, WEST, NORTH] = CITY;
 const GUARD = 30;
 /** The road north out of the city, through a gate that is shut at this hour. */
 const NORTH_ROAD = { from: -62, to: -54 } as const;
-/** The Fatehpur road, west between the inn and the fields, stopped by a toll bar and loaded carts. */
+/** The Fatehpur road, west between the inn and the fields, stopped by the toll post (tollgate.ts). */
 export const WEST_ROAD = { from: -47, to: -36 } as const;
 /** South of the city the walls give way to ravines east of this line. */
 const RAVINE_FROM = -64;
@@ -24,7 +25,7 @@ export function addEdges(kit: CityKit): void {
   northWall(kit);
   thornFence(kit, SOUTH, WEST_ROAD.from);
   thornFence(kit, WEST_ROAD.to, NORTH);
-  tollBar(kit);
+  tollGate(kit, WEST, WEST_ROAD.from, WEST_ROAD.to);
   gardenWall(kit, RAVINE_FROM, WEST, SOUTH, -1, 3.6);
   ravines(kit);
   unseen(kit);
@@ -89,22 +90,6 @@ function thornFence(kit: CityKit, z0: number, z1: number): void {
       batch.add('plain', THORN, at, { color: THORN_TONES[Math.floor(rng() * THORN_TONES.length)] });
     }
   });
-}
-
-/** Where the west road leaves: a bar across it, and a jam of loaded carts beyond waiting for the toll. */
-function tollBar(kit: CityKit): void {
-  const { from, to } = WEST_ROAD;
-  const mid = (from + to) / 2;
-  for (const z of [from + 0.6, to - 0.6]) kit.solid(cs(WEST - 1, 0, z, 0.35, 1.5, 0.35), 'wood', '#8a6a4c', { tag: 'toll' });
-  kit.solid([WEST - 1.12, 0.95, from, WEST - 0.88, 1.12, to], 'wood', '#a4835e', { tag: 'toll' });
-  kit.collide([WEST - 1.2, 0, from, WEST - 0.8, 1.3, to], 'toll');
-  // Bales stacked as high as a cart will bear, wall to wall.
-  const rng = createRng(1601);
-  for (let z = from + 0.2; z < to - 0.8; z += 1.35) for (let y = 0; y < 3.2; y += 0.8) {
-    kit.solid(cs(WEST + 1.6 + range(rng, -0.25, 0.25), y, z + 0.6, 1.5, 0.78, 1.3), 'cloth', ['#cbb184', '#b99a68', '#d6c39c', '#a88a5e'][Math.floor(rng() * 4)], { tag: 'bales' });
-  }
-  kit.solid(cs(WEST - 4.5, 0, mid + 7.6, 3, 2.5, 3), 'plaster', '#dcc196', { tag: 'toll-hut' });
-  kit.skin(cs(WEST - 4.5, 2.5, mid + 7.6, 3.8, 0.3, 3.8), 'cloth', '#b39a62');
 }
 
 /** A ridge of earth with a rough crest between two ground points, `h` high and `w` thick. */

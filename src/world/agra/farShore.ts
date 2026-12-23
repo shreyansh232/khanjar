@@ -126,6 +126,6 @@ export function farShore(near: Record<MaterialKey, Material>): Group {
   const group = new Group();
   group.name = 'world:far-shore';
   batch.build(group, farMaterials(near), false);
-  group.add(plantTrees(plantBank(), false, (m) => thinHaze(m as MeshStandardMaterial)));
+  group.add(plantTrees(plantBank(), near.bark, false, (m) => thinHaze(m as MeshStandardMaterial)));
   return group;
 }
