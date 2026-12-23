@@ -8,6 +8,7 @@ import { Input } from './core/input';
 import type { GameContext } from './core/types';
 import { exposeDebug } from './debug';
 import { createMission } from './game/mission';
+import { openView } from './player/openView';
 import { createPlayer } from './player/player';
 import { createRenderer } from './render/renderer';
 import { createStory } from './story';
@@ -69,6 +70,7 @@ async function main(): Promise<void> {
       pathfinder.tick();
     }
     debug.cameraOverride?.(camera);
+    openView(camera, story.playing ? null : player.position);
     view.render(scene, camera);
     ctx.input.endFrame();
   });
