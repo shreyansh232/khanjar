@@ -7,8 +7,6 @@ export const PERSON_IDS = [
   'arman', 'guard_mail', 'guard_quilt', 'brute', 'agile', 'archer', 'mukund', 'man_jama', 'man_dhoti', 'man_old', 'woman_ghagra', 'woman_peshwaz',
 ] as const;
 export type PersonId = (typeof PERSON_IDS)[number];
-/** Those with a tailored GLB of their own in public/assets/characters/; the rest still use oldPeople.ts. */
-export const TAILORED: readonly PersonId[] = ['arman'];
 export type Weapon = 'spear' | 'khanjar';
 
 /** Clip names inside animations.glb. */
@@ -27,6 +25,8 @@ export interface Variant {
   /** Multiplied over the painted skin: white leaves it as it is. */
   readonly skin: number;
   readonly weapon: Weapon | null;
+  /** Has a dhal slung on his back. */
+  readonly shield: boolean;
   /** Carries a sheathed talwar at the left hip. */
   readonly talwar: boolean;
   /** Blade length of the talwar this character fights with, m (0: never draws one). */
@@ -81,7 +81,7 @@ export function pickVariant(role: CharacterRole, seed: number): Variant {
 
 function playerVariant(): Variant {
   return {
-    person: 'arman', dyes: ARMAN_DYES, skin: SKIN_TONES[0], weapon: 'khanjar', talwar: true, swordLength: 0.78, girth: 1, height: 1.78,
+    person: 'arman', dyes: ARMAN_DYES, skin: SKIN_TONES[0], weapon: 'khanjar', shield: false, talwar: true, swordLength: 0.78, girth: 1, height: 1.78,
     clips: { ...BASE_CLIPS, run: 'Jog_Fwd_Loop', stab: 'Melee_Hook' },
   };
 }
@@ -89,12 +89,13 @@ function playerVariant(): Variant {
 /** The fort's own men: madder coats, or ochre ones for the second watch; half in mail and plate, half in quilting. */
 function guardVariant(seed: number): Variant {
   const ochre = rand(seed, 1) < 0.4;
+  const mailed = rand(seed, 3) < 0.5;
   return {
-    person: rand(seed, 3) < 0.5 ? 'guard_mail' : 'guard_quilt',
+    person: mailed ? 'guard_mail' : 'guard_quilt',
     dyes: ochre
-      ? { main: 0x9c6d28, second: 0x6e2a20, sash: 0x5e1f1a, turban: 0x7e2a20, trim: 0xb98a3e }
-      : { main: 0x7e2820, second: 0x3a2a26, sash: 0xa67a30, turban: 0xb07f34, trim: 0xb98a3e },
-    skin: pick(SKIN_TONES, seed, 2), weapon: 'spear', talwar: true, swordLength: 0.74, girth: 1, height: 1.8,
+      ? { main: 0x9c6d28, second: 0x6e2a20, sash: 0x5e1f1a, turban: 0x7e2a20, trim: 0xb98a3e, legs: 0xb8ab90 }
+      : { main: 0x7e2820, second: 0x3a2a26, sash: 0xa67a30, turban: 0xb07f34, trim: 0xb98a3e, legs: 0x4a3a30 },
+    skin: pick(SKIN_TONES, seed, 2), weapon: 'spear', shield: mailed, talwar: true, swordLength: 0.74, girth: 1, height: 1.8,
     clips: { ...BASE_CLIPS, run: 'Jog_Fwd_Loop', stab: 'Sword_Attack' },
   };
 }
@@ -102,7 +103,7 @@ function guardVariant(seed: number): Variant {
 /** The heavy: taller and broader, mail and mirror plates over deep maroon, a long blade; slow overhead blows. */
 function bruteVariant(seed: number): Variant {
   return {
-    ...guardVariant(seed), person: 'brute', dyes: { main: 0x4a1714, second: 0x2a1c1a, sash: 0x1f1a1c, turban: 0x4a1714, trim: 0xc09a4a },
+    ...guardVariant(seed), person: 'brute', shield: true, dyes: { main: 0x4a1714, second: 0x2a1c1a, sash: 0x1f1a1c, turban: 0x4a1714, trim: 0xc09a4a },
     swordLength: 0.95, girth: 1.12, height: 1.95,
   };
 }
@@ -111,7 +112,7 @@ function bruteVariant(seed: number): Variant {
 function agileVariant(seed: number): Variant {
   const base = guardVariant(seed);
   return {
-    ...base, person: 'agile', dyes: { main: 0x3a6076, second: 0x2a3e4c, sash: 0xb07f34, turban: 0xb07f34, trim: 0xd0b070 },
+    ...base, person: 'agile', shield: false, dyes: { main: 0x3a6076, second: 0x2a3e4c, sash: 0xb07f34, turban: 0xb07f34, trim: 0xd0b070 },
     swordLength: 0.62, girth: 0.95, height: 1.74, clips: { ...base.clips, heavy: 'Sword_Regular_B' },
   };
 }
@@ -119,7 +120,7 @@ function agileVariant(seed: number): Variant {
 /** The bowman: a lean olive coat and dark turban, no spear; the bow and quiver are added by ai/archerGear.ts. */
 function archerVariant(seed: number): Variant {
   return {
-    ...guardVariant(seed), person: 'archer', dyes: { main: 0x5e6a3a, second: 0x3c3a28, sash: 0x8a5a2a, turban: 0x2e2a26, trim: 0x9a7a40 },
+    ...guardVariant(seed), person: 'archer', shield: false, dyes: { main: 0x5e6a3a, second: 0x3c3a28, sash: 0x8a5a2a, turban: 0x2e2a26, trim: 0x9a7a40 },
     weapon: null, swordLength: 0.6, girth: 0.96, height: 1.78,
   };
 }
@@ -127,7 +128,7 @@ function archerVariant(seed: number): Variant {
 function targetVariant(): Variant {
   return {
     person: 'mukund', dyes: { main: 0xe9e2cf, second: 0x7a1f28, pale: 0xe4dcc6, sash: 0xb98a3a, turban: 0xefe6d0, trim: 0xd2a24a },
-    skin: SKIN_TONES[3], weapon: null, talwar: true, swordLength: 0, girth: 1, height: 1.76,
+    skin: SKIN_TONES[3], weapon: null, shield: false, talwar: true, swordLength: 0, girth: 1, height: 1.76,
     clips: { ...BASE_CLIPS, walk: 'Walk_Formal_Loop', idle: 'Idle_FoldArms_Loop', run: 'Jog_Fwd_Loop' },
   };
 }
@@ -143,7 +144,7 @@ function civilianVariant(seed: number): Variant {
   const alike = !female && rand(seed, 12) < IN_ARMANS_COLOURS;
   return {
     person, dyes: alike ? ARMAN_DYES : { main: cloth, second: other, sash: pick(CIVILIAN_CLOTH, seed, 13), turban: other, trim: 0xb08a48 },
-    skin: pick(SKIN_TONES, seed, 9), weapon: null, talwar: false, swordLength: 0, girth: 1,
+    skin: pick(SKIN_TONES, seed, 9), weapon: null, shield: false, talwar: false, swordLength: 0, girth: 1,
     height: female ? 1.6 : 1.68 + 0.04 * Math.floor(rand(seed, 11) * 3),
     clips: { ...BASE_CLIPS, idle: pick(['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop'] as const, seed, 6), run: 'Jog_Fwd_Loop' },
   };

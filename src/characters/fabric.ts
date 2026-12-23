@@ -3,7 +3,7 @@
 import { DoubleSide, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Side, type Texture } from 'three';
 import {
   GARMENT_COLOR, GARMENT_LIGHT, GARMENT_METALNESS, GARMENT_NORMAL, GARMENT_ROUGHNESS, HAIR_COLOR, PERSON_FRAGMENT_PARS,
-  PERSON_VERTEX, PERSON_VERTEX_PARS, SKIN_COLOR, SKIN_LIGHT, SKIN_ROUGHNESS,
+  PERSON_VERTEX, PERSON_VERTEX_DEPTH, PERSON_VERTEX_PARS, SKIN_COLOR, SKIN_LIGHT, SKIN_ROUGHNESS,
 } from '../render/shaders/person';
 import { useSharedUniforms } from '../render/shaderGlobals';
 import { noiseTexture } from '../world/surfaces';
@@ -62,7 +62,8 @@ function personMaterial(
     useSharedUniforms(shader);
     Object.assign(shader.uniforms, { uNoise: { value: noiseTexture() }, uWeave: { value: weave } });
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', `${PERSON_VERTEX_PARS}\nvoid main() {${PERSON_VERTEX}`);
+      .replace('void main() {', `${PERSON_VERTEX_PARS}\nvoid main() {${PERSON_VERTEX}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>${PERSON_VERTEX_DEPTH}`);
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${PERSON_FRAGMENT_PARS}\nvoid main() {`);
     for (const [chunk, code] of Object.entries(swaps)) shader.fragmentShader = shader.fragmentShader.replace(chunk, code);
   };

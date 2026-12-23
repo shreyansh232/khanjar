@@ -5,10 +5,10 @@ import {
 } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimName } from '../core/types';
+import { arm } from './arms';
 import { dyed } from './dye';
 import type { Library } from './library';
-import { dressOldModel } from './oldPeople';
-import { drawnTalwarProp, khanjarProp, sheathedTalwarProp, spearProp } from './props';
+import { drawnTalwarProp, khanjarProp, sheathedKhanjarProp, sheathedTalwarProp, spearProp } from './props';
 import { attachAtWorld, worldPosition } from './rig';
 import type { Variant } from './variants';
 
@@ -19,7 +19,8 @@ export const BLADE_IN_SASH = 'khanjar_sash';
 export const TALWAR_AT_HIP = 'talwar_hip';
 export const TALWAR_IN_HAND = 'talwar_hand';
 export const SPEAR_IN_HAND = 'spear_hand';
-export const SPEAR_ON_BACK = 'spear_back';
+/** The spear a fighter let go of to draw his sword; combat/armory.ts lays it on the ground where he stood. */
+export const SPEAR_SET_DOWN = 'spear_down';
 
 /** The meshes in every person's GLB: three drawn close up, one light stand-in for the distance. */
 export const NEAR_MESHES = ['garment', 'skin', 'hair'] as const;
@@ -36,7 +37,7 @@ const SKIN_MEAN = new Color(0.31, 0.155, 0.085);
 const REACH = new Sphere(new Vector3(0, 0.95, 0), 1.9);
 
 export function buildTemplate(lib: Library, v: Variant, clips: Readonly<Record<AnimName, AnimationClip>>): Group {
-  const rig = lib.people.has(v.person) ? tailored(lib, v) : dressOldModel(lib.old, v);
+  const rig = tailored(lib, v);
   const root = new Group();
   root.name = 'character';
   root.add(rig);
@@ -47,6 +48,7 @@ export function buildTemplate(lib: Library, v: Variant, clips: Readonly<Record<A
     attachToBone(rig, 'pelvis', named(sheathedTalwarProp(), TALWAR_AT_HIP), new Vector3(0.17, -0.02, 0.04),
       new Vector3(0.15, -1, -0.45));
   }
+  if (v.shield) attachShield(rig);
   if (v.swordLength > 0) attachInGrip(rig, named(drawnTalwarProp(v.swordLength), TALWAR_IN_HAND, false));
   root.traverse((o) => { if ((o as Mesh).isMesh) o.castShadow = true; });
   root.scale.set(v.girth, 1, v.girth);
@@ -59,12 +61,22 @@ function named(prop: Object3D, name: string, visible = true): Object3D {
   return prop;
 }
 
-/** The spear in the fist; fighters also get one slung across the back, shown once they draw the talwar. */
+/** The spear in the fist; fighters also have the one they set down to draw the talwar, hidden until then. */
 function attachSpears(root: Object3D, rig: Object3D, idle: AnimationClip, fighter: boolean): void {
   posed(root, idle, 0, () => attachToHand(rig, named(spearProp(), SPEAR_IN_HAND), UP));
   if (!fighter) return;
-  attachToBone(rig, 'spine_03', named(spearProp(), SPEAR_ON_BACK, false), new Vector3(0, -0.15, -0.17),
-    new Vector3(1, 0.9, 0));
+  const down = named(spearProp(), SPEAR_SET_DOWN, false);
+  down.matrixAutoUpdate = false;
+  root.add(down);
+}
+
+/** A dhal slung across the shoulders, bosses outward. */
+function attachShield(rig: Object3D): void {
+  const slung = new Group();
+  const shield = arm('dhal');
+  shield.rotation.set(0.12, Math.PI, 0.5);
+  slung.add(shield);
+  attachToBone(rig, 'spine_03', slung, new Vector3(0, -0.06, -0.13), UP);
 }
 
 /**
@@ -135,7 +147,7 @@ function attachKhanjars(root: Object3D, rig: Object3D, stab: AnimationClip): voi
   inHand.name = BLADE_IN_HAND;
   inHand.visible = false;
   posed(root, stab, STAB_CONTACT_TIME, () => attachToHand(rig, inHand, STAB_BLADE_DIRECTION));
-  const inSash = khanjarProp();
+  const inSash = sheathedKhanjarProp();
   inSash.name = BLADE_IN_SASH;
   attachToBone(rig, 'pelvis', inSash, new Vector3(0.06, 0.04, 0.13), new Vector3(0.5, 1, 0.3));
 }

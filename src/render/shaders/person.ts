@@ -15,6 +15,17 @@ export const PERSON_VERTEX = /* glsl */`
 	vRestNormal = normal;
 `;
 
+/**
+ * Trousers count as a little further away than they are, down to the knee: a skirt swings from its own few joints and
+ * would otherwise let a lifted thigh through where the cloth is only a finger's width above it.
+ */
+export const PERSON_VERTEX_DEPTH = /* glsl */`
+	if ( abs( _look.r * 255.0 - ${SLOTS.indexOf('legs')}.0 ) < 0.5 ) {
+		vec4 khSunk = projectionMatrix * ( mvPosition - vec4( 0.0, 0.0, 0.07 * smoothstep( 0.3, 0.55, position.y ), 0.0 ) );
+		gl_Position.z = khSunk.z / khSunk.w * gl_Position.w;
+	}
+`;
+
 export const PERSON_FRAGMENT_PARS = /* glsl */`
 #define KH_MAIL ${SLOTS.indexOf('mail')}.0
 uniform sampler2D uNoise;
