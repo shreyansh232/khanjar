@@ -149,8 +149,8 @@ export function farPlants(): TreeSpec[] {
   return [...banks, ...groves];
 }
 
-/** Plots of far land drawn, or left out, together, metres: it is thin, and draws cost more than its triangles. */
-const FAR_PLOT = 260;
+/** Far land is so thin that one mesh for each material costs less than leaving parts of it out: a plot as wide as the country, metres. */
+const FAR_PLOT = 4000;
 
 /** Suburbs, fields, tracks and hamlets nobody walks to: no colliders, no shadows cast, lit and hazed like everything else. */
 export function farLand(materials: Record<MaterialKey, Material>): Group {

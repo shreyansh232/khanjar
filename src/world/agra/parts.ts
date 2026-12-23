@@ -7,7 +7,7 @@ import type { Vec2 } from '../layout';
 import type { MaterialKey } from '../materials';
 import { DYES } from '../props';
 import { pick, range, type Rng } from '../rand';
-import { UNIT_BOX, UNIT_GROUND, UNIT_PLANE, archHeight, archPanel, pishtaq } from '../shapes';
+import { againstWall, UNIT_BOX, UNIT_GROUND, UNIT_PLANE, archHeight, archPanel, pishtaq } from '../shapes';
 import { STONE, type CityKit } from './cityKit';
 import { cuspedScreen } from './forms';
 import { OUTWARD, type Rect, type Side } from './types';
@@ -76,7 +76,7 @@ export function archRow(kit: CityKit, r: ArchRow): void {
   const pitch = (r.to - r.from) / count;
   const depth = r.depth ?? 0.22;
   const border = Math.min(0.32, (pitch - r.open) / 2);
-  const arch = r.cusped ? cuspedScreen(r.open, r.spring, border, depth) : { frame: pishtaq(r.open, r.spring, border, depth), line: null };
+  const arch = r.cusped ? cuspedScreen(r.open, r.spring, border, depth) : { frame: againstWall(pishtaq(r.open, r.spring, border, depth)), line: null };
   const panel = archPanel(r.open + 0.1, r.spring);
   const fillings = typeof r.shade === 'object' ? r.shade : [r.shade ?? 'interior'];
   kit.deco((batch) => {

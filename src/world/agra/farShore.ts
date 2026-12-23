@@ -1,13 +1,14 @@
 // Across the water: the gardens and tombs that lined the left bank (Koch and Losty), in their order downstream: the
 // Persian gardens, the blue-tiled tomb, the white tomb of I'timad-ud-daula with its red river pavilion, the merchants'
 // inn, and the walled moonlight garden facing the great tomb. Scenery only.
-import { Color, Group, type Material, type MeshStandardMaterial } from 'three';
-import { Batcher, place } from '../batch';
-import type { MaterialKey } from '../materials';
+import { Color, Group, type Material } from 'three';
+import { place, type Batcher } from '../batch';
+import { farTownMaterial } from '../materials';
 import { createRng, range } from '../rand';
 import { chhatri } from '../roofs';
 import { UNIT_BOX, UNIT_CYLINDER, archPanel, domeGeometry, pishtaq } from '../shapes';
-import { farMaterials, thinHaze } from './farMaterials';
+import { SceneryBatcher } from './fading';
+import { thinHaze } from './farMaterials';
 import { bankX, inland } from './river';
 import { FAR_BANK, TAJ } from './sites';
 import { OCTAGON, onionDome } from './forms';
@@ -22,8 +23,8 @@ const TILE = new Color('#6f9a9c');
 const DIM = new Color('#ffffff');
 const DOME = domeGeometry(20);
 const ONION = onionDome(24);
-/** Stretches of the bank drawn, or left out, together, metres: from the city most of it is in view at once. */
-const SHORE_PLOT = 240;
+/** From the nearest bank this (m) is about a pixel: outlines stay, carving goes. */
+const SHORE_WELD = 0.3;
 const ARCH = { w: 2.2, spring: 2 };
 const BAY = archPanel(ARCH.w, ARCH.spring);
 const FRAME = pishtaq(ARCH.w, ARCH.spring, 0.5, 0.15);
@@ -113,8 +114,8 @@ function plantBank(): TreeSpec[] {
   return trees;
 }
 
-export function farShore(near: Record<MaterialKey, Material>): Group {
-  const batch = new Batcher(SHORE_PLOT);
+export async function farShore(bark: Material): Promise<Group> {
+  const batch = new SceneryBatcher();
   addTaj(batch, place(TAJ.x, 0, TAJ.z, 0, TAJ.scale, TAJ.scale, TAJ.scale));
   riverFront(batch, 116, 168, 4, RED);
   riverFront(batch, 186, 236, 4.6, RED);
@@ -127,7 +128,7 @@ export function farShore(near: Record<MaterialKey, Material>): Group {
   merchantTown(batch);
   const group = new Group();
   group.name = 'world:far-shore';
-  batch.build(group, farMaterials(near), false);
-  group.add(plantFar(plantBank(), near.bark, (m) => thinHaze(m as MeshStandardMaterial)));
+  batch.buildSimple(group, SHORE_WELD, thinHaze(await farTownMaterial()));
+  group.add(plantFar(plantBank(), bark, thinHaze));
   return group;
 }

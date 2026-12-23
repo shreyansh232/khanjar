@@ -24,7 +24,7 @@ export async function addAgra(parent: Object3D, materials: Record<MaterialKey, M
   await pieces.buildFading(city, materials);
   const trees = [...kit.plants, ...edgeTrees(), ...PLOT_TREES];
   city.add(
-    terrainMesh(materials.dirt), await riverMesh(), farShore(materials), farLand(materials), ...await herd(kit.beasts),
+    terrainMesh(materials.dirt), await riverMesh(), await farShore(materials.bark), farLand(materials), ...await herd(kit.beasts),
     plantTrees([...trees, ...undergrowth(trees)], materials.bark), plantFar([...farPlants(), ...suburbTrees()], materials.bark), plantCrops(fieldCrops()),
   );
   parent.add(city);

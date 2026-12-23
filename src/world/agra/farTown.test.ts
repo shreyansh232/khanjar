@@ -16,7 +16,7 @@ describe('the far town in one draw', () => {
   };
 
   it('leaves a plot to its own meshes near by, then shows its simple shapes in turn', () => {
-    const town = new FarTown([{ switch: lod, shapes: [simple, simplest] }], new MeshStandardMaterial());
+    const town = new FarTown([{ switch: lod, firstShape: 1, shapes: [simple, simplest] }], new MeshStandardMaterial());
     const [near, middle, far] = [from(10, town), from(50, town), from(100, town)];
     expect(near).toBe('nothing');
     expect(middle).not.toBe(far);
@@ -25,7 +25,7 @@ describe('the far town in one draw', () => {
   });
 
   it('shows nothing past the last simple shape', () => {
-    const town = new FarTown([{ switch: lod, shapes: [simple] }], new MeshStandardMaterial());
+    const town = new FarTown([{ switch: lod, firstShape: 1, shapes: [simple] }], new MeshStandardMaterial());
     expect(from(50, town)).not.toBe('nothing');
     expect(from(100, town)).toBe('nothing');
   });

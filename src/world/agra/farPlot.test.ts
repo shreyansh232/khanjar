@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Batcher, place } from '../batch';
 import type { MaterialKey } from '../materials';
 import { UNIT_BOX } from '../shapes';
-import { weldFar, type FarPiece } from './farPlot';
+import { weldFar, weldOwn, type FarPiece } from './farPlot';
 
 /** Reads back what a batch would have drawn. */
 class Open extends Batcher {
@@ -49,5 +49,34 @@ describe('a plot seen from afar', () => {
   it('makes a dark opening darker than the wall round it', () => {
     const shade = (key: MaterialKey): number => far(key, UNIT_BOX, place(0, 0, 0, 0, 3, 3, 3)).getAttribute('color').getX(0);
     expect(shade('dark')).toBeLessThan(shade('plaster') * 0.05);
+  });
+});
+
+describe('a plot seen from across the street', () => {
+  const plainer = (key: MaterialKey, shape: BufferGeometry, at: Matrix4): BufferGeometry | null => {
+    const batch = new Open();
+    batch.add(key, shape, at);
+    return weldOwn(key, batch.pieces().map((p) => p.geometry), 0.05);
+  };
+
+  it.each([[0.3, 0.12, 4], [8, 6, 5], [1.2, 0.08, 0.09]])('loses the dressed edges of a block of %s by %s by %s m and nothing of its size', (w, h, d) => {
+    const block = plainer('sandstone', UNIT_BOX, place(0, 0, 0, 0, w, h, d))!;
+    expect(triangles(block)).toBe(12);
+    const { min, max } = bounds(block);
+    [[max.x - min.x, w], [max.y - min.y, h], [max.z - min.z, d]].forEach(([got, want]) => expect(got).toBeCloseTo(want, 4));
+  });
+
+  it('keeps a dome round to the light and a block flat', () => {
+    const roundTriangles = (g: BufferGeometry): number => {
+      const n = g.getAttribute('normal');
+      return Array.from({ length: n.count / 3 }, (_, i) => i * 3).filter((i) => n.getX(i) !== n.getX(i + 1) || n.getY(i) !== n.getY(i + 1)).length;
+    };
+    expect(roundTriangles(plainer('sandstone', UNIT_BOX, place(0, 0, 0, 0, 3, 3, 3))!)).toBe(0);
+    const dome = plainer('marble', new SphereGeometry(2, 24, 16), place(0, 0, 0))!;
+    expect(roundTriangles(dome)).toBeGreaterThan(triangles(dome) * 0.9);
+  });
+
+  it('leaves materials with a picture of their own as they are', () => {
+    expect(plainer('jali', UNIT_BOX, place(0, 0, 0))).toBeNull();
   });
 });

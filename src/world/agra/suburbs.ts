@@ -6,7 +6,7 @@ import { Batcher, place } from '../batch';
 import type { Vec2 } from '../layout';
 import { createRng, pick, range, type Rng } from '../rand';
 import { chhatri } from '../roofs';
-import { UNIT_GROUND, archPanel, pishtaq } from '../shapes';
+import { againstWall, UNIT_GROUND, archPanel, pishtaq } from '../shapes';
 import { STONE, tint } from './cityKit';
 import { OCTAGON } from './forms';
 import { bankX } from './river';
@@ -80,7 +80,7 @@ export function builtUp(x: number, z: number): number {
 
 const PLAIN = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const BAY = archPanel(2, 1.8);
-const FRAME = pishtaq(2, 1.8, 0.45, 0.15);
+const FRAME = againstWall(pishtaq(2, 1.8, 0.45, 0.15));
 const DIM = new Color('#ffffff');
 const RED = new Color(STONE.red);
 const BUFF = new Color(STONE.buff);

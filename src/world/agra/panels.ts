@@ -5,7 +5,7 @@ import { CylinderGeometry, Matrix4, Vector3, type BufferGeometry } from 'three';
 import { colour } from '../fortKit';
 import type { FacePainter } from '../faces';
 import type { LedgeFace } from '../ledgeFace';
-import { UNIT_BOX, archHeight, archPanel, pishtaq } from '../shapes';
+import { againstWall, UNIT_BOX, archHeight, archPanel, pishtaq } from '../shapes';
 import { STONE } from './cityKit';
 
 const PLINTH = 0.55;
@@ -35,7 +35,7 @@ export function starPanels(p: FacePainter, face: LedgeFace, trim: string): void 
 function streetNiche(p: FacePainter, u: number, w: number, top: number, trim: string): void {
   const spring = top - PLINTH - 0.15 - archHeight(w, 0);
   if (spring < 0.4) return;
-  p.add('sandstone', pishtaq(w, spring, 0.15, 0.1), { u, y: PLINTH, out: 0 }, colour(trim), true);
+  p.add('sandstone', againstWall(pishtaq(w, spring, 0.15, 0.1)), { u, y: PLINTH, out: 0 }, colour(trim), true);
   p.add('interior', archPanel(w, spring), { u, y: PLINTH, out: 0.012 }, colour('#ffffff'));
 }
 

@@ -4,7 +4,9 @@ import { BatchedMesh, type BufferGeometry, type Camera, type LOD, type Material,
 
 export interface FarPlot {
   readonly switch: LOD;
-  /** The simple shape for each level of the switch after the first; levels past the last show nothing. */
+  /** The level of the switch that shows the first simple shape; those before it are drawn by the plot's own meshes. */
+  readonly firstShape: number;
+  /** The simple shape for that level and each one after; levels past the last show nothing. */
   readonly shapes: readonly BufferGeometry[];
 }
 
@@ -34,7 +36,7 @@ export class FarTown extends BatchedMesh {
   /** Shows each plot as its switch now stands. */
   follow(): void {
     this.plots.forEach((plot, i) => {
-      const shape = this.ids[i][plot.switch.getCurrentLevel() - 1];
+      const shape = this.ids[i][plot.switch.getCurrentLevel() - plot.firstShape];
       this.setVisibleAt(this.items[i], shape !== undefined);
       if (shape !== undefined && this.getGeometryIdAt(this.items[i]) !== shape) this.setGeometryIdAt(this.items[i], shape);
     });

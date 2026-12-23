@@ -32,19 +32,22 @@ export interface Plant {
 interface Model {
   readonly parts: readonly ModelPart[];
 }
-/** `shapes`: one for each step of `STEPS`; low plants have only the first. */
+/** `shapes`: one for each step of `STEPS`, or of `LOW_STEPS` for low plants. */
 interface ModelPart { readonly shapes: readonly BufferGeometry[]; readonly part: Part }
 type Part = 'leaves' | 'wood' | 'bloom';
 
 /** Side of the squares of ground whose low plants are drawn, or left out, together (m). */
-const PLOT = 40;
+const PLOT = 20;
 /** From each distance (m) on, a tree has this share of its leaves, each larger, and only its main boughs. */
 const STEPS = [
   { from: 0, leaves: 1, spread: 1, wood: 1 }, { from: 32, leaves: 0.55, spread: 1.3, wood: 0.6 },
   { from: 60, leaves: 0.3, spread: 1.7, wood: 0.35 }, { from: 130, leaves: 0.1, spread: 2.9, wood: 0.06 },
+  { from: 210, leaves: 0.025, spread: 5.4, wood: 0.02 },
 ] as const;
-/** Low plants are not drawn at all beyond this (m). */
-const LOW_REACH = 48;
+/** The same for a plot of low plants, by the distance to its middle; beyond the last they are not drawn at all. */
+const LOW_STEPS = [{ from: 0, leaves: 1, spread: 1, wood: 1 }, { from: 24, leaves: 0.4, spread: 1.5, wood: 0.3 }] as const;
+const LOW_REACH = 36;
+const RELUCTANCE = 0.08;
 const LOW: ReadonlySet<Species> = new Set<Species>(['grass', 'reed', 'marigold', 'rose', 'hedge']);
 const BLADES: ReadonlySet<Species> = new Set<Species>(['grass', 'reed']);
 /** How far (as a share of height) wind carries the top. */
@@ -77,8 +80,8 @@ export async function loadPlants(): Promise<void> {
   for (const node of scene.children) {
     const [species, part] = node.name.split('_') as [Species, Part];
     const { geometry } = node as Mesh;
-    const thinned = STEPS.slice(1).map(({ leaves, spread, wood }) => (part === 'wood' ? firstShare(geometry, wood) : sparse(geometry, leaves, spread)));
-    parts.set(species, [...(parts.get(species) ?? []), { shapes: LOW.has(species) ? [geometry] : [geometry, ...thinned], part }]);
+    const thinned = (LOW.has(species) ? LOW_STEPS : STEPS).slice(1).map(({ leaves, spread, wood }) => (part === 'wood' ? firstShare(geometry, wood) : sparse(geometry, leaves, spread)));
+    parts.set(species, [...(parts.get(species) ?? []), { shapes: [geometry, ...thinned], part }]);
   }
   for (const [species, list] of parts) models.set(species, { parts: list });
 }
@@ -92,9 +95,9 @@ function firstShare(source: BufferGeometry, share: number): BufferGeometry {
   return out;
 }
 
-/** A crown of fewer cards, each grown about its middle to cover the same sky. Cards are four corners, in random order. */
+/** A crown of fewer cards, each grown about its middle to cover the same sky. Cards are four corners, in random order; tufts of grass are single blades and only lose some. */
 function sparse(source: BufferGeometry, share: number, spread: number): BufferGeometry {
-  if (source.getAttribute('position').count % 4) return source;
+  if (source.getAttribute('position').count % 4) return firstShare(source, share);
   const out = firstShare(source, share);
   const position = (source.getAttribute('position') as BufferAttribute).clone();
   const [middle, corner] = [new Vector3(), new Vector3()];
@@ -168,10 +171,12 @@ function standOf(trees: readonly Plant[], part: Part, material: Material, shadow
 function lowPlot(own: readonly Plant[], wood: Material, leaves: Material, shadows: boolean): LOD {
   const lod = new LOD();
   lod.position.copy(own.reduce((sum, p) => sum.add(new Vector3(p.x, p.y ?? 0, p.z)), new Vector3()).divideScalar(own.length));
-  const near = new Group();
-  for (const { shapes, part } of models.get(own[0].species)!.parts) near.add(instances(shapes[0], part === 'wood' ? wood : leaves, own, lod.position, part, shadows));
-  lod.addLevel(near, 0);
-  lod.addLevel(new Group(), LOW_REACH, 0.08);
+  LOW_STEPS.forEach(({ from }, step) => {
+    const level = new Group();
+    for (const { shapes, part } of models.get(own[0].species)!.parts) level.add(instances(shapes[step], part === 'wood' ? wood : leaves, own, lod.position, part, shadows));
+    lod.addLevel(level, from, RELUCTANCE);
+  });
+  lod.addLevel(new Group(), LOW_REACH, RELUCTANCE);
   return lod;
 }
 

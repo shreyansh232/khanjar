@@ -19,6 +19,9 @@ const PICTURES: ReadonlySet<MaterialKey> = new Set<MaterialKey>(['jali', 'carpet
 const GRAINED: ReadonlySet<MaterialKey> = new Set<MaterialKey>(['wood', 'timber']);
 const KEEP = new Set(['position', 'normal', 'uv']);
 
+/** Whether a material has a grain that runs along each piece. */
+export const isGrained = (key: MaterialKey): boolean => GRAINED.has(key);
+
 export interface PieceOptions {
   color?: Color;
   /** Replace UVs with a box projection in metres, so textures keep real-world scale. */

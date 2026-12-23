@@ -7,14 +7,14 @@ import type { BoxSpec } from '../fortLayout';
 import { DYES, pot } from '../props';
 import { createRng, hashSeed, pick, range, type Rng } from '../rand';
 import { chhatri } from '../roofs';
-import { UNIT_BOX, UNIT_GROUND, UNIT_PLANE, archPanel, pishtaq } from '../shapes';
+import { againstWall, UNIT_BOX, UNIT_GROUND, UNIT_PLANE, archPanel, pishtaq } from '../shapes';
 import { STONE, type CityKit } from './cityKit';
 import { archRow } from './parts';
 import type { House, Side } from './types';
 
 const ROOM = { w: 3.6, d: 3, h: 2.35 } as const;
 const DOOR = archPanel(0.95, 1.35);
-const DOOR_FRAME = pishtaq(0.95, 1.35, 0.14, 0.07);
+const DOOR_FRAME = againstWall(pishtaq(0.95, 1.35, 0.14, 0.07));
 
 export function addTopping(kit: CityKit, h: House): void {
   const rng = createRng(hashSeed(`${h.id}:top`));

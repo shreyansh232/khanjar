@@ -4,7 +4,7 @@ import { place } from '../batch';
 import { colour } from '../fortKit';
 import type { BoxSpec } from '../fortLayout';
 import type { MaterialKey } from '../materials';
-import { UNIT_BOX, archHeight, archPanel, merlonGeometry, pishtaq } from '../shapes';
+import { againstWall, UNIT_BOX, archHeight, archPanel, merlonGeometry, pishtaq } from '../shapes';
 import { STONE, specOf, type CityKit } from './cityKit';
 import { OCTAGON, cuspedScreen } from './forms';
 import { starPanels } from './panels';
@@ -35,7 +35,7 @@ export interface GateSpec {
 
 const MERLON = merlonGeometry().translate(0, 0, -0.5);
 const NICHE = { w: 1.3, spring: 1.5 } as const;
-const NICHE_FRAME = pishtaq(NICHE.w, NICHE.spring, 0.22, 0.12);
+const NICHE_FRAME = againstWall(pishtaq(NICHE.w, NICHE.spring, 0.22, 0.12));
 const NICHE_SHADE = archPanel(NICHE.w, NICHE.spring);
 
 /** Local frame of a gate: u across it, v along the passage. */
