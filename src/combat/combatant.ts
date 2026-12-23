@@ -43,6 +43,6 @@ export interface Combatant {
   readonly drawing: boolean;
   /** The arrow loosed this frame (origin and launch velocity), or null; the combat system flies it. */
   takeShot(): ArrowShot | null;
-  /** Dies with `fall` (the death clip by default) and stays down. */
-  kill(fall?: AnimName): void;
+  /** Dies and stays down. */
+  kill(): void;
 }

@@ -17,6 +17,8 @@ export interface Victim {
   readonly position: Vector3;
   readonly alive: boolean;
   kill(): void;
+  /** Rocks his body the way of a blow (unit `push`, ground plane; `force` 1: a solid cut). */
+  flinch?(push: { x: number; z: number }, force: number): void;
 }
 
 interface Knock {

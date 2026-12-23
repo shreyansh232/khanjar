@@ -11,9 +11,11 @@ const NEAR = 16;
 export class GroundContact {
   private near = false;
   private readonly ground: (x: number, z: number, y: number) => number;
+  private readonly solid: (x: number, y: number, z: number) => boolean;
 
   constructor(private readonly character: Character, collision: CollisionWorld) {
     this.ground = (x, z, y) => collision.groundAt(x, z, y);
+    this.solid = (x, y, z) => collision.solidAt(x, y, z);
     character.onFootfall((_, speed) => {
       if (!this.near) return;
       const { position } = character.root;
@@ -27,6 +29,6 @@ export class GroundContact {
     const near = distance < NEAR;
     if (near === this.near) return;
     this.near = near;
-    this.character.standOn(near ? this.ground : null);
+    this.character.standOn(near ? this.ground : null, this.solid);
   }
 }

@@ -33,8 +33,9 @@ export interface PlayerStrike {
   strain?: number;
 }
 
-/** What a killing blow does to the body, and what an enemy's does to the player: force, and share of the push sideways. */
-const KILLING_FORCE = 1.8;
+/** What a killing blow does to the body (a great one throws him), and what an enemy's does to the player: force, and share of the push sideways. */
+const KILLING_FORCE = 1.5;
+const THROWING_FORCE = 2.2;
 const ENEMY_BLOW = { force: 1, bruteForce: 1.8, across: 0.4 } as const;
 /** An agile guard slips this far to the side of a strike, m. */
 const SIDESTEP = 1.4;
@@ -89,14 +90,10 @@ export class Blows {
   kill(victim: Victim, how: KillKind, weapon: PlayerWeapon): void {
     const combatant = this.arena.isCombatant(victim) ? victim : null;
     const at = chest(victim.position);
-    if (combatant) {
-      const thrown = how === 'counter' || how === 'finisher' || how === 'streak';
-      combatant.kill(thrown ? 'knockback' : 'die');
-      combatant.flinch(this.wayTo(combatant), KILLING_FORCE);
-      if (thrown) this.arena.knock(combatant, this.arena.yawTo(victim.position), 0.6, 0.35);
-    } else {
-      victim.kill();
-    }
+    const thrown = how === 'counter' || how === 'finisher' || how === 'streak';
+    if (combatant && thrown) this.arena.knock(combatant, this.arena.yawTo(victim.position), 0.6, 0.35);
+    victim.kill();
+    victim.flinch?.(this.wayTo(victim), thrown ? THROWING_FORCE : KILLING_FORCE);
     if (combatant) this.arena.streak.onKill(how);
     if (combatant?.archetype === 'brute') this.arena.shaken = ENEMY.shaken;
     const victimKind = this.hooks.kindOf(victim);

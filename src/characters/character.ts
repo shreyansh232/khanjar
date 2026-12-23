@@ -3,8 +3,10 @@
 // how its root is moved, so nothing has to tell it whether to walk or run.
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import type { AnimName, Character, LimbTargets } from '../core/types';
+import { Collapse } from './collapse';
 import { Animator, type MoveSet, type Travel } from './motion/animator';
 import { Feet, type GroundAt } from './motion/feet';
+import type { SolidAt } from './motion/limp';
 import { Pose, Skeleton } from './motion/pose';
 import { Posture } from './motion/posture';
 import { LimbPins } from './pins';
@@ -16,6 +18,9 @@ const TELEPORT = { least: 0.6, speed: 18 } as const;
 const EYES = 1.58;
 /** Acceleration beyond this is a jolt between frames, not something to lean into, m/s². */
 const MAX_ACCEL = 24;
+/** Clips that end with him dead on the ground. */
+const DEATHS: ReadonlySet<AnimName> = new Set(['die', 'knockback']);
+const NOTHING: SolidAt = () => false;
 /** The bones of the trunk above the pelvis, upward. */
 const SPINE = ['spine_01', 'spine_02', 'spine_03', 'neck_01'];
 
@@ -50,6 +55,8 @@ export class AnimatedCharacter implements Character {
   private readonly watched = new Vector3();
   private watching = false;
   private ground: GroundAt | null = null;
+  private solid: SolidAt = NOTHING;
+  private readonly collapse = new Collapse();
   private marching = 0;
   private footfall: ((foot: 'left' | 'right', speed: number) => void) | null = null;
 
@@ -68,6 +75,7 @@ export class AnimatedCharacter implements Character {
   }
 
   play(name: AnimName, opts: { once?: boolean; fade?: number } = {}): void {
+    if (!DEATHS.has(name)) this.collapse.over();
     this.animator.play(name, opts.once ?? false, opts.fade ?? DEFAULT_FADE);
   }
 
@@ -79,9 +87,10 @@ export class AnimatedCharacter implements Character {
     this.pins.targets = targets;
   }
 
-  standOn(ground: GroundAt | null): void {
+  standOn(ground: GroundAt | null, solid: SolidAt = NOTHING): void {
     if (this.ground && !ground) this.feet?.forget();
     this.ground = ground;
+    this.solid = solid;
   }
 
   onFootfall(listener: (foot: 'left' | 'right', speed: number) => void): void {
@@ -91,6 +100,7 @@ export class AnimatedCharacter implements Character {
   flinch(push: { x: number; z: number }, force: number): void {
     const size = Math.hypot(push.x, push.z);
     if (size < 1e-6) return;
+    this.collapse.struck({ x: push.x / size, z: push.z / size, force });
     this.posture.strike(this.toOwn(PUSH.set(push.x / size, 0, push.z / size)), force);
   }
 
@@ -104,7 +114,7 @@ export class AnimatedCharacter implements Character {
   }
 
   update(dt: number): void {
-    if (dt <= 0) return;
+    if (dt <= 0 || this.collapse.update(dt)) return;
     this.measure(dt);
     const { animator, shown, root } = this;
     animator.update(dt, this.travel);
@@ -115,6 +125,7 @@ export class AnimatedCharacter implements Character {
     root.updateMatrixWorld(true);
     if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.beforePosture(), standing, this.speed);
     this.pins.apply(dt);
+    if (this.ground && DEATHS.has(animator.name)) this.collapse.watch(dt, root, this.ground, this.solid);
   }
 
   private get speed(): number {

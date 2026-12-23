@@ -28,7 +28,7 @@ export class PlayerFigure {
 
   /** Feet on the world's ground, and heard on it. */
   private stand(collision: CollisionWorld): void {
-    this.character.standOn((x, z, y) => collision.groundAt(x, z, y));
+    this.character.standOn((x, z, y) => collision.groundAt(x, z, y), (x, y, z) => collision.solidAt(x, y, z));
     this.character.onFootfall((_, speed) => {
       if (this.body.mode !== 'ground') return;
       const { x, y, z } = this.body.position;

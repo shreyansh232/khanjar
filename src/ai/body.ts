@@ -74,6 +74,11 @@ export class Body {
     this.animate(fall, true, true);
   }
 
+  /** Rocks him the way of a blow (unit `push`, ground plane); a dying man falls that way. */
+  flinch(push: P2, force: number): void {
+    this.character.flinch(push, force);
+  }
+
   /** Switches animation only when it changes (or `restart` asks), so clips are not restarted every frame. */
   animate(name: AnimName, once = false, restart = false): void {
     if (this.anim === name && !restart) return;

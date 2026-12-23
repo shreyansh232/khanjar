@@ -38,8 +38,11 @@ export interface Character {
   matchSpeed(metersPerSecond: number): void;
   /** Pins hands/feet to world points on top of the animation (null releases them). */
   setLimbTargets(targets: LimbTargets | null): void;
-  /** Plants his feet on the ground `ground` reports (its height at x, z, looking no higher than y); null: feet follow the clip. */
-  standOn(ground: ((x: number, z: number, y: number) => number) | null): void;
+  /**
+   * Plants his feet on the ground `ground` reports (its height at x, z, looking no higher than y); null: feet follow the clip.
+   * Killed on such ground he falls onto it, kept out of what `solid` reports (walls, carts).
+   */
+  standOn(ground: ((x: number, z: number, y: number) => number) | null, solid?: (x: number, y: number, z: number) => boolean): void;
   /** Called as each foot lands while he walks or runs, with his ground speed, m/s. */
   onFootfall(listener: (foot: 'left' | 'right', speed: number) => void): void;
   /** Rocks the body away from a blow: `push` is the way it drives him (world, ground plane), `force` 1 for a solid cut. */
