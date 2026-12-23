@@ -31,7 +31,7 @@ describe('ending', () => {
     expect(sheets.map((s) => s.sealed !== undefined)).toEqual([true, true, false]);
   });
 
-  it('brings the mason on only if the cells were opened, and sends him away before the seal is spoken of', () => {
+  it('brings the mason on only if the cells were opened, and sends the mason away before the seal is spoken of', () => {
     expect(said({})).not.toMatch(/The mason/);
     const talk = said({ freed: true });
     expect(talk).toMatch(/The mason: Saltpetre/);

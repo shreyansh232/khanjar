@@ -1,5 +1,5 @@
 // The report, on the safehouse roof: 45 to 85 s, by what was done on the way. Dayaram has the pigeon back, and heard one
-// thing about the evening, whichever way it went. If Arman opened the cells, one of the men he let out has walked here to
+// thing about the evening, whichever way it went. If Arman opened the cells, one of those he let out has walked here to
 // say what was under the marble. If others died, he is asked who sent him their names. Then the book: Jafar Beg's seal
 // was not stolen to be put on those pages, because it is on them while he lived and stops when he died. Arman reads that
 // off the pages himself, or is told it, if he came home without the book.
@@ -70,16 +70,16 @@ const unnamed = (): Shot[] => [
   face('arman', 2.4),
 ];
 
-/** One of the three from the cells. */
+/** One of the three from the cells; the lines fit a man or a woman, whoever the seed gives. */
 const visitor = (): Shot[] => [
   {
-    duration: 4.2, lines: [{ at: 0.6, speaker: SPEAKER.elder, text: 'This man says you opened a door.' }],
+    duration: 4.2, lines: [{ at: 0.6, speaker: SPEAKER.elder, text: 'Someone here says you opened a door.' }],
     cast: [
       { id: 'mason', role: 'civilian', seed: SEED.mason, at: MASON, y: ROOF_Y, facing: facingToward(MASON, ARMAN), look: 'arman', anims: [{ t: 0, anim: 'idle' }] },
       { id: 'elder', facing: facingToward(ELDER, MASON), look: 'mason' },
       { id: 'arman', facing: facingToward(ARMAN, MASON), look: 'mason' },
     ],
-    camera: (op) => op.two('mason', 'elder', { size: SIZE.pair, seconds: 4.2 }),
+    camera: (op) => op.single('elder', { size: SIZE.medium, seconds: 4.2, with: 'mason' }),
   },
   { ...face('mason', 5.2, [0.4, 'I asked what was under the marble. They gave me eleven days to forget it.']), cast: [{ id: 'mason', anims: [{ t: 0.2, anim: 'talk' }] }] },
   { ...face('arman', 1.8, [0.3, 'What was it?']), cast: [{ id: 'mason', anims: [{ t: 0, anim: 'idle' }] }] },
@@ -87,7 +87,7 @@ const visitor = (): Shot[] => [
   face('arman', 1.7, [0.4, 'Whose?']),
   face('mason', 3, [0.6, 'That is what I asked them.']),
   {
-    ...together(4, [1.2, 'elder', 'He was never here.']),
+    ...together(4, [1.2, 'elder', 'You and I were alone tonight.']),
     cast: [
       { id: 'mason', at: MASON, y: ROOF_Y, walkTo: [26.4, 30.6], walkTime: 4, look: null, anims: [{ t: 0, anim: 'walk' }] },
       { id: 'elder', facing: facingToward(ELDER, ARMAN), look: 'mason' },
