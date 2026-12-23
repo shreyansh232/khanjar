@@ -4,6 +4,8 @@ import { PointLight, Vector3, type Camera, type Object3D } from 'three';
 
 const WARM = 0xffdcb0;
 const STRENGTH = 2.4;
+/** How much stronger it burns on a face with all its light behind it. */
+const AGAINST_LIGHT = 9;
 /** Falls away before it reaches the walls, m. */
 const REACH = 3.2;
 /** From the face toward the lens, then up and to one side, m. */
@@ -18,9 +20,9 @@ export class FillLight {
     scene.add(this.lamp);
   }
 
-  /** Lights `face` from beside the lens, or goes out. */
-  light(camera: Camera, face: Vector3 | null): void {
-    this.lamp.intensity = face ? STRENGTH : 0;
+  /** Lights `face` from beside the lens, the harder the more it is in `shade` (0..1), or goes out. */
+  light(camera: Camera, face: Vector3 | null, shade = 0): void {
+    this.lamp.intensity = face ? STRENGTH + AGAINST_LIGHT * shade : 0;
     if (!face) return;
     const toLens = new Vector3().subVectors(camera.position, face).normalize();
     const aside = new Vector3(-toLens.z, 0, toLens.x);

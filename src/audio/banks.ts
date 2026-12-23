@@ -76,6 +76,8 @@ export const BANKS = {
   knife_throw: synthVariants('knife_throw', 2, 0.55, 2),
   knife_stick: synthVariants('knife_stick', 2, 0.6, 2),
   wings: variants('wings', 2, 0.4, 2),
+  // The great kettledrums over the gate: heard all over the qila, and in the bazaar.
+  drum: variants('drum', 1, 0.6, 1, 'ambience', 14),
   smith: variants('smith', 1, 0.3, 1, 'ambience', 2),
   bell: variants('bell', 2, 0.3, 1, 'ambience', 60),
   azan: variants('azan', 1, 0.26, 1, 'ambience', 60),

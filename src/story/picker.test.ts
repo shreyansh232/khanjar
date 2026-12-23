@@ -34,6 +34,23 @@ describe('pickSingle', () => {
     expect(picked.score).toBeGreaterThan(0.9);
   });
 
+  it('keeps the light on the face, and the sky off the back of it', () => {
+    const sunBehind = { ...room([]), sun: new Vector3(-1, 0.6, -0.4).normalize() };
+    const lit = pickSingle({ subject: A, size: 0.3 }, sunBehind);
+    expect(lit.pos.x).toBeLessThan(0); // the sun's side of him
+    expect(lit.shade).toBeLessThan(0.1);
+    const skyOnOneSide = { ...room([]), sky: (_: Vector3, toward: Vector3) => toward.x > 0 };
+    expect(pickSingle({ subject: A, size: 0.3 }, skyOnOneSide).pos.x).toBeGreaterThan(0);
+  });
+
+  it('leaves out of the picture someone who does not belong in it', () => {
+    const picked = pickSingle({ subject: A, size: 0.3 }, room([]));
+    const behind = A.at.clone().add(A.at.clone().sub(picked.pos));
+    const lurker = face(behind.x, 1.6, behind.z, [0, 0, 1]);
+    const without = pickSingle({ subject: A, size: 0.3 }, { ...room([]), without: [lurker] });
+    expect(Math.abs(project(lurker.at, without, 16 / 9).x)).toBeGreaterThan(1);
+  });
+
   it('moves round a door frame that would hide the face', () => {
     const open = pickSingle({ subject: A, size: 0.3 }, room([]));
     const between = open.pos.clone().lerp(A.at, 0.5);

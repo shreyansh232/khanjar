@@ -3,7 +3,7 @@
 import { Vector3 } from 'three';
 import { markNear } from '../marks';
 import { SIZE } from '../operator';
-import type { Scene, Shot } from '../types';
+import type { ActorCue, Scene, Shot, Vec2 } from '../types';
 import { facingToward, flat, SEED, SPEAKER } from './shared';
 import type { StoryRefs } from './refs';
 
@@ -11,6 +11,9 @@ import type { StoryRefs } from './refs';
 const CLEAR_RADIUS = 5;
 /** How far apart two men stand to go over a page together, m. */
 const TALKING_DISTANCE = 1.15;
+/** Arman listens from at least this far off, m; on another floor he is apart already. */
+const APART = 4.6;
+const SAME_FLOOR = 1.5;
 
 export function targetIntro(refs: StoryRefs): Scene {
   const root = refs.target.character.root;
@@ -19,7 +22,7 @@ export function targetIntro(refs: StoryRefs): Scene {
   const clerkAt = markNear(refs.collision, refs.spaceAt(at), at, [ahead.x, ahead.z], TALKING_DISTANCE);
 
   const single = (id: 'mark' | 'clerk', seconds: number, size: number = SIZE.close): Shot => ({
-    duration: seconds, focus: id, camera: (op) => op.single(id, { size, seconds, with: id === 'mark' ? 'clerk' : 'mark' }),
+    duration: seconds, focus: id, camera: (op) => op.single(id, { size, seconds, with: id === 'mark' ? 'clerk' : 'mark', without: ['arman'] }),
   });
 
   return {
@@ -34,9 +37,9 @@ export function targetIntro(refs: StoryRefs): Scene {
             id: 'clerk', role: 'civilian', seed: SEED.clerk, at: clerkAt, y: at.y, facing: facingToward(clerkAt, flat(at)),
             look: 'mark', anims: [{ t: 0, anim: 'talk' }],
           },
-          { id: 'arman', look: 'mark' },
+          listening(refs, at),
         ],
-        camera: (op) => op.two('mark', 'clerk', { size: SIZE.pair, seconds: 4.2 }),
+        camera: (op) => op.two('mark', 'clerk', { size: SIZE.pair, seconds: 4.2, without: ['arman'] }),
         lines: [{ at: 0.7, speaker: SPEAKER.clerk, text: 'Forty carts of marble left Makrana, Rai-ji. Forty-one came in.' }],
       },
       { ...single('mark', 2.8), lines: [{ at: 0.4, speaker: SPEAKER.mark, text: 'Then one of us cannot count. Write forty.' }] },
@@ -52,4 +55,13 @@ export function targetIntro(refs: StoryRefs): Scene {
       refs.target.resume();
     },
   };
+}
+
+/** Arman, where play left him; or moved off to one side when that was close enough to be standing among them. */
+function listening(refs: StoryRefs, at: Vector3): ActorCue {
+  const { position } = refs.player;
+  const away: Vec2 = [position.x - at.x, position.z - at.z];
+  if (Math.abs(position.y - at.y) > SAME_FLOOR || Math.hypot(...away) > APART) return { id: 'arman', look: 'mark' };
+  const spot = markNear(refs.collision, refs.spaceAt(at), at, away, APART);
+  return { id: 'arman', at: spot, y: refs.collision.groundAt(spot[0], spot[1], at.y), facing: facingToward(spot, flat(at)), look: 'mark', anims: [{ t: 0, anim: 'idle' }] };
 }

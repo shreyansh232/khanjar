@@ -17,6 +17,15 @@ export const ELBOW_ROOM = 0.42;
 const CROSSED = 0.25;
 /** Below this a view is a compromise, and tighter lens room is tried too. */
 const GOOD = 0.3;
+/** Someone who does not belong in the picture is in it. */
+const INTRUDER = 0.12;
+/** The sun reaches a face with nothing over it for this far, m. */
+const OPEN_AIR = 5;
+/** A lens looking down more steeply than this has the ground behind the face, never the sky. */
+const LOOKING_DOWN = -0.16;
+/** What a view is still worth with the sun straight behind the face; and with the sky behind it. */
+const BACKLIT = 0.5;
+const AGAINST_SKY = 0.6;
 const UP = new Vector3(0, 1, 0);
 
 export interface Placing {
@@ -30,6 +39,8 @@ export interface Picked extends Placing {
   readonly score: number;
   /** Which side of the line between the two people it stands on (0: no line to keep). */
   readonly side: number;
+  /** 0..1: how much of the light is behind the face instead of on it; what a fill lamp has to make up for. */
+  readonly shade: number;
 }
 
 /** What stands around the scene and in it. */
@@ -42,6 +53,12 @@ export interface Surroundings {
   readonly aspect: number;
   /** How far the lens stays from everyone, m; `ELBOW_ROOM` when absent. */
   readonly berth?: number;
+  /** Toward the sun; absent when there is none. */
+  readonly sun?: Vector3;
+  /** Whether there is nothing but sky from a point in a direction; absent under a roof. */
+  readonly sky?: (from: Vector3, toward: Vector3) => boolean;
+  /** Faces that have no business in this picture. */
+  readonly without?: readonly Face[];
 }
 
 /** The line two people make, and the side of it earlier shots were taken from (0: free to choose). */
@@ -118,8 +135,10 @@ export function pickTwo(brief: TwoBrief, around: Surroundings): Picked {
 /** Tries candidates best-first and stops as soon as nothing left could beat the one in hand. */
 function best(candidates: Candidate[], subjects: readonly Face[], around: Surroundings, line: Line | undefined): Picked {
   candidates.sort((p, q) => q.prior - p.prior);
+  const sunlit = subjects.map((s) => !!around.sun && around.space.clear(s.at, s.at.clone().addScaledVector(around.sun, OPEN_AIR)));
   let chosen: Candidate = candidates[0];
   let score = 0;
+  let shade = 0;
   for (const [room, worth] of [[LENS_ROOM, 1], [TIGHT_ROOM, 0.5]] as const) {
     for (const c of candidates) {
       if (c.prior * worth <= score) break;
@@ -128,14 +147,17 @@ function best(candidates: Candidate[], subjects: readonly Face[], around: Surrou
       if (c.prior * worth * seen ** 3 <= score) continue;
       // The camera creeps in during the shot: the view must hold at the end of the move as well.
       const later = Math.min(seen, ...subjects.map((s) => visibility(s, CREPT.copy(c.pos).lerp(c.look, CREEP), around)));
-      const worthHere = c.prior * worth * later ** 3;
+      const unlit = Math.max(...subjects.map((s, i) => shadeOn(s, c.pos, around, sunlit[i])));
+      const intruded = around.without?.some((f) => pictured(f, c, around.aspect));
+      const worthHere = c.prior * worth * later ** 3 * (1 - unlit) * (intruded ? INTRUDER : 1);
       if (worthHere <= score || crowded(c.pos, around) || !around.space.fits(c.pos, room)) continue;
       chosen = c;
       score = worthHere;
+      shade = unlit;
     }
     if (score >= GOOD) break;
   }
-  return { pos: chosen.pos, look: chosen.look, fov: chosen.fov, score, side: line ? sideOf(line, chosen.pos) : 0 };
+  return { pos: chosen.pos, look: chosen.look, fov: chosen.fov, score, side: line ? sideOf(line, chosen.pos) : 0, shade };
 }
 
 /** 0..1: how much of a face can be seen from `eye`, tested at its middle, brow, chin and both cheeks. */
@@ -145,6 +167,20 @@ export function visibility(face: Face, eye: Vector3, around: Surroundings): numb
     .map(([x, y]) => face.at.clone().addScaledVector(across, x).addScaledVector(face.up, y).addScaledVector(face.dir, 0.03));
   const seen = points.filter((p) => around.space.clear(eye, p) && !blockedByPeople(face, eye, p, around.people));
   return seen.length / points.length;
+}
+
+/** 0 with the light on the side of the face the lens sees, up to 1 for a black shape against a bright sky. */
+export function shadeOn(face: Face, eye: Vector3, { sky, sun }: Surroundings, sunlit: boolean): number {
+  const away = new Vector3().subVectors(face.at, eye).normalize();
+  const bright = away.y > LOOKING_DOWN && !!sky?.(face.at, away);
+  const behind = sun && sunlit ? Math.max(0, away.x * sun.x + away.z * sun.z) / Math.max(1e-6, Math.hypot(sun.x, sun.z) * Math.hypot(away.x, away.z)) : 0;
+  return 1 - (1 - (1 - BACKLIT) * behind) * (bright ? AGAINST_SKY : 1);
+}
+
+/** Whether any of a head would show, even at the edge. */
+function pictured(face: Face, placing: Placing, aspect: number): boolean {
+  const { x, y, depth } = project(face.at, placing, aspect);
+  return depth > 0 && Math.abs(x) < 1.1 && Math.abs(y) < 1.1;
 }
 
 function crowded(eye: Vector3, { people, berth = ELBOW_ROOM }: Surroundings): boolean {

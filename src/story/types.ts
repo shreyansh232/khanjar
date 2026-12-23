@@ -43,6 +43,15 @@ export interface ActorCue {
   readonly grip?: Grip;
 }
 
+/** A sound `t` seconds into the shot; `at` places it in the world. */
+export interface SoundCue {
+  readonly t: number;
+  readonly sound: string;
+  readonly at?: Vec3;
+  readonly gain?: number;
+  readonly rate?: number;
+}
+
 /** A name card in the manuscript style: a title, with a smaller line under it. */
 export interface Card {
   readonly title: string;
@@ -72,6 +81,10 @@ export interface Shot {
   readonly anchorYaw?: () => number;
   /** Pulls the camera in front of any wall between it and what it looks at (for live, moving framing). */
   readonly keepClear?: boolean;
+  /** Moves something of the scene's own, `local` seconds into the shot (a bird in flight). */
+  readonly each?: (local: number) => void;
+  /** What is heard, and when: a bank of audio/banks.ts or `music:<phrase>`. */
+  readonly sounds?: readonly SoundCue[];
   readonly lines?: readonly Line[];
   readonly card?: Card;
   readonly grade?: Grade;

@@ -38,6 +38,8 @@ export class Director {
   private readonly operator: Operator;
   /** The current shot's camera move, once the operator has seen the actors in place. */
   private keys: readonly CameraKey[] = [];
+  /** How many of the current shot's sounds have been asked for. */
+  private sounded = 0;
   /** Where the followed face was on the shot's first frame. */
   private followedFrom: Vec3 | null = null;
   private readonly fill: FillLight;
@@ -110,6 +112,7 @@ export class Director {
     if (!scene) return;
     this.scene = null;
     this.stage.clear();
+    events.emit('sceneCue', { sound: 'music:' });
     this.set.close();
     this.fill.light(this.ctx.camera, null);
     this.overlay.close();
@@ -141,7 +144,10 @@ export class Director {
       this.operator.release();
       this.keys = typeof shot.camera === 'function' ? shot.camera(this.operator) : shot.camera;
       this.followedFrom = null;
+      this.sounded = 0;
     }
+    this.sound(shot, local);
+    shot.each?.(local);
     const clearing = this.scene?.clearSet;
     if (clearing) this.set.update(clearing.around(), clearing.radius);
     this.stage.update(dt * (shot.worldSpeed ?? 1), local);
@@ -153,6 +159,13 @@ export class Director {
     this.overlay.setFocus(shot.focus ? this.operator.locate(shot.focus) : null);
   }
 
+  private sound({ sounds = [] }: Shot, local: number): void {
+    while (this.sounded < sounds.length && sounds[this.sounded].t <= local) {
+      const { sound, at, gain, rate } = sounds[this.sounded++];
+      events.emit('sceneCue', { sound, gain, rate, at: at && { x: at[0], y: at[1], z: at[2] } });
+    }
+  }
+
   private frame(shot: Shot, local: number, dt: number): void {
     const pose = sampleCamera(this.keys, local, shot.ease);
     const anchor = shot.anchor?.() ?? NO_OFFSET;
@@ -162,7 +175,7 @@ export class Director {
     const pos = add(add(turnBy(pose.pos, turn), anchor), drift);
     const look = shot.follow ? this.following(shot.follow, pose.look) : add(turnBy(pose.look, turn), anchor);
     placeCamera(this.ctx.camera, this.ctx.collision.colliders, pos, look, pose.fov, shot.keepClear);
-    this.fill.light(this.ctx.camera, shot.focus ? this.operator.faceOf(shot.focus) : null);
+    this.fill.light(this.ctx.camera, shot.focus ? this.operator.faceOf(shot.focus) : null, this.operator.shade);
   }
 
   /** The look point carried along with the followed face: all the way when he is alone in the picture. */

@@ -36,6 +36,14 @@ async function film(scene, place, [x, y, z], how = 'strike') {
     window.__film = [];
     let frame = 0;
     const clearSight = sightAround(player.character.root.parent, mission.target.position.clone());
+    // The one listening has no place in a picture of the two who are talking.
+    const showsArman = (camera, { character }) => {
+      const head = character.root.getObjectByName('Head') ?? character.root;
+      const p = head.getWorldPosition(new camera.position.constructor());
+      const open = clearSight(camera, p.toArray()) > 0;
+      p.project(camera);
+      return open && p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1;
+    };
     const watch = () => {
       const { story: s, camera } = window.__khanjar;
       if (s.playing !== scene) { if (window.__film.length) window.__filmed = true; else requestAnimationFrame(watch); return; }
@@ -45,6 +53,7 @@ async function film(scene, place, [x, y, z], how = 'strike') {
         const view = s.framing.map((f) => ({ ...f, clear: clearSight(camera, f.at) }));
         log.first ??= view;
         log.last = view;
+        log.intruder ||= scene === 'target' && !view.some((f) => f.id === 'arman') && showsArman(camera, player);
       }
       requestAnimationFrame(watch);
     };
@@ -84,6 +93,7 @@ function judge(name, film) {
     if (name.startsWith('last words') && f.shot === 0) return f.id === 'mark' && Math.max(Math.abs(f.x), Math.abs(f.y)) > 0.95;
     return !f.inFrame || f.clear < 0.8 || f.seen < 0.8;
   }).map((f) => `shot ${f.shot} ${f.id} x ${f.x.toFixed(2)} y ${f.y.toFixed(2)} seen ${f.seen} clear ${f.clear}`);
+  film.forEach((shot, i) => { if (shot.intruder) bad.push(`shot ${i} has Arman in it`); });
   check(name, views.length > 6 && bad.length === 0, bad.length ? bad.slice(0, 4).join('; ') : `${film.length} shots, ${views.length} faces checked`);
 }
 

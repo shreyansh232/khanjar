@@ -1,7 +1,8 @@
 // The camera operator: reads the place and the actors as they stand right now, asks the picker for a setup, and
 // turns it into a slow move toward the face. Remembers which side of two people it is on, so cuts do not flip them.
-import { Vector3, type Object3D } from 'three';
+import { Vector3, type DirectionalLight, type Object3D } from 'three';
 import type { CollisionWorld } from '../core/collision';
+import { SUN_NAME } from '../render/atmosphere';
 import type { CameraKey } from './keyframes';
 import type { Face, Performer } from './performer';
 import { ELBOW_ROOM, framed, pickSingle, pickTwo, project, visibility, type Line, type Picked, type Surroundings } from './picker';
@@ -12,6 +13,8 @@ const REACH = 6.5;
 const REREAD = 2;
 /** A two-shot scoring less than this hides one of the faces. */
 const HOPELESS = 0.05;
+/** Nothing solid for this far, m: that is sky. */
+const HORIZON = 60;
 
 /** Shot sizes, as the share of the frame's height a head fills. */
 export const SIZE = { extreme: 0.4, close: 0.3, medium: 0.19, pair: 0.13, wide: 0.085 } as const;
@@ -26,6 +29,8 @@ export interface FrameOpts {
   readonly push?: number;
   /** Keeps the camera this far from everyone, m, where there is room to: someone is about to fall. */
   readonly berth?: number;
+  /** Who should not be seen in this shot, by id. */
+  readonly without?: readonly string[];
 }
 
 /** One face the current shot is about, as the camera sees it. */
@@ -46,6 +51,7 @@ export class Operator {
   private readonly center = new Vector3();
   private readonly sides = new Map<string, number>();
   private subjects: string[] = [];
+  private shaded = 0;
 
   constructor(
     private readonly scene: Object3D, private readonly collision: CollisionWorld, private readonly lens: Lens,
@@ -62,6 +68,12 @@ export class Operator {
   /** A shot that does not follow anyone's face (a wide, an insert). */
   release(): void {
     this.subjects = [];
+    this.shaded = 0;
+  }
+
+  /** 0..1: how dark the faces of this shot are to the lens, light being behind them. */
+  get shade(): number {
+    return this.shaded;
   }
 
   /** The shot is about one person only. */
@@ -72,9 +84,10 @@ export class Operator {
   /** One face. */
   single(id: string, opts: FrameOpts): CameraKey[] {
     const subject = this.performer(id).face();
-    const around = this.surroundings(subject.at, new Map([[id, subject]]));
+    const around = this.surroundings(subject.at, new Map([[id, subject]]), opts.without);
     const picked = pickSingle({ subject, size: opts.size, line: this.line(id, opts.with) }, around);
     this.subjects = [id];
+    this.shaded = picked.shade;
     this.keepSide(id, opts.with, picked.side);
     return move(picked, opts);
   }
@@ -83,7 +96,7 @@ export class Operator {
   two(a: string, b: string, opts: FrameOpts): CameraKey[] {
     const faces = [this.performer(a).face(), this.performer(b).face()] as const;
     const middle = faces[0].at.clone().add(faces[1].at).multiplyScalar(0.5);
-    const around = this.surroundings(middle, new Map([[a, faces[0]], [b, faces[1]]]));
+    const around = this.surroundings(middle, new Map([[a, faces[0]], [b, faces[1]]]), opts.without);
     const line = this.line(a, b);
     const brief = { subjects: faces, size: opts.size, line: line && { ...line, side: line.side || betterSide(faces, line, around) } };
     let picked = pickTwo(brief, { ...around, berth: opts.berth });
@@ -92,6 +105,7 @@ export class Operator {
     // No room for both (a stair, a doorway): the one who matters, alone, beats two halves.
     if (picked.score < HOPELESS) return this.single(a, { ...opts, size: SIZE.medium, with: b });
     this.subjects = [a, b];
+    this.shaded = picked.shade;
     this.keepSide(a, b, picked.side);
     return move(picked, opts);
   }
@@ -138,9 +152,18 @@ export class Operator {
   }
 
   /** `faces` are the ones being judged: the picker must be able to tell a face from its own head. */
-  private surroundings(at: Vector3, faces: ReadonlyMap<string, ReturnType<Performer['face']>>): Surroundings {
+  private surroundings(at: Vector3, faces: ReadonlyMap<string, Face>, without: readonly string[] = []): Surroundings {
     const people = new Map([...this.cast()].map(([id, p]) => [faces.get(id) ?? p.face(), p.limbs()] as const));
-    return { space: this.spaceAt(at), people, floor: this.collision.groundAt(at.x, at.z, at.y), aspect: this.lens.aspect };
+    return {
+      space: this.spaceAt(at), people, floor: this.collision.groundAt(at.x, at.z, at.y), aspect: this.lens.aspect, sun: this.sun(),
+      sky: (from, toward) => this.collision.lineOfSight(from, from.clone().addScaledVector(toward, HORIZON)),
+      without: without.filter((id) => this.cast().has(id)).map((id) => this.performer(id).face()),
+    };
+  }
+
+  private sun(): Vector3 | undefined {
+    const light = this.scene.getObjectByName(SUN_NAME) as DirectionalLight | undefined;
+    return light?.isDirectionalLight ? light.position.clone().sub(light.target.position).normalize() : undefined;
   }
 
   private line(a: string, b: string | undefined): Line | undefined {
