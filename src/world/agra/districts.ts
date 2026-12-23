@@ -1,5 +1,6 @@
 // The quarters of the city as data: names, houses, walking paths, gathering places and guard rounds.
 // Geometry is built from the same entries (registry.ts). Positions of single great buildings: sites.ts.
+import { GHAT_LIFE, MANSION_LIFE, MARBLE_HOUSES, MARBLE_LIFE, NAKHAS_LIFE, SQUARE_LIFE } from './grounds';
 import { haveliHouses } from './haveli';
 import { MOHALLA_GATHERINGS, MOHALLA_HAVELIS, MOHALLA_HOUSES, MOHALLA_PATHS } from './mohalla';
 import { NORTHSIDE_GATHERINGS, NORTHSIDE_HOUSES, NORTHSIDE_PATHS } from './northside';
@@ -19,11 +20,11 @@ export const DISTRICTS: readonly District[] = [
     houses: NORTHSIDE_HOUSES, paths: NORTHSIDE_PATHS, gatherings: NORTHSIDE_GATHERINGS,
   },
   { ...NONE, id: 'mosque', name: 'The Congregational Mosque', area: MOSQUE },
-  { ...NONE, id: 'square', name: 'Tripolia Square', area: SQUARE },
-  { ...NONE, id: 'mansion', name: "The Prince's Mansion", area: MANSION },
-  { ...NONE, id: 'ghat', name: 'The bathing steps', area: GHAT },
-  { ...NONE, id: 'nakhas', name: 'The Nakhas', area: NAKHAS },
-  { ...NONE, id: 'marble', name: 'The marble yard', area: MARBLE_YARD },
+  { ...NONE, ...SQUARE_LIFE, id: 'square', name: 'Tripolia Square', area: SQUARE },
+  { ...NONE, ...MANSION_LIFE, id: 'mansion', name: "The Prince's Mansion", area: MANSION },
+  { ...NONE, ...GHAT_LIFE, id: 'ghat', name: 'The bathing steps', area: GHAT },
+  { ...NONE, ...NAKHAS_LIFE, id: 'nakhas', name: 'The Nakhas', area: NAKHAS },
+  { ...NONE, ...MARBLE_LIFE, id: 'marble', name: 'The marble yard', area: MARBLE_YARD, houses: MARBLE_HOUSES },
   { ...NONE, id: 'sarai', name: 'The sarai', area: SARAI, houses: SARAI_HOUSES, paths: SARAI_PATHS, gatherings: SARAI_GATHERINGS },
   { ...NONE, id: 'katra', name: 'The cloth market', area: KATRA, houses: KATRA_HOUSES, paths: KATRA_PATHS, gatherings: KATRA_GATHERINGS },
   { ...NONE, id: 'garden', name: 'The walled garden', area: GARDEN },

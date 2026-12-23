@@ -1,0 +1,62 @@
+// How people use the open grounds of the city: where they walk, where they stand about and where guards go round. What
+// is built on them: square.ts, mosque.ts, mansion.ts, ghat.ts, nakhas.ts, marbleYard.ts. Compass: see types.ts.
+import { GHAT, MANSION, MANSION_AXIS as AXIS, RIVER_TERRACE } from './sites';
+import { house, type District, type House } from './types';
+
+type Life = Pick<District, 'paths' | 'gatherings' | 'rounds'>;
+
+export const SQUARE_LIFE: Life = {
+  paths: [
+    [[-74, 34], [-74, 50], [-74, 72], [-82, 84], [-108, 90], [-117, 75]],
+    [[-109, 52], [-94, 70], [-80, 90], [-60, 90]],
+    [[-64, 54], [-64, 80], [-62, 100], [-80, 115], [-108, 114]],
+  ],
+  gatherings: [
+    { at: [-86, 101.2], count: 6, radius: 2.2 }, { at: [-74, 65.4], count: 3, radius: 0.7 }, { at: [-101.5, 61.5], count: 4, radius: 0.9 },
+    { at: [-94, 106.4], count: 3, radius: 0.8 }, { at: [-61.5, 86], count: 3, radius: 0.8 },
+  ],
+  rounds: [],
+};
+
+const [E, S, W, N] = MANSION;
+const RIVERSIDE = E + 24;
+export const MANSION_LIFE: Life = {
+  paths: [[[W + 4, AXIS], [W - 9, AXIS - 3.4], [RIVERSIDE, AXIS - 3.4]]],
+  gatherings: [],
+  rounds: [
+    { points: [[W - 8, AXIS - 6], [W - 8, S + 6], [RIVERSIDE, S + 6], [RIVERSIDE, AXIS - 6]], level: 0 },
+    { points: [[W - 8, AXIS + 6], [W - 8, N - 6], [RIVERSIDE, N - 6], [RIVERSIDE, AXIS + 6]], level: 0 },
+    { points: [[E + 2.4, S + 8], [E + 2.4, N - 12]], level: RIVER_TERRACE },
+    { points: [[W + 2.5, AXIS - 3.2], [W + 2.5, AXIS + 3.2]], level: 0 },
+  ],
+};
+
+export const GHAT_LIFE: Life = {
+  paths: [[[GHAT[2] + 14, 113], [GHAT[2] + 3, 118], [GHAT[2] + 3, 128]]],
+  gatherings: [{ at: [GHAT[2] + 4, 122], count: 4, radius: 0.9 }],
+  rounds: [],
+};
+
+export const NAKHAS_LIFE: Life = {
+  paths: [
+    [[-61.5, -46], [-88, -47], [-95.5, -64], [-94.6, -88], [-83.5, -90], [-61, -98]],
+    [[-88, -47], [-128, -46.5], [-130, -78], [-107.5, -95], [-94.6, -88]],
+  ],
+  gatherings: [
+    { at: [-96.6, -46.6], count: 5, radius: 1.1 }, { at: [-88.4, -66.6], count: 3, radius: 0.8 }, { at: [-104, -85.6], count: 4, radius: 0.9 },
+    { at: [-111.5, -83.5], count: 3, radius: 0.8 }, { at: [-83, -93], count: 3, radius: 0.8 },
+  ],
+  rounds: [],
+};
+
+/** The yard's one house: Rai Mukund keeps his ledgers above and his eye on the blocks below. */
+export const MARBLE_HOUSES: readonly House[] = [house('my-house', [-146.5, -90, -136.5, -80], 7.2, 'plaster', { shops: 'n', topping: 'kiosk' })];
+
+export const MARBLE_LIFE: Life = {
+  paths: [
+    [[-130, -46.5], [-153, -47], [-153.5, -63.5], [-164.5, -65], [-181, -66.5]],
+    [[-153.5, -63.5], [-151, -93], [-170, -93.5], [-179, -79]],
+  ],
+  gatherings: [{ at: [-153.5, -80.5], count: 3, radius: 0.8 }, { at: [-160.5, -62], count: 4, radius: 0.9 }, { at: [-178.5, -73.5], count: 3, radius: 0.8 }],
+  rounds: [],
+};

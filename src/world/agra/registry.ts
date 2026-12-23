@@ -10,6 +10,7 @@ import { addMosque } from './mosque';
 import { addKatra } from './katra';
 import { addMarbleYard } from './marbleYard';
 import { addNakhas } from './nakhas';
+import { addPlanks } from './planks';
 import { addSarai } from './sarai';
 import { addSquare } from './square';
 import { AGRA_HOUSES } from './districts';
@@ -35,6 +36,7 @@ export function agraKit(): CityKit {
   addMarbleYard(k);
   addSarai(k);
   addKatra(k);
+  addPlanks(k);
   kit = k;
   return k;
 }

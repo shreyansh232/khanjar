@@ -30,11 +30,6 @@ export const NAKHAS_TREES: readonly TreeSpec[] = [
   { species: 'neem', x: -121, z: -100, h: 10 }, { species: 'neem', x: -67, z: -69.5, h: 8.5 }, { species: 'neem', x: -128, z: -52, h: 9 },
 ];
 
-export const NAKHAS_PATHS: readonly (readonly Vec2[])[] = [
-  [[-61.5, -46], [-88, -47], [-95.5, -64], [-94.6, -88], [-83.5, -90], [-61, -98]],
-  [[-88, -47], [-128, -46.5], [-130, -78], [-107.5, -95], [-94.6, -88]],
-];
-
 export function addNakhas(kit: CityKit): void {
   const rng = createRng(1626);
   for (const p of PENS) fence(kit, p);

@@ -11,7 +11,7 @@ import { UNIT_CYLINDER, domeGeometry } from '../shapes';
 import type { Beast } from './beasts';
 import { STONE, type CityKit } from './cityKit';
 import { gateLeaves, greatGate, type GateSpec } from './gateworks';
-import { archRow, floor, plank } from './parts';
+import { archRow, floor } from './parts';
 import { treeSeat } from './square';
 import type { TreeSpec } from './trees';
 import { OUTWARD, footprint, type House, type Side } from './types';
@@ -37,8 +37,6 @@ export function addSarai(kit: CityKit): void {
   treeSeat(kit, 74, 8);
   court(kit);
   stableYard(kit);
-  plank(kit, [28, 9.5], [31.5, 9.5], 7);
-  plank(kit, [28, -9.5], [30.8, -9.5], 7.05);
 }
 
 /** The court side of one range: an arch for each cell, a low walk before it, and its dome above. */

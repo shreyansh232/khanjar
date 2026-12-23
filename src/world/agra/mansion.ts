@@ -26,14 +26,6 @@ const GATE: GateSpec = {
   openings: [{ at: 0, half: 1.8, soffit: 5.2 }], kiosks: 3, domes: 'marble', climb: 'w',
 };
 
-/** Guard rounds, for the garrison to post. */
-export const MANSION_ROUNDS = [
-  { points: [[W - 8, AXIS - 6], [W - 8, S + 6], [TERRACE_WEST + 4, S + 6], [TERRACE_WEST + 4, AXIS - 6]], level: 0 },
-  { points: [[W - 8, AXIS + 6], [W - 8, N - 6], [TERRACE_WEST + 4, N - 6], [TERRACE_WEST + 4, AXIS + 6]], level: 0 },
-  { points: [[E + 2.4, S + 8], [E + 2.4, N - 12]], level: TERRACE },
-  { points: [[W + 2.5, AXIS - 3.2], [W + 2.5, AXIS + 3.2]], level: 0 },
-] as const;
-
 export function addMansion(kit: CityKit): void {
   walls(kit);
   greatGate(kit, GATE);

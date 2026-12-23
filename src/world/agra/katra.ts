@@ -9,7 +9,7 @@ import { createRng, pick, range, type Rng } from '../rand';
 import { UNIT_BOX, UNIT_CYLINDER, UNIT_PLANE } from '../shapes';
 import { STONE, type CityKit } from './cityKit';
 import { gateLeaves, greatGate, type GateSpec } from './gateworks';
-import { floor, plank } from './parts';
+import { floor } from './parts';
 import { treeSeat } from './square';
 import type { TreeSpec } from './trees';
 
@@ -24,6 +24,9 @@ const WEST: GateSpec = {
   openings: [{ at: 0, half: 1.4, soffit: 4.4 }], kiosks: 2, domes: 'stone', climb: 'w', mat: 'plaster', color: '#e2cba2',
 };
 
+/** Undyed cotton: what most of the stock is, and what every dye fades toward. */
+const PALE = colour('#dccaa4');
+
 export function addKatra(kit: CityKit): void {
   greatGate(kit, EAST);
   gateLeaves(kit, EAST, false);
@@ -34,9 +37,6 @@ export function addKatra(kit: CityKit): void {
   const rng = createRng(1618);
   for (const [x, y] of [[40.6, 5.6], [44, 6.1], [47.2, 5.4], [50.6, 6.2], [54.2, 5.7]] as const) overhead(kit, x, 61, 64.7, y, rng);
   for (const [x, y] of [[73.5, 5.5], [77, 6], [82.8, 5.3], [86.4, 5.7]] as const) overhead(kit, x, 65, 68.8, y, rng);
-  plank(kit, [52, 60.2], [52, 64.4], 7.15);
-  plank(kit, [76.4, 64.8], [76.4, 69], 7.05);
-  plank(kit, [57.5, 73.8], [60, 77.5], 7.02);
   dyers(kit);
   treeSeat(kit, 66.6, 62.4);
   counters(kit, rng);
@@ -44,7 +44,7 @@ export function addKatra(kit: CityKit): void {
 
 /** A bolt of cloth slung from roof to roof across the lane (`x` east to west), sagging: shade, and the market's sign. */
 function overhead(kit: CityKit, x: number, z0: number, z1: number, y: number, rng: Rng): void {
-  const [color, stripe] = [pick(rng, DYES), pick(rng, DYES)];
+  const [color, stripe] = [pick(rng, DYES), pick(rng, DYES)].map((dye) => dye.clone().lerp(PALE, range(rng, 0.1, 0.35)));
   const w = range(rng, 1.5, 2.3);
   const parts = 6;
   const at = (t: number): readonly [number, number] => [z0 + (z1 - z0) * t, y - 0.75 * (1 - (2 * t - 1) ** 2)];
@@ -93,8 +93,8 @@ function counters(kit: CityKit, rng: Rng): void {
   for (const [x, z] of [[42.4, 64.2], [51.8, 63.7], [41, 61.7], [54.6, 60.9], [74.8, 65.5], [84.6, 66.1], [85.6, 67.5]] as const) {
     kit.solid(cs(x, 0, z, 2.1, 0.4, 0.75), 'wood', '#a07c58', { tag: 'counter' });
     kit.deco((batch) => {
-      for (let u = -0.85; u < 0.9; u += 0.34) for (let k = 0, y = 0.4; k < 3 + Math.floor(rng() * 4); k++, y += 0.1) {
-        batch.add('cloth', UNIT_BOX, place(x + u, y, z + range(rng, -0.03, 0.03), range(rng, -0.05, 0.05), 0.31, 0.095, 0.5), { color: pick(rng, DYES) });
+      for (let u = -0.85; u < 0.9; u += 0.34) for (let k = 0, y = 0.4; k < 4 + Math.floor(rng() * 5); k++, y += 0.062) {
+        batch.add('cloth', UNIT_BOX, place(x + u, y, z + range(rng, -0.03, 0.03), range(rng, -0.05, 0.05), 0.31, 0.058, 0.5), { color: pick(rng, DYES).clone().lerp(PALE, range(rng, 0.1, 0.5)) });
       }
     });
   }
