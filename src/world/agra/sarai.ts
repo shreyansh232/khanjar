@@ -8,6 +8,7 @@ import type { Vec2 } from '../layout';
 import { sack } from '../props';
 import { createRng, range } from '../rand';
 import { UNIT_CYLINDER, domeGeometry } from '../shapes';
+import type { Beast } from './beasts';
 import { STONE, type CityKit } from './cityKit';
 import { gateLeaves, greatGate, type GateSpec } from './gateworks';
 import { archRow, floor, plank } from './parts';
@@ -89,11 +90,16 @@ function well(kit: CityKit, [x, z]: Vec2): void {
 /** What came in with today's caravans. */
 function court(kit: CityKit): void {
   const rng = createRng(1631);
-  bullockCart(kit, 57.5, -9, 'x', 1, 'sacks');
+  bullockCart(kit, 57.5, -9, 'x', 1, 'sacks', true);
   bullockCart(kit, 70.5, -5.5, 'z', 1, 'empty');
   bullockCart(kit, 61, 9.5, 'x', -1, 'hay');
   openShed(kit, [66, 12.5, 77.5, 18, 2.5]);
   trough(kit, 71.5, -10.5, 'x', 4.2);
+  const resting: readonly (readonly [Beast, number, number, number])[] = [
+    ['camel', 73.4, -12.6, 0.2], ['camel', 77, -16.8, 5.4], ['camel', 69.4, -13.2, 0.7], ['horse', 68.4, 15.4, 3.1], ['horse', 71.4, 15.2, 3.2], ['horse', 74.6, 15.5, 3],
+    ['camel', 92.4, -22, 1.6], ['camel', 93, -25, 1.5], ['zebu', 86.8, -13.6, 4.6], ['zebu', 93, 15.5, 2.2],
+  ];
+  for (const b of resting) kit.beast(...b);
   for (const [x, z] of [[68.5, 15], [74, 15.6], [76.5, -14], [70, -8.8]] as const) fodder(kit, x, z, rng);
   for (const [x, z, n] of [[53.6, 9, 9], [53.4, -8.5, 7], [66.5, -22, 8], [78, -20, 6], [81.4, 8.6, 7]] as const) bales(kit, x, z, n, rng);
 }

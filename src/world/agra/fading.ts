@@ -1,7 +1,7 @@
 // Distance fading on top of the plain Batcher (which merges by material and plot of ground): the small pieces of each
 // plot hang on a switch the renderer throws by distance, so a street far off costs its masses only. Same `add` as the
 // Batcher, so every existing maker (facades, props, chhatris) can draw into it.
-import { Group, LOD, Matrix4, Vector3, type BufferGeometry, type Material, type Mesh, type Object3D } from 'three';
+import { Group, InstancedMesh, LOD, Matrix4, Vector3, type BufferGeometry, type Material, type Mesh, type Object3D } from 'three';
 import { Batcher, type PieceOptions } from '../batch';
 import type { MaterialKey } from '../materials';
 
@@ -27,7 +27,10 @@ export class FadingBatcher extends Batcher {
     super.build(parent, materials, shadows);
     const small = new Group();
     this.detail.build(small, materials, shadows);
-    for (const mesh of [...small.children] as Mesh[]) parent.add(fading(mesh));
+    for (const mesh of [...small.children] as Mesh[]) {
+      mesh.geometry.computeBoundingSphere();
+      parent.add(fading(mesh));
+    }
   }
 }
 
@@ -37,14 +40,15 @@ function longestSide(source: BufferGeometry, matrix: Matrix4): number {
   return Math.max(...[0, 1, 2].map((i) => COLUMN.setFromMatrixColumn(matrix, i).length() * SIZE.getComponent(i)));
 }
 
-/** `mesh` shown only near its own middle. */
-function fading(mesh: Mesh): LOD {
-  mesh.geometry.computeBoundingSphere();
+/** `mesh` shown only within `range` metres of its own middle. */
+export function fading(mesh: Mesh, range = DETAIL_RANGE): LOD {
+  const sphere = mesh instanceof InstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere;
+  if (!sphere) throw new Error(`fading needs the bounding sphere of ${mesh.name || 'a mesh'}`);
   const lod = new LOD();
-  lod.position.copy(mesh.geometry.boundingSphere!.center);
+  lod.position.copy(sphere.center);
   mesh.position.copy(lod.position).negate();
   mesh.updateMatrix();
   lod.addLevel(mesh, 0);
-  lod.addLevel(new Group(), DETAIL_RANGE);
+  lod.addLevel(new Group(), range);
   return lod;
 }

@@ -11,6 +11,7 @@ import { BAND_DEPTH } from '../ledgeRows';
 import { CHHAJJA_DEPTH, ledgeFace, type LedgeFace } from '../ledgeFace';
 import type { MaterialKey } from '../materials';
 import { UNIT_GROUND } from '../shapes';
+import { BEAST_SIZE, type Beast, type BeastSpec } from './beasts';
 import { OUTWARD, type Dir, type Rect, type Side } from './types';
 
 /** Red Fatehpur sandstone, the buff stone used for trim, lime plaster and white marble. */
@@ -46,11 +47,21 @@ export function faceOf(b: BuildingSpec, side: Side, kind: Face['kind']): Face {
 
 export class CityKit extends Kit {
   readonly climbs: ClimbFace[] = [];
+  readonly beasts: BeastSpec[] = [];
 
   /** Solid masonry from the ground up whose `sides` can be climbed and whose top is a roof. */
   climbable(id: string, box: BoxSpec, mat: MaterialKey, color: string, sides: string, trim: string = STONE.buff): void {
     this.mass(box, mat, color, id);
     for (const side of [...sides] as Side[]) this.handholds(specOf(id, box), side, trim);
+  }
+
+  /** A standing animal: solid as its body is long and wide. */
+  beast(kind: Beast, x: number, z: number, yaw: number): void {
+    this.beasts.push({ kind, x, z, yaw });
+    const [long, wide] = BEAST_SIZE[kind];
+    const [c, s] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
+    const [hx, hz] = [(s * long + c * wide) * 0.92, (c * long + s * wide) * 0.92];
+    this.collide([x - hx, 0, z - hz, x + hx, kind === 'elephant' ? 2.7 : 1.5, z + hz], 'beast');
   }
 
   /** Tank, channel or basin filled to `y`. */

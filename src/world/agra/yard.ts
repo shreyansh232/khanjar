@@ -22,8 +22,8 @@ const HIP = new ConeGeometry(0.72, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.
 
 export type Load = 'empty' | 'sacks' | 'hay' | 'stone';
 
-/** A country cart. `along` is the axis its shafts lie on; `nose` which way they point. */
-export function bullockCart(kit: CityKit, x: number, z: number, along: 'x' | 'z', nose: 1 | -1, load: Load): void {
+/** A country cart. `along` is the axis its shafts lie on; `nose` which way they point; `yoked` with its pair of bullocks. */
+export function bullockCart(kit: CityKit, x: number, z: number, along: 'x' | 'z', nose: 1 | -1, load: Load, yoked = false): void {
   const yaw = along === 'z' ? (nose > 0 ? 0 : Math.PI) : nose * (Math.PI / 2);
   const base = place(x, 0, z, yaw);
   const rng = createRng(Math.abs(Math.round(x * 13 + z * 7)));
@@ -43,6 +43,11 @@ export function bullockCart(kit: CityKit, x: number, z: number, along: 'x' | 'z'
     if (load === 'hay') batch.add('thatch', STACK, base.clone().multiply(place(0, 0.8, 0, 0, 2, 1.9, 3)), { color: colour('#cdb377') });
     if (load === 'stone') batch.add('marble', UNIT_BOX, base.clone().multiply(place(0, 0.81, -0.1, 0.03, 0.95, 0.8, 1.9)), { color: colour('#fbf6ea') });
   });
+  if (yoked) for (const s of [-0.6, 0.6]) {
+    const [ahead, aside] = [2.45 * nose, s];
+    if (along === 'z') kit.beast('zebu', x + aside, z + ahead, yaw);
+    else kit.beast('zebu', x + ahead, z + aside, yaw);
+  }
   const tall = load === 'hay' ? 2.5 : 1.35;
   kit.collide(along === 'z' ? cs(x, 0, z, 1.8, tall, 2.7) : cs(x, 0, z, 2.7, tall, 1.8), 'cart');
 }

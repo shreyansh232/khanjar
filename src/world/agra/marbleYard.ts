@@ -43,8 +43,8 @@ export function addMarbleYard(kit: CityKit): void {
   landing(kit);
   crane(kit, -183.6, -76.5);
   finishedWork(kit);
-  bullockCart(kit, -157.5, -68.5, 'x', 1, 'stone');
-  bullockCart(kit, -147, -48.5, 'x', 1, 'stone');
+  bullockCart(kit, -157.5, -68.5, 'x', 1, 'stone', true);
+  bullockCart(kit, -147, -48.5, 'x', 1, 'stone', true);
   bullockCart(kit, -139, -92.5, 'z', -1, 'empty');
   chips(kit, rng);
   fence(kit, [[-133.5, -50], [-134.5, -66], [-132, -79], [-135, -92], [-133.5, -110], [-146, -112.5]], 1.25);

@@ -4,6 +4,7 @@
 import { cs } from '../fortKit';
 import type { Vec2 } from '../layout';
 import { createRng, pick, range } from '../rand';
+import type { Beast } from './beasts';
 import type { CityKit } from './cityKit';
 import { marketShade } from './parts';
 import type { TreeSpec } from './trees';
@@ -47,12 +48,26 @@ export function addNakhas(kit: CityKit): void {
   haystack(kit, -90.4, -58.4, 1.3, 2.8);
   haystack(kit, -124, -104, 2, 4.2);
   haystack(kit, -106.5, -108, 1.6, 3.4);
-  bullockCart(kit, -97.5, -57, 'z', -1, 'hay');
+  bullockCart(kit, -97.5, -57, 'z', -1, 'hay', true);
   bullockCart(kit, -66, -58, 'x', -1, 'empty');
-  bullockCart(kit, -109, -72.5, 'x', 1, 'sacks');
+  bullockCart(kit, -109, -72.5, 'x', 1, 'sacks', true);
   bullockCart(kit, -84, -112, 'x', 1, 'hay');
   for (const [x, z] of [[-75, -55], [-112, -54], [-85, -76], [-92, -100], [-116, -82], [-122, -88], [-100, -73], [-68, -83], [-122, -67]] as const) fodder(kit, x + range(rng, -1, 1), z + range(rng, -1, 1), rng);
   dealers(kit);
+  livestock(kit);
+}
+
+/** What is for sale today, in its pen or on its rope. Nose directions vary as beasts' do. */
+function livestock(kit: CityKit): void {
+  ELEPHANT_STAKES.forEach(([x, z], i) => kit.beast('elephant', x + 2.6, z + (i - 1) * 0.8, [1.3, 1.9, 0.9][i]));
+  const pens: readonly (readonly [Beast, number, number, number])[] = [
+    ['zebu', -76.5, -60, 0.6], ['zebu', -79.5, -55.6, 2.2], ['zebu', -73.8, -53.4, 4.4], ['zebu', -81.6, -61, 1.1], ['zebu', -74.6, -58.7, 3.4],
+    ['horse', -86.5, -75, 1.5], ['horse', -82, -80.4, 2.6], ['horse', -89, -79.6, 0.4],
+    ['camel', -107.6, -57.4, 0.3], ['camel', -113.6, -56.5, 1.9], ['camel', -109, -62.6, 3.9],
+    ['zebu', -95, -99, 1.2], ['zebu', -91.2, -102.4, 5.2], ['zebu', -97.4, -103, 2.6], ['zebu', -90.4, -98.2, 3.6],
+    ['horse', -99, -76.5, 1.57], ['horse', -99.2, -73.4, 1.57], ['horse', -98.8, -70.6, 1.57], ['camel', -122.3, -70.6, 1.2], ['camel', -94.5, -86.4, 4.2],
+  ];
+  for (const b of pens) kit.beast(...b);
 }
 
 /** Where the bargaining is done: hands hidden under a cloth, on a rug, in the shade. */

@@ -1,6 +1,7 @@
 // Draws the new city: land, river, far shore, and every district's static pieces cut into plots.
 import { Group, type Material, type Object3D } from 'three';
 import type { MaterialKey } from '../materials';
+import { herd } from './beasts';
 import { edgeTrees } from './edges';
 import { farShore } from './farShore';
 import { mansionTrees } from './mansion';
@@ -25,6 +26,6 @@ export async function addAgra(parent: Object3D, materials: Record<MaterialKey, M
   const pieces = new FadingBatcher();
   agraKit().draw(pieces);
   pieces.build(city, materials, true);
-  city.add(terrainMesh(materials.dirt), await riverMesh(), farShore(materials), plantTrees(TREES(), true));
+  city.add(terrainMesh(materials.dirt), await riverMesh(), farShore(materials), ...await herd(agraKit().beasts), plantTrees(TREES(), true));
   parent.add(city);
 }
