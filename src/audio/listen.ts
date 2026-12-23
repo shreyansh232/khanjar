@@ -7,6 +7,10 @@ export interface Payload {
   weapon?: Weapon;
   victim?: string;
   lethal?: boolean;
+  damage?: number;
+  /** A swing's step in the player's chain (0: an enemy's), and whether a parry was smashed through. */
+  combo?: number;
+  broken?: boolean;
   stealth?: boolean;
   /** Why a guard was alerted: sight, shout or body. */
   cause?: string;

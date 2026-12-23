@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ambienceMix, landGain, spatialize, tensionLevel, vary } from './mix';
+import { ambienceMix, fearLevel, landGain, spatialize, tensionLevel, vary } from './mix';
 
 const listener = { x: 0, y: 0, z: 0, fx: 0, fz: -1 };
 
@@ -15,6 +15,10 @@ describe('spatialize', () => {
     expect(spatialize(listener, { x: 10, y: 0, z: 0 }).pan).toBeGreaterThan(0.8);
     expect(spatialize(listener, { x: -10, y: 0, z: 0 }).pan).toBeLessThan(-0.8);
     expect(spatialize(listener, { x: 0, y: 0, z: -10 }).pan).toBeCloseTo(0);
+  });
+  it('holds a sound at arm’s length when asked, however near its source', () => {
+    expect(spatialize(listener, { x: 0, y: 0, z: -1 }, 16).gain).toBeCloseTo(0.25);
+    expect(spatialize(listener, { x: 0, y: 0, z: -40 }, 16).gain).toBeCloseTo(0.1);
   });
   it('flips the pan when the listener turns around', () => {
     const behind = { ...listener, fz: 1 };
@@ -40,6 +44,11 @@ describe('levels', () => {
     expect(roof.crowd).toBeLessThan(0.2);
     expect(roof.wind).toBeGreaterThan(street.wind);
     expect(roof.birds).toBeGreaterThan(street.birds);
+  });
+  it('is silent with nobody fleeing and swells with the number running', () => {
+    expect(fearLevel(0)).toBe(0);
+    expect(fearLevel(2)).toBeLessThan(fearLevel(6));
+    expect(fearLevel(40)).toBe(1);
   });
   it('only builds tension once a guard is suspicious', () => {
     expect(tensionLevel(0.2)).toBe(0);

@@ -30,7 +30,16 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## In flight (2026-12-06) — mission 1 in the fort
+## In flight (2026-12-23) — round 4: realism, mechanics, story and sound, bugs
+Five agents work in their own git worktrees under `/Users/shreyanshpandey/khanjar-worktrees/`, all branched from `v1-browser` at d08ebf8:
+`agent/bugs` (Sonnet: fort pathfinding, guard stacking, roof hunts, pause, hold-to-restart, markers), `agent/visuals` (Opus: rendering,
+materials, people, architecture), `agent/mechanics` (Opus: locomotion, combat, falls, camera), `agent/story` (Opus: sound, story, first level).
+`agent/map` (Opus, from a later commit): researches Agra in 1656 and expands the map (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`); merges last.
+Each commits on its own branch; the lead reviews and merges into `v1-browser` in the order bugs, mechanics, story, visuals, then runs all
+suites. Nothing from this round is pushed. If cut off: `git worktree list`, read `git log v1-browser..agent/<name>` and `git status` in each,
+review, merge. Run at most 3 browsers at once: with 5 the page boot times out and timing checks fail falsely.
+
+## Done (2026-12-06) — mission 1 in the fort
 Plan: `docs/FORT_MISSION.md`. Committed: 6869360 (fort rebuild, archers, knives, mini-map, climbing pose + free-run
 down), 29db4b8 (fort polish), e84299e (fort mission), 13de2e4 (playtest round 1 fixes), 85d36b6 (playtest round 2
 fixes: camera re-seat/doorways, archer telegraph, opportunity toasts, reframed scenes, dressed interiors).
