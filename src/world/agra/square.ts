@@ -11,6 +11,7 @@ import { archRow, floor, marketShade } from './parts';
 import { SQUARE, TRIPOLIA } from './sites';
 import type { TreeSpec } from './trees';
 import type { Rect } from './types';
+import { bullockCart, fodder } from './yard';
 
 const W = SQUARE[2];
 
@@ -33,6 +34,8 @@ const SHOP_ROOF = 5.5;
 const PITCHES: readonly (readonly [number, number, number, number])[] = [
   [-70, 57, 3.4, 2.6], [-70, 62.5, 3.2, 2.8], [-70.5, 68, 3.6, 2.6], [-77, 59.5, 3, 2.6], [-77.4, 65, 3.4, 2.8],
   [-98, 58, 3.4, 2.8], [-98.4, 64, 3.2, 2.6], [-104.5, 60.5, 3.4, 2.8], [-104, 107, 3.4, 2.8], [-97.5, 109, 3.2, 2.6], [-90.5, 107.5, 3.4, 2.6], [-72, 109, 3.4, 2.8],
+  // Down the middle, either side of the way to the mosque steps, and along the arcades.
+  [-98, 80.4, 3.4, 2.8], [-104.4, 79.8, 3, 2.6], [-83.6, 80.6, 3.4, 2.6], [-77.6, 98.6, 3, 2.6], [-108.6, 98.2, 2.8, 3], [-83.4, 109.4, 3.2, 2.6], [-92.4, 57.4, 3, 2.6],
 ];
 
 export const SQUARE_TREES: readonly TreeSpec[] = [
@@ -50,6 +53,20 @@ export function addSquare(kit: CityKit): void {
   for (const t of SQUARE_TREES) treeSeat(kit, t.x, t.z);
   storyteller(kit, -86, 97);
   waterStall(kit, -88, 74);
+  carriers(kit);
+}
+
+/** Those who brought the market here: carts standing empty, their bullocks eating, a camel being unloaded. */
+function carriers(kit: CityKit): void {
+  bullockCart(kit, -106.4, 71.6, 'z', 1, 'empty');
+  bullockCart(kit, -108.8, 106.6, 'z', -1, 'sacks', true);
+  bullockCart(kit, -67.6, 106.6, 'x', 1, 'hay');
+  kit.beast('zebu', -103.2, 73.4, 1.2);
+  kit.beast('camel', -77.8, 106.8, 0.1);
+  kit.beast('camel', -100.8, 101.6, 2.6);
+  kit.beast('horse', -66.4, 51.4, 0.2);
+  const rng = createRng(1649);
+  for (const [x, z] of [[-101.4, 74.2], [-100, 103.4], [-66, 53.6]] as const) fodder(kit, x, z, rng);
 }
 
 /** A row of open-fronted shops: flat stone roof to walk on, handholds up the front, goods on the threshold. */

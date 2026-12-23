@@ -7,25 +7,47 @@ import type { Species } from './trees';
 
 const UP = new Vector3(0, 1, 0);
 
-/** A spray of small leaves on a clear ground. */
+/** Corner of the leaf picture that is plain white, for blades and leaflets cut as geometry. */
+const SOLID = 0.02;
+
+/** Twigs with their leaflets in pairs, as neem and mango carry them, on a clear ground. */
 export function leafTexture(): CanvasTexture {
-  const size = 128;
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const g = canvas.getContext('2d');
   if (!g) throw new Error('2D canvas unavailable for leaves');
   const rng = createRng(77);
-  for (let i = 0; i < 120; i++) {
-    const r = Math.sqrt(rng()) * size * 0.44;
-    const a = rng() * Math.PI * 2;
-    const light = Math.round(range(rng, 130, 255));
-    g.fillStyle = `rgb(${light},${light},${Math.round(light * 0.86)})`;
+  const leaflet = (x: number, y: number, turn: number, length: number, light: number): void => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn);
+    g.fillStyle = `rgb(${light},${light},${Math.round(light * 0.84)})`;
     g.beginPath();
-    g.ellipse(size / 2 + Math.cos(a) * r, size / 2 + Math.sin(a) * r, range(rng, 4, 8), range(rng, 2, 3.4), rng() * Math.PI, 0, Math.PI * 2);
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(length * 0.4, -length * 0.22, length, 0);
+    g.quadraticCurveTo(length * 0.4, length * 0.22, 0, 0);
     g.fill();
+    g.fillStyle = 'rgba(255,255,235,0.35)';
+    g.fillRect(0, -0.7, length * 0.9, 1.4);
+    g.restore();
+  };
+  for (let t = 0; t < 26; t++) {
+    const turn = t * 2.4 + range(rng, -0.3, 0.3);
+    const start = range(rng, 0, 0.16) * size;
+    const pairs = Math.floor(range(rng, 7, 11));
+    const base = range(rng, 105, 200);
+    for (let k = 0; k < pairs; k++) {
+      const r = start + k * size * 0.034;
+      const [x, y] = [size / 2 + Math.cos(turn) * r, size / 2 + Math.sin(turn) * r];
+      for (const side of [-1, 1]) leaflet(x, y, turn + side * range(rng, 0.7, 1.05), size * range(rng, 0.075, 0.105), Math.round(Math.min(255, base + range(rng, -20, 55))));
+    }
   }
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, size - size * SOLID * 2, size * SOLID * 2, size * SOLID * 2);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
   return texture;
 }
 
@@ -69,6 +91,27 @@ function card(at: Vector3, heart: Vector3, size: number, rng: Rng): BufferGeomet
   return plane;
 }
 
+/** Blades cut as single tapering triangles: [root, tip, width at the root, light at the root]. */
+function blades(cuts: readonly (readonly [Vector3, Vector3, number, number])[]): BufferGeometry {
+  const [position, normal, colour, uv]: number[][] = [[], [], [], []];
+  for (const [root, tip, width, light] of cuts) {
+    const along = tip.clone().sub(root).normalize();
+    const side = new Vector3(-along.z, 0, along.x);
+    if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+    side.normalize().multiplyScalar(width / 2);
+    const up = along.clone().multiplyScalar(-along.y).add(UP).normalize();
+    for (const [p, l] of [[root.clone().sub(side), light], [root.clone().add(side), light], [tip, 1]] as const) {
+      position.push(p.x, p.y, p.z);
+      normal.push(up.x, Math.max(0.5, up.y), up.z);
+      colour.push(l, l, l);
+      uv.push(SOLID, SOLID);
+    }
+  }
+  const g = new BufferGeometry();
+  for (const [name, values, size] of [['position', position, 3], ['normal', normal, 3], ['color', colour, 3], ['uv', uv, 2]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(values), size));
+  return g;
+}
+
 function branch(from: Vector3, to: Vector3, r0: number, r1: number): BufferGeometry {
   const axis = to.clone().sub(from);
   const g = new CylinderGeometry(r1, r0, axis.length(), 8, 1, true).translate(0, axis.length() / 2, 0);
@@ -97,9 +140,9 @@ function broadTree(rng: Rng, spread: number, trunk: number): Model {
     const heart = new Vector3(Math.cos(a) * reach, range(rng, 0.56, 0.74) + (b === 0 ? 0.1 : 0), Math.sin(a) * reach);
     wood.push(branch(fork, heart, 0.018, 0.006));
     const r = range(rng, 0.15, 0.2);
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 42; i++) {
       const dir = new Vector3(range(rng, -1, 1), range(rng, -0.8, 1), range(rng, -1, 1)).normalize();
-      leaves.push(card(heart.clone().addScaledVector(dir, r * range(rng, 0.55, 1)), heart.clone().setY(heart.y - 0.06), range(rng, 0.15, 0.22), rng));
+      leaves.push(card(heart.clone().addScaledVector(dir, r * range(rng, 0.55, 1)), heart.clone().setY(heart.y - 0.06), range(rng, 0.14, 0.2), rng));
     }
   }
   return { leaves: mergeGeometries(leaves)!, wood: mergeGeometries(wood)! };
@@ -108,18 +151,22 @@ function broadTree(rng: Rng, spread: number, trunk: number): Model {
 function palmTree(rng: Rng): Model {
   const top = new Vector3(0.05, 0.84, 0);
   const wood = [branch(new Vector3(), new Vector3(0.03, 0.45, 0), 0.022, 0.017), branch(new Vector3(0.03, 0.45, 0), top, 0.017, 0.016)];
-  const leaves: BufferGeometry[] = [];
-  for (let i = 0; i < 18; i++) {
+  const cuts: [Vector3, Vector3, number, number][] = [];
+  for (let i = 0; i < 22; i++) {
     const a = i * 2.4;
-    const lift = 1 - i / 14;
-    for (let s = 0; s < 5; s++) {
-      const t = (s + 0.7) / 5;
-      const at = new Vector3(Math.cos(a) * t * 0.24, lift * t * 0.14 - t * t * 0.12, Math.sin(a) * t * 0.24).add(top);
-      const strip = card(at, top.clone().setY(top.y - 0.1), 0.075, rng);
-      leaves.push(strip);
+    const lift = 1.1 - i / 13;
+    const reach = range(rng, 0.25, 0.32);
+    const at = (t: number): Vector3 => new Vector3(Math.cos(a) * t * reach, lift * t * 0.17 - t * t * 0.17, Math.sin(a) * t * reach).add(top);
+    // The rib, then leaflets hanging either side of it, longest in the middle.
+    for (let s = 0; s < 5; s++) cuts.push([at(s / 5), at((s + 1.6) / 5), 0.007, 0.7]);
+    for (let k = 2; k < 19; k++) for (const side of [-1, 1]) {
+      const root = at(k / 19);
+      const length = 0.085 * Math.sin((k / 21) * Math.PI) + 0.02;
+      const out = new Vector3(-Math.sin(a) * side + Math.cos(a) * 0.7, -0.35, Math.cos(a) * side + Math.sin(a) * 0.7).normalize();
+      cuts.push([root, root.clone().addScaledVector(out, length), 0.009, 0.6]);
     }
   }
-  return { leaves: mergeGeometries(leaves)!, wood: mergeGeometries(wood)! };
+  return { leaves: blades(cuts), wood: mergeGeometries(wood)! };
 }
 
 function cypressTree(rng: Rng): Model {
@@ -145,14 +192,15 @@ function shrub(rng: Rng): Model {
   return { leaves: mergeGeometries(leaves)!, wood: branch(new Vector3(), new Vector3(0, 0.3, 0), 0.03, 0.02), blooms: mergeGeometries(blooms)! };
 }
 
-/** Two or three plants of a field crop: upright blades, and for mustard a head of small flowers. */
+/** A few plants of a field crop: a tuft of leaning blades, and for mustard stems with a head of small flowers. */
 function crop(rng: Rng, flowers: boolean): Model {
-  const blades = Array.from({ length: 7 }, () => {
-    const at = new Vector3(range(rng, -0.35, 0.35), range(rng, 0.3, 0.55), range(rng, -0.35, 0.35));
-    return card(at, new Vector3(at.x * 0.5, 0, at.z * 0.5), 0.62, rng);
+  const cuts = Array.from({ length: flowers ? 16 : 24 }, (): [Vector3, Vector3, number, number] => {
+    const root = new Vector3(range(rng, -0.5, 0.5), 0, range(rng, -0.5, 0.5));
+    const tall = flowers ? range(rng, 0.35, 0.95) : range(rng, 0.6, 1);
+    return [root, new Vector3(root.x + range(rng, -0.3, 0.3), tall, root.z + range(rng, -0.3, 0.3)), flowers ? 0.07 : 0.06, 0.45];
   });
-  const heads = Array.from({ length: 8 }, () => card(new Vector3(range(rng, -0.4, 0.4), range(rng, 0.78, 1), range(rng, -0.4, 0.4)), new Vector3(0, 0.3, 0), 0.24, rng));
-  return { leaves: mergeGeometries(blades)!, wood: branch(new Vector3(), new Vector3(0, 0.4, 0), 0.012, 0.008), blooms: flowers ? mergeGeometries(heads)! : undefined };
+  const heads = Array.from({ length: 9 }, () => card(new Vector3(range(rng, -0.45, 0.45), range(rng, 0.74, 1), range(rng, -0.45, 0.45)), new Vector3(0, 0.3, 0), 0.2, rng));
+  return { leaves: blades(cuts), wood: branch(new Vector3(), new Vector3(0, 0.4, 0), 0.012, 0.008), blooms: flowers ? mergeGeometries(heads)! : undefined };
 }
 
 export function models(): Record<Species, Model> {
