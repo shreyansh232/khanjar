@@ -69,3 +69,26 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   frame (animationLod.ts, plugged into ai/body.ts) and characters beyond 20 m cast no shadow. Street 276 -> 159 draw
   calls, fight 530 -> 281, main-thread 6.4 -> 3.5 ms/frame, garbage 38 -> 18 MB/s. Left: ~15k triangles per character
   (boots are 9k of them); a decimated far mesh would be the next step.
+
+## D. Lead's playtest of build d08ebf8 (owner: bug fixer)
+- [x] D1 **Guards cannot find their way inside the fort.** Only the bazaar's cross of streets is routed; elsewhere they
+  head straight for the goal and press against walls (roused garrison: most moved under 7 m in 15 s).
+  Fixed: A* over 0.5 m cells (`ai/navGrid.ts`, `pathSearch.ts`, `pathfinder.ts`), sliding along ledges, wall archers
+  keep to their walls. Left: the south-wall lookout's only way down is the long way round (> 40 s).
+- [ ] D2 **Hunting guards stack inside each other** (three at exactly the same spot below a roof).
+- [ ] D3 **A player on a roof is unbeatable:** guards press the wall under the eaves and give up after 5 s.
+- [ ] D4 **No pause:** Esc / lost focus frees the pointer but the world keeps running.
+- [ ] D5 **One press of R restarts the whole mission**, next to the combat keys.
+- [ ] D6 **Opportunity markers never go away** (seen once, floats over the bazaar from 168 m through every wall);
+  the current objective's marker stays at any range.
+- [ ] D7 **Strike prompt shows both E and X**, and appears over civilians Arman merely jumps past.
+- [ ] D8 Hunt for more across every system.
+- [ ] D9 **Guards ignore corpses** (a patrol walked 0.03 m from a dead guard and stayed calm).
+- [ ] D10 **Porters walk through the player** and everything else (closest distance 0 m).
+- [ ] D11 **Porters ignore violence** beside them; munshi and cell prisoners likewise.
+- [ ] D12 **One stuck prisoner freezes the whole breakout** (legs advance only when all arrive).
+- [ ] D13 **Mukund walks through the player** (closest 0.35 m, inside both bodies): `stepAlongRoute` has no collision.
+- [ ] D14 **Narrow window (700x1000):** the contract panel runs under the gaze meter and badges; mini-map crowds them.
+- [ ] D14b (to verify) An alerted archer's height dropped 6.8 m: posts are meant to hold their wall.
+- [ ] D15 **The player cannot tell why he was spotted or where the guards think he is** (INSPIRATION.md P3): one
+  last-seen marker while they hunt blind or search, and the reason on the HUD.

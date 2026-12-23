@@ -123,7 +123,7 @@ export class Archery {
     const { body } = this;
     const away = headingTo(from, body.position);
     const goal = { x: body.position.x + Math.sin(away) * BACK_OFF_GOAL, z: body.position.z + Math.cos(away) * BACK_OFF_GOAL };
-    body.navigate(this.ctx.collision, goal, archer.backOffSpeed, dt);
+    body.dash(this.ctx.collision, goal, archer.backOffSpeed, dt);
     body.animate('walk');
   }
 

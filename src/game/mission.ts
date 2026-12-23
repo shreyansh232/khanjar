@@ -3,7 +3,9 @@
 // porters, garrison, target, opportunities and the melee system to the mission rules and the overlay.
 import { Vector3 } from 'three';
 import { Body } from '../ai/body';
+import { Bystander } from '../ai/bystander';
 import { Crowd } from '../ai/crowd';
+import { BODY_SPACE, keepApart, PLAYER_SPACE } from '../ai/separation';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
 import type { Guard, GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
@@ -98,7 +100,8 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   const done = new Set<Optional>();
   const opportunities = buildOpportunities({ collision: ctx.collision, doors, prisoners, guards, havildar, done });
   const interactions = new Interactions(opportunities.interactions);
-  const alarms = new Alarms(guards, crowd, player);
+  const clerk = new Bystander(ctx, munshi, 'talk');
+  const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk]);
   const combat = new Combat(ctx, player, {
     combatants: guards,
     victims: () => [target, ...guards, ...crowd.living, ...porters.living, ...(munshi.alive ? [munshi] : [])].filter((v) => v.alive),
@@ -137,8 +140,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
 
   function placeMunshi(): void {
     const [dx, dz] = FORT_PLAN.daftar.desk;
-    munshi.place(dx + MUNSHI_OFFSET, dz, Math.PI / 2);
-    munshi.animate('talk');
+    clerk.settle(dx + MUNSHI_OFFSET, dz, Math.PI / 2);
   }
 
   /** Enter or Space (A / Menu on a controller) confirms the title and end pages. */
@@ -169,7 +171,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
 
   /** The mark is dead: everyone alive in the fort hunts the killer, and archers will shoot. */
   function rouseFort(): void {
-    const at = { x: player.position.x, z: player.position.z };
+    const at = { x: player.position.x, y: player.position.y, z: player.position.z };
     for (const guard of guards) {
       if (!guard.alive || guard.aware) continue;
       guard.alert(at);
@@ -191,6 +193,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     done.clear();
     placeMunshi();
     combat.reset();
+    alarms.reset();
     ctx.input.lockPointer();
     dispatch('restart');
   }
@@ -204,13 +207,18 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   function updateActors(dt: number, watching: boolean): void {
     const obstacles = [player.position, target.position, ...guards.map((g) => g.position)];
     crowd.update(dt, obstacles);
-    porters.update(dt);
+    porters.update(dt, [
+      { position: player.position, space: PLAYER_SPACE },
+      ...guards.filter((g) => g.alive).map((g) => ({ position: g.position, space: BODY_SPACE })),
+    ]);
     prisoners.update(dt);
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
     for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale });
-    alarms.afterGuards();
+    keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }], dt);
+    alarms.afterGuards(dt);
     target.update(dt, guards, player);
+    clerk.update(dt);
     munshi.update(dt);
   }
 
