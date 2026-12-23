@@ -1,125 +1,122 @@
-// Kill scene (~12.6 s): Rai Mukund falls in slow motion; Arman crouches by him wherever he fell in the fort while
-// the world moves at a crawl. His reason, the next name, and a barb about Arman's father.
+// Last words. Rai Mukund falls wherever he was struck; Arman kneels by him while the world crawls. He takes his
+// killer for a thief, then sees whose son it is. Struck from above he sees nothing: he takes Arman for his clerk and
+// dictates one last entry, and Arman's pride goes unanswered.
 import { Vector3 } from 'three';
-import type { Vec3 } from '../keyframes';
-import type { Scene, Shot, Vec2 } from '../types';
+import { SIZE } from '../operator';
+import { layClear, markNear, type Lying } from '../marks';
+import { Performer } from '../performer';
+import type { ActorCue, Scene, Shot, ShotSource, Vec2 } from '../types';
 import { facingToward, SPEAKER } from './shared';
 import type { StoryRefs } from './refs';
 
 /** The world crawls while they talk. */
-const SLOW = 0.25;
+const SLOW = 0.12;
 /** Passers-by this close to the body are kept out of the frame. */
-const CLEAR_RADIUS = 4.5;
-
-/** Where the fallen man's head lies, the line of his body (hips → head) and the side Arman crouches on. */
-interface Fallen {
-  head: Vector3;
-  along: Vec2;
-  side: Vec2;
-}
+const CLEAR_RADIUS = 5;
+/** Arman kneels this far from the middle of the fallen man's chest, m. */
+const KNEEL_DISTANCE = 0.72;
+/** From the head toward the hips: where the chest is, as a share of the way. */
+const CHEST = 0.45;
+/** The lens stands back this far while he goes down, m: he may fall toward it. */
+const FALLING_ROOM = 1.9;
+/** Long enough for the fall to finish while the cut hides it, s. */
+const FALLEN = 10;
 
 export function killScene(refs: StoryRefs): Scene {
-  const { player, target } = refs;
-  const body = target.character;
-  const fellAt = target.position.clone();
-  const toArman: Vec2 = [player.position.x - fellAt.x, player.position.z - fellAt.z];
+  const mark = refs.target.character;
+  const { mukund, arman, both } = setups();
 
   const fall: Shot = {
-    duration: 1.8,
-    worldSpeed: 0.3,
-    keepClear: true,
-    camera: [
-      { t: 0, pos: beside(fellAt, toArman, 2.6, 1.5), look: [fellAt.x, 1.2, fellAt.z], fov: 44 },
-      { t: 1.8, pos: beside(fellAt, toArman, 2.3, 1.1), look: [fellAt.x, 0.8, fellAt.z], fov: 40 },
-    ],
+    duration: 2,
+    worldSpeed: 0.6,
+    cast: [{ id: 'mark' }, { id: 'arman', look: 'mark' }],
+    camera: (op) => op.two('mark', 'arman', { size: SIZE.wide, seconds: 2, push: 0.1, berth: FALLING_ROOM }),
+    follow: 'mark',
   };
 
-  /** Lays him out (the cut hides the rest of the fall) and works out where everything sits. */
-  function settle(): Fallen {
-    body.update(10);
-    body.root.updateMatrixWorld(true);
-    const bone = (name: string, fallback: Vector3): Vector3 =>
-      body.root.getObjectByName(name)?.getWorldPosition(new Vector3()) ?? fallback;
-    const hips = bone('pelvis', fellAt);
-    const head = bone('Head', fellAt.clone().setY(0.25));
-    const along = unit([head.x - hips.x, head.z - hips.z], [0, 1]);
-    let side: Vec2 = [-along[1], along[0]];
-    if (side[0] * toArman[0] + side[1] * toArman[1] < 0) side = [-side[0], -side[1]];
-    return { head, along, side };
-  }
-
-  let fallen: Fallen | null = null;
-  /** A point from his head: `s` toward Arman's side, `a` along the body (+ beyond the head), `y` high. */
-  const fromHead = (s: number, a: number, y: number): Vec3 => {
-    const { head, along, side } = (fallen ??= settle());
-    return [head.x + side[0] * s + along[0] * a, y, head.z + side[1] * s + along[1] * a];
-  };
-  const ground = (s: number, a: number): Vec2 => {
-    const [x, , z] = fromHead(s, a, 0);
-    return [x, z];
-  };
-  /** Wide low three-quarter from his far side: Arman crouching over him (the tighter two-shot follows). */
-  const crouch = (): Shot => {
-    const spot = ground(0.75, -0.35);
+  /** Lays him flat, slides him clear of anything he fell into and puts Arman on his knees beside him. */
+  const kneel = (): Shot => {
+    const cast = layOut(refs);
     return {
-      duration: 3.4,
-      worldSpeed: SLOW,
-      keepClear: true,
-      cast: [{ id: 'arman', at: spot, facing: facingToward(spot, ground(0, 0)), grip: 'khanjar', anims: [{ t: 0, anim: 'kneel' }] }],
-      camera: [
-        { t: 0, pos: fromHead(-2.6, -1.3, 1.5), look: fromHead(0.3, -0.2, 0.15), fov: 48 },
-        { t: 3.4, pos: fromHead(-2.4, -1.2, 1.45), look: fromHead(0.3, -0.2, 0.15), fov: 45 },
-      ],
-      lines: [
-        { at: 0.2, speaker: SPEAKER.mark, text: 'Jafar Beg’s son… You have his hands.' },
-        { at: 1.9, speaker: SPEAKER.arman, text: 'You had him butchered in the street. Why?' },
-      ],
+      ...both(3.4), cast,
+      lines: [{ at: 0.9, speaker: SPEAKER.mark, text: refs.unseen ? 'Munshi-ji? … Is that you? Bring the book.' : 'The chest is under the desk. … Take it. Go.' }],
     };
   };
 
-  /** Low three-quarter two-shot from his far side, toward his feet: Arman bent over him, both faces in frame. */
-  const reason = (): Shot => ({
-    duration: 3.6,
-    worldSpeed: SLOW,
-    keepClear: true,
-    camera: [
-      { t: 0, pos: fromHead(-2.0, -1.9, 1.25), look: fromHead(0.15, -0.05, 0.05), fov: 44 },
-      { t: 3.6, pos: fromHead(-1.8, -1.7, 1.2), look: fromHead(0.15, -0.05, 0.05), fov: 41 },
-    ],
-    lines: [{ at: 0.2, speaker: SPEAKER.mark, text: 'When this Emperor took the throne, my father had backed his brother. We begged that year. Never again.' }],
-  });
+  const recognised: ShotSource[] = [
+    { ...arman(1.9), lines: [{ at: 0.4, speaker: SPEAKER.arman, text: 'Look at me.' }] },
+    { ...mukund(3.6), lines: [{ at: 0.9, speaker: SPEAKER.mark, text: 'Ah. … Jafar’s boy. You have his hands.' }] },
+    { ...arman(2.8), lines: [{ at: 0.4, speaker: SPEAKER.arman, text: 'You paid two men for him. Forty rupees each.' }] },
+    { ...mukund(3), lines: [{ at: 0.6, speaker: SPEAKER.mark, text: 'Fifty. He was my friend.' }] },
+    arman(1.7),
+    { ...mukund(3.6), lines: [{ at: 0.2, speaker: SPEAKER.mark, text: 'Ghazanfar wanted two hundred, for the katar. I thought it dear.' }] },
+    {
+      ...both(4.8), fadeOut: 0.4,
+      lines: [
+        { at: 0.2, speaker: SPEAKER.arman, text: 'Why?' },
+        { at: 1.4, speaker: SPEAKER.mark, text: 'He asked to close his account.' },
+      ],
+    },
+  ];
 
-  /** Over the fallen man from his far side, both men in frame as the barb lands. */
-  const nextName = (): Shot => ({
-    duration: 3.8,
-    worldSpeed: SLOW,
-    keepClear: true,
-    fadeOut: 0.5,
-    camera: [
-      { t: 0, pos: fromHead(-2.3, 0.6, 1.35), look: fromHead(0.45, -0.2, 0.55), fov: 44 },
-      { t: 3.8, pos: fromHead(-2.1, 0.5, 1.3), look: fromHead(0.45, -0.2, 0.55), fov: 40 },
-    ],
-    lines: [
-      { at: 0.1, speaker: SPEAKER.mark, text: 'Ask Ghazanfar, the naib-kotwal, who paid for his Rajput story.' },
-      { at: 1.9, speaker: SPEAKER.mark, text: 'And boy — your father’s seal is in my ledger too.' },
-    ],
-  });
+  const mistaken: ShotSource[] = [
+    { ...mukund(3.4), lines: [{ at: 0.3, speaker: SPEAKER.mark, text: 'Write. Two men, fifty rupees each. Ghazanfar, for the katar — two hundred.' }] },
+    { ...arman(1.9), lines: [{ at: 0.5, speaker: SPEAKER.arman, text: 'Look at me.' }] },
+    { ...mukund(3.8), lines: [{ at: 0.4, speaker: SPEAKER.mark, text: 'Jafar Beg. … He was my friend. Account closed, at his own asking.' }] },
+    { ...arman(2.4), lines: [{ at: 0.5, speaker: SPEAKER.arman, text: 'I am his son. Look at me.' }] },
+    { ...both(4.2), fadeOut: 0.4, lines: [{ at: 0.4, speaker: SPEAKER.mark, text: 'Blot it, munshi-ji. … Before it runs.' }] },
+  ];
 
   return {
     id: 'kill',
-    shots: [fall, crouch, reason, nextName],
-    clearSet: { around: () => [fellAt.x, 0, fellAt.z], radius: CLEAR_RADIUS, keep: [body.root, player.character.root] },
+    shots: [fall, kneel, ...(refs.unseen ? mistaken : recognised)],
+    clearSet: { around: () => mark.root.position.toArray(), radius: CLEAR_RADIUS, keep: [mark.root, refs.player.character.root] },
     finish: refs.restorePlayer,
   };
 }
 
-/** A camera spot `distance` from `at`, square to the line toward Arman, `height` up. */
-function beside(at: Vector3, toArman: Vec2, distance: number, height: number): Vec3 {
-  const [dx, dz] = unit(toArman, [0, 1]);
-  return [at.x - dz * distance + dx * 0.6, height, at.z + dx * distance + dz * 0.6];
+/** The three setups the talk is cut from. Each is framed afresh where they lie. */
+function setups(): Record<'mukund' | 'arman' | 'both', (seconds: number) => Shot> {
+  const talk = (seconds: number): Pick<Shot, 'duration' | 'worldSpeed'> => ({ duration: seconds, worldSpeed: SLOW });
+  return {
+    mukund: (seconds) => ({ ...talk(seconds), focus: 'mark', camera: (op) => op.single('mark', { size: SIZE.close, seconds, with: 'arman' }) }),
+    arman: (seconds) => ({ ...talk(seconds), focus: 'arman', camera: (op) => op.single('arman', { size: SIZE.close, seconds, with: 'mark' }) }),
+    both: (seconds) => ({ ...talk(seconds), camera: (op) => op.two('mark', 'arman', { size: SIZE.pair, seconds }) }),
+  };
 }
 
-function unit(v: Vec2, fallback: Vec2): Vec2 {
-  const length = Math.hypot(v[0], v[1]);
-  return length > 1e-3 ? [v[0] / length, v[1] / length] : fallback;
+/** Puts the two men in place for the talk, wherever he fell. */
+function layOut(refs: StoryRefs): ActorCue[] {
+  const { player, collision } = refs;
+  const mark = refs.target.character;
+  mark.update(FALLEN);
+  const lying = (): Lying => {
+    const { at, dir } = new Performer(mark.root).face();
+    return { head: at, face: dir, hips: mark.root.getObjectByName('pelvis')?.getWorldPosition(new Vector3()) ?? mark.root.position.clone() };
+  };
+  const fell = lying();
+  const [dx, dz] = layClear(collision, refs.spaceAt(fell.head), fell);
+  mark.root.position.x += dx;
+  mark.root.position.z += dz;
+  mark.root.updateMatrixWorld(true);
+
+  const { head, hips } = lying();
+  const chest = head.clone().lerp(hips, CHEST);
+  const floor = collision.groundAt(chest.x, chest.z, chest.y);
+  const at = new Vector3(chest.x, floor, chest.z);
+  const spot = markNear(collision, refs.spaceAt(at), at, besideBody(head, hips, player.position), KNEEL_DISTANCE);
+  return [
+    { id: 'mark', look: 'arman' },
+    {
+      id: 'arman', at: spot, y: floor, facing: facingToward(spot, [chest.x * 0.6 + head.x * 0.4, chest.z * 0.6 + head.z * 0.4]),
+      grip: 'khanjar', anims: [{ t: 0, anim: 'kneel' }], look: 'mark',
+    },
+  ];
+}
+
+/** Square to the body, on the side Arman struck from. */
+function besideBody(head: Vector3, hips: Vector3, from: Vector3): Vec2 {
+  const side: Vec2 = [-(head.z - hips.z), head.x - hips.x];
+  const towardArman = side[0] * (from.x - hips.x) + side[1] * (from.z - hips.z);
+  return towardArman < 0 ? [-side[0], -side[1]] : side;
 }

@@ -4,6 +4,7 @@ import type { Grip } from '../combat/armory';
 import type { CutsceneId } from '../core/events';
 import type { AnimName, CharacterRole } from '../core/types';
 import type { CameraKey, Ease, Vec3 } from './keyframes';
+import type { Operator } from './operator';
 import type { Line } from './timeline';
 
 export type Vec2 = readonly [x: number, z: number];
@@ -17,7 +18,8 @@ export interface AnimCue {
 
 /**
  * One actor's part in a shot. The first cue for an `id` in a scene must give a `role` (and seed); later
- * cues move or re-animate the same person. The id `arman` borrows the player's own character.
+ * cues move or re-animate the same person. The ids `arman` and `mark` borrow the living bodies of the player and
+ * Rai Mukund.
  */
 export interface ActorCue {
   readonly id: string;
@@ -35,8 +37,19 @@ export interface ActorCue {
   readonly anims?: readonly AnimCue[];
   /** Starts the shot already at the end of this one-shot animation (a body that has fallen). */
   readonly held?: AnimName;
+  /** Who (an actor's id) or what point he looks at; null lets the animation hold his head. Lasts until changed. */
+  readonly look?: string | Vec3 | null;
   /** What is in the right hand (default: nothing drawn). */
   readonly grip?: Grip;
+}
+
+/** A sound `t` seconds into the shot; `at` places it in the world. */
+export interface SoundCue {
+  readonly t: number;
+  readonly sound: string;
+  readonly at?: Vec3;
+  readonly gain?: number;
+  readonly rate?: number;
 }
 
 /** A name card in the manuscript style: a title, with a smaller line under it. */
@@ -50,8 +63,17 @@ export type Grade = 'memory';
 
 export interface Shot {
   readonly duration: number;
-  /** Camera keys; with `anchor` their positions are offsets from that live point. */
-  readonly camera: readonly CameraKey[];
+  /**
+   * Camera keys (with `anchor` their positions are offsets from that live point), or a function that has the operator
+   * find a setup once the actors are in place: use that wherever the walls are not known when the scene is written.
+   */
+  readonly camera: readonly CameraKey[] | ((operator: Operator) => readonly CameraKey[]);
+  /** How hand-held the camera is: 0 on a tripod, 1 on a shoulder (default for setups the operator finds). */
+  readonly handheld?: number;
+  /** The camera turns with this actor's face as it moves (someone falls); half as far when others share the picture. */
+  readonly follow?: string;
+  /** The actor whose face stays sharp while the edges of the frame soften. */
+  readonly focus?: string;
   readonly ease?: Ease;
   /** A point the camera rides along with, read every frame (e.g. a walking man). */
   readonly anchor?: () => Vec3;
@@ -59,6 +81,10 @@ export interface Shot {
   readonly anchorYaw?: () => number;
   /** Pulls the camera in front of any wall between it and what it looks at (for live, moving framing). */
   readonly keepClear?: boolean;
+  /** Moves something of the scene's own, `local` seconds into the shot (a bird in flight). */
+  readonly each?: (local: number) => void;
+  /** What is heard, and when: a bank of audio/banks.ts or `music:<phrase>`. */
+  readonly sounds?: readonly SoundCue[];
   readonly lines?: readonly Line[];
   readonly card?: Card;
   readonly grade?: Grade;

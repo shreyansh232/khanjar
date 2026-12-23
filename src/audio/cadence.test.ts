@@ -27,10 +27,11 @@ describe('StrideTracker', () => {
 });
 
 describe('surface banks', () => {
-  it('gives each surface a fitting sound', () => {
-    expect(footstepFor('street').bank).toBe('step_stone');
-    expect(footstepFor('plank').bank).toBe('step_wood');
-    expect(footstepFor('roof').bank).not.toBe(footstepFor('street').bank);
+  it('gives each surface a fitting sound: packed earth in the bazaar, flagstone in the fort', () => {
+    expect(footstepFor('street', false).bank).toBe('step_dirt');
+    expect(footstepFor('street', true).bank).toBe('step_stone');
+    expect(footstepFor('plank', false).bank).toBe('step_wood');
+    expect(footstepFor('roof', false).bank).not.toBe(footstepFor('street', false).bank);
     expect(landingFor('plank')).toBe('land_wood');
   });
 });

@@ -34,7 +34,7 @@ async function main(): Promise<void> {
   const player = createPlayer(ctx, new Vector3(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]));
   const mission = createMission(ctx, player);
   const debug = exposeDebug({ player, mission, collision, camera });
-  debug.audio = createAudio({ player, mission, camera });
+  debug.audio = createAudio({ player, mission, camera, collision });
   debug.renderer = view.renderer;
   const story = (debug.story = createStory(ctx, player, mission));
 
