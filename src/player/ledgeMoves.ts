@@ -24,6 +24,8 @@ export interface Move {
   cross: boolean;
   /** Hands that have closed on their new grip during this move (for grip sounds). */
   gripped: Set<Hand>;
+  /** How far he still is from this move's own path, having come into it out of another, m. */
+  carry: Vector3;
   /** How far and which way the body swings out at mid-move: clear of a balcony, or of a building's corner, m. */
   swing: Vector3;
 }
@@ -65,7 +67,7 @@ export function frameOf(face: LedgeFace, m: Move): Frame {
 
 function reachFrame(face: LedgeFace, m: Move): Frame {
   const toFeet = bodyPoint(face, m.to);
-  const feet = bodyPath(face, m.fromPos, toFeet, m.t, m.cross).addScaledVector(m.swing, Math.sin(Math.PI * m.t));
+  const feet = bodyPath(face, m.fromPos, toFeet, m.t, m.cross).addScaledVector(m.swing, Math.sin(Math.PI * m.t)).add(m.carry);
   // A catch is a jump: up and over, then the arms take the weight with a small dip.
   if (m.kind === 'catch') feet.y += 0.18 * Math.sin(Math.PI * m.t) - 0.05 * Math.sin(Math.PI * ramp(m.t, 0.75, 1));
   // A pull: the body sags on the arms as the reach starts, then drives up past the hold.
@@ -102,7 +104,7 @@ function handProgress(m: Move, hand: Hand): number {
 /** A leap along the row: the body arcs out from the wall and across, the legs tucked, the hands stretching ahead. */
 function leapFrame(face: LedgeFace, m: Move): Frame {
   const toFeet = bodyPoint(face, m.to);
-  const feet = m.fromPos.clone().lerp(toFeet, smooth(m.t));
+  const feet = m.fromPos.clone().lerp(toFeet, smooth(m.t)).add(m.carry);
   const swing = Math.sin(Math.PI * m.t);
   feet.addScaledVector(m.swing, swing).y += 0.35 * swing;
   const wrists = handPath(face, m, feet);
@@ -126,15 +128,16 @@ function lowerFrame(face: LedgeFace, m: Move): Frame {
 /** Over the parapet: `t` runs 0 (hanging) to 1 (on the roof); lowering plays it backwards. */
 function parapetFrame(face: LedgeFace, m: Move, t: number): Frame {
   const u = m.to.bodyU;
-  const feet = mantlePath(face, u, t);
+  const feet = mantlePath(face, u, t).add(m.carry);
   const half = CLIMBER.handSpacing / 2;
   const top = face.top + PARAPET_GRIP.rise;
-  const hang = wristsHanging(face, m.to);
-  const settle = ramp(t, 0, 0.2);
+  // Up from wherever his hands are by then, down into the hang.
+  const below = m.kind === 'mantle' ? m.fromHands : wristsHanging(face, m.to);
+  const settle = ramp(t, 0, 0.25);
   const wrists = {} as Record<Hand, Vector3>;
   HANDS.forEach((hand, i) => {
     const grip = facePoint(face, u + (i === 0 ? -half : half), top, PARAPET_GRIP.out);
-    const target = hang[hand].clone().lerp(new Vector3(grip.x, grip.y, grip.z), settle);
+    const target = below[hand].clone().lerp(new Vector3(grip.x, grip.y, grip.z), settle);
     wrists[hand] = withinReach(target, leanedShoulder(face, feet, uOf(face, feet), hand));
   });
   const pin: Pin = t < OVER.feet ? 'all' : t < OVER.hands ? 'hands' : 'none';
@@ -149,7 +152,7 @@ export function wristsHanging(face: LedgeFace, pose: Pose): Record<Hand, Vector3
 export function newMove(kind: MoveKind, to: Pose, lead: Hand, duration: number, from: Vector3, hands: Record<Hand, Vector3>): Move {
   if (kind === 'mantle') events.emit('mantle', { at: from.clone() });
   return {
-    kind, to, lead, duration, t: 0, cross: false, gripped: new Set(), swing: new Vector3(),
+    kind, to, lead, duration, t: 0, cross: false, gripped: new Set(), carry: new Vector3(), swing: new Vector3(),
     fromPos: from.clone(), fromHands: { L: hands.L.clone(), R: hands.R.clone() },
   };
 }

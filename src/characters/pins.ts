@@ -15,8 +15,11 @@ const BODY_POSE_OUT = 3.5;
 const HOLD_IN = 9;
 const HOLD_OUT = 6;
 
-/** On a wall his knees point this way from the hip: up, out to the side, and ahead. Straight ahead they would be in the stone. */
-const CLIMBING_KNEE = { up: 0.35, out: 0.8, ahead: 0.35 } as const;
+/**
+ * On a wall his knees and elbows point this way from hip and shoulder: up, out to the side, and ahead. Straight ahead they
+ * would be in the stone; bent as the clip has them, they would flip over whenever a hand passes the shoulder.
+ */
+const ON_A_WALL = { knee: { up: 0.35, out: 0.8, ahead: 0.35 }, elbow: { up: -0.4, out: 0.6, ahead: -0.3 } } as const;
 
 const LIMB_KEYS = ['handL', 'handR', 'footL', 'footR'] as const;
 type LimbKey = (typeof LIMB_KEYS)[number];
@@ -116,19 +119,19 @@ export class LimbPins {
     }
   }
 
-  /** The point its joint bends toward: elbows back and down, knees ahead; on a wall the knees go up and out. */
+  /** The point its joint bends toward: elbows back and down, knees ahead; on a wall both go out to the side. */
   private bendOf(key: LimbKey, limb: Limb, ahead: Vector3): Vector3 {
-    if (key === 'handL' || key === 'handR') {
-      limb.mid.getWorldPosition(POLE).addScaledVector(ahead, -0.4).y -= 0.3;
-    } else if (this.bodyWeight > 0) {
-      const out = key === 'footL' ? CLIMBING_KNEE.out : -CLIMBING_KNEE.out;
-      limb.root.getWorldPosition(POLE).addScaledVector(ahead, CLIMBING_KNEE.ahead);
-      POLE.x += ahead.z * out;
-      POLE.z -= ahead.x * out;
-      POLE.y += CLIMBING_KNEE.up;
-    } else {
-      limb.mid.getWorldPosition(POLE).addScaledVector(ahead, 0.5).y += 0.1;
+    const arm = key === 'handL' || key === 'handR';
+    if (this.bodyWeight <= 0) {
+      limb.mid.getWorldPosition(POLE).addScaledVector(ahead, arm ? -0.4 : 0.5).y += arm ? -0.3 : 0.1;
+      return POLE;
     }
+    const way = arm ? ON_A_WALL.elbow : ON_A_WALL.knee;
+    const out = key === 'handL' || key === 'footL' ? way.out : -way.out;
+    limb.root.getWorldPosition(POLE).addScaledVector(ahead, way.ahead);
+    POLE.x += ahead.z * out;
+    POLE.z -= ahead.x * out;
+    POLE.y += way.up;
     return POLE;
   }
 }

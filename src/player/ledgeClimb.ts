@@ -8,6 +8,7 @@ import { Vector3 } from 'three';
 import type { AnimName, LimbTargets } from '../core/types';
 import { CLIMBER, climbU, intervalAt, maxGap, spanFrom } from '../world/ledgeRows';
 import { type LedgeFace, uOf } from '../world/ledges';
+import { Carry } from './carry';
 import { FootPlant, footHold, type Soles, torsoTargets } from './climbPose';
 import { type Frame, type Move, frameOf, newMove, wristsHanging } from './ledgeMoves';
 import { crossesShelf } from './ledgePath';
@@ -51,6 +52,7 @@ export interface LedgeStep {
 }
 
 export type Entry = 'catch' | 'lower';
+const UP = new Vector3(0, 1, 0);
 /** Where wrists and ankles are. */
 export interface Limbs { hands: Record<Hand, Vector3>; soles: Soles }
 
@@ -63,6 +65,9 @@ export class LedgeClimb {
   private handsNow: Record<Hand, Vector3>;
   private plant: FootPlant;
   private dt = 0;
+  /** How he moved in the last frame, m/s, and what of it the move under way still has in it. */
+  private readonly velocity = new Vector3();
+  private readonly carry = new Carry();
   /** Yaw the body starts from while turning onto this face (a corner wrap), radians. */
   private yawFrom: number | null = null;
 
@@ -200,40 +205,46 @@ export class LedgeClimb {
 
   private advance(m: Move, dt: number): LedgeStep {
     m.t = Math.min(1, m.t + dt / m.duration);
+    this.carry.update(dt);
+    m.carry.copy(this.carry.offset);
     const frame = frameOf(this.face, m);
     if (m.t >= 1) {
       this.pose = m.to;
       this.move = null;
       if (m.kind === 'leap') this.plant = new FootPlant(this.face, bodyPoint(this.face, m.to), m.to.bodyU);
       this.yawFrom = null;
-    } else if (m.kind === 'reach' && m.t >= LEDGE.chainAt) {
-      this.chain(m);
     }
-    return this.output(frame, m);
+    const step = this.output(frame, m);
+    if (m.kind === 'reach' && m.t >= LEDGE.chainAt && m.t < 1) this.chain(m);
+    return step;
   }
 
-  /** Starts the next move before this one settles, from where the limbs are now. */
+  /** Starts the next move before this one settles, from where the limbs are now and at the speed he has. */
   private chain(m: Move): void {
     const next = this.chooseMove(m.to);
     if (!next || next === 'drop') return;
     this.pose = m.to;
     this.move = next;
+    this.carry.start(frameOf(this.face, next).feet.multiplyScalar(-1).add(this.bodyNow), this.velocity);
   }
 
   private output(frame: Frame, move?: Move): LedgeStep {
+    if (this.dt > 0) this.velocity.copy(frame.feet).sub(this.bodyNow).divideScalar(this.dt);
     this.bodyNow = frame.feet.clone();
     this.handsNow = frame.wrists;
     const yaw = this.yawFrom !== null && move ? turn(this.yawFrom, this.yaw, move.kind === 'lower' ? move.t / LEDGE.lowerTurn : move.t) : this.yaw;
-    return { position: frame.feet, yaw, anim: frame.anim, targets: this.targets(frame), finished: frame.finished };
+    return { position: frame.feet, yaw, anim: frame.anim, targets: this.targets(frame, yaw - this.yaw), finished: frame.finished };
   }
 
-  private targets(frame: Frame): LimbTargets | null {
+  /** `turning`: how far he is still turned away from this wall, radians; his trunk turns with him. */
+  private targets(frame: Frame, turning: number): LimbTargets | null {
     const { feet, wrists, pin, step } = frame;
     if (pin === 'none') return step ? { footR: step } : null;
     const u = uOf(this.face, feet);
     const hands = { handL: wrists.L, handR: wrists.R };
     if (pin === 'hands') return { ...hands, footR: step };
     const torso = torsoTargets(this.face, feet, u);
+    for (const point of [torso.pelvis, torso.chest]) point.sub(feet).applyAxisAngle(UP, turning).add(feet);
     if (pin === 'legs-follow') {
       return { ...hands, ...torso, footL: footHold(this.face, feet, u, -1), footR: footHold(this.face, feet, u, 1) };
     }
