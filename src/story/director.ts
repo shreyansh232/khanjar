@@ -96,6 +96,7 @@ export class Director {
     const { input } = this.ctx;
     const holding = HOLD_TO_SKIP.some((code) => input.isDown(code));
     if (!holding) this.armed = true;
+    if (input.wasPressed('Mouse0')) this.skip.remind();
     if (input.wasPressed('Escape') || this.skip.update(dt, holding && this.armed)) {
       this.end(true);
       return;
