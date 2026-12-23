@@ -140,5 +140,12 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] E1 In the first street, a passer-by at arm's length set off the lesson "Behind him, unseen: one strike is
   enough." The lesson now needs a foe at hand (`Combat.foeAtHand`); the prompt still names him.
 
+- [x] E2 A guard coming down the ward's north stair after a man below could walk on the spot against its side for
+  good: following the path loosely, the edge of his feet carried him up the flight, where he could neither go on nor
+  step down. A walker now refuses what the planner refuses (`NavGrid.creeps`).
+
+- [x] E3 The last page of a man killed in the bazaar or on the maidan said he lay "in the dust of the fort". It now
+  says only that he lies in the dust.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
