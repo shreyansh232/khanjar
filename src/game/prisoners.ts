@@ -22,6 +22,16 @@ interface Prisoner {
   panic: number;
 }
 
+/**
+ * Where man `man` makes for on leg `leg`: a spot of his own, so they spread out instead of queuing in the gateway,
+ * and at the end each goes a little farther down the road than the man before.
+ */
+export function runSpot(route: readonly P2[], leg: number, man: number): P2 {
+  const goal = route[leg];
+  const last = leg === route.length - 1;
+  return { x: goal.x + (last ? man * 6 : 0), z: goal.z + (man - 1) * 1.6 };
+}
+
 export class Prisoners {
   private readonly prisoners: Prisoner[];
   private freed = false;
@@ -75,8 +85,7 @@ export class Prisoners {
     prisoner.panic = Math.max(0, prisoner.panic - dt);
     const goal = this.escape[leg];
     const last = leg === this.escape.length - 1;
-    // Each makes for a spot of his own, so they spread out instead of queuing in the gateway.
-    const spot = { x: goal.x + (last ? i * 6 : 0), z: goal.z + (i - 1) * (last ? 9 : 1.6) };
+    const spot = runSpot(this.escape, leg, i);
     const speed = (RUN_SPEED - i * 0.15) * (prisoner.panic > 0 ? PANIC_PACE : 1);
     const there = body.navigate(this.ctx.collision, spot, speed, dt);
     body.animate(there ? 'idle' : 'run');

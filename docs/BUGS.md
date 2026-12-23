@@ -162,5 +162,11 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   stair and along the ramparts. His refuges are now the inner gate and his desk, he stays on the ground, and a man
   waiting on the spot no longer leaves him running against him.
 
+- [x] E10 (asked after E9) A goal inside stone with no height asked for was still found a place on top of the stone:
+  a man circling the player in a fight, or anyone sent to such a spot, could set off for the wall walk. It now means
+  the floor beside it, at the walker's own height.
+- [x] E11 (found by the check of every fixed destination) Two of the three freed prisoners were sent into houses
+  beside the road. They never got there, and ran on the spot outside the gate for the rest of the mission.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.

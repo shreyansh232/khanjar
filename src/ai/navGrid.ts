@@ -150,10 +150,10 @@ export class NavGrid {
    * Cells a body could stand in near `at`, nearest ring first: those of the first ring holding any.
    * `reach` accepts a cell centre reached from `at` (a start) rather than merely standable at its height (a goal).
    */
-  near(at: NavPoint, reach: boolean): NavNode[] {
+  near(at: NavPoint, reach: boolean, rings = SNAP_RINGS): NavNode[] {
     const cx = Math.floor(at.x / CELL);
     const cz = Math.floor(at.z / CELL);
-    for (let ring = 1; ring <= SNAP_RINGS; ring++) {
+    for (let ring = 1; ring <= rings; ring++) {
       const found: NavNode[] = [];
       for (let ix = cx - ring; ix <= cx + ring; ix++) {
         for (let iz = cz - ring; iz <= cz + ring; iz++) {
