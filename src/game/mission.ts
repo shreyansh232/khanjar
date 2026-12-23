@@ -3,7 +3,9 @@
 // garrison, target, opportunities and the melee system by the mission's rules; its course is flow.ts, its looks overlay.ts.
 import { Vector3 } from 'three';
 import { Body } from '../ai/body';
+import { Bystander } from '../ai/bystander';
 import { Crowd } from '../ai/crowd';
+import { BODY_SPACE, keepApart, PLAYER_SPACE } from '../ai/separation';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
 import type { GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
@@ -109,7 +111,8 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     ctx, player, guards, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
   });
   const interactions = new Interactions([flow.interaction, ...opportunities.interactions]);
-  const alarms = new Alarms(guards, crowd, player);
+  const clerk = new Bystander(ctx, munshi, 'talk');
+  const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk]);
   const combat = new Combat(ctx, player, {
     combatants: guards,
     victims: () => [target, ...guards, ...crowd.living, ...porters.living, ...(munshi.alive ? [munshi] : [])].filter((v) => v.alive),
@@ -139,8 +142,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
 
   function placeMunshi(): void {
     const [dx, dz] = FORT_PLAN.daftar.desk;
-    munshi.place(dx + MUNSHI_OFFSET, dz, Math.PI / 2);
-    munshi.animate('talk');
+    clerk.settle(dx + MUNSHI_OFFSET, dz, Math.PI / 2);
   }
 
   /** Enter or Space (A / Menu on a controller) confirms the title and end pages. */
@@ -214,6 +216,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     done.clear();
     placeMunshi();
     combat.reset();
+    alarms.reset();
     ctx.input.lockPointer();
   }
 
@@ -226,13 +229,18 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   function updateActors(dt: number, watching: boolean, markHeld = false): void {
     const obstacles = [player.position, target.position, ...guards.map((g) => g.position)];
     crowd.update(dt, obstacles);
-    porters.update(dt);
+    porters.update(dt, [
+      { position: player.position, space: PLAYER_SPACE },
+      ...guards.filter((g) => g.alive).map((g) => ({ position: g.position, space: BODY_SPACE })),
+    ]);
     prisoners.update(dt);
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
     for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale });
-    alarms.afterGuards();
+    keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }], dt);
+    alarms.afterGuards(dt);
     if (!markHeld) target.update(dt, guards, player);
+    clerk.update(dt);
     munshi.update(dt);
   }
 

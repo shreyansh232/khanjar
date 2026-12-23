@@ -174,10 +174,21 @@ try {
   await run(() => { window.__pad.axes[1] = 0; });
   const stickMoved = await player();
   check('left stick walks', Math.hypot(stickMoved.x - stickStart.x, stickMoved.z - stickStart.z) > 1, stickMoved);
-  await run(() => { window.__pad.buttons[2] = { pressed: true, value: 1 }; });
+  // Watched on every frame: with long frames a strike can start and end between two samples from out here.
+  await run(() => {
+    window.__struck = false;
+    window.__watching = true;
+    const watch = () => {
+      window.__struck ||= window.__khanjar.player.mode === 'action';
+      if (window.__watching) requestAnimationFrame(watch);
+    };
+    window.__pad.buttons[2] = { pressed: true, value: 1 };
+    requestAnimationFrame(watch);
+  });
   await waitGame(0.15);
   await run(() => { window.__pad.buttons[2] = { pressed: false, value: 0 }; });
-  check('X strikes', (await player()).mode === 'action');
+  await waitGame(0.5);
+  check('X strikes', await run(() => { window.__watching = false; return window.__struck; }));
   await run(() => { navigator.getGamepads = () => []; });
   await setInvulnerable(false);
   await waitGame(1);
@@ -225,6 +236,45 @@ try {
   await page.keyboard.press('KeyR');
   await waitGame(0.2);
   check('R restarts and ends the fight', await waitState('stalk', 5000) && !(await run(() => window.__khanjar.mission.combat.inFight)));
+
+  // A body left lying is found: the finder cries out and searches round it, without knowing where the killer is.
+  await run(async () => {
+    const { events } = await import('/src/core/events.ts');
+    window.__causes = [];
+    events.on('alert', ({ cause }) => window.__causes.push(cause));
+    const { player, mission } = window.__khanjar;
+    // Only the victim and the finder stay about.
+    mission.guards.forEach((g, i) => { if (i > 2) { g.position.set(300 + i * 3, 0, 300); g.update = () => undefined; } });
+    mission.guards[1].position.set(320, 0, 320);
+    const g = mission.guards[2];
+    player.teleport(g.position.x - Math.sin(g.facing) * 0.9, 0, g.position.z - Math.cos(g.facing) * 0.9);
+    player.yaw = g.facing;
+  });
+  await advance(0.05);
+  await page.keyboard.press('KeyE');
+  await advance(1);
+  await teleport(0, 0, -40);
+  await run(() => {
+    const { collision, mission } = window.__khanjar;
+    const body = mission.guards[2].position;
+    const finder = mission.guards[1];
+    const eye = body.clone();
+    for (let i = 0; i < 16; i++) {
+      const angle = (i / 16) * Math.PI * 2;
+      finder.position.set(body.x + Math.sin(angle) * 8, 0, body.z + Math.cos(angle) * 8);
+      eye.copy(finder.position).y += 1.6;
+      // In the open: from inside a house the walls round him do not count against his line of sight.
+      const indoors = collision.colliders.some(({ box }) => box.clone().expandByScalar(0.3).containsPoint(eye));
+      if (!indoors && collision.lineOfSight(eye, body.clone().setY(0.5))) break;
+    }
+    finder.faceToward(body, 100);
+  });
+  const reported = await page.waitForFunction(() => window.__causes.includes('body'), null, { timeout: 60_000 }).then(() => true, () => false);
+  const found = await run(() => {
+    const { guards } = window.__khanjar.mission;
+    return { state: guards[1].state, near: guards[1].position.distanceTo(guards[2].position), hunted: guards.some((g) => g.state === 'alert') };
+  });
+  check('a guard finds the body, raises the alarm and searches round it', reported && found.state === 'search' && found.near < 4 && !found.hunted, found);
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('suite ran to the end', false, String(err));

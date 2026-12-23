@@ -34,6 +34,8 @@ const CLIMB_STAND_OFF = 2.3;
 const LOWER_REACH = 0.9;
 /** Leaving the wall sideways (no hold to leap to): speed along the wall and away from it, m/s. */
 const SIDE_EJECT = { along: 5.2, out: 1.5, up: 0.7 } as const;
+/** Facades are looked for within this far of the body, m. */
+const REACH_AHEAD = 1.5;
 const PUSH_IN = 0.3;
 const PULL_AWAY = 0.6;
 
@@ -81,7 +83,7 @@ export class WallClimbing {
     // Touching the facade, or within arm's reach of it while jumping / airborne / free-running.
     const reaching = freeRun || body.mode === 'air' || this.sinceJumpPress < GRAB_BUFFER;
     const wall = body.lastWall?.climbable ? body.lastWall
-      : reaching ? wallAhead(this.collision.colliders, body.position, dir, RADIUS) : null;
+      : reaching ? wallAhead(this.collision.near(body.position.x, body.position.z, REACH_AHEAD), body.position, dir, RADIUS) : null;
     if (!wall?.tag) return false;
     const normal = wallNormal(wall.box, body.position);
     const face = ledgeFaceOf(wall.tag, normal);

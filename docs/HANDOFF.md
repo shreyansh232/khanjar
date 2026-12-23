@@ -30,7 +30,28 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## In flight (2026-12-06) — mission 1 in the fort
+## In flight (2026-12-23) — round 4: realism, mechanics, story and sound, bugs, map
+Five agents work in git worktrees under `/Users/shreyanshpandey/khanjar-worktrees/<name>` on `agent/<name>`; the lead reviews and merges into
+`v1-browser`. Nothing from this round is pushed. `integration` and `integration-index` there are the lead's own test copies.
+
+The weekly usage limit stopped all five at 22:32 (it said: resets Dec 25, 00:30). Their unfinished work is saved as `wip: snapshot` commits on each
+branch, and they were resumed at 22:36. If they stop again, look for newer uncommitted work in each worktree first.
+
+| Branch | Owns | State at 23:45 |
+|---|---|---|
+| `agent/story` | sound, story, first level | Sound merged. Scene cameras, score, drone (500782a) on the merge copy, all suites running. Level flow in progress |
+| `agent/mechanics` | movement, combat, falls, camera | Collision index merged. Camera: only 99a28ab (`agent/mechanics-camera`) builds; waits for camera, combat, weapons runs. Movement and combat are wip, unseen in a browser |
+| `agent/bugs` | guards, HUD, pause, markers | Merged up to 42f2c85: pathfinding, separation, bodies found, archers' firing spots, porters, prisoners. Pause and hold-to-restart next |
+| `agent/visuals` | rendering, materials, people, weapons | Not merged. Baked sky light was broken (fix 56acfab on agent/map), so light is being retuned. New Arman in progress; f6b7325 does not boot |
+| `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | River, far bank, edges, mohalla done; mosque, square, mansion, ghat wip 5fd470d; Nakhas, marble yard wip 015e77a. Merges last; contains visuals' commits |
+
+Merge order: story, camera, movement and combat, visuals, map; then all suites and a play-through.
+Waiting for the user: the three "bigger ideas" from `docs/INSPIRATION.md` (guard hearing, joining the crowd, the Ghazanfar mission) and the map's
+slice 4 choices (ditch and river gate for the fort, breaking up the bazaar grid).
+Test runs beside other browsers fail falsely (load above about 20). The lead's `quiet` helper reserves all browser slots for merge checks.
+`lineOfSight` ignores boxes the eye is inside: never stage a guard inside a house. Run browser jobs three at a time and unit tests with `--maxWorkers=3`. `git stash` is shared by all worktrees: avoid it.
+
+## Done (2026-12-06) — mission 1 in the fort
 Plan: `docs/FORT_MISSION.md`. Committed: 6869360 (fort rebuild, archers, knives, mini-map, climbing pose + free-run
 down), 29db4b8 (fort polish), e84299e (fort mission), 13de2e4 (playtest round 1 fixes), 85d36b6 (playtest round 2
 fixes: camera re-seat/doorways, archer telegraph, opportunity toasts, reframed scenes, dressed interiors).

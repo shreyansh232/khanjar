@@ -1,5 +1,6 @@
 // Entry point: builds the scene, wires world, characters, player and mission, runs the loop.
 import { Clock, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { pathfinderFor } from './ai/pathfinder';
 import { createAudio } from './audio';
 import { loadCharacters } from './characters/factory';
 import { CollisionWorld } from './core/collision';
@@ -47,6 +48,7 @@ async function main(): Promise<void> {
     if (mission.state !== 'title') ctx.input.lockPointer();
   });
 
+  const pathfinder = pathfinderFor(collision);
   const clock = new Clock();
   view.renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), MAX_DT) * (debug.timeScale ?? 1);
@@ -55,6 +57,7 @@ async function main(): Promise<void> {
       if (mission.state !== 'title') player.update(dt);
       mission.update(dt);
     }
+    pathfinder.tick();
     debug.cameraOverride?.(camera);
     view.render(scene, camera);
     ctx.input.endFrame();

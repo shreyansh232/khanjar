@@ -2,7 +2,7 @@
 // Perception comes in, an intent (where to go / look) comes out. Fighting at close range is the
 // combat system's job; the brain only decides who is hunting and when the trail goes cold.
 import { stepMeter } from './detection';
-import type { P2 } from './geometry';
+import type { Goal } from './pathSearch';
 
 export type GuardState = 'patrol' | 'suspicious' | 'alert' | 'search';
 
@@ -21,14 +21,16 @@ export const GUARD_TUNING = {
 export interface Perception {
   /** Meter fill per second; 0 when the guard cannot see the player. */
   rate: number;
-  playerPos: P2;
+  playerPos: Goal;
+  /** Overrides how long a lost trail is searched (a whole building takes longer than a corner). */
+  searchSeconds?: number;
 }
 
 export type GuardIntent =
   | { kind: 'patrol' }
-  | { kind: 'watch'; at: P2 }
-  | { kind: 'chase'; at: P2 }
-  | { kind: 'search'; at: P2 };
+  | { kind: 'watch'; at: Goal }
+  | { kind: 'chase'; at: Goal }
+  | { kind: 'search'; at: Goal };
 
 /** What changed this step, for shouts and sounds. */
 export type BrainChange = 'spotted' | 'lostTrail' | null;
@@ -36,12 +38,19 @@ export type BrainChange = 'spotted' | 'lostTrail' | null;
 export class GuardBrain {
   state: GuardState = 'patrol';
   meter = 0;
-  private lastSeen: P2 = { x: 0, z: 0 };
+  private lastSeen: Goal = { x: 0, z: 0 };
   private unseenTime = 0;
   private searchTime = 0;
+  private searchFor: number = GUARD_TUNING.searchSeconds;
+
+  /** Starts hunting for someone unseen round `at` (a body found there, say). */
+  search(at: Goal, seconds: number): void {
+    this.lastSeen = { ...at };
+    this.startSearch(seconds);
+  }
 
   /** Forces the alert state (a shout, a body, a blow) with the player last seen at `at`. */
-  alert(at: P2): void {
+  alert(at: Goal): void {
     this.state = 'alert';
     this.meter = 1;
     this.lastSeen = { ...at };
@@ -58,7 +67,7 @@ export class GuardBrain {
       this.alert(p.playerPos);
       return { intent: { kind: 'chase', at: this.lastSeen }, change: 'spotted' };
     }
-    if (this.state === 'search') return { intent: this.stepSearch(dt), change: null };
+    if (this.state === 'search') return { intent: this.stepSearch(dt, p.searchSeconds ?? this.searchFor), change: null };
     this.state = this.meter >= GUARD_TUNING.suspiciousAt ? 'suspicious' : 'patrol';
     const intent: GuardIntent = this.state === 'suspicious' ? { kind: 'watch', at: this.lastSeen } : { kind: 'patrol' };
     return { intent, change: null };
@@ -76,15 +85,20 @@ export class GuardBrain {
     if (this.unseenTime < GUARD_TUNING.loseSightSeconds) {
       return { intent: { kind: 'chase', at: this.lastSeen }, change: null };
     }
-    this.state = 'search';
-    this.meter = GUARD_TUNING.searchMeter;
-    this.searchTime = 0;
+    this.startSearch(GUARD_TUNING.searchSeconds);
     return { intent: { kind: 'search', at: this.lastSeen }, change: 'lostTrail' };
   }
 
-  private stepSearch(dt: number): GuardIntent {
+  private startSearch(seconds: number): void {
+    this.state = 'search';
+    this.meter = GUARD_TUNING.searchMeter;
+    this.searchTime = 0;
+    this.searchFor = seconds;
+  }
+
+  private stepSearch(dt: number, seconds: number): GuardIntent {
     this.searchTime += dt;
-    if (this.searchTime < GUARD_TUNING.searchSeconds) return { kind: 'search', at: this.lastSeen };
+    if (this.searchTime < seconds) return { kind: 'search', at: this.lastSeen };
     this.state = 'patrol';
     this.meter = 0;
     return { kind: 'patrol' };

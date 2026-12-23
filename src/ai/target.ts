@@ -1,13 +1,15 @@
 // Rai Mukund, the mark: strolls his loop through the bazaar, pausing at stalls,
-// and bolts for the edge of the block if he sees a chase.
+// and bolts for the edge of the block if he sees a chase. Someone standing in his way gets a look, then
+// he steps round.
 import { Vector3 } from 'three';
 import type { Character, GameContext, Player } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Body } from './body';
 import { Flight } from './flee';
-import { distanceXZ, type P2 } from './geometry';
+import { distanceXZ, headingTo, type P2 } from './geometry';
 import type { Guard } from './guards';
 import { RouteCursor } from './path';
+import { BODY_SPACE, type Fixed, keepApart, PLAYER_SPACE, type Shovable } from './separation';
 
 const STROLL_SPEED = 1.1;
 const FLEE_SPEED = 3.8;
@@ -15,6 +17,9 @@ const PAUSE_SECONDS = 3;
 /** How far he notices a chase. */
 const ALARM_RANGE = 15;
 const EYE_HEIGHT = 1.6;
+/** Someone this close on the way to his next waypoint is in it, m; he looks at him this long first, s. */
+const IN_WAY = 1.3;
+const LOOK_SECONDS = 1.5;
 
 /** Read-only snapshot for the HUD and e2e tests. */
 export interface TargetView {
@@ -37,6 +42,9 @@ export class Target implements TargetView {
   private fleeArrived = false;
   /** Calmed down away from his route: walks back along the streets before strolling again. */
   private returning = false;
+  /** Seconds spent so far looking at whoever is in the way. */
+  private balked = 0;
+  private readonly shoved: Shovable;
 
   /** `loop` is his rounds; `refuge` the places he runs to when he sees a fight; he pauses at `pauseAt` waypoints. */
   constructor(
@@ -47,6 +55,7 @@ export class Target implements TargetView {
     this.flight = new Flight(refuge);
     this.body = new Body(ctx, 'target', 0);
     this.body.priority = true;
+    this.shoved = { position: this.body.position, nudge: (dx, dz) => this.body.nudge(dx, dz) };
     this.reset();
   }
 
@@ -69,9 +78,14 @@ export class Target implements TargetView {
       const wasFleeing = this.flight.goal !== null;
       this.flight.update(dt, this.fleeArrived, this.seesChase(guards, player), player.position);
       const goal = this.flight.goal;
+      const others: Fixed[] = [
+        { position: player.position, space: PLAYER_SPACE },
+        ...guards.filter((g) => g.alive).map((g) => ({ position: g.position, space: BODY_SPACE })),
+      ];
       if (goal) this.flee(goal, dt);
       else if (wasFleeing || this.returning) this.returnToRoute(dt);
-      else this.stroll(dt);
+      else this.stroll(dt, others);
+      keepApart([this.shoved], others, dt);
     }
     this.body.update(dt);
   }
@@ -81,22 +95,40 @@ export class Target implements TargetView {
     this.fleeArrived = false;
     this.returning = false;
     this.pause = 0;
+    this.balked = 0;
     this.route.reset();
     const [x, z] = this.loop[0];
     this.body.place(x, z, Math.PI);
     this.route.next();
   }
 
-  private stroll(dt: number): void {
+  private stroll(dt: number, others: readonly Fixed[]): void {
     if (this.pause > 0) {
       this.pause -= dt;
       this.body.animate('idle');
       return;
     }
+    const waypoint = this.route.point;
+    const blocker = this.inWay(waypoint, others);
+    this.balked = blocker ? this.balked + dt : 0;
+    if (blocker && this.balked < LOOK_SECONDS) {
+      this.body.animate('idle');
+      this.body.turnTo(headingTo(this.position, blocker.position), dt);
+      return;
+    }
     this.body.animate('walk');
-    if (!this.body.stepAlongRoute(this.route.point, STROLL_SPEED, dt)) return;
+    const there = this.body.navigate(this.ctx.collision, { ...waypoint, y: 0 }, STROLL_SPEED, dt);
+    // Someone standing on the waypoint itself: near enough will do.
+    if (!there && !(blocker && distanceXZ(this.position, waypoint) < IN_WAY)) return;
     if (this.pauseAt.has(this.route.index)) this.pause = PAUSE_SECONDS;
     this.route.next();
+  }
+
+  /** Whoever stands close by between him and `waypoint`. */
+  private inWay(waypoint: P2, others: readonly Fixed[]): Fixed | undefined {
+    const { x, z } = this.position;
+    return others.find(({ position: p }) => distanceXZ(this.position, p) < IN_WAY
+      && (p.x - x) * (waypoint.x - x) + (p.z - z) * (waypoint.z - z) > 0);
   }
 
   private flee(goal: P2, dt: number): void {
