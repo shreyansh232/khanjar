@@ -27,6 +27,13 @@ export const LEAF_NORMAL = /* glsl */`
 	vec3 nonPerturbedNormal = normal;
 `;
 
+/** Goes before `main` of the fragment shader. */
+export const LEAF_PARS = /* glsl */`
+	#ifdef KH_CROWN
+		uniform vec3 uHim;
+	#endif
+`;
+
 /** Smaller pictures of leaves average towards nothing; keep as much of them as there is close up. */
 export const LEAF_ALPHA = /* glsl */`
 	#include <map_fragment>
@@ -35,6 +42,16 @@ export const LEAF_ALPHA = /* glsl */`
 		float khLevel = max( 0.0, 0.5 * log2( max( dot( dFdx( khTexels ), dFdx( khTexels ) ), dot( dFdy( khTexels ), dFdy( khTexels ) ) ) ) );
 		diffuseColor.a *= 1.0 + khLevel * 0.28;
 	}
+	#ifdef KH_CROWN
+	{
+		// Tree crowns thin out around the line from the lens to the player; hedges and grass keep hiding him.
+		vec3 khAt = - vViewPosition;
+		float khAlong = dot( khAt, uHim ) / max( dot( uHim, uHim ), 0.01 );
+		float khOff = distance( khAt, uHim * clamp( khAlong, 0.0, 1.0 ) );
+		float khGrain = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+		if ( khAlong < 1.0 && khGrain > smoothstep( 0.8, 1.5, khOff ) ) discard;
+	}
+	#endif
 `;
 
 /** Sun behind a leaf comes through it yellow-green; leaves deep in the crown see less of the sky, but light goes from leaf to leaf. */
