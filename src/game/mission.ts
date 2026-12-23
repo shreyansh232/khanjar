@@ -7,6 +7,7 @@ import { Bystander } from '../ai/bystander';
 import { Crowd } from '../ai/crowd';
 import { BODY_SPACE, keepApart, PLAYER_SPACE } from '../ai/separation';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
+import { p2 } from '../ai/geometry';
 import type { GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
 import { Target, type TargetView } from '../ai/target';
@@ -92,12 +93,6 @@ const PAUSE_AT: ReadonlySet<number> = new Set([0, 5]);
 const BODY_HEIGHT = 0.5;
 /** The munshi stands at his desk, this far to the side, m. */
 const MUNSHI_OFFSET = 1.1;
-/** The prisoners' run: out through the gate and down the road. */
-const BREAKOUT_ROUTE = [
-  { x: FORT_PLAN.gate.x - 2, z: FORT_PLAN.gate.z + 1 },
-  { x: FORT_PLAN.gate.x + 12, z: FORT_PLAN.gate.z + 4 },
-  { x: FORT_PLAN.gate.x + 28, z: FORT_PLAN.gate.z + 8 },
-];
 
 export function createMission(ctx: GameContext, player: Player, titlePage: TitlePage): KhanjarMission {
   const crowd = new Crowd(ctx);
@@ -106,7 +101,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const munshi = new Body(ctx, 'civilian', 500);
   const { guards, havildar } = buildGarrison(ctx, ctx.collision);
   const doors = new Doors(ctx.scene);
-  const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, BREAKOUT_ROUTE);
+  const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, FORT_PLAN.breakoutRoute.map(p2));
   const done = new Set<Optional>();
   const opportunities = buildOpportunities({ collision: ctx.collision, doors, prisoners, guards, havildar, done });
   const flow = new Flow({
