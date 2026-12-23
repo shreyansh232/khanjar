@@ -153,11 +153,10 @@ function hearth(kit: CityKit, x: number, z: number): void {
   kit.skin(cs(x, 0.66, z, 0.85, 0.07, 0.85), 'brass', '#6a5a46', { round: true });
 }
 
-/** A square stone bench built round a tree. */
+/** A square stone bench built round a tree (greenery.ts gives the tree its trunk). */
 export function treeSeat(kit: CityKit, x: number, z: number): void {
   kit.solid(cs(x, 0, z, 3.2, 0.42, 3.2), 'sandstone', '#c58b67', { tag: 'tree-seat' });
   kit.skin(cs(x, 0.42, z, 2.5, 0.04, 2.5), 'dirt', '#a8825a');
-  kit.collide(cs(x, 0.42, z, 0.7, 4, 0.7), 'tree');
 }
 
 /** Raised platform with a canopy where stories are told; the ring of listeners stands before it. */

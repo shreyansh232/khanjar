@@ -10,6 +10,7 @@ import type { BuildingSpec } from '../layout';
 import { BAND_DEPTH } from '../ledgeRows';
 import { CHHAJJA_DEPTH, ledgeFace, type LedgeFace } from '../ledgeFace';
 import type { MaterialKey } from '../materials';
+import type { Plant } from '../plants';
 import { UNIT_GROUND } from '../shapes';
 import { BEAST_SIZE, type Beast, type BeastSpec } from './beasts';
 import { OUTWARD, type Dir, type Rect, type Side } from './types';
@@ -48,6 +49,8 @@ export function faceOf(b: BuildingSpec, side: Side, kind: Face['kind']): Face {
 export class CityKit extends Kit {
   readonly climbs: ClimbFace[] = [];
   readonly beasts: BeastSpec[] = [];
+  /** Trees and flowers inside the city. */
+  readonly plants: Plant[] = [];
 
   /** Solid masonry from the ground up whose `sides` can be climbed and whose top is a roof. */
   climbable(id: string, box: BoxSpec, mat: MaterialKey, color: string, sides: string, trim: string = STONE.buff): void {

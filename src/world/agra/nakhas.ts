@@ -28,8 +28,8 @@ const SHEDS: readonly Shed[] = [
 ];
 
 export const NAKHAS_TREES: readonly TreeSpec[] = [
-  { species: 'pipal', x: -94, z: -61, h: 11 }, { species: 'neem', x: -108, z: -86, h: 10 }, { species: 'neem', x: -80, z: -100, h: 9 },
-  { species: 'neem', x: -121, z: -100, h: 10 }, { species: 'neem', x: -67, z: -69.5, h: 8.5 }, { species: 'neem', x: -128, z: -52, h: 9 },
+  { species: 'pipal', x: -90.2, z: -62.8, h: 11 }, { species: 'neem', x: -108, z: -86, h: 10 }, { species: 'neem', x: -80, z: -100, h: 9 },
+  { species: 'neem', x: -121, z: -100, h: 10 }, { species: 'neem', x: -67, z: -69.5, h: 8.5 }, { species: 'neem', x: -124, z: -53.4, h: 9 },
 ];
 
 export function addNakhas(kit: CityKit): void {

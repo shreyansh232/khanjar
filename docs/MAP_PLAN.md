@@ -60,6 +60,8 @@ The real city is compressed about 8 to 1, unevenly: near things keep their size,
 - `src/world/agra/sites.ts` positions of the great works; `districts.ts` houses, paths, gatherings, rounds; `registry.ts` gathers them once. Visuals, collision, handholds, crowd, guards and mini-map all read that list.
 - Each district is tested on its own (`routes.test.ts`, `folkPlan.test.ts`): no overlaps, no yard without a way out, lanes clear at shoulder width, three quarters of its houses joined by jumps and planks, every roof with a way up.
   `holds.test.ts` tries every handhold: each climbable face must lead to its roof over a fair part of its width, with no row nobody can hang from. `e2e/map.e2e.mjs` plays the same routes.
+- Trees stand in yards, courts and lane corners (`greenery.ts`), because from a height the city was "a royal park rather than a city" (Pelsaert). They are placed by rule: free ground, shelter near, no lane or
+  gathering in the way. Every trunk is solid.
 - Long lanes are broken by covered ways (`coveredWays.ts`: a room across the lane, walked under and run over), houses set forward, and sheds against the foot of the walls (`sheds.ts`: a step up to the first handhold).
 - Buildings use the existing makers (facade, jharokha, chhatri, props), so better materials and parts from the visual work arrive here by themselves.
 - Budget: static pieces are cut into 40 m plots and drawn in two layers. Small pieces (under about a metre) vanish beyond 88 m, masses stay. People of the new quarters are a company of 30 who take

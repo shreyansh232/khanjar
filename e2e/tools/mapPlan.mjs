@@ -51,6 +51,7 @@ for (const p of registry?.agraKit?.().pieces ?? []) {
   const [x0, y0, z0, x1, y1, z1] = p.box;
   if (p.hit !== 'none' && y1 >= 1 && y0 < 3) rect([x0, z0, x1, z1], 'fill="#b9704f" fill-opacity="0.75"');
 }
+for (const { x, z, h } of registry?.agraKit?.().plants ?? []) if (h > 4) out.push(`<circle cx="${px(x)}" cy="${py(z)}" r="${(h * 0.3 * SCALE).toFixed(1)}" fill="#6f8a4a" fill-opacity="0.75"/>`);
 for (const b of layout.BUILDINGS) box(b, '#c9a27c');
 const added = districts.DISTRICTS.flatMap((d) => [...d.houses, ...d.havelis.flatMap(haveli.haveliHouses)]);
 for (const b of added) box(b, '#d88b5f');
