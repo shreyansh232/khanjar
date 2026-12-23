@@ -3,9 +3,11 @@
 // ledger, the kill and the roused fort, escape to the safehouse, and death. Run: node e2e/mission.e2e.mjs
 import { createServer } from 'vite';
 import { bootGame } from './harness.mjs';
+import { onTheFrame } from './onTheFrame.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
+const { seenWithin } = onTheFrame(run);
 let failed = 1;
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 const { FORT_PLAN } = await vite.ssrLoadModule('/src/world/fortPlan.ts');
@@ -116,20 +118,20 @@ try {
   check('porters walk in and out through the gate', minX < -84 && maxX > -70, { minX, maxX });
   // Walk with them: stand among a group inside the fort.
   await run(() => { window.__khanjar.timeScale = 4; });
-  let near = null;
-  const end2 = (await game.gameTime()) + 40;
-  while ((await game.gameTime()) < end2 && !near) {
-    near = await run(() => window.__khanjar.mission.porters.map((p) => ({ x: p.x, z: p.z })).find((p) => p.x < -86) ?? null);
-  }
-  await run(() => { window.__khanjar.timeScale = 1; });
-  if (near) await at(near.x, 0, near.z + 0.4, WEST);
-  await game.waitGame(0.25);
-  const among = await run(() => ({ blended: window.__khanjar.mission.blended, restricted: window.__khanjar.mission.restricted }));
+  // Put among them on the frame the first is well inside: they walk on while a look from here travels.
+  const joined = await seenWithin(40, (yaw) => {
+    const near = window.__khanjar.mission.porters.find((p) => p.x < -86);
+    if (!near) return false;
+    window.__khanjar.timeScale = 1;
+    window.__khanjar.player.teleport(near.x, 0, near.z + 0.4, yaw);
+    return true;
+  }, WEST);
+  const among = joined === null ? null : await seenWithin(0.6, () => window.__khanjar.mission.blended && window.__khanjar.mission.restricted);
   await game.shot('m02-porters-blend.png');
   await at(-112, 0, 3, NORTH);
   await game.waitGame(0.4);
   const alone = await run(() => window.__khanjar.mission.blended);
-  check('among the porters inside the fort the player blends; alone in the courtyard he does not', among.blended && among.restricted && !alone, { among, alone });
+  check('among the porters inside the fort the player blends; alone in the courtyard he does not', among !== null && !alone, { joined, among, alone });
 
   // --- Ways in: the wall --------------------------------------------------------------------------------------------------------
   await fresh();
