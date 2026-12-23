@@ -2,6 +2,7 @@
 // that swings; whoever is far is drawn as a light stand-in, which also casts the shadows for both.
 import type { BufferGeometry, Object3D, PerspectiveCamera, SkinnedMesh } from 'three';
 import { Vector3 } from 'three';
+import { frameTime } from '../core/frameTime';
 import { hideBareBones } from './bareBones';
 import { HangingCloth } from './hangingCloth';
 import { thinned } from './distant';
@@ -86,7 +87,7 @@ export function rests(root: Object3D): boolean {
 /** Call once a frame, after everyone has been posed and world matrices are up to date. `reach` shortens every distance above. */
 export function attend(camera: PerspectiveCamera, reach = 1): void {
   if (!fabric) return;
-  const now = performance.now() / 1000;
+  const now = frameTime() / 1000;
   const dt = Math.min(0.1, now - last);
   last = now;
   // Zooming in brings people nearer in every way that matters.
