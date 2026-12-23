@@ -52,9 +52,12 @@ class FrameRenderer implements Renderer {
     // Cloth swings from where the bodies have got to, so everything is placed first and once.
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
-    attend(camera);
+    scene.matrixWorldAutoUpdate = false; // or every drawing below would place everything again
+    attend(camera, this.governor.reach);
     atmosphere.sun.follow(this.renderer, scene, camera, atmosphere.still?.world);
-    this.drawPicture(scene, camera);
+    this.renderer.setRenderTarget(this.picture);
+    this.renderer.render(scene, camera);
+    scene.matrixWorldAutoUpdate = true;
     const depth = this.picture.depthTexture as DepthTexture;
     if (this.level.occlusion) this.surround.render(this.renderer, depth, camera, atmosphere.sun);
     this.bloom.render(this.renderer, this.picture);
@@ -67,13 +70,6 @@ class FrameRenderer implements Renderer {
   resize(w: number, h: number): void {
     this.size = { w, h };
     this.applySize();
-  }
-
-  private drawPicture(scene: Scene, camera: PerspectiveCamera): void {
-    scene.matrixWorldAutoUpdate = false;
-    this.renderer.setRenderTarget(this.picture);
-    this.renderer.render(scene, camera);
-    scene.matrixWorldAutoUpdate = true;
   }
 
   /** Sky reflections at once; how much sky and bounced light reaches every corner as soon as it is worked out. */
