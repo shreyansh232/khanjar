@@ -95,6 +95,8 @@ export const SURFACE_COLOR = /* glsl */`
 		float khAlgae = smoothstep( 0.55, 0.85, khBroad * 0.55 + khFine * 0.3 + khShade * 0.22 + khThread * khWall * 0.12 );
 		float khDust = smoothstep( 0.55, 0.95, khUp.y ) * ( 0.18 + 0.5 * khFine ) * KH_DUST;
 		khColor *= 1.0 - khStreak * 0.38 * khWeather;
+		// Rain stands on a terrace and leaves brown rings and washed hollows in the lime.
+		if ( khUp.y > 0.9 ) khColor *= mix( vec3( 1.0 ), vec3( 0.62, 0.54, 0.45 ), smoothstep( 0.42, 0.68, khNoise( khPlane + 11.0, 2.3 ) ) * 0.6 * khWeather );
 		khColor = mix( khColor, vec3( 0.075, 0.07, 0.055 ), khAlgae * 0.5 * khWeather );
 		khColor = mix( khColor, khSoil, clamp( khSplash + khDust, 0.0, 0.85 ) * khWeather );
 		khRough = mix( khRough, 0.95, clamp( khSplash + khDust + khAlgae * 0.5, 0.0, 1.0 ) * khWeather );

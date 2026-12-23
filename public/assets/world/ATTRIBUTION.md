@@ -28,7 +28,8 @@ eight bits hold it well (contrast raised for `ashlar` and `limewash`, lowered fo
 | `leather` | leather | https://polyhaven.com/a/brown_leather | Rob Tuytel |
 | `marble` | marble | https://ambientcg.com/a/Marble012 | Lennart Demes |
 
-`leaves.webp` (sprigs, fronds and flowers) and `ripples.webp` (water) are original, drawn by scripts written for this game.
+`plants.glb` (trees, palms, shrubs, flowers, grass), `leaves.webp` (sprigs, fronds and flowers) and `ripples.webp` (water)
+are original, grown and drawn by scripts written for this game.
 Jali lattice, carpets, dust and noise are drawn at runtime (`src/world/canvasTextures.ts`, `src/world/surfaces.ts`).
 
 ## Sky

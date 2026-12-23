@@ -2,7 +2,7 @@
 // hair. They are shared by every character; dye and wear come from the geometry.
 import { DoubleSide, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Side, type Texture } from 'three';
 import {
-  GARMENT_COLOR, GARMENT_LIGHT, GARMENT_METALNESS, GARMENT_NORMAL, GARMENT_ROUGHNESS, HAIR_COLOR, PERSON_FRAGMENT_PARS,
+  GARMENT_COLOR, GARMENT_LIGHT, GARMENT_METALNESS, GARMENT_NORMAL, GARMENT_ROUGHNESS, HAIR_COLOR, HAIR_LIGHT, PERSON_FRAGMENT_PARS,
   PERSON_VERTEX, PERSON_VERTEX_DEPTH, PERSON_VERTEX_PARS, SKIN_COLOR, SKIN_LIGHT, SKIN_ROUGHNESS,
 } from '../render/shaders/person';
 import { useSharedUniforms } from '../render/shaderGlobals';
@@ -37,7 +37,9 @@ export async function loadFabric(skins: readonly string[]): Promise<Fabric> {
     '#include <metalnessmap_fragment>': GARMENT_METALNESS, '#include <normal_fragment_maps>': GARMENT_NORMAL,
     '#include <lights_fragment_end>': `#include <lights_fragment_end>\n${GARMENT_LIGHT}`,
   }, { side: DoubleSide });
-  const hair = personMaterial('hair', weave, { '#include <map_fragment>': HAIR_COLOR, '#include <color_fragment>': '' }, { map: strands, side: DoubleSide, roughness: 0.55 });
+  const hair = personMaterial('hair', weave, {
+    '#include <map_fragment>': HAIR_COLOR, '#include <color_fragment>': '', '#include <lights_fragment_end>': `#include <lights_fragment_end>\n${HAIR_LIGHT}`,
+  }, { map: strands, side: DoubleSide, roughness: 0.55 });
   hair.alphaToCoverage = true;
   const skins_ = new Map(skins.map((name, i) => [name, personMaterial('skin', weave, {
     '#include <map_fragment>': SKIN_COLOR, '#include <color_fragment>': '', '#include <roughnessmap_fragment>': SKIN_ROUGHNESS,

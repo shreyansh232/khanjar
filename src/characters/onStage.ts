@@ -7,8 +7,8 @@ import type { Fabric } from './fabric';
 import { contactBones, placeContacts } from '../render/contacts';
 
 /** Within the first distance (m) people are drawn in full; past the second they are stand-ins again. */
-const DETAIL_ON = 13;
-const DETAIL_OFF = 15;
+const DETAIL_ON = 9;
+const DETAIL_OFF = 10.5;
 /** Within this (m) the full garment casts its own shadow; a stand-in's shadow would not follow its folds. */
 const OWN_SHADOW = 6;
 /** Cloth is worth moving out to here (m); beyond it hangs as it was cut. */

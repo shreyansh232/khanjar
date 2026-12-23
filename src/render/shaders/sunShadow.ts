@@ -18,14 +18,16 @@ export const SUN_SHADOW_PARS = /* glsl */`
 	}
 
 	/** Share of the sun reaching a point in one map. Penumbra: ~1.4 degrees of haze-softened sun. */
-	float khSunMap( sampler2D map, vec3 c, float depthRange, float width, float bias, float minTexels, float mapSize ) {
+	float khSunMap( sampler2D map, vec3 c, float depthRange, float width, float bias, float minTexels, float mapSize, float reach ) {
 		float spin = khIgn( gl_FragCoord.xy ) * 6.2831853;
 		float z = c.z + bias;
-		float search = 0.45 / width;
+		float search = reach / width;
 		float blockers = 0.0;
 		float depthSum = 0.0;
 		for ( int i = 0; i < 6; i ++ ) {
-			float d = unpackRGBAToDepth( texture2D( map, c.xy + khVogel( i, 6, spin ) * search ) );
+			// The first looks straight at the sun: whatever is there must not be missed, however thin.
+			vec2 off = i == 0 ? vec2( 0.0 ) : khVogel( i, 6, spin ) * search;
+			float d = unpackRGBAToDepth( texture2D( map, c.xy + off ) );
 			if ( d < z ) { blockers += 1.0; depthSum += d; }
 		}
 		if ( blockers < 0.5 ) return 1.0;
@@ -47,17 +49,17 @@ export const SUN_SHADOW_PARS = /* glsl */`
 		if ( near.z > 1.0 ) outside = 1.0;
 		float lit = 0.0;
 		if ( outside < 1.0 ) lit += ( 1.0 - outside ) * khSunMap( directionalShadowMap[ 0 ], near, uSunRange.x, uSunRange.y,
-			directionalLightShadows[ 0 ].shadowBias, 1.2, directionalLightShadows[ 0 ].shadowMapSize.x );
+			directionalLightShadows[ 0 ].shadowBias, 1.2, directionalLightShadows[ 0 ].shadowMapSize.x, 0.45 );
 		if ( outside > 0.0 ) {
 			vec3 far = vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w;
 			bool inside = all( lessThan( abs( far * 2.0 - 1.0 ), vec3( 1.0 ) ) );
 			lit += outside * ( inside ? khSunMap( directionalShadowMap[ 1 ], far, uSunRange.z, uSunRange.w,
-				directionalLightShadows[ 1 ].shadowBias, 1.2, directionalLightShadows[ 1 ].shadowMapSize.x ) : 1.0 );
+				directionalLightShadows[ 1 ].shadowBias, 1.2, directionalLightShadows[ 1 ].shadowMapSize.x, 0.45 ) : 1.0 );
 		}
 		if ( lit <= 0.0 ) return 0.0;
 		vec3 moving = vDirectionalShadowCoord[ 2 ].xyz / vDirectionalShadowCoord[ 2 ].w;
 		if ( all( lessThan( abs( moving * 2.0 - 1.0 ), vec3( 0.99 ) ) ) ) lit *= khSunMap( directionalShadowMap[ 2 ], moving, uMovingRange.x,
-			uMovingRange.y, directionalLightShadows[ 2 ].shadowBias, 1.2, directionalLightShadows[ 2 ].shadowMapSize.x );
+			uMovingRange.y, directionalLightShadows[ 2 ].shadowBias, 1.2, directionalLightShadows[ 2 ].shadowMapSize.x, 0.18 );
 		return lit;
 	}
 

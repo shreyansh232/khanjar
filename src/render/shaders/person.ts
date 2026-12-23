@@ -99,6 +99,9 @@ export const GARMENT_LIGHT = /* glsl */`
 	float khEdgeOn = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
 	reflectedLight.indirectDiffuse *= vLook.g * ( 1.0 + khWeave * 1.1 * khEdgeOn * khEdgeOn * khEdgeOn );
 	reflectedLight.indirectSpecular *= vLook.g;
+	// The picture of the sky has no city in it; a blade here would mirror as much warm stone and dust as blue.
+	float khMirror = dot( reflectedLight.indirectSpecular, vec3( 1.0 ) ) / max( dot( khDye, vec3( 1.0 ) ), 0.01 );
+	reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, khDye * khMirror * vec3( 1.10, 1.0, 0.86 ), 0.65 * khMetal );
 	reflectedLight.directSpecular *= mix( 1.0, 0.35, khWeave );
 `;
 
@@ -112,10 +115,11 @@ export const SKIN_ROUGHNESS = /* glsl */`float roughnessFactor = vLook.b;`;
 export const SKIN_LIGHT = /* glsl */`
 	reflectedLight.indirectDiffuse *= vLook.g * vec3( 1.04, 0.99, 0.96 );
 	// Lids and brows hide most of the sky from an eye; without this it mirrors nothing but white.
-	reflectedLight.indirectSpecular *= vLook.g * ( vLook.b < 0.2 ? 0.22 : 0.6 );
+	bool khEye = vLook.b < 0.2;
+	reflectedLight.indirectSpecular *= vLook.g * ( khEye ? 0.22 : 0.6 );
 	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
 		float khRound = dot( normal, directLight.direction );
-		float khThrough = smoothstep( - 0.35, 0.1, khRound ) * smoothstep( 0.45, 0.05, khRound );
+		float khThrough = smoothstep( - 0.35, 0.1, khRound ) * smoothstep( 0.45, 0.05, khRound ) * ( khEye ? 0.0 : 1.0 );
 		reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 0.13, 0.03, 0.014 ) * khThrough * RECIPROCAL_PI;
 	#endif
 `;
@@ -135,4 +139,9 @@ export const HAIR_COLOR = /* glsl */`
 	}
 	if ( khCover < 0.12 ) discard;
 	diffuseColor = vec4( vColor.rgb * khStrand.rgb * ( 0.5 + 0.5 * vLook.g ), khCover );
+`;
+/** Hair shines along its strands, not as a sheet: as one, black hair would mirror the blue of the sky. */
+export const HAIR_LIGHT = /* glsl */`
+	reflectedLight.indirectSpecular *= 0.2 * vLook.g;
+	reflectedLight.directSpecular *= 0.5;
 `;
