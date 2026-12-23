@@ -52,7 +52,7 @@ class FrameRenderer implements Renderer {
     // Cloth swings from where the bodies have got to, so everything is placed first and once.
     scene.updateMatrixWorld();
     camera.updateMatrixWorld();
-    attend(camera);
+    attend(camera, this.governor.reach);
     atmosphere.sun.follow(this.renderer, scene, camera, atmosphere.still?.world);
     this.drawPicture(scene, camera);
     const depth = this.picture.depthTexture as DepthTexture;

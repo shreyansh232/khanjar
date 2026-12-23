@@ -22,30 +22,87 @@ const EASY_MS = 17.6;
 const STEPS = [1, 0.88, 0.76, 0.65] as const;
 /** Seconds of late frames before stepping down, and of easy ones before trying a step up. */
 const PATIENCE = { down: 1.5, up: 12 };
+/** Seconds a lower resolution gets to prove itself, and the share of the old frame time it has to come under. */
+const TRIAL = { seconds: 2, helped: 0.94 };
+/** Seconds before fewer pixels are tried again after they did not help. */
+const RETRY = 120;
+/** Share of the usual distances at which people turn simple when it is their number that makes frames late, not the pixels. */
+const SHORT_REACH = 0.6;
+/** Seconds over which the frame time is averaged. */
+const AVERAGED = 0.6;
 
-/** Watches frame times and answers with a resolution scale. Climbing back that fails is not tried again for longer. */
+interface Trial {
+  /** Mean frame time (ms) before the step. */
+  readonly before: number;
+  /** Seconds until it is judged. */
+  left: number;
+}
+
+/**
+ * Watches frame times and answers with a resolution scale and with how far fine detail reaches. A lower resolution is
+ * kept only if it made frames shorter: otherwise the picture would be blurred for nothing, and detail gives way instead.
+ */
 export class ResolutionGovernor {
   private step = 0;
+  private short = false;
   private late = 0;
   private easy = 0;
   private upWait = PATIENCE.up;
+  private mean = 0;
+  private trial: Trial | null = null;
+  /** Seconds for which fewer pixels are known not to help. */
+  private hopeless = 0;
 
   get scale(): number { return STEPS[this.step]; }
+  /** Multiplies the distances out to which people are drawn in full. */
+  get reach(): number { return this.short ? SHORT_REACH : 1; }
 
   /** Takes one frame's time; true when the scale has changed. */
   frame(ms: number): boolean {
     if (ms > 250) return false; // a hidden tab or a loading hitch says nothing about drawing cost
-    this.late = ms > LATE_MS ? this.late + ms / 1000 : Math.max(0, this.late - ms / 500);
-    this.easy = ms < EASY_MS ? this.easy + ms / 1000 : Math.max(0, this.easy - ms / 250);
-    if (this.late > PATIENCE.down && this.step < STEPS.length - 1) return this.move(1);
-    if (this.easy > this.upWait && this.step > 0) return this.move(-1);
+    const s = ms / 1000;
+    this.mean += (ms - this.mean) * (this.mean ? Math.min(1, s / AVERAGED) : 1);
+    this.hopeless = Math.max(0, this.hopeless - s);
+    if (this.trial) return this.judge(this.trial, s);
+    this.late = ms > LATE_MS ? this.late + s : Math.max(0, this.late - s * 2);
+    this.easy = ms < EASY_MS ? this.easy + s : Math.max(0, this.easy - s * 4);
+    if (this.late > PATIENCE.down) return this.relieve();
+    if (this.easy > this.upWait) return this.restore();
     return false;
   }
 
-  private move(by: 1 | -1): boolean {
-    if (by === 1) this.upWait = Math.min(120, this.upWait * 1.6);
-    this.step += by;
+  private relieve(): boolean {
     this.late = this.easy = 0;
+    const fewerPixels = this.hopeless === 0 && this.step < STEPS.length - 1;
+    if (!fewerPixels && this.short) return false; // nothing left to give
+    this.upWait = Math.min(120, this.upWait * 1.6);
+    if (!fewerPixels) {
+      this.short = true;
+      return false;
+    }
+    this.trial = { before: this.mean, left: TRIAL.seconds };
+    this.step++;
+    return true;
+  }
+
+  private judge(trial: Trial, s: number): boolean {
+    trial.left -= s;
+    if (trial.left > 0) return false;
+    this.trial = null;
+    if (this.mean < trial.before * TRIAL.helped) return false;
+    this.hopeless = RETRY;
+    this.short = true;
+    this.step--;
+    return true;
+  }
+
+  private restore(): boolean {
+    this.late = this.easy = 0;
+    if (this.step === 0) {
+      this.short = false;
+      return false;
+    }
+    this.step--;
     return true;
   }
 }

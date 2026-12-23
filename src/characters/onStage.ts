@@ -8,10 +8,10 @@ import type { Fabric } from './fabric';
 import { contactBones, placeContacts } from '../render/contacts';
 
 /** Within the first distance (m) people are drawn in full; past the second they are stand-ins again. */
-const DETAIL_ON = 9;
-const DETAIL_OFF = 10.5;
+const DETAIL_ON = 8;
+const DETAIL_OFF = 9.5;
 /** Within this (m) the full garment casts its own shadow; a stand-in's shadow would not follow its folds. */
-const OWN_SHADOW = 6;
+const OWN_SHADOW = 4.5;
 /** Past this (m) even the stand-in is drawn with a fraction of its triangles. */
 const THIN_FROM = 32;
 /** Cloth is worth moving out to here (m); beyond it hangs as it was cut. */
@@ -51,14 +51,14 @@ export function enter(root: Object3D, near: readonly SkinnedMesh[], far: Skinned
   cast.add({ root, near, far, shapes: [far.geometry, thinned(far.geometry)], cloth: new HangingCloth(root), contacts: contactBones(root), distance: Infinity, detailed: false });
 }
 
-/** Call once a frame, after everyone has been posed and world matrices are up to date. */
-export function attend(camera: PerspectiveCamera): void {
+/** Call once a frame, after everyone has been posed and world matrices are up to date. `reach` shortens every distance above. */
+export function attend(camera: PerspectiveCamera, reach = 1): void {
   if (!fabric) return;
   const now = performance.now() / 1000;
   const dt = Math.min(0.1, now - last);
   last = now;
   // Zooming in brings people nearer in every way that matters.
-  const zoom = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((60 * Math.PI) / 360);
+  const zoom = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((60 * Math.PI) / 360) / reach;
   const touching: Player[] = [];
   for (const p of cast) {
     if (!p.root.visible || !p.root.parent) continue;
