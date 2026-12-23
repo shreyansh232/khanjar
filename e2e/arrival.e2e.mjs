@@ -53,7 +53,8 @@ try {
     const moved = await page.evaluate(() => new Promise((done) => {
       const asked = performance.now();
       const look = () => {
-        const share = Number(document.querySelector('.kh-readying')?.ariaValueNow ?? 100);
+        const bar = document.querySelector('.kh-readying');
+        const share = bar ? Number(bar.ariaValueNow) : 100; // no value yet counts as 0
         const seconds = (performance.now() - asked) / 1000;
         if (share > 0 || seconds > 6) done({ share, seconds: +seconds.toFixed(1) });
         else requestAnimationFrame(look);
