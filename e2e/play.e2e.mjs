@@ -241,12 +241,25 @@ try {
   });
   check('an alerted guard closes in and fights instead of arresting', engaged.fight && engaged.guard && engaged.state === 'stalk',
     engaged);
+  // Tapped in the page, three frames long: sent from here it can last as long as a hold on a busy machine.
+  const tapped = await run(() => new Promise((done) => {
+    const { mission } = window.__khanjar;
+    const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyR' }));
+    const before = mission.combat.inFight;
+    let frames = 0;
+    const next = () => {
+      frames += 1;
+      if (frames === 3) key('keyup');
+      if (frames < 20) requestAnimationFrame(next);
+      else done({ before, after: mission.combat.inFight });
+    };
+    key('keydown');
+    requestAnimationFrame(next);
+  }));
+  check('a tap of R does not restart', tapped.before && tapped.after, tapped);
   await page.waitForTimeout(700);
   await shot('09-fight.png');
 
-  await page.keyboard.press('KeyR');
-  await advance(0.3);
-  check('a tap of R does not restart', (await run(() => window.__khanjar.mission.combat.inFight)));
   await holdRestart();
   check('held R restarts and ends the fight', await waitState('stalk', 5000) && !(await run(() => window.__khanjar.mission.combat.inFight)));
 
