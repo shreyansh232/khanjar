@@ -265,7 +265,9 @@ try {
   await pause(true);
   const paused = await loudness();
   await pause(false);
-  check('pausing quiets the world and resuming brings it back', playing > 0.003 && paused < playing * 0.4 && (await loudness()) > playing * 0.4, { playing, paused });
+  const back = await loudness();
+  // Back is held against the paused world: what was playing before may have been one loud cry or gong.
+  check('pausing quiets the world and resuming brings it back', playing > 0.003 && paused < playing * 0.4 && back > 0.003 && back > paused * 2, { playing, paused, back });
 
   // The fight music comes in only during open combat.
   const drumLevel = () => audio().then((a) => a.levels.combat ?? 0);

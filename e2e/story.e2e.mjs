@@ -44,6 +44,50 @@ async function playOut() {
   return run(() => { window.__khanjar.timeScale = 1; return window.__told.join(' | '); });
 }
 
+/** E with the mark a metre ahead and a guard at 1.2 m, mid-swing; then what the 4 s of play after the scene bring. */
+async function killBeforeGuard(skip) {
+  await run(() => {
+    const { player, mission: { guards: [guard], target } } = window.__khanjar;
+    player.teleport(0, 0, -32, 0);
+    target.update = () => undefined;
+    target.position.set(0, 0, -31);
+    guard.fighter.beginAttack = () => false;
+    guard.provoke({ x: 0, z: -32 });
+    window.__onFrame = () => guard.position.set(1.2, 0, -32);
+  });
+  await page.waitForFunction(() => window.__khanjar.mission.combat.inFight, null, { timeout: 5000 }).catch(() => undefined);
+  const inFight = await run(() => {
+    const { mission: { combat, guards: [guard] } } = window.__khanjar;
+    const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' }));
+    delete guard.fighter.beginAttack;
+    guard.fighter.beginAttack();
+    key('keydown');
+    window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; };
+    return combat.inFight;
+  });
+  await waitPlaying('kill', 20_000);
+  const watched = run(() => new Promise((done) => {
+    const { mission } = window.__khanjar;
+    delete mission.target.update;
+    const seen = { atGrace: null, fightAt: null };
+    let quiet = false; // `inFight` still reads true from before the scene until the first frame is over
+    let from = null;
+    window.__onFrame = () => { // only play frames come here, so the first one is the first after the scene
+      window.__khanjar.timeScale = 1;
+      const since = window.__gameTime - (from ??= window.__gameTime);
+      if (since >= 1.5) seen.atGrace ??= mission.combat.health;
+      if (!mission.combat.inFight) quiet = true;
+      else if (quiet) seen.fightAt ??= +since.toFixed(2);
+      if (since < 4) return;
+      window.__onFrame = undefined;
+      done(seen);
+    };
+  }));
+  if (skip) await page.keyboard.press('Escape');
+  else await run(() => { window.__khanjar.timeScale = 4; });
+  return { inFight, ...(await watched) };
+}
+
 try {
   // Prologue: plays straight after Begin, letterboxed, with the HUD hidden and play frozen.
   await game.begin();
@@ -96,7 +140,10 @@ try {
     player.teleport(t.x + 0.6, 0, t.z - 4, 0);
   });
   await toMark();
-  check('target intro plays when near the mark', await waitPlaying('target', 3000), await story());
+  const [near, wall] = [await game.gameTime(), Date.now()];
+  const met = await waitPlaying('target');
+  check('target intro plays when near the mark', met,
+    { ...(await story()), after: `${((await game.gameTime()) - near).toFixed(1)} s of play, ${((Date.now() - wall) / 1000).toFixed(1)} s waited` });
   await page.waitForTimeout(1500);
   check('the clerk speaks first, Rai Mukund answers him', (await overlay()).speaker === 'The clerk'
     && await page.waitForFunction(() => document.querySelector('.kh-speaker')?.textContent === 'Rai Mukund', null, { timeout: 12_000 }).then(() => true, () => false));
@@ -187,6 +234,16 @@ try {
   const bare = await playOut();
   check('without them nobody has come, and the book is Ghazanfar’s',
     !/The bird|The mason|Forty carts/.test(bare) && /Then Ghazanfar is reading it tonight/.test(bare) && /He asked me too/.test(bare), bare.slice(0, 200));
+  // Killed in front of his guard: the scene takes nothing from the fight, and there is a moment before it goes on.
+  await page.click('#restart');
+  await game.setInvulnerable(false);
+  for (const ending of ['skipped', 'played out']) {
+    await game.restart();
+    const after = await killBeforeGuard(ending === 'skipped');
+    check(`last words ${ending}: unhurt for 1.5 s, then his guard is on him again within 4 s`,
+      // The floor allows for a first play frame 0.2 s long, still at the scene's pace.
+      after.inFight && after.atGrace === 100 && after.fightAt >= 1.2 && after.fightAt <= 4, after);
+  }
   check('no page errors', game.errors.length === 0, game.errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('suite ran to the end', false, String(err));

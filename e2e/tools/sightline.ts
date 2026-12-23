@@ -1,6 +1,7 @@
 // A second opinion on the camera work, independent of the code that chose it: three's own ray and triangle maths
 // against everything really drawn near a place (people apart). Served by Vite and imported inside the page by e2e.
-import { Box3, Ray, Triangle, Vector3, type Camera, type Mesh, type Object3D } from 'three';
+import { Box3, Ray, Raycaster, Triangle, Vector3, type Camera, type Mesh, type Object3D } from 'three';
+import { Performer } from '../../src/story/performer';
 
 /** Reads the set within `reach` of `center` once; the function returned says how much of a face the lens can see. */
 export function sightAround(scene: Object3D, center: Vector3, reach = 8): (camera: Camera, face: readonly [number, number, number]) => number {
@@ -20,6 +21,23 @@ export function sightAround(scene: Object3D, center: Vector3, reach = 8): (camer
     });
     return clear.length / spots.length;
   };
+}
+
+/** Mouth, chin and the corners of the mouth, from the middle of the face, across and up, m. */
+const MOUTH = [[0, -0.03], [0, -0.045], [0.03, -0.045], [-0.03, -0.045], [0, -0.06], [0, -0.075]] as const;
+
+/** How a man's face lies, and 0..1 of his mouth that what he wears on his head leaves open to the lens. */
+export function faceOf(body: Object3D, camera: Camera): { sky: number; mouth: number } {
+  const { at, dir, up } = new Performer(body).face();
+  const across = new Vector3().crossVectors(up, dir).normalize();
+  const worn: Object3D[] = [];
+  body.getObjectByName('Head')?.traverse((o) => { if ((o as Mesh).isMesh) worn.push(o); });
+  const eye = camera.getWorldPosition(new Vector3());
+  const open = MOUTH.filter(([x, y]) => {
+    const to = at.clone().addScaledVector(across, x).addScaledVector(up, y).addScaledVector(dir, 0.02);
+    return !new Raycaster(eye, to.clone().sub(eye).normalize(), 0.01, eye.distanceTo(to) - 0.01).intersectObjects(worn, false).length;
+  });
+  return { sky: dir.y, mouth: open.length / MOUTH.length };
 }
 
 const HIT = new Vector3();

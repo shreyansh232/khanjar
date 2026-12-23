@@ -61,7 +61,6 @@ export class Ranged implements RangedView {
   private readonly motion = new Map<Victim, Motion>();
   private targets: Target<Who>[] = [];
   private sinceThrow = Infinity;
-  private readonly look = new Vector3();
   private readonly playerBody: Target<Who>;
 
   constructor(
@@ -71,6 +70,8 @@ export class Ranged implements RangedView {
     this.projectiles = new Projectiles(ctx.scene, ctx.collision);
     this.pickups = new Pickups(ctx.scene);
     this.playerBody = { who: 'player', position: arena.player.position, radius: arrow.radius, height: arrow.height };
+    // An arrow frozen in the air through a scene would land the moment it ended.
+    events.on('cutsceneStart', () => this.projectiles.dropArrows());
     events.on('arrowDraw', ({ at, stage }) => this.effects.flash(new Vector3(at.x, at.y, at.z), stage === 'start' ? 0.7 : 1.1));
   }
 
@@ -178,19 +179,18 @@ export class Ranged implements RangedView {
     return this.arena.player.mode === 'dead' ? [] : [this.playerBody];
   }
 
-  /** Soft-lock: the victim nearest the camera line (hostile ones first), else straight along the camera. */
+  /** Soft-lock: the victim nearest the way he looks (hostile ones first), else straight along it. */
   private pickAim(): Aim {
     const { player } = this.arena;
-    this.ctx.camera.getWorldDirection(this.look);
-    const cameraYaw = Math.atan2(this.look.x, this.look.z);
+    const facing = player.controlYaw;
     const eye = new Vector3(player.position.x, player.position.y + 1.4, player.position.z);
     const point = new Vector3();
     const visible = (v: Victim): boolean => this.ctx.collision.lineOfSight(eye, point.copy(v.position).setY(v.position.y + CHEST));
     const all = this.setup.victims().map((v) => ({ who: v, x: v.position.x, z: v.position.z }));
     const hostile = all.filter((c) => this.setup.kindOf(c.who) !== 'civilian');
-    const target = pickThrowTarget(player.position, cameraYaw, hostile, visible)
-      ?? pickThrowTarget(player.position, cameraYaw, all, visible);
-    return { target, yaw: target ? this.arena.yawTo(target.position) : cameraYaw };
+    const target = pickThrowTarget(player.position, facing, hostile, visible)
+      ?? pickThrowTarget(player.position, facing, all, visible);
+    return { target, yaw: target ? this.arena.yawTo(target.position) : facing };
   }
 
   private release(aim: Aim): void {

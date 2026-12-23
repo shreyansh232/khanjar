@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickLock } from './targeting';
+import { MARK_ID, meansMark, pickLock } from './targeting';
 
 const origin = { x: 0, z: 0 };
 /** North (+Z, yaw 0), east-ish (-X, yaw -π/2... here +X is yaw π/2). */
@@ -38,5 +38,36 @@ describe('pickLock', () => {
 
   it('ignores enemies out of range', () => {
     expect(pickLock(origin, push(0), [{ id: 5, x: 0, z: 20 }], null)).toBeNull();
+  });
+});
+
+describe('meansMark', () => {
+  const REACH = 3.4;
+  const guardAt = (x: number, z: number, attacking = false) => ({ id: 4, x, z, attacking });
+  /** The guard holds the lock unless the test says who else was meant. */
+  const means = (mark: { x: number; z: number }, guard: ReturnType<typeof guardAt>, held: number | null = guard.id, aim: number | null = null) =>
+    meansMark(origin, push(aim), mark, [guard], held, REACH);
+
+  it('takes the mark ahead at 1 m over a guard beside at 2 m', () => {
+    expect(means({ x: 0, z: 1 }, guardAt(2, 0))).toBe(true);
+    expect(means({ x: 0, z: 1 }, guardAt(2, 0), 4, 0)).toBe(true);
+  });
+
+  it('leaves him for a guard winding up whom the player turns to face, mark behind', () => {
+    const behind = { x: 0, z: -1 };
+    expect(means(behind, guardAt(0, 2, true), null, 0)).toBe(false);
+    expect(means(behind, guardAt(0, 2, true), MARK_ID)).toBe(false);
+  });
+
+  it('with both in one direction, takes whoever is clearly nearer', () => {
+    expect(means({ x: 0, z: 1 }, guardAt(0, 2.5))).toBe(true);
+    expect(means({ x: 0, z: 1.7 }, guardAt(0, 0.8))).toBe(false);
+    // A near tie stays with whoever was meant.
+    expect(means({ x: 0, z: 1.4 }, guardAt(0, 1.6))).toBe(false);
+    expect(means({ x: 0, z: 1.4 }, guardAt(0, 1.6), MARK_ID)).toBe(true);
+  });
+
+  it('keeps him when a guard steps up to 2 m', () => {
+    expect(means({ x: 0, z: 1.6 }, guardAt(0.3, 2), MARK_ID)).toBe(true);
   });
 });

@@ -41,6 +41,8 @@ export interface ActorCue {
   readonly held?: AnimName;
   /** Who (an actor's id) or what point he looks at; null lets the animation hold his head. Lasts until changed. */
   readonly look?: string | Vec3 | null;
+  /** He lies on his back with his head raised, and looks from there. Lasts until changed. */
+  readonly headUp?: boolean;
   /** What is in the right hand (default: nothing drawn). */
   readonly grip?: Grip;
 }

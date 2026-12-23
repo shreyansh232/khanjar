@@ -17,6 +17,7 @@ export interface Moment {
   /** A guard is making up his mind; hunters have lost the trail. */
   readonly watched: boolean;
   readonly hunted: boolean;
+  /** A man worth striking is at arm's length: never a passer-by. */
   readonly strikeReady: boolean;
   readonly struck: boolean;
   /** Still in the bazaar, before the overlook. */

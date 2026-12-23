@@ -49,6 +49,8 @@ export interface PlayerSighting {
   blended: boolean;
   /** False outside stalk/escape: guards keep walking but ignore the player. */
   watching: boolean;
+  /** A scene is playing: whoever is hunting stands, clocks and all, until it is over. */
+  scene?: boolean;
   /** Multiplies how fast suspicion fills (trespassers in the fort are read more sharply); 1 when absent. */
   rateScale?: number;
 }
@@ -203,11 +205,14 @@ export class Guard implements GuardView, Combatant, Watchman {
       this.body.update(dt);
       return;
     }
+    if (sighting.scene && this.brain.state !== 'patrol') return this.waitOut(dt);
     const before = this.brain.state;
     const { intent, change } = this.brain.step(dt, this.perceive(sighting, dt));
     this.change = change;
     if (before === 'search' && this.brain.state === 'patrol') this.duty.rejoin();
+    const fought = this.fighting;
     this.fighting = this.shouldFight(sighting);
+    if (fought && !this.fighting) this.fighter.standDown();
     this.body.priority = this.fighting || this.brain.state !== 'patrol';
     const archery = this.fighting || !this.archery ? 'idle' : this.archery.update(dt, sighting.player, this.hunting(sighting));
     if (!this.fighting && archery === 'idle') this.act(intent, dt);
@@ -215,6 +220,18 @@ export class Guard implements GuardView, Combatant, Watchman {
     this.body.character.lookAt(this.idle ? null : eyesOf(sighting.player));
     this.body.update(dt);
     if (archery !== 'shooting') this.archery?.carry();
+  }
+
+  /** A scene takes no time from a hunt: blade and bow down, he stands, and his clocks stand with him. */
+  private waitOut(dt: number): void {
+    this.fighting = false;
+    this.sees = false;
+    this.fighter.standDown();
+    this.archery?.lower();
+    this.armory.show(this.grip());
+    this.body.animate('idle');
+    this.body.update(dt);
+    this.archery?.carry();
   }
 
   reset(): void {

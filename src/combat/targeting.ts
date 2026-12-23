@@ -49,6 +49,19 @@ export function pickLock(
   return best?.id ?? null;
 }
 
+/** Stands for the mark in a choice among the guards: he is not one of them. */
+export const MARK_ID = -1;
+
+/**
+ * Whether the mark, at arm's length, is meant over every guard within `range`. He is scored as one of them, so a man
+ * winding up keeps his edge over him, and whoever is `held` is not lost to a near tie.
+ */
+export function meansMark(
+  origin: Ground, intent: Intent, mark: Ground, guards: readonly LockCandidate[], held: number | null, range: number,
+): boolean {
+  return pickLock(origin, intent, [...guards, { id: MARK_ID, x: mark.x, z: mark.z }], held, range) === MARK_ID;
+}
+
 /** Radians between `yaw` and the direction from `origin` to `point`. */
 export function offAim(origin: Ground, yaw: number, point: Ground): number {
   const dx = point.x - origin.x;
