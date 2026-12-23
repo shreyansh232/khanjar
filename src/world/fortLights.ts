@@ -7,7 +7,7 @@ const COUNT = 4;
 const REACH = 24;
 const MERGE = 2.5;
 /** An oil lamp's pool of light: it falls off with the square of distance and is gone by LAMP_RANGE metres. */
-const LAMP_CANDELA = 15;
+const LAMP_CANDELA = 11;
 const LAMP_RANGE = 10;
 const WARM = 0xffb06a;
 
