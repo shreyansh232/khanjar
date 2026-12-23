@@ -2,20 +2,20 @@
 // jumping, free-running (hold run + jump: catch ledges, vault low obstacles, leap off roof edges),
 // hand-over-hand ledge climbing, the leap strike, and scripted moves (strikes, blocks, dodges) handed in
 // by the combat system, which also sets the fighting stance.
-import { Vector3 } from 'three';
-import type { Collider } from '../core/collision';
+import { type Scene, Vector3 } from 'three';
+import type { Collider, CollisionWorld } from '../core/collision';
 import { events, type Surface } from '../core/events';
 import type {
   AnimName, Character, Gait, GameContext, Player, PlayerAction, PlayerMode, Stance,
 } from '../core/types';
 import { timeWarp } from '../combat/timeWarp';
 import { PLAYER } from '../combat/tuning';
-import { leapStrike, ROLL_IMPACT, ROLL_IMPACT_CONTROLLED, roll, vault } from './actions';
+import { buckle, leapStrike, ROLL_IMPACT, ROLL_IMPACT_CONTROLLED, roll, vault } from './actions';
 import { PlayerBody, RADIUS } from './body';
-import { awningBoxes } from './awnings';
 import { SpringArmCamera } from './camera';
+import { LensGrid } from './lensGrid';
 import {
-  MOVE, type Vec2, gaitFor, gaitOfSpeed, inputDirection, locomotionAnim, speedFor, turnToward, wrapAngle, yawOf,
+  type Cushion, landingStagger, MOVE, type Vec2, gaitFor, gaitOfSpeed, inputDirection, locomotionAnim, speedFor, turnToward, wrapAngle, yawOf,
 } from './locomotion';
 import { bankFor, travelDirection, turnRateAt } from './motion';
 import { edgeAhead, mountLanding, PARKOUR, vaultLanding } from './parkour';
@@ -35,6 +35,17 @@ const ROLL_MIN_SPEED = 2.5;
 /** Scripted moves reach their drive speed almost at once (a lunge must cover ground before the blade lands). */
 const ACTION_ACCEL = 60;
 const BANK_FOLLOW = 8;
+
+/** A drawn surface this close to a collider is that collider's own face, m. */
+const FACE_SLACK = 0.35;
+
+/** What the world draws overhead, for the lens to stay clear of (awnings and arches have no colliders). */
+function drawnScenery(scene: Scene, collision: CollisionWorld): LensGrid | null {
+  const world = scene.getObjectByName('world');
+  const at = new Vector3();
+  return world ? LensGrid.of(world, (x, y, z) => collision.near(x, z, FACE_SLACK)
+    .some(({ box }) => box.distanceToPoint(at.set(x, y, z)) < FACE_SLACK)) : null;
+}
 
 export function createPlayer(ctx: GameContext, spawn: Vector3): Player {
   return new PlayerController(ctx, spawn);
@@ -61,7 +72,7 @@ class PlayerController implements Player {
     this.character = ctx.characters.create('player', 0);
     ctx.scene.add(this.character.root);
     this.body = new PlayerBody(spawn.clone(), ctx.collision);
-    this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, 0, awningBoxes());
+    this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, 0, drawnScenery(ctx.scene, ctx.collision));
     this.camera.snap(this.position);
     this.climbing = new WallClimbing(ctx.collision, ctx.input, this.character.root);
     this.syncCharacter();
@@ -146,8 +157,11 @@ class PlayerController implements Player {
     this.character.matchSpeed(this.body.groundSpeed);
     this.syncCharacter();
     this.character.update(dt);
-    this.camera.update(dt, this.position, this.currentGait === 'run', this.climbCameraLift(dt),
-      this.climbing.wallFor(this.position) ?? undefined);
+    this.camera.update(dt, {
+      feet: this.position, running: this.currentGait === 'run', lift: this.climbCameraLift(dt),
+      wall: this.climbing.wallFor(this.position) ?? undefined,
+      fight: this.stance ? { lock: this.stance.face, threats: this.stance.threats ?? [] } : null,
+    });
     this.camera.viewSide = this.body.mode === 'climb' ? CLIMB_CAMERA_SIDE : 0;
     this.hideWhenLensIsClose();
   }
@@ -209,9 +223,8 @@ class PlayerController implements Player {
     const travel = moving ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
     const accel = body.mode === 'air' ? MOVE.airAccel : moving ? MOVE.accel : MOVE.brake;
     const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
-    if (landing > 0) events.emit('land', { at: this.position.clone(), speed: landing, surface: body.surface });
-    if (landing > (freeDown ? ROLL_IMPACT_CONTROLLED : ROLL_IMPACT)) this.rollOut();
     this.currentGait = gaitOfSpeed(body.groundSpeed);
+    if (landing > 0) this.touchDown(landing, freeDown);
   }
 
   /** Standing in a fight: turn to face the locked enemy. */
@@ -275,11 +288,23 @@ class PlayerController implements Player {
     return edgeAhead((x, z, y) => collision.groundAt(x, z, y, RADIUS * 0.5), this.position, dir, RADIUS);
   }
 
-  /** A hard landing while moving turns into a forward roll. */
+  /** Takes a landing: rolls out of a hard one on the move, buckles under one standing. The event carries the hurt. */
+  private touchDown(impact: number, planned: boolean): void {
+    const { body } = this;
+    // Dropping nearly straight down (through a skylight) lands in a crouch: a somersault needs forward momentum.
+    const rolls = body.groundSpeed >= ROLL_MIN_SPEED && impact > (planned ? ROLL_IMPACT_CONTROLLED : ROLL_IMPACT);
+    const cushion: Cushion = body.onSoftGround ? 'soft' : !rolls ? 'none' : planned ? 'controlled' : 'roll';
+    if (cushion === 'none') {
+      const seconds = landingStagger(impact);
+      if (seconds > 0) this.startAction(buckle(seconds));
+    } else if (cushion !== 'soft') {
+      this.rollOut();
+    }
+    events.emit('land', { at: this.position.clone(), speed: impact, surface: body.surface, cushion });
+  }
+
   private rollOut(): void {
     const speed = this.body.groundSpeed;
-    // Dropping nearly straight down (through a skylight) lands in a crouch: a somersault needs forward momentum.
-    if (speed < ROLL_MIN_SPEED) return;
     const v = this.body.velocity;
     this.startAction(roll({ x: v.x / speed, z: v.z / speed }, Math.min(speed, MOVE.runSpeed * 0.8)), true);
     events.emit('roll', { at: this.position.clone() });

@@ -10,7 +10,8 @@ export interface Point { x: number; y: number; z: number }
 export interface GameEvents {
   /** Player movement. `surface` is what was stood on: street, roof, plank or prop. */
   jump: { at: Point };
-  land: { at: Point; speed: number; surface: Surface };
+  /** `speed`: downward, at impact. `cushion`: what broke the fall (a hard one with 'none' hurts). */
+  land: { at: Point; speed: number; surface: Surface; cushion?: 'none' | 'roll' | 'controlled' | 'soft' };
   roll: { at: Point };
   vault: { at: Point };
   /** A hand closed on a ledge while climbing (one per hand placement). */

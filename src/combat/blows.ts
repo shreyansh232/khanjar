@@ -162,23 +162,33 @@ export class Blows {
     this.damagePlayer(this.arena.yawTo(foe.position) + Math.PI, damage, anim);
   }
 
+  /** A bad landing: `share` of the player's full health gone, with no blow to be pushed by. */
+  fallHurts(share: number): void {
+    if (share <= 0 || this.arena.player.mode === 'dead') return;
+    this.wound(share * this.arena.vitals.max);
+  }
+
   /** Takes `damage`, shows it, and knocks the player along `pushYaw` (or kills him). */
   private damagePlayer(pushYaw: number, damage: number, anim: AnimName): void {
+    const { player, effects } = this.arena;
+    const at = chest(player.position);
+    const remaining = Math.max(0, this.arena.vitals.health - damage);
+    events.emit('hit', { at, weapon: 'sword', lethal: remaining <= 0, victim: 'player', damage, remaining });
+    effects.burst('blood', toVector(at));
+    if (this.wound(damage)) player.perform(flinch(anim, pushYaw, MOVES.hurt.pushSpeed, MOVES.hurt.duration), true);
+  }
+
+  /** Health off, chain and guard broken; false when it killed him. */
+  private wound(damage: number): boolean {
     const { player, vitals, effects } = this.arena;
     const health = vitals.hurt(damage);
-    const at = chest(player.position);
-    events.emit('hit', { at, weapon: 'sword', lethal: health <= 0, victim: 'player', damage, remaining: health });
-    events.emit('playerHurt', { at, damage, health, max: vitals.max });
-    effects.burst('blood', toVector(at));
+    events.emit('playerHurt', { at: chest(player.position), damage, health, max: vitals.max });
     effects.addShake(FEEL.shakeHurt);
     timeWarp.hitStop();
     this.arena.streak.break();
     this.arena.chain.break();
     this.arena.blocking = false;
-    if (vitals.dead) {
-      player.kill();
-      return;
-    }
-    player.perform(flinch(anim, pushYaw, MOVES.hurt.pushSpeed, MOVES.hurt.duration), true);
+    if (vitals.dead) player.kill();
+    return !vitals.dead;
   }
 }

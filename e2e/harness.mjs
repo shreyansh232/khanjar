@@ -55,7 +55,16 @@ export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
         const p = window.__khanjar.player;
         const update = p.update.bind(p);
         window.__gameTime = 0;
-        p.update = (dt) => { window.__gameTime += dt; update(dt); };
+        // Every frame's state since the last look, so a slow poll still sees what happened between two looks.
+        window.__trail = [];
+        p.update = (dt) => {
+          window.__gameTime += dt;
+          update(dt);
+          const { x, y, z } = p.position;
+          window.__trail.push({ x, y, z, mode: p.mode, gait: p.gait, onRoof: p.onRoof, t: window.__gameTime });
+          if (window.__trail.length > 2000) window.__trail.shift();
+          window.__onFrame?.();
+        };
       });
     },
     gameTime: () => run(() => window.__gameTime),
@@ -67,17 +76,42 @@ export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
         await page.waitForTimeout(20);
       }
     },
-    /** Polls the player until `pred(state)` holds or `seconds` of game time pass; returns the last state. */
+    /**
+     * Waits until `pred(state)` held on some frame or `seconds` of game time pass; returns that frame's state (`t`: its
+     * game time), or the last one.
+     */
     async until(pred, seconds = 6) {
-      const end = (await game.gameTime()) + seconds;
+      const look = () => run(() => window.__trail?.splice(0) ?? []);
+      await look();
+      let s = { ...(await game.player()), t: await game.gameTime() };
+      const end = s.t + seconds;
       const alive = stallGuard(seconds);
-      let s = await game.player();
-      while (!pred(s) && (await game.gameTime()) < end) {
+      while (!pred(s) && s.t < end) {
         alive();
         await page.waitForTimeout(20);
-        s = await game.player();
+        const frames = await look();
+        s = frames.find(pred) ?? frames.at(-1) ?? s;
       }
       return s;
+    },
+    /**
+     * Like `holdUntil`, but the keys are let go in the page on the very frame `stop(player)` first holds, for stops a
+     * poll would overshoot. `stop` runs in the page: it can only use its argument.
+     */
+    async holdToFrame(keys, stop, seconds = 6) {
+      for (const k of keys) await page.keyboard.down(k);
+      await run(([keys, stop, seconds]) => new Promise((resolve) => {
+        const reached = new Function('player', `return (${stop})(player)`);
+        const end = window.__gameTime + seconds;
+        window.__onFrame = () => {
+          if (!reached(window.__khanjar.player) && window.__gameTime < end) return;
+          window.__onFrame = null;
+          for (const code of keys) window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+          resolve();
+        };
+      }), [keys, String(stop), seconds]);
+      for (const k of [...keys].reverse()) await page.keyboard.up(k);
+      return game.player();
     },
     /** Holds `keys` together until `pred` holds (or times out); returns the last state. */
     async holdUntil(keys, pred, seconds = 6) {

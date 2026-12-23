@@ -14,7 +14,8 @@ export type ClipName =
   | 'Sword_Attack' | 'ClimbUp_1m_RM' | 'Melee_Hook' | 'Melee_Hook_Rec' | 'Jump_Land' | 'Roll'
   | 'Hit_Chest' | 'Hit_Head' | 'Hit_Knockback' | 'Sword_Idle' | 'Sword_Block' | 'Sword_Regular_A'
   | 'Sword_Regular_B' | 'Sword_Regular_C' | 'Sword_Regular_Combo' | 'Punch_Jab' | 'Idle_Shield_Break'
-  | 'Crouch_Idle_Loop' | 'Crouch_Fwd_Loop' | 'NinjaJump_Start' | 'NinjaJump_Idle_Loop' | 'NinjaJump_Land';
+  | 'Crouch_Idle_Loop' | 'Crouch_Fwd_Loop' | 'NinjaJump_Start' | 'NinjaJump_Idle_Loop' | 'NinjaJump_Land'
+  | 'Walk_Fwd' | 'Jog_Slow_Fwd' | 'Walk_Back' | 'Jog_Back' | 'Walk_Left' | 'Walk_Right' | 'Jog_Left' | 'Jog_Right';
 
 export interface Variant {
   readonly outfit: OutfitId;
@@ -49,7 +50,7 @@ const BASE_CLIPS: Record<AnimName, ClipName> = {
   slash3: 'Sword_Regular_C', jab: 'Punch_Jab', cross: 'Punch_Cross', heavy: 'Sword_Attack',
   counter: 'Sword_Regular_Combo', finisher: 'Sword_Regular_C', shove: 'Punch_Cross', hitChest: 'Hit_Chest',
   hitHead: 'Hit_Head', knockback: 'Hit_Knockback', stagger: 'Idle_Shield_Break', dodge: 'Roll',
-  kneel: 'Crouch_Idle_Loop', talk: 'Idle_Talking_Loop',
+  land: 'Jump_Land', kneel: 'Crouch_Idle_Loop', talk: 'Idle_Talking_Loop',
 };
 
 /** Small deterministic hash → [0, 1). */

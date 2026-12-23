@@ -7,7 +7,9 @@ import type { Input } from './input';
 
 /** `climb` is one hand-over-hand hop (play once per hold); `hang` holds still on a wall; `roll` breaks a hard landing. */
 export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die'
-  | CombatAnim | StoryAnim;
+  | CombatAnim | StoryAnim | MoveAnim;
+/** `land` takes the weight of a hard landing: down on the knees and up again. */
+export type MoveAnim = 'land';
 /** Cutscene poses: `kneel` crouches low beside someone, `talk` gestures while speaking. */
 export type StoryAnim = 'kneel' | 'talk';
 /**
@@ -49,6 +51,8 @@ export type PlayerMode = 'ground' | 'air' | 'climb' | 'action' | 'dead';
 export interface Stance {
   /** Ground point to face while standing (the locked enemy), or null. */
   face: { x: number; z: number } | null;
+  /** Everyone fighting him (ground points), for the camera to keep in view. */
+  threats?: ReadonlyArray<{ x: number; z: number }>;
 }
 
 /** One frame of a scripted player move. */
