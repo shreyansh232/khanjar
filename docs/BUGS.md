@@ -147,5 +147,15 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] E3 The last page of a man killed in the bazaar or on the maidan said he lay "in the dust of the fort". It now
   says only that he lies in the dust.
 
+- [ ] E4 (visuals) Turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
+  the last words. The rebuilt people were not yet in the build played; not checked against them.
+- [ ] E5 (story, visuals) Last words: the shot answering Mukund shows the top of Arman's turban and no face.
+- [ ] E6 (render) A scene cutting to a view not yet drawn stalls for up to 2 s (measured with the machine loaded at
+  20 to 40; needs a quiet measurement).
+- [ ] E7 (design) The gate stands open with its two guards well to the sides: a man alone walks through unchallenged,
+  so falling in with the porters buys little.
+- [ ] E8 (story) The hint for skipping a scene appears only after Enter, Space or A; a mouse click shows nothing, and
+  the prologue runs two minutes.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
