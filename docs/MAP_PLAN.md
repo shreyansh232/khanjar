@@ -32,8 +32,8 @@ the fort "west" of the bazaar. The new code (`src/world/agra/`) uses the true co
 
 ## Where the world ends
 
-No invisible wall on open ground. East: water, too deep to stand seven paces out. North: a row of houses, then garden walls and a barred street gate. West: field, ditch and a thorn fence on a mud bank.
-South: garden walls, and ravines cut by the rains near the river. Beyond them the land goes on (trees, huts, far walls) as scenery. There is no city wall because four eyewitnesses say there was none.
+No invisible wall on open ground. East: water, too deep to stand seven paces out. North: a row of houses, then garden walls and a barred street gate. West: a toll post with carts waiting at its bar, and a thorn fence on a mud bank.
+South: garden walls, and ravines cut by the rains near the river. Beyond them farmland goes on to the haze (fields, tracks, tanks, groves, hamlets) as scenery. There is no city wall because four eyewitnesses say there was none.
 
 ## Distances
 
@@ -50,10 +50,10 @@ The real city is compressed about 8 to 1, unevenly: near things keep their size,
 ## How it is built
 
 - `src/world/agra/sites.ts` positions of the great works; `districts.ts` houses, paths, gatherings, rounds; `registry.ts` gathers them once. Visuals, collision, handholds, crowd, guards and mini-map all read that list.
-- Each district is tested on its own: no overlaps, no gap that traps a body, paths clear of walls, every roof reachable and leavable.
+- Each district is tested on its own (`routes.test.ts`, `folkPlan.test.ts`): no overlaps, no yard without a way out, lanes clear at shoulder width, three quarters of its houses joined by jumps and planks, every roof with a way up. `e2e/map.e2e.mjs` plays the same routes.
 - Buildings use the existing makers (facade, jharokha, chhatri, props), so better materials and parts from the visual work arrive here by themselves.
-- Budget: static pieces are cut into 40 m plots and drawn in two layers. Small pieces (under about a metre) vanish beyond 75 m, masses stay. People are a fixed pool of about 26 who take places near the
-  player, so a larger city costs no more people. Target 60 fps at every spot in `e2e/tools/perf.mjs`, load under 10 s.
+- Budget: static pieces are cut into 40 m plots and drawn in two layers. Small pieces (under about a metre) vanish beyond 88 m, masses stay. People of the new quarters are a company of 30 who take
+  places near the camera, only where nobody sees them arrive, so a larger city costs no more people. Nine watchmen walk fixed beats. Target 60 fps at every spot in `e2e/tools/perf.mjs`, load under 10 s.
 
 ## Where today's layout contradicts the real city
 
