@@ -34,18 +34,19 @@ The user expects every change verified in the browser and the motion actually lo
 Five agents work in git worktrees under `/Users/shreyanshpandey/khanjar-worktrees/<name>` on `agent/<name>`; the lead reviews and merges into
 `v1-browser`. Nothing from this round is pushed. `integration` and `integration-index` there are the lead's own test copies.
 
-The weekly usage limit stopped all five at 22:32 (it said: resets Dec 25, 00:30). Their unfinished work is saved as `wip: snapshot` commits on each
-branch, and they were resumed at 22:36. If they stop again, look for newer uncommitted work in each worktree first.
+The login expired at 23:47 and stopped all five; unfinished work was saved as `wip: snapshot` commits (bugs dae8b0f, mechanics daae2a4, story 1522403,
+map 1e9aed3). Mechanics and bugs were resumed; visuals, story and map were replaced by new agents, each given its predecessor's own summary.
+Shared tools, briefs and those summaries: `/private/tmp/claude-501/s/328198929104/scratchpad` (`bin/slot`, `bin/quiet`, `briefs/`, `handover/`).
 
-| Branch | Owns | State at 23:45 |
+| Branch | Owns | State at 00:20, Dec 24 |
 |---|---|---|
-| `agent/story` | sound, story, first level | Sound merged. Scene cameras, score, drone (500782a) on the merge copy, all suites running. Level flow in progress |
-| `agent/mechanics` | movement, combat, falls, camera | Collision index merged. Camera: only 99a28ab (`agent/mechanics-camera`) builds; waits for camera, combat, weapons runs. Movement and combat are wip, unseen in a browser |
-| `agent/bugs` | guards, HUD, pause, markers | Merged up to 42f2c85: pathfinding, separation, bodies found, archers' firing spots, porters, prisoners. Pause and hold-to-restart next |
-| `agent/visuals` | rendering, materials, people, weapons | Not merged. Baked sky light was broken (fix 56acfab on agent/map), so light is being retuned. New Arman in progress; f6b7325 does not boot |
-| `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | River, far bank, edges, mohalla done; mosque, square, mansion, ghat wip 5fd470d; Nakhas, marble yard wip 015e77a. Merges last; contains visuals' commits |
+| `agent/story` | sound, story, first level | Sound, score, scene cameras merged. Level flow, guard waves, prologue and ending written, not yet verified in a browser |
+| `agent/mechanics` | movement, combat, falls, camera | Collision index merged. Camera candidate on `agent/mechanics-camera`, waits for its suites. Movement and combat are wip, unseen in a browser |
+| `agent/bugs` | guards, HUD, pause, markers | Merged up to 42f2c85. Pause and hold-to-restart next to merge. D18: a guard freezes at a 7 cm crack by the gate tower (fort suite 21/22 on some runs) |
+| `agent/visuals` | rendering, materials, people, weapons | Not merged (33e7e40). New Arman, people, light, trees done; picture washed out, no contact shadow, frame cost a third too high |
+| `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | All districts built, not yet looked at closely; merges last; contains visuals' commits |
 
-Merge order: story, camera, movement and combat, visuals, map; then all suites and a play-through.
+Merge order: pause, camera, level flow, movement and combat, visuals, map; then all suites and a play-through.
 Waiting for the user: the three "bigger ideas" from `docs/INSPIRATION.md` (guard hearing, joining the crowd, the Ghazanfar mission) and the map's
 slice 4 choices (ditch and river gate for the fort, breaking up the bazaar grid).
 Test runs beside other browsers fail falsely (load above about 20). The lead's `quiet` helper reserves all browser slots for merge checks.
