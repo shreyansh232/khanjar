@@ -18,6 +18,8 @@ type Judge = (choice: ArmChoice, toBeat?: number) => Judged;
 const SHOULDERS = [1, -1, 0] as const;
 /** His head may be inside the edge of drawn scenery (an awning, an arch) by this much without it cutting the arm, m. */
 const HEAD_ROOM = 0.45;
+/** A ceiling whose edge is this near to him, m, is over his head as far as the lens goes. */
+const BESIDE = 0.35;
 
 const LENS = new Vector3();
 const CHEST = new Vector3();
@@ -128,12 +130,17 @@ export class LensPath {
     return lens;
   }
 
-  /** Highest the pivot may ride at (`x`, `z`) over `floor` and still leave the lens room under a ceiling, at most `wanted`. */
+  /**
+   * Highest the pivot may ride at (`x`, `z`) over `floor` and still leave the lens room under a ceiling, at most `wanted`.
+   * A floor that ends close beside him (a gallery he climbs past) is a ceiling too: the lens would start inside its edge.
+   */
   underCeiling(x: number, floor: number, z: number, wanted: number): number {
     RAY.origin.set(x, floor, z);
     RAY.direction.set(0, 1, 0);
     const rise = wanted - floor;
-    return floor + Math.min(rise, firstHitDistance(RAY, this.near, rise + CAMERA.ceilingRoom) - CAMERA.ceilingRoom);
+    const above = firstHitDistance(RAY, this.near, rise + CAMERA.ceilingRoom);
+    const beside = firstHitDistance(RAY, this.near, above, BESIDE) + BESIDE;
+    return floor + Math.min(rise, Math.min(above, beside) - CAMERA.ceilingRoom);
   }
 
   /** Clear distance ahead of a lens at `from` looking along unit `dir`, at most `max`. */

@@ -1,6 +1,7 @@
-// Camera e2e: fights driven by scripted "random" input in the places where the lens gets squeezed (the hall's
-// marble plinth and columns, the barracks, the daftar, the tents), sampled every few frames. Fails when the player
-// leaves the frame, is hidden behind something, or a surface right in front of the lens fills the view.
+// Camera e2e: he stands with a tree behind him, then fights driven by scripted "random" input in the places where the
+// lens gets squeezed (the hall's marble plinth and columns, the barracks, the daftar, the tents), sampled every few
+// frames. Fails when the player leaves the frame, is hidden behind something, or a surface right in front of the lens
+// fills the view. A crown that thins out before the lens does not hide him; a trunk or a main bough does.
 import { bootGame, SHOTS } from './harness.mjs';
 import { join } from 'node:path';
 
@@ -14,6 +15,9 @@ const SITES = [
   ['daftar', -154, 0, 13, -Math.PI / 2], ['tents', -97, 0, 19.5, Math.PI / 2], ['bazaar awnings', -2.4, 0, -24, 0],
 ];
 
+/** [x, z, yaw]: standing here, a lens straight behind him would have a bough before it. */
+const UNDER_TREES = [[-63, -9.5, 0], [-153, 11, 0], [-126.5, -40, Math.PI / 2], [-37.5, -37, -Math.PI / 2]];
+
 const game = await bootGame();
 const { page, run, check } = game;
 
@@ -24,6 +28,13 @@ const startSampling = () => run(async () => {
   const world = k.player.character.root.parent.getObjectByName('world');
   const ray = new Raycaster();
   const dir = new Vector3();
+  const first = () => ray.intersectObject(world, true).find((hit) => ![hit.object.material].flat().some((m) => m.userData.thinsOut));
+  window.__boughBehind = (x, z, yaw) => {
+    const chest = new Vector3(x, 1.25, z);
+    ray.set(chest, dir.set(-Math.sin(yaw), 0.3, -Math.cos(yaw)).normalize());
+    ray.far = 5;
+    return ray.intersectObject(world, true).some((hit) => hit.object.name === 'boughs');
+  };
   const onScreen = (v, cam) => { v.project(cam); return Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98 && v.z < 1; };
   window.__cam = { bad: 0, worst: 0, samples: 0, first: null };
   let frame = 0;
@@ -35,11 +46,11 @@ const startSampling = () => run(async () => {
     const p = k.player.position;
     ray.set(cam.position, cam.getWorldDirection(dir));
     ray.far = 0.8;
-    const ahead = ray.intersectObject(world, true)[0]?.distance ?? Infinity;
+    const ahead = first()?.distance ?? Infinity;
     const chest = new Vector3(p.x, p.y + 1.25, p.z);
     ray.far = cam.position.distanceTo(chest) - 0.3;
     ray.set(cam.position, dir.subVectors(chest, cam.position).normalize());
-    const hidden = ray.far > 0 && ray.intersectObject(world, true).length > 0;
+    const hidden = ray.far > 0 && first() !== undefined;
     const framed = onScreen(new Vector3(p.x, p.y + 1.6, p.z), cam) && onScreen(new Vector3(p.x, p.y + 1.0, p.z), cam);
     const wrong = [ahead < 0.6 && `wall ${ahead.toFixed(2)}`, hidden && 'player hidden', !framed && 'player off screen'].filter(Boolean);
     s.bad = wrong.length ? s.bad + 1 : 0;
@@ -71,6 +82,18 @@ try {
   await game.begin();
   await game.setInvulnerable(true, { blind: false });
   await startSampling();
+  for (const [x, z, yaw] of UNDER_TREES) {
+    const bough = await run(([x, z, yaw]) => {
+      window.__khanjar.player.teleport(x, 0, z, yaw);
+      return window.__boughBehind(x, z, yaw);
+    }, [x, z, yaw]);
+    await game.waitGame(0.5);
+    await run(() => Object.assign(window.__cam, { bad: 0, worst: 0, first: null }));
+    await game.waitGame(1);
+    const seen = await run(() => window.__cam);
+    await page.screenshot({ path: join(SHOTS, `camera-tree-${x}.png`) });
+    check(`the tree behind him at ${x}, ${z} leaves him in view`, bough && seen.worst <= FORGIVEN, { bough, badInARow: seen.worst, ...seen.first });
+  }
   for (const [name, x, y, z, yaw] of SITES) {
     await run(([x, y, z, yaw]) => {
       const { mission, player } = window.__khanjar;

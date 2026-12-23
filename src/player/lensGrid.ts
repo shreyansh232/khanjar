@@ -47,7 +47,7 @@ export class LensGrid {
   }
 
   private gather(o: Object3D): void {
-    // Distant scenery is drawn without shadows; the player never gets near it. Leaves make way for the lens by themselves.
+    // Distant scenery is drawn without shadows; the player never gets near it. Tree crowns make way for the lens by themselves.
     if ((o as Mesh).isMesh && o.receiveShadow && !thinsOut(o as Mesh)) {
       const { geometry } = o as Mesh;
       const copies = (o as InstancedMesh).isInstancedMesh ? (o as InstancedMesh).count : 0;
@@ -57,7 +57,7 @@ export class LensGrid {
         this.addGeometry(geometry, COPY.premultiply(o.matrixWorld));
       }
     }
-    // Of a tree drawn in several degrees of detail, the one seen from close by.
+    // Of something drawn in several degrees of detail, the one seen from close by.
     const parts = (o as LOD).isLOD ? [(o as LOD).levels[0].object] : o.children;
     for (const part of parts) this.gather(part);
   }
