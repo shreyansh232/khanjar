@@ -48,7 +48,7 @@ describe('SpringArmCamera in tight spaces', () => {
     ({ box: new Box3(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1)), climbable: false });
   const settle = (cam: SpringArmCamera, at: Vector3): void => {
     cam.snap(at);
-    for (let i = 0; i < 90; i++) cam.update(1 / 60, at, false);
+    for (let i = 0; i < 90; i++) cam.update(1 / 60, { feet: at, running: false });
   };
 
   it('never puts the lens inside a wall, and keeps the head in view past a corner', () => {

@@ -49,6 +49,8 @@ export type PlayerMode = 'ground' | 'air' | 'climb' | 'action' | 'dead';
 export interface Stance {
   /** Ground point to face while standing (the locked enemy), or null. */
   face: { x: number; z: number } | null;
+  /** Everyone fighting him (ground points), for the camera to keep in view. */
+  threats?: ReadonlyArray<{ x: number; z: number }>;
 }
 
 /** One frame of a scripted player move. */

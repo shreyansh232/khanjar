@@ -90,7 +90,8 @@ export class Combat implements CombatView {
     this.rangedFire.update(dt);
     this.arena.streak.tick(dt);
     this.arena.vitals.tick(dt, !this.fighting);
-    this.player.stance = this.fighting && this.player.mode !== 'dead' ? { face: this.arena.lock?.position ?? null } : null;
+    this.player.stance = this.fighting && this.player.mode !== 'dead'
+      ? { face: this.arena.lock?.position ?? null, threats: this.arena.fighters.map((f) => f.position) } : null;
     this.armory.show(this.grip());
     const lock = this.fighting ? this.arena.lock : null;
     const marked = lock ?? (this.promptVictim?.alive ? this.promptVictim : null);
