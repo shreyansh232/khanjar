@@ -6,7 +6,7 @@
 import { Box3, Group, InstancedMesh, LOD, Matrix4, Mesh, Sphere, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
 import { Batcher, byPlot, mergedMesh, type PieceOptions } from '../batch';
 import { farTownMaterial, type MaterialKey } from '../materials';
-import { NEVER_WELDED, weldFar, weldOwn, type FarPiece } from './farPlot';
+import { drawFar, drawOwn, isPicture, NEVER_WELDED, plainer, type FarPiece } from './farPlot';
 import { FarTown, type FarPlot } from './farTown';
 
 /** From how far off (m, to the middle of the plot) a plot is drawn more simply, how close together (m) corners must be to be joined, and which pieces stay. */
@@ -78,7 +78,7 @@ export class FadingBatcher extends Plots {
 export class SceneryBatcher extends Plots {
   buildSimple(parent: Object3D, weld: number, material: Material): void {
     const pieces = this.take().flat();
-    const mesh = new Mesh(weldFar(pieces, weld), material);
+    const mesh = new Mesh(drawFar(pieces.map((p) => plainer(p, weld)), weld), material);
     for (const { geometry } of pieces) geometry.dispose();
     parent.add(mesh);
   }
@@ -89,27 +89,22 @@ function townPlot(pieces: readonly FarPiece[], { plain, far, reach }: Steps, mat
   const lod = new LOD();
   lod.name = reach === undefined ? 'world:plot' : 'world:small pieces';
   middleOf(pieces, lod.position);
-  const [near, plainer] = [new Group(), new Group()];
-  for (const group of [near, plainer]) group.position.copy(lod.position).negate();
+  const [near, plainly] = [new Group(), new Group()];
+  for (const group of [near, plainly]) group.position.copy(lod.position).negate();
+  const simple = pieces.map((p) => plainer(p, plain.weld));
   for (const key of new Set(pieces.map((p) => p.key))) {
-    const own = pieces.filter((p) => p.key === key).map((p) => p.geometry);
-    const mesh = mergedMesh(key, own, materials[key], true);
+    const mesh = mergedMesh(key, pieces.filter((p) => p.key === key).map((p) => p.geometry), materials[key], true);
     near.add(mesh);
-    plainer.add(plainMesh(mesh, weldOwn(key, own, plain.weld)));
+    const again = mesh.clone();
+    if (!isPicture(key)) again.geometry = drawOwn(key, simple.filter((p) => p.key === key));
+    plainly.add(again);
   }
   lod.addLevel(near, 0);
-  lod.addLevel(plainer, plain.from, RELUCTANCE);
+  lod.addLevel(plainly, plain.from, RELUCTANCE);
   for (const from of [...far.map((s) => s.from), ...(reach === undefined ? [] : [reach])]) lod.addLevel(new Group(), from, RELUCTANCE);
-  const shapes = far.map(({ weld, longer = 0 }) => weldFar(pieces.filter((p) => longest(p) > longer), weld));
+  const shapes = far.map(({ weld, longer = 0 }) => drawFar(simple.filter((_, i) => longest(pieces[i]) > longer), weld));
   for (const { geometry } of pieces) geometry.dispose();
   return { switch: lod, firstShape: 2, shapes };
-}
-
-/** `mesh` with a plainer shape, or as it is if there is none. */
-function plainMesh(mesh: Mesh, shape: BufferGeometry | null): Mesh {
-  const plain = mesh.clone();
-  if (shape) plain.geometry = shape;
-  return plain;
 }
 
 function middleOf(pieces: readonly FarPiece[], target: Vector3): void {

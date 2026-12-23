@@ -5,7 +5,7 @@ import { FarTown } from './farTown';
 describe('the far town in one draw', () => {
   const lod = new LOD();
   for (const from of [0, 45, 70]) lod.addLevel(new Group(), from);
-  const [simple, simplest] = [new BoxGeometry(1, 1, 1, 2, 2, 2).toNonIndexed(), new BoxGeometry().toNonIndexed()];
+  const [simple, simplest] = [new BoxGeometry(1, 1, 1, 2, 2, 2), new BoxGeometry()];
   const camera = new PerspectiveCamera();
   const from = (distance: number, town: FarTown) => {
     camera.position.set(distance, 0, 0);

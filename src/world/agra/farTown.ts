@@ -17,7 +17,7 @@ export class FarTown extends BatchedMesh {
 
   constructor(private readonly plots: readonly FarPlot[], material: Material) {
     const shapes = plots.flatMap((p) => p.shapes);
-    super(plots.length, shapes.reduce((sum, g) => sum + g.getAttribute('position').count, 0), 0, material);
+    super(plots.length, shapes.reduce((sum, g) => sum + g.getAttribute('position').count, 0), shapes.reduce((sum, g) => sum + g.index!.count, 0), material);
     this.name = 'world:far town';
     this.castShadow = this.receiveShadow = true;
     this.ids = plots.map((p) => p.shapes.map((shape) => this.addGeometry(shape)));

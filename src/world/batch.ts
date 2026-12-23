@@ -123,17 +123,9 @@ export function boxProjectUV(geom: BufferGeometry, grain: boolean): void {
   const pos = geom.getAttribute('position');
   const uv = new Float32Array(pos.count * 2);
   geom.computeBoundingBox();
-  const size = (geom.boundingBox as Box3).getSize(new Vector3());
-  const long = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
-  const shift = grain ? pos.getX(0) * 1.37 + pos.getZ(0) * 2.11 : 0;
-  const lay = (i: number, facing: Vector3): void => {
-    const [ax, ay, az] = [Math.abs(facing.x), Math.abs(facing.y), Math.abs(facing.z)];
-    const axes = ay >= ax && ay >= az ? [0, 2] : ax >= az ? [2, 1] : [0, 1];
-    if (grain && axes[1] === long) axes.reverse();
-    P.fromBufferAttribute(pos, i);
-    uv[i * 2] = P.getComponent(axes[0]) + shift;
-    uv[i * 2 + 1] = P.getComponent(axes[1]) + shift;
-  };
+  const { min, max } = geom.boundingBox as Box3;
+  const along = grain ? grainOf([min.toArray(), max.toArray()], pos.getX(0), pos.getZ(0)) : null;
+  const lay = (i: number, facing: Vector3): void => layUV(uv, i, pos.getX(i), pos.getY(i), pos.getZ(i), facing.x, facing.y, facing.z, along);
   if (geom.index) {
     const nor = geom.getAttribute('normal');
     for (let i = 0; i < pos.count; i++) lay(i, N.fromBufferAttribute(nor, i));
@@ -145,6 +137,26 @@ export function boxProjectUV(geom: BufferGeometry, grain: boolean): void {
     }
   }
   geom.setAttribute('uv', new BufferAttribute(uv, 2));
+}
+
+/** How the grain of a piece runs: along which axis, and from which part of the board it was cut. */
+export interface Grain { readonly axis: number; readonly shift: number }
+
+/** The grain of a piece with these bounds, one corner of which stands at `x`, `z`. */
+export function grainOf([min, max]: readonly [readonly number[], readonly number[]], x: number, z: number): Grain {
+  const [w, h, d] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+  return { axis: w >= h && w >= d ? 0 : h >= d ? 1 : 2, shift: x * 1.37 + z * 2.11 };
+}
+
+/** Writes corner `i` of `uv` for a corner at x, y, z on a face that looks along nx, ny, nz. */
+export function layUV(uv: Float32Array, i: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, grain: Grain | null): void {
+  const [ax, ay, az] = [Math.abs(nx), Math.abs(ny), Math.abs(nz)];
+  const flat = ay >= ax && ay >= az;
+  const [u, v, vAxis] = flat ? [x, z, 2] : ax >= az ? [z, y, 1] : [x, y, 1];
+  const turned = grain?.axis === vAxis;
+  const shift = grain?.shift ?? 0;
+  uv[i * 2] = (turned ? v : u) + shift;
+  uv[i * 2 + 1] = (turned ? u : v) + shift;
 }
 
 function paint(geom: BufferGeometry, color: Color, grime: number): void {

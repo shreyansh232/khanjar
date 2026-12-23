@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Batcher, place } from '../batch';
 import type { MaterialKey } from '../materials';
 import { UNIT_BOX } from '../shapes';
-import { weldFar, weldOwn, type FarPiece } from './farPlot';
+import { drawFar, drawOwn, plainer, type FarPiece } from './farPlot';
 
 /** Reads back what a batch would have drawn. */
 class Open extends Batcher {
@@ -16,10 +16,10 @@ class Open extends Batcher {
 function far(key: MaterialKey, shape: BufferGeometry, at: Matrix4, color = new Color(1, 1, 1)): BufferGeometry {
   const batch = new Open();
   batch.add(key, shape, at, { color });
-  return weldFar(batch.pieces(), 0.45);
+  return drawFar(batch.pieces().map((p) => plainer(p, 0.05)), 0.45);
 }
 
-const triangles = (g: BufferGeometry): number => g.getAttribute('position').count / 3;
+const triangles = (g: BufferGeometry): number => g.index!.count / 3;
 const bounds = (g: BufferGeometry): Box3 => { g.computeBoundingBox(); return g.boundingBox!; };
 
 describe('a plot seen from afar', () => {
@@ -53,14 +53,14 @@ describe('a plot seen from afar', () => {
 });
 
 describe('a plot seen from across the street', () => {
-  const plainer = (key: MaterialKey, shape: BufferGeometry, at: Matrix4): BufferGeometry | null => {
+  const plain = (key: MaterialKey, shape: BufferGeometry, at: Matrix4): BufferGeometry => {
     const batch = new Open();
     batch.add(key, shape, at);
-    return weldOwn(key, batch.pieces().map((p) => p.geometry), 0.05);
+    return drawOwn(key, batch.pieces().map((p) => plainer(p, 0.05)));
   };
 
   it.each([[0.3, 0.12, 4], [8, 6, 5], [1.2, 0.08, 0.09]])('loses the dressed edges of a block of %s by %s by %s m and nothing of its size', (w, h, d) => {
-    const block = plainer('sandstone', UNIT_BOX, place(0, 0, 0, 0, w, h, d))!;
+    const block = plain('sandstone', UNIT_BOX, place(0, 0, 0, 0, w, h, d));
     expect(triangles(block)).toBe(12);
     const { min, max } = bounds(block);
     [[max.x - min.x, w], [max.y - min.y, h], [max.z - min.z, d]].forEach(([got, want]) => expect(got).toBeCloseTo(want, 4));
@@ -68,15 +68,24 @@ describe('a plot seen from across the street', () => {
 
   it('keeps a dome round to the light and a block flat', () => {
     const roundTriangles = (g: BufferGeometry): number => {
-      const n = g.getAttribute('normal');
-      return Array.from({ length: n.count / 3 }, (_, i) => i * 3).filter((i) => n.getX(i) !== n.getX(i + 1) || n.getY(i) !== n.getY(i + 1)).length;
+      const [n, at] = [g.getAttribute('normal'), g.index!.array];
+      return Array.from({ length: at.length / 3 }, (_, i) => i * 3).filter((i) => n.getX(at[i]) !== n.getX(at[i + 1]) || n.getY(at[i]) !== n.getY(at[i + 1])).length;
     };
-    expect(roundTriangles(plainer('sandstone', UNIT_BOX, place(0, 0, 0, 0, 3, 3, 3))!)).toBe(0);
-    const dome = plainer('marble', new SphereGeometry(2, 24, 16), place(0, 0, 0))!;
+    expect(roundTriangles(plain('sandstone', UNIT_BOX, place(0, 0, 0, 0, 3, 3, 3)))).toBe(0);
+    const dome = plain('marble', new SphereGeometry(2, 24, 16), place(0, 0, 0));
     expect(roundTriangles(dome)).toBeGreaterThan(triangles(dome) * 0.9);
   });
 
-  it('leaves materials with a picture of their own as they are', () => {
-    expect(plainer('jali', UNIT_BOX, place(0, 0, 0))).toBeNull();
+  it('lays the texture as the full shape has it', () => {
+    const batch = new Open();
+    batch.add('wood', UNIT_BOX, place(3, 1, -2, 0, 4, 0.1, 0.2));
+    const [{ geometry: full }] = batch.pieces();
+    const reach = (g: BufferGeometry): number[] => {
+      const uv = g.getAttribute('uv');
+      const all = Array.from({ length: uv.count }, (_, i) => [uv.getX(i), uv.getY(i)]);
+      return [Math.min(...all.map((p) => p[0])), Math.max(...all.map((p) => p[0])), Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[1]))];
+    };
+    const got = reach(plain('wood', UNIT_BOX, place(3, 1, -2, 0, 4, 0.1, 0.2)));
+    reach(full).forEach((want, i) => expect(Math.abs(got[i] - want)).toBeLessThan(0.1));
   });
 });
