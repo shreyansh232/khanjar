@@ -1,8 +1,9 @@
 // Masonry the districts share: flights of steps, rows of arches (blind, or opening into real shops), and market cloth.
 import { Color, Matrix4 } from 'three';
 import { place } from '../batch';
-import { colour } from '../fortKit';
+import { colour, cs } from '../fortKit';
 import type { BoxSpec } from '../fortLayout';
+import type { Vec2 } from '../layout';
 import type { MaterialKey } from '../materials';
 import { DYES } from '../props';
 import { pick, range, type Rng } from '../rand';
@@ -99,6 +100,20 @@ export function marketShade(kit: CityKit, x: number, z: number, w: number, d: nu
       batch.add('cloth', UNIT_GROUND, half.clone().multiply(place(0, 0.006, 0, 0, 0.3, 1, d + 0.2)), { color: stripe });
     }
     for (const sz of [-1, 1]) batch.add('cloth', UNIT_PLANE, place(x, h - 0.16, z + (sz * (d + 0.2)) / 2, 0, w, 0.26, 1), { color: stripe });
+  });
+}
+
+/** Boards from roof to roof over a street, resting well in on both. Same build as the bazaar's own bridges. */
+export function plank(kit: CityKit, from: Vec2, to: Vec2, y: number): void {
+  const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+  const length = Math.hypot(dx, dz) + 1.4;
+  const [cx, cz] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+  const alongX = Math.abs(dx) > Math.abs(dz);
+  kit.collide(alongX ? cs(cx, y - 0.15, cz, length, 0.15, 1.2) : cs(cx, y - 0.15, cz, 1.2, 0.15, length), 'plank', 'roof');
+  const base = place(cx, y, cz, Math.atan2(dx, dz));
+  kit.deco((batch) => {
+    for (let i = 0; i < 4; i++) batch.add('wood', UNIT_BOX, base.clone().multiply(place(-0.45 + i * 0.3, -0.06, 0, 0, 0.28, 0.06, length - (i % 2) * 0.3)), { color: colour(['#a8845e', '#97754f', '#b08c66', '#9c7a56'][i]) });
+    for (const x of [-0.4, 0.4]) batch.add('wood', UNIT_BOX, base.clone().multiply(place(x, -0.15, 0, 0, 0.12, 0.09, length)), { color: colour('#7a5c40') });
   });
 }
 

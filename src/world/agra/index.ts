@@ -5,11 +5,19 @@ import { edgeTrees } from './edges';
 import { farShore } from './farShore';
 import { mansionTrees } from './mansion';
 import { FadingBatcher } from './fading';
+import { KATRA_TREES } from './katra';
+import { MARBLE_TREES } from './marbleYard';
+import { NAKHAS_TREES } from './nakhas';
 import { agraKit } from './registry';
+import { SARAI_TREES } from './sarai';
 import { SQUARE_TREES } from './square';
 import { terrainMesh } from './terrain';
-import { plantTrees } from './trees';
+import { plantTrees, type TreeSpec } from './trees';
 import { riverMesh } from './water';
+
+const TREES = (): TreeSpec[] => [
+  ...edgeTrees(), ...SQUARE_TREES, ...mansionTrees(), ...NAKHAS_TREES, ...MARBLE_TREES, ...SARAI_TREES, ...KATRA_TREES,
+];
 
 export async function addAgra(parent: Object3D, materials: Record<MaterialKey, Material>): Promise<void> {
   const city = new Group();
@@ -17,6 +25,6 @@ export async function addAgra(parent: Object3D, materials: Record<MaterialKey, M
   const pieces = new FadingBatcher();
   agraKit().draw(pieces);
   pieces.build(city, materials, true);
-  city.add(terrainMesh(materials.dirt), await riverMesh(), farShore(materials), plantTrees([...edgeTrees(), ...SQUARE_TREES, ...mansionTrees()], true));
+  city.add(terrainMesh(materials.dirt), await riverMesh(), farShore(materials), plantTrees(TREES(), true));
   parent.add(city);
 }

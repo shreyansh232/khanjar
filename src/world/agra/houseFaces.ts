@@ -5,7 +5,7 @@ import { BUILDINGS, type BuildingSpec } from '../layout';
 import { faceOf } from './cityKit';
 import { AGRA_HOUSES } from './districts';
 import { hashSeed } from '../rand';
-import { OUTWARD, SIDES, type Side } from './types';
+import { OUTWARD, SIDES, type House, type Side } from './types';
 
 /** Shorter open runs than this are left blank. */
 const MIN_RUN = 2.2;
@@ -53,8 +53,9 @@ function kindOf(id: string, side: Side, gap: number, width: number): FaceKind {
   return gap >= STREET && width >= BALCONY_WALL && hashSeed(`${id}:${side}:balcony`) % 5 < 3 ? 'street' : 'lane';
 }
 
-export function houseFaces(b: BuildingSpec): OpenSide[] {
+export function houseFaces(b: House): OpenSide[] {
   return SIDES.flatMap((side) => {
+    if (b.own.includes(side)) return [];
     const across = OUTWARD[side].x !== 0;
     const full: Run = across ? [b.z - b.d / 2, b.z + b.d / 2] : [b.x - b.w / 2, b.x + b.w / 2];
     const near = neighbours(b, side);

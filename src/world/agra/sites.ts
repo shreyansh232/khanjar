@@ -24,9 +24,9 @@ export const MANSION_AXIS = 75;
 export const GHAT: Rect = [-186, 110, -160, 134];
 
 /** Merchants' walled inn west of the bazaar: cells round a court, a cupola over each, one great gate. */
-export const SARAI: Rect = [38, -30, 94, 30];
+export const SARAI: Rect = [30, -32, 98, 35];
 /** Cloth market: a walled court of shops with a gate at each end. */
-export const KATRA: Rect = [38, 40, 90, 88];
+export const KATRA: Rect = [33, 48, 94, 88];
 /** A nobleman's walled garden, north of the cloth market. */
 export const GARDEN: Rect = [34, 96, 96, 132];
 

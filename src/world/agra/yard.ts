@@ -99,3 +99,32 @@ export function trough(kit: CityKit, x: number, z: number, along: 'x' | 'z', len
   kit.solid(cs(x, 0, z, w, 0.5, d), 'brick', '#dcc0a8', { tag: 'trough' });
   kit.pool([x - w / 2 + 0.12, z - d / 2 + 0.12, x + w / 2 - 0.12, z + d / 2 - 0.12], 0.515);
 }
+
+/** Ground covered (x0, z0, x1, z1) and the height of the eaves. */
+export type Shed = readonly [x0: number, z0: number, x1: number, z1: number, eaves: number];
+
+/** Thatch on two rows of rough posts, pitched low; tie rail and floor of straw below. The roof bears a man. */
+export function openShed(kit: CityKit, [x0, z0, x1, z1, eaves]: Shed): void {
+  const alongX = x1 - x0 > z1 - z0;
+  const [length, wide] = alongX ? [x1 - x0, z1 - z0] : [z1 - z0, x1 - x0];
+  const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const bays = Math.round(length / 3);
+  for (let i = 0; i <= bays; i++) for (const s of [-1, 1]) {
+    const u = -length / 2 + (length * i) / bays;
+    const [x, z] = alongX ? [cx + u, cz + (s * wide) / 2] : [cx + (s * wide) / 2, cz + u];
+    kit.solid(cs(x, 0, z, 0.2, eaves, 0.2), 'timber', '#8f7052', { tag: 'post' });
+  }
+  const roof = alongX ? cs(cx, eaves, cz, length + 1.2, 0.22, wide + 1.2) : cs(cx, eaves, cz, wide + 1.2, 0.22, length + 1.2);
+  kit.collide(roof, 'shed-roof', 'roof');
+  kit.deco((batch) => {
+    // Two slopes of thatch drawn a hand's breadth over the solid one, so feet sink into straw rather than float.
+    for (const s of [-1, 1]) {
+      const pitch = place(cx, eaves + 0.3, cz, alongX ? 0 : Math.PI / 2).multiply(place(0, -0.06, (s * wide) / 4, 0));
+      const slope = pitch.clone().multiply(new Matrix4().makeRotationX(s * 0.09));
+      batch.add('thatch', UNIT_BOX, slope.multiply(place(0, -0.16, 0, 0, length + 1.3, 0.26, wide / 2 + 0.75)), { color: colour('#b9a26c') });
+    }
+    batch.add('timber', UNIT_BOX, place(cx, eaves - 0.16, cz, alongX ? 0 : Math.PI / 2, length + 0.4, 0.16, 0.16), { color: colour('#8f7052') });
+  });
+  const back = alongX ? cs(cx, 0.75, z0, length, 0.1, 0.1) : cs(x0, 0.75, cz, 0.1, 0.1, length);
+  kit.skin(back, 'timber', '#8f7052');
+}

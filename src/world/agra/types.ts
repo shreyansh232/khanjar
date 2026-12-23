@@ -22,18 +22,21 @@ export type Topping = 'bare' | 'room' | 'kiosk' | 'loft' | 'awning';
 export interface House extends BuildingSpec {
   readonly shops: readonly Side[];
   readonly topping: Topping;
+  /** Sides whose front the district's own builder makes (a sarai's cells, a gate's flank); left plain here. */
+  readonly own: readonly Side[];
 }
 
 export interface HouseOptions {
   /** Sides with shopfronts, e.g. 'ne'; every other open side is a dwelling front. */
   shops?: string;
   topping?: Topping;
+  own?: string;
 }
 
 export function house(id: string, [x0, z0, x1, z1]: Rect, h: number, style: BuildingStyle, opts: HouseOptions = {}): House {
   return {
     id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h, style,
-    shops: [...(opts.shops ?? '')] as Side[], topping: opts.topping ?? 'bare',
+    shops: [...(opts.shops ?? '')] as Side[], topping: opts.topping ?? 'bare', own: [...(opts.own ?? '')] as Side[],
   };
 }
 

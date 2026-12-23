@@ -7,6 +7,10 @@ import { addEdges } from './edges';
 import { addGhat } from './ghat';
 import { addMansion } from './mansion';
 import { addMosque } from './mosque';
+import { addKatra } from './katra';
+import { addMarbleYard } from './marbleYard';
+import { addNakhas } from './nakhas';
+import { addSarai } from './sarai';
 import { addSquare } from './square';
 import { AGRA_HOUSES } from './districts';
 import { houseFaces } from './houseFaces';
@@ -27,6 +31,10 @@ export function agraKit(): CityKit {
   addSquare(k);
   addMansion(k);
   addGhat(k);
+  addNakhas(k);
+  addMarbleYard(k);
+  addSarai(k);
+  addKatra(k);
   kit = k;
   return k;
 }

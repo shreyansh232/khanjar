@@ -4,7 +4,7 @@ import { FORT_BOUNDS } from '../fortLayout';
 import { DISTRICTS } from './districts';
 import { haveliHouses } from './haveli';
 import { inland } from './river';
-import { MANSION, MOSQUE, OLD_GATE, SARAI, KATRA } from './sites';
+import { MANSION, MOSQUE, OLD_GATE } from './sites';
 import { footprint, type Rect } from './types';
 
 const overlap = (a: Rect, b: Rect): boolean => a[0] < b[2] - 1e-6 && b[0] < a[2] - 1e-6 && a[1] < b[3] - 1e-6 && b[1] < a[3] - 1e-6;
@@ -14,7 +14,7 @@ const inside = ([x, z]: readonly [number, number], r: Rect): boolean => x > r[0]
 const FIXED: readonly Rect[] = [
   ...BUILDINGS.map(footprint),
   [FORT_BOUNDS.west, FORT_BOUNDS.south - 3, FORT_BOUNDS.east + 3, FORT_BOUNDS.north + 3],
-  MOSQUE, MANSION, SARAI, KATRA,
+  MOSQUE, MANSION,
   [OLD_GATE.x - 9.5, OLD_GATE.z - 2.5, OLD_GATE.x + 9.5, OLD_GATE.z + 2.5],
 ];
 

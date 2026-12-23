@@ -1,15 +1,13 @@
 // The Nakhas: the livestock market held below the fort each morning (Pelsaert). Open trampled ground between the fort's
 // south wall and the mohalla, no two pens alike: rail fences at odd angles, long thatched sheds on posts, troughs, a
 // dealer's platform, haystacks and carts, tamarinds for shade. Elephants stand apart by the river side.
-import { colour, cs } from '../fortKit';
-import { place } from '../batch';
+import { cs } from '../fortKit';
 import type { Vec2 } from '../layout';
 import { createRng, pick, range } from '../rand';
-import { UNIT_BOX } from '../shapes';
 import type { CityKit } from './cityKit';
 import { marketShade } from './parts';
 import type { TreeSpec } from './trees';
-import { bullockCart, fence, fodder, haystack, trough } from './yard';
+import { bullockCart, fence, fodder, haystack, openShed, trough, type Shed } from './yard';
 
 /** Pens as open polygons: the gap left between first and last point is the way in. */
 export const PENS: readonly (readonly Vec2[])[] = [
@@ -22,10 +20,9 @@ export const PENS: readonly (readonly Vec2[])[] = [
 /** Elephant lines: a stout stake and chain each. Animals are placed on these by beasts.ts. */
 export const ELEPHANT_STAKES: readonly Vec2[] = [[-117, -78], [-124.5, -86], [-114, -91]];
 
-/** Open sheds: x0, z0, x1, z1 and the height of the eaves. */
-const SHEDS = [
+const SHEDS: readonly Shed[] = [
   [-104.5, -80, -96.5, -68, 2.5], [-72, -91, -64.5, -76, 2.6], [-126, -73, -119, -61.5, 2.5], [-75.5, -112, -62, -104.5, 2.6],
-] as const;
+];
 
 export const NAKHAS_TREES: readonly TreeSpec[] = [
   { species: 'pipal', x: -94, z: -61, h: 11 }, { species: 'neem', x: -108, z: -86, h: 10 }, { species: 'neem', x: -80, z: -100, h: 9 },
@@ -40,7 +37,7 @@ export const NAKHAS_PATHS: readonly (readonly Vec2[])[] = [
 export function addNakhas(kit: CityKit): void {
   const rng = createRng(1626);
   for (const p of PENS) fence(kit, p);
-  for (const s of SHEDS) shed(kit, s);
+  for (const s of SHEDS) openShed(kit, s);
   for (const [x, z] of ELEPHANT_STAKES) kit.solid(cs(x, 0, z, 0.32, 1.1, 0.32), 'timber', '#8a6a4c', { tag: 'stake', round: true });
   trough(kit, -77, -57, 'x', 4);
   trough(kit, -110.5, -59, 'z', 3.4);
@@ -56,36 +53,6 @@ export function addNakhas(kit: CityKit): void {
   bullockCart(kit, -84, -112, 'x', 1, 'hay');
   for (const [x, z] of [[-75, -55], [-112, -54], [-85, -76], [-92, -100], [-116, -82], [-122, -88], [-100, -73], [-68, -83], [-122, -67]] as const) fodder(kit, x + range(rng, -1, 1), z + range(rng, -1, 1), rng);
   dealers(kit);
-}
-
-/** Thatch on two rows of rough posts, pitched low; tie rail and floor of straw below. The roof bears a man. */
-function shed(kit: CityKit, [x0, z0, x1, z1, eaves]: readonly [number, number, number, number, number]): void {
-  const alongX = x1 - x0 > z1 - z0;
-  const [length, wide] = alongX ? [x1 - x0, z1 - z0] : [z1 - z0, x1 - x0];
-  const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
-  const bays = Math.round(length / 3);
-  for (let i = 0; i <= bays; i++) for (const s of [-1, 1]) {
-    const u = -length / 2 + (length * i) / bays;
-    const [x, z] = alongX ? [cx + u, cz + (s * wide) / 2] : [cx + (s * wide) / 2, cz + u];
-    kit.solid(cs(x, 0, z, 0.2, eaves, 0.2), 'timber', '#8f7052', { tag: 'post' });
-  }
-  const roof = alongX ? cs(cx, eaves, cz, length + 1.2, 0.22, wide + 1.2) : cs(cx, eaves, cz, wide + 1.2, 0.22, length + 1.2);
-  kit.collide(roof, 'shed-roof', 'roof');
-  kit.deco((batch) => {
-    // Two slopes of thatch drawn a hand's breadth over the solid one, so feet sink into straw rather than float.
-    for (const s of [-1, 1]) {
-      const pitch = place(cx, eaves + 0.3, cz, alongX ? 0 : Math.PI / 2).multiply(place(0, -0.06, (s * wide) / 4, 0));
-      const slope = pitch.clone().multiply(place(0, 0, 0)).multiply(tilt(s * 0.09));
-      batch.add('thatch', UNIT_BOX, slope.multiply(place(0, -0.16, 0, 0, length + 1.3, 0.26, wide / 2 + 0.75)), { color: colour('#b9a26c') });
-    }
-    batch.add('timber', UNIT_BOX, place(cx, eaves - 0.16, cz, alongX ? 0 : Math.PI / 2, length + 0.4, 0.16, 0.16), { color: colour('#8f7052') });
-  });
-  const back = alongX ? cs(cx, 0.75, z0, length, 0.1, 0.1) : cs(x0, 0.75, cz, 0.1, 0.1, length);
-  kit.skin(back, 'timber', '#8f7052');
-}
-
-function tilt(angle: number): ReturnType<typeof place> {
-  return place(0, 0, 0).makeRotationX(angle);
 }
 
 /** Where the bargaining is done: hands hidden under a cloth, on a rug, in the shade. */
