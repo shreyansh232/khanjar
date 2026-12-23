@@ -2,9 +2,11 @@
 // death, escaping a chase and the crowd's panic. Fights are staged on the open street south of the
 // bazaar: the player at (0, -32) facing north, the guard a few metres ahead. Run: node e2e/combat.e2e.mjs
 import { bootGame } from './harness.mjs';
+import { onTheFrame } from './onTheFrame.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
+const { strikeFromBehind, dodgeWhenDue, tapWhenDue } = onTheFrame(run);
 let failed = 1;
 
 /** Restarts the mission and starts logging combat events into window.__ev. */
@@ -55,59 +57,6 @@ const guard = (i) => run((i) => {
   const g = window.__khanjar.mission.guards[i];
   return { alive: g.alive, state: g.state, fight: g.fighter.state, health: g.fighter.health, windupLeft: g.fighter.windupLeft };
 }, i);
-
-/** Polls until guard `i` is about to land a blow (within `lead` s), up to `seconds` of game time. */
-async function untilBlowDue(i, lead, seconds = 6) {
-  const end = (await game.gameTime()) + seconds;
-  while ((await game.gameTime()) < end) {
-    if ((await guard(i)).windupLeft <= lead) return true;
-    await page.waitForTimeout(10);
-  }
-  return false;
-}
-
-/** E from a step behind guard 0, 0.1 s after he is placed there and in the page: he is on his beat and soon out of reach. */
-const strikeFromBehind = () => run(() => new Promise((done) => {
-  const { player, mission } = window.__khanjar;
-  const guard = mission.guards[0];
-  player.teleport(0, 0, -32, 0);
-  guard.position.set(0, 0, -31);
-  guard.faceToward({ x: 0, z: 0 }, 100);
-  const at = window.__gameTime + 0.1;
-  const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' }));
-  window.__onFrame = () => {
-    if (window.__gameTime < at) return;
-    key('keydown');
-    window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; done(); };
-  };
-}));
-
-/**
- * Taps Space in the page on the very frame guard 0's blow is `lead` s away: a key sent from here arrives late on a busy
- * machine. `left` then brings the blow that close. Told after 0.6 s, before he can strike again: whether the blow came,
- * his health and how often he rolled.
- */
-const dodgeWhenDue = (lead, left) => run(([lead, left]) => new Promise((done) => {
-  const { combat, guards: [{ fighter }] } = window.__khanjar.mission;
-  const giveUp = window.__gameTime + 6;
-  const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space' }));
-  const end = (told) => { window.__onFrame = undefined; done(told); };
-  let pressed = null;
-  window.__onFrame = () => {
-    const now = window.__gameTime;
-    if (pressed === null && fighter.windupLeft > lead) {
-      if (now > giveUp) end({ due: false });
-    } else if (pressed === null) {
-      if (left) fighter.timer = left;
-      key('keydown');
-      pressed = now;
-    } else {
-      key('keyup');
-      if (now > pressed + 0.12) window.__khanjar.timeScale = 1;
-      if (now > pressed + 0.6) end({ due: true, health: combat.health, dodged: window.__ev.filter((e) => e.name === 'dodge').length });
-    }
-  };
-}), [lead, left]);
 
 async function untilGame(pred, seconds) {
   const end = (await game.gameTime()) + seconds;
@@ -184,8 +133,7 @@ try {
   await faceOff(0, { gap: 2.6 });
   await page.keyboard.down('KeyF');
   await game.waitGame(0.3);
-  const due = await untilBlowDue(0, 0.3);
-  await page.keyboard.press('KeyE');
+  const due = await tapWhenDue(0, 0.3, 'KeyE');
   await game.waitGame(1.4);
   await page.keyboard.up('KeyF');
   const countered = (await events('kill')).find((k) => k.how === 'counter');
@@ -198,8 +146,7 @@ try {
   await fresh();
   await faceOff(1, { gap: 2.6 });
   await page.keyboard.down('KeyF');
-  await untilBlowDue(1, 0.3);
-  await page.keyboard.press('KeyE');
+  await tapWhenDue(1, 0.3, 'KeyE');
   await game.waitGame(0.8);
   await page.keyboard.up('KeyF');
   const bruteAfter = await guard(1);
@@ -275,8 +222,7 @@ try {
   await faceOff(0, { gap: 2.6 });
   await page.keyboard.down('KeyF');
   await game.waitGame(0.3);
-  await untilBlowDue(0, 0.3);
-  await run(() => {
+  await tapWhenDue(0, 0.3, 'KeyE', () => {
     window.__khanjar.mission.guards.slice(2, 5).forEach((g, i) => {
       g.fighter.beginAttack = () => false;
       g.fighter.rand = () => 0;
@@ -284,7 +230,6 @@ try {
       g.provoke({ x: 0, z: -32 });
     });
   });
-  await page.keyboard.press('KeyE');
   await page.keyboard.up('KeyF');
   await untilGame(async () => (await events('kill')).length > 0, 2);
   for (let i = 0; i < 14; i++) {
