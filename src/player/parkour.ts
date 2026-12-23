@@ -7,6 +7,8 @@ import type { Vec2 } from './locomotion';
 export const PARKOUR = {
   /** How far ahead (from the body's edge) the runner looks for walls and obstacles, m. */
   probe: 0.6,
+  /** Everything a vault can cross or land beside is within this far of the runner, m. */
+  senseRadius: 4.5,
   /** Obstacles whose top is between these heights above the feet are vaulted. */
   vaultMin: 0.45,
   vaultMax: 1.35,

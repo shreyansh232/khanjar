@@ -81,13 +81,13 @@ export class PlayerBody {
 
   /** What the feet are on: street, a roof, a plank or a prop (stall, cart, goods). */
   get surface(): Surface {
-    const under = surfaceUnder(this.collision.colliders, this.position, RADIUS);
+    const under = surfaceUnder(this.collision.near(this.position.x, this.position.z, RADIUS), this.position, RADIUS);
     if (!under) return 'street';
     if (under.tag === 'plank') return 'plank';
     return under.climbable ? 'roof' : 'prop';
   }
 
   private standingOnRoof(): boolean {
-    return isRoof(surfaceUnder(this.collision.colliders, this.position, RADIUS));
+    return isRoof(surfaceUnder(this.collision.near(this.position.x, this.position.z, RADIUS), this.position, RADIUS));
   }
 }
