@@ -15,17 +15,9 @@ try {
   await game.freshStalk();
   await game.teleport(-1.5, 0, -17);
   await game.waitGame(0.3);
-  // Timed in the page from the frame he sets off: on a busy machine the three key presses alone can take a second.
-  await run(() => {
-    window.__setOff = null;
-    window.__onFrame = () => {
-      if (Math.abs(window.__khanjar.player.position.x + 1.5) < 0.02) return;
-      window.__setOff = window.__gameTime;
-      window.__onFrame = undefined;
-    };
-  });
+  const setOff = await game.noteSetOff();
   const up = await game.holdUntil(['ShiftLeft', 'Space', 'KeyD'], (s) => s.onRoof, 7);
-  const climbTime = up.t - (await run(() => window.__setOff));
+  const climbTime = up.t - (await setOff());
   check('free-run scrambles up a 7 m wall', up.onRoof && Math.abs(up.y - 7) < 0.05, `${climbTime.toFixed(2)} s`);
   check('free-run climb is quick (< 4 s)', climbTime < 4, `${climbTime.toFixed(2)} s`);
   await game.shot('p1-freerun-roof.png');
