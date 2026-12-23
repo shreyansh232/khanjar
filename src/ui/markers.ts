@@ -2,7 +2,7 @@
 // awareness rings over guards who have noticed the player.
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { GuardState } from '../ai/guardBrain';
-import { distanceScale, toScreen } from './project';
+import { distanceScale, hintStrength, overlapping, toScreen } from './project';
 import { element, loadTheme } from './theme';
 
 /** Keeps edge-pinned markers and their labels fully on screen. */
@@ -23,6 +23,8 @@ export interface GuardMarkerModel {
 
 export interface MarkerModel {
   camera: PerspectiveCamera;
+  /** Where the player stands: opportunities are marked only near him. */
+  viewer: Vector3;
   /** Where the mark stands, or null when he should not be shown. */
   target: Vector3 | null;
   /** Where the contract goes next (after the kill, the safehouse roof), or null. */
@@ -30,16 +32,20 @@ export interface MarkerModel {
   /** What to call it when it is some other place to go ("Safehouse" when absent). */
   safehouseLabel?: string;
   guards: readonly GuardMarkerModel[];
-  /** Discovered opportunities (a key to lift, a door to unlock): a vermilion diamond with a label. */
-  points?: readonly { position: Vector3; label: string }[];
+  /** Discovered opportunities (a key to lift, a door to unlock): a vermilion diamond with a label, when close, or from anywhere if `far`. */
+  points?: readonly { position: Vector3; label: string; far?: boolean }[];
   /** The guard whose suspicion is highest (> 0), shown at the screen edge when off-screen so its direction reads. */
   watcher?: { position: Vector3; detection: number } | null;
+  /** Where the hunters believe the player is, while none of them can see him. */
+  lastSeen?: { x: number; y?: number; z: number } | null;
   /** Archers drawing a bow at the player: each is flagged on screen (at the edge when out of frame) for the draw. */
   shooters?: readonly Vector3[];
 }
 
 class Marker {
   readonly el: HTMLElement;
+  /** Where its label sits on screen this frame, or null when no label shows. */
+  labelAt: { x: number; y: number } | null = null;
   private readonly label: HTMLElement | null;
 
   constructor(parent: HTMLElement, className: string, inner: string, label?: string) {
@@ -51,6 +57,7 @@ class Marker {
 
   /** Positions the marker at `world`, or hides it when `world` is null. */
   place(camera: PerspectiveCamera, world: Vector3 | null, clampToEdge: boolean, labelText?: string): void {
+    this.labelAt = null;
     this.el.classList.toggle('kh-hidden', world === null);
     if (!world) return;
     const distance = camera.position.distanceTo(world);
@@ -66,12 +73,18 @@ class Marker {
       && p.y > window.innerHeight * HERO_BOX.top && p.y < window.innerHeight * HERO_BOX.bottom;
     const crowded = hero || inHudCorner(p.x, p.y);
     this.label?.classList.toggle('kh-hidden', crowded);
+    if (this.label && !crowded) this.labelAt = { x: p.x, y: p.y };
     this.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
     // Pinned markers point outward from the screen centre toward their target; on-screen ones point down at it.
     const angle = p.onScreen ? Math.PI : Math.atan2(p.x - window.innerWidth / 2, -(p.y - window.innerHeight / 2));
     this.el.style.setProperty('--angle', `${angle.toFixed(3)}rad`);
     this.el.style.setProperty('--s', distanceScale(distance).toFixed(3));
     if (this.label && labelText) this.label.textContent = `${labelText} · ${Math.round(distance)} m`;
+  }
+
+  dropLabel(): void {
+    this.labelAt = null;
+    this.label?.classList.add('kh-hidden');
   }
 }
 
@@ -82,6 +95,7 @@ export class Markers {
   private readonly guards: Marker[] = [];
   private readonly points: Marker[] = [];
   private readonly watcher: Marker;
+  private readonly lastSeen: Marker;
   private readonly shooters: Marker[] = [];
 
   constructor() {
@@ -89,6 +103,7 @@ export class Markers {
     this.target = new Marker(this.root, 'kh-target', '<div class="kh-star"></div>', '');
     this.safehouse = new Marker(this.root, 'kh-safehouse', '<div class="kh-star"></div>', '');
     this.watcher = new Marker(this.root, 'kh-watcher', '<div class="kh-eye"></div>', '');
+    this.lastSeen = new Marker(this.root, 'kh-lastseen', '<div class="kh-footprints"><i></i><i></i></div>', '');
     document.body.append(this.root);
   }
 
@@ -99,18 +114,36 @@ export class Markers {
     // Unused pool entries must be hidden, or they stay where the last guard left them.
     for (let i = m.guards.length; i < this.guards.length; i++) this.guards[i].place(m.camera, null, false);
     this.placeWatcher(m);
+    const at = m.lastSeen;
+    this.lastSeen.place(m.camera, at ? new Vector3(at.x, (at.y ?? 0) + 1, at.z) : null, true, 'Last seen');
     const shooters = m.shooters ?? [];
     shooters.forEach((p, i) => {
       const marker = (this.shooters[i] ??= new Marker(this.root, 'kh-shooter', '<div class="kh-bowmark"></div>', ''));
       marker.place(m.camera, p.clone().setY(p.y + 1.5), true);
     });
     for (let i = shooters.length; i < this.shooters.length; i++) this.shooters[i].place(m.camera, null, false);
-    const points = m.points ?? [];
-    points.forEach((p, i) => {
+    this.placePoints(m);
+    this.declutter();
+  }
+
+  /** Opportunities close by, nearest first, fading out towards the limit. */
+  private placePoints(m: MarkerModel): void {
+    const near = (m.points ?? []).map((p) => ({ ...p, strength: p.far ? 1 : hintStrength(m.viewer, p.position) }))
+      .filter((p) => p.strength > 0)
+      .sort((a, b) => a.position.distanceToSquared(m.viewer) - b.position.distanceToSquared(m.viewer));
+    near.forEach((p, i) => {
       const marker = (this.points[i] ??= new Marker(this.root, 'kh-opportunity', '<div class="kh-diamond"></div>', ''));
       marker.place(m.camera, overHead(p.position), false, p.label);
+      marker.el.style.opacity = p.strength.toFixed(2);
     });
-    for (let i = points.length; i < this.points.length; i++) this.points[i].place(m.camera, null, false);
+    for (let i = near.length; i < this.points.length; i++) this.points[i].place(m.camera, null, false);
+  }
+
+  /** No label lies over another: the mark's and the safehouse's come first, then the nearest opportunity's. */
+  private declutter(): void {
+    const labelled = [this.target, this.safehouse, this.lastSeen, ...this.points].filter((marker) => marker.labelAt !== null);
+    const over = overlapping(labelled.map((marker) => marker.labelAt as { x: number; y: number }));
+    labelled.forEach((marker, i) => { if (over[i]) marker.dropLabel(); });
   }
 
   /** An edge pointer toward the guard who is building suspicion, so its source is always readable. */

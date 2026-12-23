@@ -32,6 +32,8 @@ const VIEW_MATRIX = new Matrix4();
 const WAIST_HEIGHT = 0.9;
 
 export class Body {
+  /** A plain body in the world is a passer-by; guards and the mark wrap one of their own. */
+  readonly bystander = true;
   readonly character: Character;
   facing = 0;
   private anim: AnimName | null = null;

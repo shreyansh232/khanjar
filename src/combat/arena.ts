@@ -14,6 +14,8 @@ import { Vitals } from './vitals';
 export interface Victim {
   readonly position: Vector3;
   readonly alive: boolean;
+  /** A passer-by: a drop on him is offered only from the edge over him. */
+  readonly bystander?: boolean;
   kill(): void;
 }
 

@@ -3,6 +3,7 @@
 import { Vector3 } from 'three';
 import type { Guard } from '../ai/guards';
 import type { TargetView } from '../ai/target';
+import { huntTrail } from '../ai/trail';
 import type { CombatView } from '../combat/director';
 import type { GameContext, MissionState, Player } from '../core/types';
 import { Hud } from '../ui/hud';
@@ -19,11 +20,9 @@ const RING_RANGE = 40;
 const RING_REFRESH = 0.1;
 /** A guard whose suspicion is above this gets an edge pointer when off-screen. */
 const WATCHER_MIN = 0.05;
-/** A place someone told him of shows in the world from this near, m; on the map always. */
-const PLACE_RANGE = 75;
 
-/** Something worth marking: an opportunity in reach of the eye, or a place he has been told of. */
-export interface Mark { readonly id: string; readonly at: Place; readonly label: string; readonly known: boolean }
+/** Something worth marking: on the map always, in the world from near by, or from anywhere if it is `far`. */
+export interface Mark { readonly id: string; readonly at: Place; readonly label: string; readonly far?: boolean }
 
 export interface OverlayModel {
   readonly state: MissionState;
@@ -67,23 +66,22 @@ export class Overlay {
     this.hud.update({
       state: m.state, objective: m.step.text, detection: m.detection, hunted: this.guards.some((g) => g.state === 'alert'),
       blended: m.blended, strikeReady: m.strikeReady, combat: this.combat, restricted: live && m.restricted, action: m.action, notes: m.notes,
+      pad: this.ctx.input.usingPad,
     });
     const goal = live ? goalOf(m.step, this.player.position) : null;
     this.markers.update({
       camera: this.ctx.camera,
+      viewer: this.player.position,
       target: live && mark ? this.target.position : null,
       safehouse: goal ? new Vector3(goal.at.x, goal.at.y + 0.5, goal.at.z) : null,
       safehouseLabel: goal?.label,
       guards: live ? this.visibleGuards(realDt) : [],
       watcher: live ? this.watcher() : null,
       shooters: live ? this.guards.filter((g) => g.alive && g.drawing).map((g) => g.position) : [],
-      points: m.marks.filter((p) => !p.known || this.near(p.at)).map((p) => ({ position: new Vector3(p.at.x, p.at.y, p.at.z), label: p.label })),
+      lastSeen: live ? huntTrail(this.guards.map((g) => g.trail)) : null,
+      points: m.marks.map(({ at, label, far }) => ({ position: new Vector3(at.x, at.y, at.z), label, far })),
     });
     this.updateMinimap(realDt, live, mark, goal?.at ?? null, m.marks);
-  }
-
-  private near(at: Place): boolean {
-    return Math.hypot(at.x - this.player.position.x, at.z - this.player.position.z) < PLACE_RANGE;
   }
 
   /** Guards worth a ring: near the camera and in plain view (checked ten times a second, not every frame). */

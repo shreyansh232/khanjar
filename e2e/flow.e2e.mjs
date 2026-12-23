@@ -166,8 +166,7 @@ try {
   // --- The way out on his own feet: guards see, he can be cut down ------------------------------------------------------
   // Both faults are possible: a fort that is all on him the moment Mukund falls, and one that lets him stroll home.
   for (const [how, witnessed, exit] of [['unseen', false, { x: -66, z: 0 }], ['seen', true, { x: -103.5, z: -33 }]]) {
-    await page.keyboard.press('KeyR');
-    await game.waitGame(0.5);
+    await game.restart();
     await game.setInvulnerable(true, { blind: false });
     await run((witnessed) => {
       const { mission: { target, guards }, player } = window.__khanjar;

@@ -18,6 +18,7 @@ import type { GameContext, Mission, MissionState, Player } from '../core/types';
 import { FORT_PLAN } from '../world/fortPlan';
 import { PLAYER_SPAWN, type Vec2 } from '../world/layout';
 import type { Minimap } from '../ui/minimap';
+import { HoldToRestart } from '../ui/restartHold';
 import { EndScreen, TitleScreen } from '../ui/screens';
 import { Alarms } from './alarms';
 import { Doors } from './doors';
@@ -67,6 +68,8 @@ export interface KhanjarMission extends Mission {
    * rule fires; guards stay blind for a moment after the scene too. `markHeld`: the scene has borrowed the mark.
    */
   ambient(dt: number, markHeld?: boolean): void;
+  /** Starts the contract over. */
+  restart(): void;
 }
 
 /** Seconds an end screen shows before Space / Enter / A can restart. */
@@ -130,6 +133,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   let restricted = false;
   /** End screens ignore input briefly, so a mashed jump doesn't skip them. */
   let screenTime = 0;
+  const restartHold = new HoldToRestart();
   /** Seconds left before guards may notice the player again (after a cutscene). */
   let blindTime = 0;
   placeMunshi();
@@ -151,11 +155,13 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     return ready && (ctx.input.wasPressed('Enter') || ctx.input.wasPressed('Space'));
   }
 
-  function handleScreens(): void {
+  /** End pages restart on one press; in play R has to be held. */
+  function handleScreens(dt: number): void {
+    const over = state === 'complete' || state === 'failed';
+    const held = restartHold.update(dt, ctx.input.isDown('KeyR'), isLive(state));
     if (state === 'title' && confirmPressed()) titleScreen.begin();
     else if (state === 'failed' && flow.checkpoint && confirmPressed()) resume();
-    else if ((state === 'complete' || state === 'failed') && confirmPressed()) restart();
-    else if (state !== 'title' && ctx.input.wasPressed('KeyR')) restart();
+    else if (held || (over && (confirmPressed() || ctx.input.wasPressed('KeyR')))) restart();
   }
 
   function dispatch(event: MissionEvent): void {
@@ -242,7 +248,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     const rateScale = suspicionScale(restricted);
     for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }], dt);
-    alarms.afterGuards(dt);
+    alarms.afterGuards(dt, restricted);
     if (!markHeld) target.update(dt, guards, player);
     clerk.update(dt);
     munshi.update(dt);
@@ -261,7 +267,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     const known = places.filter((m) => !found.some((f) => f.id === m.id));
     overlay.update(realDt, {
       state, step: flow.step, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
-      marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: places.find((m) => m.id === i.id)?.label ?? i.label, known: false })), ...known],
+      marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
       detection: mostAlert(guards), strikeReady: isLive(state) && combat.strikeReady(),
       action: interactions.prompt?.label ?? null, notes: optionalLines(done),
     });
@@ -289,7 +295,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     update(realDt: number) {
       const dt = realDt * timeWarp.factor;
       screenTime = state === 'complete' || state === 'failed' ? screenTime + realDt : 0;
-      handleScreens();
+      handleScreens(realDt);
       restricted = inRestricted(player.position, FORT_PLAN.restricted);
       blended = isLive(state) && playerBlended();
       blindTime = Math.max(0, blindTime - realDt);
@@ -307,6 +313,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       blindTime = WATCH_GRACE;
       updateActors(dt, false, markHeld);
     },
+    restart,
   };
 }
 

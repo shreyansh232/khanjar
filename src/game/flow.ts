@@ -95,15 +95,15 @@ export class Flow {
   /** Places he knows of and can still use. */
   marks(): Mark[] {
     if (this.current.id === 'getOut') {
-      return this.escape.waysOut().map(({ id, at }) => ({ id, at, label: WAYS_IN[id].label + (id === this.escape.quiet ? ', quiet' : ''), known: true }));
+      return this.escape.waysOut().map(({ id, at }) => ({ id, at, label: WAYS_IN[id].label + (id === this.escape.quiet ? ', quiet' : ''), far: true }));
     }
     return WAYS_TO_GO[this.current.id].filter((id) => this.eavesdrop.known.has(id)).flatMap((id): Mark[] => {
       if (id === 'cells') return []; // his own discovery marks the door once he is near
       if (id === 'key') {
         const { x, y, z } = this.deps.havildar.position;
-        return this.deps.havildar.hasKey ? [{ id, at: { x, y, z }, label: this.eavesdrop.overheard(id)!.label, known: true }] : [];
+        return this.deps.havildar.hasKey ? [{ id, at: { x, y, z }, label: this.eavesdrop.overheard(id)!.label }] : [];
       }
-      return [{ id, ...WAYS_IN[id], ...this.named(id), known: true }];
+      return [{ id, ...WAYS_IN[id], ...this.named(id) }];
     });
   }
 
