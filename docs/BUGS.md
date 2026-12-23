@@ -116,6 +116,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   need it in their view cone, or to be within 2.5 m.
 - [x] D20 Guards stood off staring at a man who had climbed down, until he walked 3 m from where he had stood on the
   roof. Coming down now ends the standoff.
+- [x] D21 "Restart contract" from the pause menu reopened the menu (5 of 10 tries): Chrome reports a free pointer
+  twice, and the second report read as a new loss. Only the loss of a held lock pauses now.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
 quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.
