@@ -9,7 +9,7 @@ import { UNIT_BOX, UNIT_CYLINDER } from '../shapes';
 import { STONE, type CityKit } from './cityKit';
 import { AGRA_HOUSES, DISTRICTS } from './districts';
 import { PIPAL, WELL } from './mohalla';
-import { treeSeat } from './square';
+import { pitch, treeSeat } from './square';
 import type { TreeSpec } from './trees';
 import { OUTWARD, footprint, type House, type Rect, type Side } from './types';
 import { trough, well } from './yard';
@@ -27,6 +27,11 @@ const ROPES: readonly (readonly [from: Vec2, to: Vec2, y: number])[] = [
   [[-16, 128.6], [-14, 128.6], 4.4], [[-30, 126.4], [-28, 126.4], 4.5], [[-43, 128], [-41, 128], 4.3], [[-76, 127], [-74, 127], 4.6], [[-89, 128], [-87, 128], 4.4],
 ];
 
+/** Small traders with their backs to the mosque wall: rosaries and books, scent, sweets, brass. [x, z, wide, deep]. */
+const WALL_TRADERS: readonly (readonly [number, number, number, number])[] = [
+  [-12, 60.9, 2.6, 1.7], [-20.5, 60.9, 2.4, 1.7], [-33, 60.8, 2.8, 1.8], [-44, 60.9, 2.4, 1.7], [-6, 119.2, 2.6, 1.8], [-24, 119.2, 2.4, 1.8], [-42.5, 119.2, 2.8, 1.8],
+];
+
 /** Kinds of thing kept by a wall, all within half a metre of it. */
 const KEPT = ['jars', 'firewood', 'baskets', 'bed', 'fuel'] as const;
 const REACH = 0.5;
@@ -39,6 +44,8 @@ export function addLanes(kit: CityKit): void {
   treeSeat(kit, ...PIPAL);
   shrine(kit, PIPAL[0] - 2.6, PIPAL[1] - 0.4);
   for (const [from, to, y] of ROPES) rope(kit, from, to, y);
+  const rng = createRng(1662);
+  WALL_TRADERS.forEach(([x, z, w, d], i) => pitch(kit, x, z, w, d, i * 5 + 1, rng));
   for (const h of AGRA_HOUSES) for (const side of ['n', 's', 'e', 'w'] as const) byTheWall(kit, h, side);
 }
 
