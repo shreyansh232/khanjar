@@ -16,6 +16,8 @@ const TELEPORT = { least: 0.6, speed: 18 } as const;
 const EYES = 1.58;
 /** Acceleration beyond this is a jolt between frames, not something to lean into, m/s². */
 const MAX_ACCEL = 24;
+/** The bones of the trunk above the pelvis, upward. */
+const SPINE = ['spine_01', 'spine_02', 'spine_03', 'neck_01'];
 
 const NOW = new Matrix4();
 const CLIP_PELVIS = new Matrix4();
@@ -56,7 +58,8 @@ export class AnimatedCharacter implements Character {
     this.pelvis = root.getObjectByName('pelvis')!;
     const parent = this.pelvis.parent!;
     const frame = root.getWorldQuaternion(new Quaternion()).invert().multiply(parent.getWorldQuaternion(TURN));
-    this.posture = new Posture(frame, parent.getWorldScale(PLACE).y * build.legRatio);
+    const spine = SPINE.map((name) => root.getObjectByName(name)!.position.clone());
+    this.posture = new Posture(frame, parent.getWorldScale(PLACE).y * build.legRatio, spine);
     this.skeleton = new Skeleton(root, build.legRatio);
     this.feet = Feet.of(root);
     this.pins = new LimbPins(root);

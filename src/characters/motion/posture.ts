@@ -13,6 +13,9 @@ export const POSTURE = {
   maxBrakeLean: 0.36,
   brakeSink: 0.0035,
   accelFollow: 9,
+  /** A trunk tipped further than this keeps only a share of the rest, rad: the sword clips bow deeper than a man on guard. */
+  upright: 0.42,
+  bowKept: 0.25,
   /** How fast his weight comes onto his feet and off them, 1/s. */
   settle: 14,
   /** How far he turns to look, rad (sideways, up or down), and how fast. */
@@ -38,14 +41,17 @@ export const POSTURE = {
   breathDepth: [0.008, 0.04],
 } as const;
 
-/** Share of each turn the bones from the pelvis up to the head take: lean is all pelvis, so the whole body tips. */
+/**
+ * Share of each turn the bones from the pelvis up to the head take: lean is all pelvis, so the whole body tips.
+ * `rise` brings a bowed trunk up, and the head back down so that he still looks where the clip had him look.
+ */
 const CHAIN = [
-  { bone: boneIndex('pelvis'), flinch: 0.12, look: 0, breath: 0 },
-  { bone: boneIndex('spine_01'), flinch: 0.25, look: 0.08, breath: 0.4 },
-  { bone: boneIndex('spine_02'), flinch: 0.3, look: 0.1, breath: 0 },
-  { bone: boneIndex('spine_03'), flinch: 0.33, look: 0.14, breath: -1 },
-  { bone: boneIndex('neck_01'), flinch: -0.2, look: 0.3, breath: 0.3 },
-  { bone: boneIndex('Head'), flinch: -0.35, look: 0.38, breath: 0.3 },
+  { bone: boneIndex('pelvis'), flinch: 0.12, look: 0, breath: 0, rise: 0.35 },
+  { bone: boneIndex('spine_01'), flinch: 0.25, look: 0.08, breath: 0.4, rise: 0.4 },
+  { bone: boneIndex('spine_02'), flinch: 0.3, look: 0.1, breath: 0, rise: 0.35 },
+  { bone: boneIndex('spine_03'), flinch: 0.33, look: 0.14, breath: -1, rise: 0.2 },
+  { bone: boneIndex('neck_01'), flinch: -0.2, look: 0.3, breath: 0.3, rise: -0.6 },
+  { bone: boneIndex('Head'), flinch: -0.35, look: 0.38, breath: 0.3, rise: -0.5 },
 ] as const;
 
 const TURN = new Vector3();
@@ -55,6 +61,8 @@ const DELTA = new Quaternion();
 const OWN = new Quaternion();
 const PARENT = new Quaternion();
 const INVERSE = new Quaternion();
+const TRUNK = new Vector3();
+const RISE = new Vector3();
 
 /** All vectors are in the character's own frame: +Z ahead, +X to his left, +Y up. */
 export class Posture {
@@ -71,8 +79,11 @@ export class Posture {
   private breath = Math.random();
   private readonly frameInverse: Quaternion;
 
-  /** `frame`: the pelvis's parent in the character's frame; `unit`: metres per unit of the pose's pelvis position. */
-  constructor(private readonly frame: Quaternion, private readonly unit: number) {
+  /**
+   * `frame`: the pelvis's parent in the character's frame; `unit`: metres per unit of the pose's pelvis position;
+   * `spine`: where each bone from spine_01 to neck_01 sits on the one below it.
+   */
+  constructor(private readonly frame: Quaternion, private readonly unit: number, private readonly spine: readonly Vector3[]) {
     this.frameInverse = frame.clone().invert();
   }
 
@@ -108,15 +119,31 @@ export class Posture {
   /** Adds it all to `pose`. */
   apply(pose: Pose): void {
     const inhale = Math.sin(this.breath * 2 * Math.PI) * mix(POSTURE.breathDepth, this.winded);
+    this.rise(pose);
     this.lean(pose);
     PARENT.copy(this.frame);
-    for (const { bone, flinch, look, breath } of CHAIN) {
+    for (const { bone, flinch, look, breath, rise } of CHAIN) {
       TURN.copy(this.flinch).multiplyScalar(flinch);
       TURN.y += this.lookYaw * look;
       TURN.x += this.lookPitch * look * Math.cos(this.lookYaw) + inhale * breath;
       TURN.z -= this.lookPitch * look * Math.sin(this.lookYaw);
+      TURN.addScaledVector(RISE, rise);
       turnBone(pose, bone, TURN);
     }
+  }
+
+  /** Works out the turn (RISE) that brings a trunk the clip bows too far back up. */
+  private rise(pose: Pose): void {
+    TRUNK.set(0, 0, 0);
+    PARENT.copy(this.frame);
+    this.spine.forEach((offset, i) => {
+      PARENT.multiply(OWN.fromArray(pose.rotations, CHAIN[i].bone * 4));
+      TRUNK.add(AXIS.copy(offset).applyQuaternion(PARENT));
+    });
+    const flat = Math.hypot(TRUNK.x, TRUNK.z);
+    const over = Math.atan2(flat, TRUNK.y) - POSTURE.upright;
+    if (over <= 0 || flat < 1e-6) RISE.set(0, 0, 0);
+    else RISE.set(-TRUNK.z / flat, 0, TRUNK.x / flat).multiplyScalar(over * (1 - POSTURE.bowKept) * this.weight);
   }
 
   /** Tips the whole body about its feet into the acceleration, and lowers the hips under a landing. */

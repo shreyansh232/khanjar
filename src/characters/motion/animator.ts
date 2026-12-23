@@ -79,7 +79,9 @@ export class Animator {
     }
     this.time += dt * rateAt(PLAYBACK[this.current]?.rate, this.time);
     this.compose(dt, travel);
-    if (this.change !== null) this.inertia.begin(this.pose, this.before, this.next, this.lastDt, this.change);
+    // Nothing has been on screen before the first frame, so there is nothing to blend from.
+    const blend = this.lastDt > 0 ? this.change : 0;
+    if (this.change !== null) this.inertia.begin(this.pose, this.before, this.next, this.lastDt, blend ?? 0);
     this.change = null;
     this.inertia.apply(this.next, dt);
     this.before.copy(this.pose);

@@ -12,6 +12,8 @@ const DT = 1 / 60;
 const HEAD = boneIndex('Head') * 4;
 const X = new Vector3(1, 0, 0);
 const STILL = { left: 0, ahead: 0, up: 0 };
+/** A trunk of four equal joints, straight up. */
+const SPINE = [1, 2, 3, 4].map(() => new Vector3(0, 0.12, 0));
 
 /** A clip in which the head nods from 0 to `nod` rad and the hips sit at `height`. */
 function clip(name: string, seconds: number, nod: number, height = 1): BakedClip {
@@ -62,6 +64,13 @@ describe('Animator', () => {
     expect(last).toBeCloseTo(1, 2);
   });
 
+  it('starts in its first move, not on the way there from nothing', () => {
+    const animator = new Animator(moves(), 1, () => undefined);
+    animator.play('guard', false, 0.2);
+    animator.update(DT, STILL);
+    expect(animator.pose.pelvis[1]).toBeCloseTo(1, 2);
+  });
+
   it('lets a blow recover before it returns to the stance, unless he walks off', () => {
     for (const [travel, name] of [[STILL, 'stab'], [{ ...STILL, ahead: 1.3 }, 'idle']] as const) {
       const a = new Animator(moves(), 1, () => undefined);
@@ -89,7 +98,7 @@ describe('Animator', () => {
 
 describe('Posture', () => {
   const posed = (accel: Vector3, before: (p: Posture) => void = () => undefined): Pose => {
-    const posture = new Posture(new Quaternion(), 1);
+    const posture = new Posture(new Quaternion(), 1, SPINE);
     const pose = new Pose();
     pose.pelvis[1] = 1;
     before(posture);
@@ -112,6 +121,22 @@ describe('Posture', () => {
     const spine = boneIndex('spine_02') * 4;
     const pushed = posed(new Vector3(), (p) => p.strike(new Vector3(0, 0, -1), 1));
     expect(pushed.rotations[spine]).toBeLessThan(-0.01);
+  });
+
+  it('brings a trunk the clip bows too deeply back up, and leaves a slight lean alone', () => {
+    const leanAfter = (bow: number): number => {
+      const posture = new Posture(new Quaternion(), 1, SPINE);
+      const pose = new Pose();
+      new Quaternion().setFromAxisAngle(X, bow).toArray(pose.rotations, 0);
+      posture.apply(pose);
+      const chest = new Quaternion();
+      for (const bone of ['pelvis', 'spine_01', 'spine_02', 'spine_03']) {
+        chest.multiply(new Quaternion().fromArray(pose.rotations, boneIndex(bone) * 4));
+      }
+      return 2 * Math.atan2(chest.x, chest.w);
+    };
+    expect(leanAfter(1)).toBeLessThan(0.6);
+    expect(leanAfter(0.3)).toBeCloseTo(0.3, 1);
   });
 });
 
