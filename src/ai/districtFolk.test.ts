@@ -42,11 +42,26 @@ describe('DistrictFolk', () => {
   });
 
   it('puts nobody down in plain view close by', () => {
-    const { folk } = cityAt(-88, 40, -88, 100); // nothing blocks the view in this empty world
+    // Nothing blocks the view in this empty world. Walk in from beyond everyone's reach, as a player would.
+    const { folk, look } = cityAt(-88, -100, -88, 100);
+    folk.reset();
+    look(-88, -900, -88, 100);
     folk.update(1);
-    const camera = { x: -88, z: 40 };
-    const inFront = folk.present.filter((b) => b.position.z > camera.z + 4 && Math.abs(b.position.x - camera.x) < (b.position.z - camera.z) * 0.6);
+    for (let z = -900; z <= 40; z += 10) { look(-88, z, -88, 100); folk.update(0.5); }
+    const before = new Set(folk.present);
+    look(-88, 48, -88, 100);
+    folk.update(0.5);
+    const camera = { x: -88, z: 48 };
+    const inFront = folk.present.filter((b) => !before.has(b) && b.position.z > camera.z + 4 && Math.abs(b.position.x - camera.x) < (b.position.z - camera.z) * 0.6);
     for (const b of inFront) expect(Math.hypot(b.position.x - camera.x, b.position.z - camera.z)).toBeGreaterThan(FOLK_TUNING.faint - 5);
+  });
+
+  it('peoples a place at once when the camera cuts to it', () => {
+    const { folk, look } = cityAt(-88, -900, -88, 100);
+    folk.update(1);
+    look(-88, 40, -88, 100);
+    folk.update(1);
+    expect(folk.present.filter((b) => b.position.z > 40 && b.position.z < 110).length).toBeGreaterThan(8);
   });
 
   it('sends everyone home on a restart', () => {

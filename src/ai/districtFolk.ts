@@ -20,6 +20,8 @@ export const FOLK_TUNING = {
   close: 12,
   /** A nearer group may take bodies from one at least this much farther off, m. */
   worthMoving: 18,
+  /** The camera has cut to another place when it moves this far between looks: everyone may be put down at once, m. */
+  cut: 25,
   /** Seconds between looks at who should be where. */
   every: 0.4,
 } as const;
@@ -36,6 +38,8 @@ export class DistrictFolk {
   private readonly groups: readonly CrowdGroup[];
   private readonly waiting: Body[];
   private clock: number = FOLK_TUNING.every;
+  private readonly lastEye = new Vector3(Infinity, 0, 0);
+  private cut = true;
 
   constructor(private readonly ctx: GameContext, private readonly flights: Flights) {
     this.groups = planFolk(FOLK_SEED).map((p) => (p.kind === 'walk' ? new Strollers(ctx, p.points, p.party, flights) : new Ring(ctx, p.places, flights, true)));
@@ -69,6 +73,8 @@ export class DistrictFolk {
   /** Sends home the groups left behind and calls in those the camera is coming to, nearest first. */
   private recast(): void {
     const eye = this.ctx.camera.position;
+    this.cut = !(this.lastEye.distanceTo(eye) < FOLK_TUNING.cut);
+    this.lastEye.copy(eye);
     FRUSTUM.setFromProjectionMatrix(VIEW.multiplyMatrices(this.ctx.camera.projectionMatrix, this.ctx.camera.matrixWorldInverse));
     const away = (g: CrowdGroup): number => distanceXZ(g.spot, eye);
     for (const g of this.groups) if (g.bodies.length > 0 && away(g) > FOLK_TUNING.release) this.dismiss(g);
@@ -105,8 +111,9 @@ export class DistrictFolk {
     group.fill([]);
   }
 
-  /** True where a figure can come or go without the player noticing: far in the haze, out of frame or behind a wall. */
+  /** True where a figure can come or go without the player noticing: just after a cut, far in the haze, out of frame or behind a wall. */
   private unseen({ spot, bodies }: CrowdGroup): boolean {
+    if (this.cut) return true;
     const places: readonly P2[] = bodies.length > 0 ? bodies.map((b) => b.position) : [spot];
     const eye = this.ctx.camera.position;
     return places.every(({ x, z }) => {
