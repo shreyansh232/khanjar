@@ -123,9 +123,9 @@ export function buildOpportunities(d: OpportunityDeps): Opportunities {
 
   /** A marker only: the drain under the south wall is a way in that needs no key. */
   const culvert: Interaction = {
-    id: 'culvert',
+    id: 'drain',
     at: () => ({ x: FORT_PLAN.culvert.from[0], y: 0, z: FORT_PLAN.culvert.from[1] }),
-    label: 'Drain culvert',
+    label: 'The drain',
     reach: 0.01,
     discoverAt: 40,
     available: () => true,

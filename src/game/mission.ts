@@ -257,10 +257,11 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
 
   function updateOverlay(realDt: number): void {
     const found = isLive(state) ? interactions.discovered(player.position) : [];
-    const known = flow.marks().filter((m) => !found.some((f) => f.id === m.id));
+    const places = flow.marks(); // what he knows of a place names it better than finding it did
+    const known = places.filter((m) => !found.some((f) => f.id === m.id));
     overlay.update(realDt, {
       state, step: flow.step, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
-      marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, known: false })), ...known],
+      marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: places.find((m) => m.id === i.id)?.label ?? i.label, known: false })), ...known],
       detection: mostAlert(guards), strikeReady: isLive(state) && combat.strikeReady(),
       action: interactions.prompt?.label ?? null, notes: optionalLines(done),
     });

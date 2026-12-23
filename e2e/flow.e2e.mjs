@@ -127,6 +127,8 @@ try {
   await game.shot('f04-roused.png');
   const pinned = await run(() => [...document.querySelectorAll('.kh-opportunity')].map((el) => el.textContent).filter((text) => /quiet/.test(text)));
   check('the pigeon he sent up marks the quietest way out, and only one', pinned.length === 1 && /The (gate|drain), quiet/.test(pinned[0]), pinned);
+  const drains = await run(() => [...document.querySelectorAll('.kh-opportunity:not(.kh-hidden)')].map((el) => el.textContent).filter((text) => /drain/i.test(text)));
+  check('the drain is marked once, not twice over itself', drains.length === 1, drains);
 
   // --- Falling, and going on ----------------------------------------------------------------------------------------------
   await run(() => { window.__khanjar.player.kill = window.__realKill; window.__khanjar.player.kill(); });
