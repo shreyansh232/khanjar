@@ -1,11 +1,12 @@
 // Moves and animates the enemies in a fight: one at a time steps in, winds up (stance, glint, then the swing) and
 // steps into his blow; the others circle, always facing the player (see stalking.ts).
+import type { P2 } from '../ai/geometry';
 import { events } from '../core/events';
 import { stepSpeed } from '../player/combatMoves';
 import { type Arena, chest, feet } from './arena';
 import type { Blows } from './blows';
 import type { Combatant } from './combatant';
-import { Stalker } from './stalking';
+import { pace, Stalker } from './stalking';
 import { offAim } from './targeting';
 import { AttackTurns, spreadBearings } from './turns';
 import { ENEMY } from './tuning';
@@ -21,6 +22,8 @@ export class EnemyControl {
   private readonly stalkers = new Map<Combatant, Stalker>();
   /** Fighters whose swing clip has started during the current wind-up. */
   private readonly swinging = new Set<Combatant>();
+  /** How fast each man on his feet is going, m/s. */
+  private readonly speeds = new Map<Combatant, number>();
 
   constructor(private readonly arena: Arena, private readonly blows: Blows) {}
 
@@ -46,6 +49,7 @@ export class EnemyControl {
     this.turns.reset();
     this.swinging.clear();
     this.stalkers.clear();
+    this.speeds.clear();
   }
 
   private step(f: Combatant, dt: number, hasTurn: boolean, bearing: number): void {
@@ -53,6 +57,7 @@ export class EnemyControl {
     const player = this.arena.player.position;
     const state = f.fighter.state;
     if (state !== 'windup') this.swinging.delete(f);
+    if (state !== 'ready') this.speeds.delete(f);
     if (state === 'ready') {
       if (hasTurn) this.approach(f, dt);
       else this.circle(f, bearing, dt);
@@ -67,14 +72,11 @@ export class EnemyControl {
   private approach(f: Combatant, dt: number): void {
     const player = this.arena.player.position;
     const distance = this.arena.distanceTo(f.position);
-    if (distance > ENEMY.strikeDistance) {
-      const far = distance > ENEMY.ringRadius + 1;
-      f.moveToward(player, far ? RUN_SPEED : f.fighter.stats.approachSpeed, dt, player);
-      f.animate(far ? 'run' : 'guard');
-      return;
-    }
-    f.faceToward(player, dt);
-    f.animate('guard');
+    const far = distance > ENEMY.ringRadius + 1;
+    const left = Math.max(0, distance - ENEMY.strikeDistance + ENEMY.settle);
+    this.walk(f, player, Math.min(far ? RUN_SPEED : f.fighter.stats.approachSpeed, left * ENEMY.easeIn), dt);
+    f.animate(far ? 'run' : 'guard');
+    if (distance > ENEMY.strikeDistance) return;
     if (offAim(f.position, f.facing, player) > ATTACK_FACING || !f.fighter.beginAttack()) return;
     // Another man coming at him breaks the player's run of kills.
     this.arena.streak.break();
@@ -116,7 +118,14 @@ export class EnemyControl {
       z: player.position.z + Math.cos(spot.bearing) * spot.radius,
     };
     const far = Math.hypot(at.x - f.position.x, at.z - f.position.z) > RUNS_FROM;
-    f.moveToward(at, far ? RUN_SPEED : ENEMY.circleSpeed, dt, player.position);
+    this.walk(f, at, far ? RUN_SPEED : ENEMY.circleSpeed, dt);
     f.animate(far ? 'run' : 'guard');
+  }
+
+  /** On his way to `goal` at up to `wanted` m/s, eyes on the player. */
+  private walk(f: Combatant, goal: P2, wanted: number, dt: number): void {
+    const speed = pace(this.speeds.get(f) ?? 0, wanted, dt);
+    this.speeds.set(f, speed);
+    f.moveToward(goal, speed, dt, this.arena.player.position);
   }
 }

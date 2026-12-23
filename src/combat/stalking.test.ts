@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { wrapAngle } from '../ai/geometry';
-import { Stalker } from './stalking';
+import { pace, Stalker } from './stalking';
 import { ENEMY } from './tuning';
 
 const DT = 1 / 30;
 let seed = 3;
 const rand = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+describe('pace', () => {
+  it('gathers way and pulls up over several frames', () => {
+    let speed = 0;
+    for (let i = 0; i < 4; i++) speed = pace(speed, 3, DT);
+    expect(speed).toBeGreaterThan(1);
+    expect(speed).toBeLessThan(2);
+    expect(pace(3, 0, DT)).toBeGreaterThan(1.5);
+    expect(pace(2.9, 3, DT)).toBe(3);
+  });
+});
 
 describe('Stalker', () => {
   it('drifts out of the player\'s front', () => {

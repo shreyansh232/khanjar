@@ -43,8 +43,8 @@ export const PLAYER = {
 /** The 3-step chains. The khanjar is quick and light; the talwar's third cut is the big one. */
 export const CHAIN: Readonly<Record<PlayerWeapon, readonly StrikeStep[]>> = {
   sword: [
-    { hitAt: 0.18, duration: 0.48, damage: 30, contact: 1.2, drive: 0.35, across: -0.5, force: 0.8, strain: 0.35 },
-    { hitAt: 0.2, duration: 0.5, damage: 30, contact: 1.2, drive: 0.35, across: 0.6, force: 0.8, strain: 0.35 },
+    { hitAt: 0.17, duration: 0.48, damage: 30, contact: 1.2, drive: 0.35, across: -0.5, force: 0.8, strain: 0.35 },
+    { hitAt: 0.18, duration: 0.5, damage: 30, contact: 1.2, drive: 0.35, across: 0.6, force: 0.8, strain: 0.35 },
     { hitAt: 0.3, duration: 0.82, damage: 45, contact: 1.15, drive: 1.1, across: -0.3, force: 1.5, strain: 0.7 },
   ],
   khanjar: [
@@ -72,7 +72,7 @@ export const COMBO = {
 
 export const MOVES = {
   /** Counter-kill: attack pressed while blocking, from `lead` before a blow lands until `grace` after. */
-  counter: { lead: 0.45, grace: 0.3, duration: 1.15, hitAt: 0.43, contact: 1.1 },
+  counter: { lead: 0.45, grace: 0.3, duration: 1.15, hitAt: 0.41, contact: 1.1 },
   /** Finishing a weakened enemy: a slower, certain killing cut. */
   finisher: { duration: 1.05, hitAt: 0.45, contact: 1.15 },
   /** The khanjar's execution of a staggered or badly hurt enemy: a quick, certain stab. */
@@ -168,6 +168,12 @@ export const ENEMY = {
   shakenRadius: 4.2,
   /** The attacker starts his wind-up from here, steps in to `contact` with the blow, and stops tracking `commit` s before it. */
   strikeDistance: 1.8,
+  /** He comes on until he is this much inside it, gathering way and pulling up this fast, m and m/s². */
+  settle: 0.15,
+  gather: 10,
+  pullUp: 25,
+  /** Speed per metre still to go as he arrives, 1/s: he eases in instead of stepping and stopping. */
+  easeIn: 12,
   contact: 1.2,
   lungeTime: 0.34,
   lungeSpeed: 4.2,

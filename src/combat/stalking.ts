@@ -10,6 +10,11 @@ const KEEP_GOING = [1.5, 4] as const;
 
 export interface RingSpot { bearing: number; radius: number }
 
+/** His next speed on his feet: he gathers way over a few steps and pulls up over fewer, never from one frame to the next. */
+export function pace(now: number, wanted: number, dt: number): number {
+  return Math.min(now + ENEMY.gather * dt, Math.max(now - ENEMY.pullUp * dt, wanted));
+}
+
 export class Stalker {
   private way: number;
   private turnIn: number;
