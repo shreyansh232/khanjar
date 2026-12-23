@@ -64,6 +64,8 @@ export class Animator {
   get footing(): Footing { return OFF_HIS_FEET.has(this.current) ? 'none' : 'standing'; }
 
   /** Free to look about: he is not in the middle of a move that needs his whole body. */
+  /** Standing or going about, with no move or blow that has his head. */
+  get aboutHisWay(): boolean { return GAITS.has(this.current); }
   get atEase(): boolean { return GAITS.has(this.current) || PLAYBACK[this.current]?.overLegs === true; }
 
   /** How far the move's cut turns onto a man, if it does. */

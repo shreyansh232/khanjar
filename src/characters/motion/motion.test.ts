@@ -6,7 +6,7 @@ import { Animator, type MoveSet } from './animator';
 import { BakedClip } from './bakedClip';
 import { secondsTo } from './clipTable';
 import { boneIndex, Pose } from './pose';
-import { Posture } from './posture';
+import { Posture, POSTURE } from './posture';
 
 const DT = 1 / 60;
 const HEAD = boneIndex('Head') * 4;
@@ -14,6 +14,7 @@ const X = new Vector3(1, 0, 0);
 const STILL = { left: 0, ahead: 0, up: 0 };
 /** A trunk of four equal joints, straight up. */
 const SPINE = [1, 2, 3, 4].map(() => new Vector3(0, 0.12, 0));
+const AHEAD = new Vector3(0, 0, 1);
 
 /** A clip in which the head nods from 0 to `nod` rad and the hips sit at `height`. */
 function clip(name: string, seconds: number, nod: number, height = 1): BakedClip {
@@ -130,11 +131,11 @@ describe('Animator', () => {
 
 describe('Posture', () => {
   const posed = (accel: Vector3, before: (p: Posture) => void = () => undefined): Pose => {
-    const posture = new Posture(new Quaternion(), 1, SPINE);
+    const posture = new Posture(new Quaternion(), 1, SPINE, AHEAD);
     const pose = new Pose();
     pose.pelvis[1] = 1;
     before(posture);
-    for (let i = 0; i < 6; i++) posture.update(DT * 2, accel, 0, null, true);
+    for (let i = 0; i < 6; i++) posture.update(DT * 2, accel, 0, null, true, false);
     posture.apply(pose);
     return pose;
   };
@@ -157,7 +158,7 @@ describe('Posture', () => {
 
   it('brings a trunk the clip bows too deeply back up, and leaves a slight lean alone', () => {
     const leanAfter = (bow: number): number => {
-      const posture = new Posture(new Quaternion(), 1, SPINE);
+      const posture = new Posture(new Quaternion(), 1, SPINE, AHEAD);
       const pose = new Pose();
       new Quaternion().setFromAxisAngle(X, bow).toArray(pose.rotations, 0);
       posture.apply(pose);
@@ -169,6 +170,26 @@ describe('Posture', () => {
     };
     expect(leanAfter(1)).toBeLessThan(0.6);
     expect(leanAfter(0.3)).toBeCloseTo(0.3, 1);
+  });
+
+  it('lifts a hanging face to what he looks at, but not when a blow has his head', () => {
+    /** How far below level he looks, rad, when the clip hangs his head by `hang`. */
+    const faceAfter = (hang: number, headFree: boolean, look: Vector3 | null = null): number => {
+      const posture = new Posture(new Quaternion(), 1, SPINE, AHEAD);
+      const pose = new Pose();
+      new Quaternion().setFromAxisAngle(X, hang).toArray(pose.rotations, boneIndex('Head') * 4);
+      for (let i = 0; i < 120; i++) posture.update(DT, new Vector3(), 1.5, look, true, headFree);
+      posture.apply(pose);
+      const head = new Quaternion();
+      for (const bone of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head']) {
+        head.multiply(new Quaternion().fromArray(pose.rotations, boneIndex(bone) * 4));
+      }
+      return -Math.asin(AHEAD.clone().applyQuaternion(head).y);
+    };
+    expect(faceAfter(0.6, true)).toBeCloseTo(POSTURE.bowedHead, 1);
+    expect(faceAfter(0.6, true, new Vector3(0, -1.2, 4))).toBeCloseTo(Math.atan(0.3) + POSTURE.bowedHead, 1);
+    expect(faceAfter(0.6, false)).toBeCloseTo(0.6, 1);
+    expect(faceAfter(-0.3, true)).toBeCloseTo(-0.3, 1);
   });
 });
 
