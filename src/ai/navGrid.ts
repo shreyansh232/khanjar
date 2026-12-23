@@ -7,7 +7,7 @@ import type { P2 } from './geometry';
 export const CELL = 0.5;
 const BODY_RADIUS = 0.3;
 const BODY_HEIGHT = 1.8;
-/** The footprint `Body.navigate` probes for a drop ahead: ground must be within a step of the feet there. */
+/** Footprint a drop is looked for under: ground must be within a step of the feet there. Small, so a body can walk right to an edge. */
 const SUPPORT_RADIUS = 0.1;
 /** A straight walk is checked this often, m: close enough that a stair never rises two steps between samples. */
 const SAMPLE = 0.25;
@@ -84,7 +84,10 @@ export class NavGrid {
     return y - under <= REACH ? under : Math.max(under, this.across(x, z, y));
   }
 
-  /** The lower side of a gap narrower than the body, whichever way the gap runs; a real edge has one side only. */
+  /**
+   * The lower side of a crack the body straddles (up to 0.4 m between two tops), whichever way it runs.
+   * A real edge has one side only, so this finds nothing there.
+   */
   private across(x: number, z: number, y: number): number {
     return Math.max(
       Math.min(this.ground(x - BODY_RADIUS, z, y, 0), this.ground(x + BODY_RADIUS, z, y, 0)),
