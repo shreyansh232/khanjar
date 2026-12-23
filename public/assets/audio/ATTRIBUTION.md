@@ -144,5 +144,5 @@ Each source page was checked and says **CC0 1.0**. Clips are trimmed excerpts, h
 
 ### Synthesised in code (no sample files)
 
-The bow's creak and twang, an arrow's whiz and thud, a thrown knife's whirr and the ring of it sticking are rendered
+The bow's creak and twang, an arrow's whiz and thud, a thrown knife's whirr, the ring of it sticking and the night's crickets are rendered
 at load time by `src/audio/synth.ts` (our own code, MIT with the rest of the repo), so they carry no third-party licence.

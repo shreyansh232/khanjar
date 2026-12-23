@@ -78,8 +78,8 @@ export function createAudio({ player, mission, camera, collision }: AudioDeps): 
   const frame = (now: number): void => {
     const dt = Math.min(LONGEST_FRAME, (now - last) / 1000);
     last = now;
+    requestAnimationFrame(frame); // first: one bad frame must not end the sound for good
     for (const part of parts) part(dt);
-    requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   return engine.debug;

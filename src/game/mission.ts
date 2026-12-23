@@ -1,15 +1,14 @@
 // The contract: Rai Mukund is inside the qila. Find a way in (gate among the porters, climb, postern with the
-// havildar's key, culvert), strike him unseen, escape the roused fort to the safehouse roof. Wires the crowd,
-// porters, garrison, target, opportunities and the melee system to the mission rules and the overlay.
+// havildar's key, culvert), strike him unseen, escape the roused fort to the safehouse roof. Runs the crowd, porters,
+// garrison, target, opportunities and the melee system by the mission's rules; its course is flow.ts, its looks overlay.ts.
 import { Vector3 } from 'three';
 import { Body } from '../ai/body';
 import { Bystander } from '../ai/bystander';
 import { Crowd } from '../ai/crowd';
 import { BODY_SPACE, keepApart, PLAYER_SPACE } from '../ai/separation';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
-import type { Guard, GuardView } from '../ai/guards';
+import type { GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
-import { huntTrail } from '../ai/trail';
 import { Target, type TargetView } from '../ai/target';
 import type { Victim } from '../combat/arena';
 import { Combat, type CombatView } from '../combat/director';
@@ -17,22 +16,23 @@ import { timeWarp } from '../combat/timeWarp';
 import { events } from '../core/events';
 import type { GameContext, Mission, MissionState, Player } from '../core/types';
 import { FORT_PLAN } from '../world/fortPlan';
-import { PLAYER_SPAWN, SAFEHOUSE, type Vec2 } from '../world/layout';
-import { Hud } from '../ui/hud';
+import { PLAYER_SPAWN, type Vec2 } from '../world/layout';
+import type { Minimap } from '../ui/minimap';
 import { HoldToRestart } from '../ui/restartHold';
-import { Markers } from '../ui/markers';
-import { type MapFrame, type MapMarker, Minimap } from '../ui/minimap';
-import { footprintsOf } from '../ui/minimapMath';
 import { EndScreen, TitleScreen } from '../ui/screens';
 import { Alarms } from './alarms';
 import { Doors } from './doors';
+import { Flow } from './flow';
 import { buildGarrison } from './garrison';
-import { blendCrowd, inRestricted, optionalLines, type Optional, suspicionScale } from './fortRules';
+import { blendCrowd, inBox, inRestricted, optionalLines, type Optional, suspicionScale } from './fortRules';
 import { Interactions } from './interactions';
 import { KNIFE_CACHES } from './outposts';
+import type { StepId } from './objectives';
 import { buildOpportunities } from './opportunities';
+import { Overlay } from './overlay';
 import { Prisoners } from './prisoners';
-import { isLive, onSafehouseRoof, transition, type MissionEvent } from './rules';
+import { closing, rows, type Tally } from './record';
+import { isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEvent } from './rules';
 
 /** Mission plus read-only handles for the HUD and e2e tests. */
 export interface KhanjarMission extends Mission {
@@ -51,6 +51,16 @@ export interface KhanjarMission extends Mission {
   readonly done: readonly string[];
   /** Live positions of the gate porters. */
   readonly porters: readonly Vector3[];
+  /** The step of the contract he is at. */
+  readonly step: StepId;
+  /** The pigeon has been let go on this attempt. */
+  readonly overlooked: boolean;
+  /** How it is being done, so far. */
+  readonly record: Tally;
+  /** The opportunities taken, for the story. */
+  readonly deeds: ReadonlySet<Optional>;
+  /** Where a fallen man would go on from, or null. */
+  readonly checkpoint: string | null;
   /** The cell prisoners (breakout state, for tests). */
   readonly prisoners: Prisoners;
   /**
@@ -66,24 +76,21 @@ export interface KhanjarMission extends Mission {
 const SCREEN_CONFIRM_DELAY = 1;
 /** Seconds guards stay blind after a cutscene, so play never resumes into a sighting. */
 const WATCH_GRACE = 1.5;
-/** Rings show for guards this near the camera and in view; they refresh this often (s). */
-const RING_RANGE = 40;
-const RING_REFRESH = 0.1;
-/** A guard whose suspicion is above this gets an edge pointer when off-screen. */
-const WATCHER_MIN = 0.05;
 /** What the player is told when an opportunity is used. */
 const FEEDBACK: Record<string, string> = {
+  pigeon: 'She is up. Four ways in, on your map',
   key: 'Key lifted — the postern can be opened',
   postern: 'Postern unlocked',
   cells: 'Cells unlocked — the guards rush the gate',
   backDoor: 'Back door unbarred — a quiet way out',
   ledger: 'Ledger taken',
 };
-const SAFEHOUSE_MARKER = new Vector3(SAFEHOUSE.x, SAFEHOUSE.y + 0.5, SAFEHOUSE.z);
 /** Where Mukund runs when he sees a fight: the inner gate's passage. */
 const REFUGE: readonly Vec2[] = [[-127, 0], [-127, 7]];
 /** The desk waypoint and the fountain waypoint of his loop, where he stops. */
 const PAUSE_AT: ReadonlySet<number> = new Set([0, 5]);
+/** How high on a fallen man a witness must see, m. */
+const BODY_HEIGHT = 0.5;
 /** The munshi stands at his desk, this far to the side, m. */
 const MUNSHI_OFFSET = 1.1;
 /** The prisoners' run: out through the gate and down the road. */
@@ -103,7 +110,10 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, BREAKOUT_ROUTE);
   const done = new Set<Optional>();
   const opportunities = buildOpportunities({ collision: ctx.collision, doors, prisoners, guards, havildar, done });
-  const interactions = new Interactions(opportunities.interactions);
+  const flow = new Flow({
+    ctx, player, guards, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
+  });
+  const interactions = new Interactions([flow.interaction, ...opportunities.interactions]);
   const clerk = new Bystander(ctx, munshi, 'talk');
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk]);
   const combat = new Combat(ctx, player, {
@@ -111,23 +121,13 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     victims: () => [target, ...guards, ...crowd.living, ...porters.living, ...(munshi.alive ? [munshi] : [])].filter((v) => v.alive),
     kindOf: (v: Victim) => (v === target ? 'target' : guards.includes(v as never) ? 'guard' : 'civilian'),
     onKill: (v: Victim) => {
-      if (v === target) dispatch('targetKilled');
+      if (v === target) targetDown();
       alarms.killed(v.position);
     },
   });
   for (const [x, y, z] of KNIFE_CACHES) combat.addKnifeCache(new Vector3(x, y, z));
-  const hud = new Hud();
-  const markers = new Markers();
-  const minimap = new Minimap(footprintsOf(ctx.collision.colliders));
-  const caches: MapMarker[] = KNIFE_CACHES.map(([x, , z]) => ({ x, z, kind: 'cache' }));
-  const mapTarget: MapMarker = { x: 0, z: 0, kind: 'target' };
-  const mapSafehouse: MapMarker = { x: SAFEHOUSE.x, z: SAFEHOUSE.z, kind: 'safehouse' };
-  const look = new Vector3();
-  let mapKey = '';
-  let ringClock = 0;
-  let ringGuards: Guard[] = [];
-  const headPoint = new Vector3();
-  const endScreen = new EndScreen(restart);
+  const overlay = new Overlay(ctx, player, guards, target, combat);
+  const endScreen = new EndScreen({ again: restart, resume: () => (flow.checkpoint ? resume() : restart()) });
   let state: MissionState = 'title';
   let blended = false;
   let restricted = false;
@@ -140,6 +140,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
 
   const titleScreen = new TitleScreen(() => {
     ctx.input.lockPointer();
+    flow.begin();
     dispatch('begin');
   });
 
@@ -159,6 +160,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     const over = state === 'complete' || state === 'failed';
     const held = restartHold.update(dt, ctx.input.isDown('KeyR'), isLive(state));
     if (state === 'title' && confirmPressed()) titleScreen.begin();
+    else if (state === 'failed' && flow.checkpoint && confirmPressed()) resume();
     else if (held || (over && (confirmPressed() || ctx.input.wasPressed('KeyR')))) restart();
   }
 
@@ -167,29 +169,53 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     state = transition(state, event);
     if (state === previous) return;
     events.emit('missionState', { state });
-    if (state === 'escape') rouseFort();
     if (state === 'complete' || state === 'failed') {
       document.exitPointerLock();
-      endScreen.show(state, optionalLines(done));
+      flow.over();
+      if (state === 'failed') flow.book.died();
+      const complete = state === 'complete';
+      endScreen.show(state, {
+        text: closing(complete, flow.book.now, done.has('ledger')), done: optionalLines(done), rows: complete ? rows(flow.book.now) : [],
+        from: flow.checkpoint?.label ?? null,
+      });
     } else {
       endScreen.hide();
     }
   }
 
-  /** The mark is dead: everyone alive in the fort hunts the killer, and archers will shoot. */
-  function rouseFort(): void {
-    const at = { x: player.position.x, y: player.position.y, z: player.position.z };
-    for (const guard of guards) {
-      if (!guard.alive || guard.aware) continue;
-      guard.alert(at);
-      events.emit('alert', { at: { x: guard.position.x, y: guard.position.y + 1.6, z: guard.position.z }, cause: 'shout' });
-    }
-    events.emit('shout', { at: { x: player.position.x, y: player.position.y + 1.6, z: player.position.z } });
+  /** The mark is dead: the qila learns of it, from the palace outward. */
+  function targetDown(): void {
+    const { x, y, z } = target.position;
+    flow.killed({ at: { x, y, z }, unseen: !guards.some((g) => g.aware) && !witnessed(), indoors: inBox(target.position, FORT_PLAN.daftar.room) });
+    dispatch('targetKilled');
+  }
+
+  /** Someone on watch has a clear view of the body. */
+  function witnessed(): boolean {
+    return guards.some((g) => g.alive && g.position.distanceTo(target.position) < KILL_WITNESS_RANGE && g.canSee(target.position, BODY_HEIGHT));
   }
 
   function restart(): void {
     player.teleport(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1], 0);
     target.reset();
+    resetWorld();
+    flow.begin();
+    dispatch('restart');
+  }
+
+  /** From the last checkpoint: the garrison is back at its posts, and what had been done stays done. */
+  function resume(): void {
+    const from = flow.checkpoint!;
+    player.teleport(from.at.x, from.at.y, from.at.z, from.yaw);
+    if (from.state === 'stalk') target.reset();
+    resetWorld();
+    opportunities.replay(from.performed);
+    blindTime = WATCH_GRACE;
+    flow.resume(from);
+    dispatch(from.state === 'escape' ? 'resumeEscape' : 'resume');
+  }
+
+  function resetWorld(): void {
     for (const guard of guards) guard.reset();
     crowd.reset();
     porters.reset();
@@ -202,7 +228,6 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     combat.reset();
     alarms.reset();
     ctx.input.lockPointer();
-    dispatch('restart');
   }
 
   function playerBlended(): boolean {
@@ -233,81 +258,19 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   function updateInteractions(): void {
     const active = isLive(state) && player.mode === 'ground' && !combat.inFight;
     const did = interactions.update(player.position, ctx.input, active);
-    if (did && FEEDBACK[did.id]) hud.toast(FEEDBACK[did.id]);
+    if (did && FEEDBACK[did.id]) overlay.toast(FEEDBACK[did.id]);
   }
 
   function updateOverlay(realDt: number): void {
     const found = isLive(state) ? interactions.discovered(player.position) : [];
-    hud.update({
-      state,
-      detection: mostAlert(guards),
-      hunted: guards.some((g) => g.state === 'alert'),
-      blended,
-      strikeReady: isLive(state) && combat.strikeReady(),
-      combat,
-      restricted: isLive(state) && restricted,
-      action: interactions.prompt?.label ?? null,
-      notes: optionalLines(done),
-      pad: ctx.input.usingPad,
+    const places = flow.marks(); // what he knows of a place names it better than finding it did
+    const known = places.filter((m) => !found.some((f) => f.id === m.id));
+    overlay.update(realDt, {
+      state, step: flow.step, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
+      marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
+      detection: mostAlert(guards), strikeReady: isLive(state) && combat.strikeReady(),
+      action: interactions.prompt?.label ?? null, notes: optionalLines(done),
     });
-    markers.update({
-      camera: ctx.camera,
-      viewer: player.position,
-      target: state === 'stalk' && target.alive ? target.position : null,
-      safehouse: state === 'escape' ? SAFEHOUSE_MARKER : null,
-      guards: isLive(state) ? visibleGuards(realDt) : [],
-      watcher: isLive(state) ? watcher() : null,
-      shooters: isLive(state) ? guards.filter((g) => g.alive && g.drawing).map((g) => g.position) : [],
-      lastSeen: isLive(state) ? huntTrail(guards.map((g) => g.trail)) : null,
-      points: found.map((i) => ({ position: new Vector3(i.at().x, i.at().y, i.at().z), label: i.label })),
-    });
-    updateMinimap(realDt, found.map((i) => ({ x: i.at().x, z: i.at().z, kind: 'objective' as const, id: i.id })));
-  }
-
-  /** Guards worth a ring: near the camera and in plain view (checked ten times a second, not every frame). */
-  function visibleGuards(realDt: number): readonly Guard[] {
-    ringClock -= realDt;
-    if (ringClock > 0) return ringGuards;
-    ringClock = RING_REFRESH;
-    const cam = ctx.camera.position;
-    ringGuards = guards.filter((g) => {
-      if (!g.alive || g.engaged || cam.distanceTo(g.position) > RING_RANGE) return false;
-      return ctx.collision.lineOfSight(cam, headPoint.copy(g.position).setY(g.position.y + 1.7));
-    });
-    return ringGuards;
-  }
-
-  /** Whoever is building suspicion hardest, so the HUD can point at the source. */
-  function watcher(): { position: Vector3; detection: number } | null {
-    let best: Guard | null = null;
-    for (const g of guards) if (g.alive && g.detection > WATCHER_MIN && (!best || g.detection > best.detection)) best = g;
-    return best ? { position: best.position, detection: best.detection } : null;
-  }
-
-  /** The dial shows while the contract is live; it follows the camera, the mark and the objectives. */
-  function updateMinimap(realDt: number, found: readonly (MapMarker & { id: string })[]): void {
-    const live = isLive(state);
-    minimap.setVisible(live);
-    if (!live) return;
-    const key = `${state}|${found.map((f) => f.id).join(',')}`;
-    if (mapKey !== key) {
-      mapKey = key;
-      minimap.setMarkers([state === 'stalk' ? mapTarget : mapSafehouse, ...found, ...caches]);
-    }
-    mapTarget.x = target.position.x;
-    mapTarget.z = target.position.z;
-    minimap.update(realDt, mapFrame);
-  }
-
-  function mapFrame(): MapFrame {
-    ctx.camera.getWorldDirection(look);
-    return {
-      cameraYaw: Math.atan2(look.x, look.z),
-      player: { x: player.position.x, z: player.position.z, yaw: player.yaw },
-      guards: guards.filter((g) => g.alive).map((g) => ({
-        x: g.position.x, z: g.position.z, facing: g.facing, state: g.state, archer: g.archetype === 'archer',
-      })),
-    };
   }
 
   return {
@@ -321,7 +284,12 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     target,
     guards,
     combat,
-    minimap,
+    minimap: overlay.minimap,
+    get step() { return flow.step.id; },
+    get overlooked() { return flow.overlooked; },
+    get record() { return flow.book.now; },
+    deeds: done,
+    get checkpoint() { return flow.checkpoint?.label ?? null; },
     get porters() { return porters.positions; },
     prisoners,
     update(realDt: number) {
@@ -337,6 +305,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');
+      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: mostAlert(guards), inFight: combat.inFight, strikeReady: combat.strikeReady() });
       updateOverlay(realDt);
       timeWarp.tick(realDt);
     },
