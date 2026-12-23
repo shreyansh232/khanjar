@@ -16,13 +16,14 @@ export interface Playback {
 }
 
 export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
-  // Contact: thrust 0.17 s in, hook 0.17 s, rising cut 0.17 s, back cut 0.18 s, turning cut 0.3 s.
+  // Contact: thrust 0.17 s in, hook 0.17 s, rising cut 0.17 s, back cut 0.18 s, turning cut 0.3 s. The game holds its breath on
+  // that frame, and a blade turns 80 degrees in one: the starts are set to the thousandth so that it is held on the man.
   stab: { from: 0.09, recovers: true },
   jab: { rate: 1.3, recovers: true },
   cross: { from: 0.04, rate: 1.1, recovers: true },
-  slash1: { from: 0.065, recovers: true },
-  slash2: { from: 0.055, recovers: true },
-  slash3: { from: 0.35, rate: 1.05, recovers: true },
+  slash1: { from: 0.062, recovers: true },
+  slash2: { from: 0.063, recovers: true },
+  slash3: { from: 0.37, rate: 1.05, recovers: true },
   // Raised slowly enough to read (contact 0.7 s in), then down fast.
   heavy: { rate: [[0.3, 0.5], [Infinity, 1.2]], recovers: true },
   counter: { rate: 1.15, recovers: true },

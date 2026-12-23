@@ -2,6 +2,7 @@
 import { Object3D, Vector3 } from 'three';
 import type { LimbTargets } from '../core/types';
 import { findTorso, leanSpine, placePelvis, type Torso } from './bodyPose';
+import { BladeArm } from './bladeArm';
 import { type Limb, solveTwoBone } from './ik';
 import { Palm } from './palm';
 
@@ -31,6 +32,7 @@ export class LimbPins {
   private readonly limbs: Partial<Record<(typeof LIMB_KEYS)[number], Limb>> = {};
   private readonly torso: Torso | null;
   private readonly palms: Partial<Record<(typeof LIMB_KEYS)[number], Palm>> = {};
+  private readonly sword: BladeArm | null;
   /** How far each wrist is raised so that this hand's knuckles, not some other's, lie on the edge, m. */
   private readonly raised = { handL: 0, handR: 0 };
   private bodyWeight = 0;
@@ -46,6 +48,7 @@ export class LimbPins {
       const palm = e && key.startsWith('hand') ? Palm.of(e) : null;
       if (palm) this.palms[key] = palm;
     }
+    this.sword = this.limbs.handR ? BladeArm.of(this.limbs.handR) : null;
   }
 
   /** The feet or the hips are spoken for (or only just let go): footing must leave them alone. */
@@ -60,6 +63,7 @@ export class LimbPins {
     this.bodyWeight += Math.sign(goal - this.bodyWeight) * Math.min(Math.abs(goal - this.bodyWeight), rate * dt);
     this.hangTorso();
     if (this.targets) this.pinLimbs(this.targets, dt);
+    if (this.targets?.blade) this.sword?.carry(this.targets.blade.at, this.targets.blade.weight);
   }
 
   /**

@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import type { CollisionWorld } from '../core/collision';
 import { events } from '../core/events';
-import type { AnimName, Character, Gait, GameContext, Stance } from '../core/types';
+import type { ActionStep, AnimName, Character, Gait, GameContext, Stance } from '../core/types';
 import type { PlayerBody } from './body';
 import { locomotionAnim } from './locomotion';
 import { WallHand } from './wallHand';
@@ -20,6 +20,8 @@ export class PlayerFigure {
   /** Last animation started; null forces the next one to play from the start. */
   private anim: AnimName | null = 'idle';
   private readonly wallHand: WallHand;
+  /** Where this frame of a blow draws his blade. */
+  private blade: ActionStep['blade'];
 
   constructor(private readonly ctx: GameContext, private readonly body: PlayerBody) {
     this.character = ctx.characters.create('player', 0);
@@ -63,8 +65,17 @@ export class PlayerFigure {
     this.follow();
     this.look(stance);
     // On a climb his hands belong to the ledges.
-    if (this.body.mode !== 'climb') this.character.setLimbTargets(this.wallHand.update(dt, this.body, stance === null));
+    if (this.body.mode !== 'climb') {
+      const hand = this.wallHand.update(dt, this.body, stance === null);
+      this.character.setLimbTargets(this.blade ? { ...hand, blade: this.blade } : hand);
+    }
+    this.blade = undefined;
     this.character.update(dt);
+  }
+
+  /** For the coming frame only: a blow draws his blade to where it lands. */
+  cut(blade: ActionStep['blade']): void {
+    this.blade = blade;
   }
 
   follow(): void {

@@ -33,6 +33,8 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   ease?: number;
   /** The hands hold an edge: their knuckles belong this far above the points given for the wrists, m. */
   knuckles?: number;
+  /** The blade in his right hand is carried this much (0..1) of the way to a point: a cut that lands. */
+  blade?: { at: Vector3; weight: number };
 };
 
 export interface Character {
@@ -83,6 +85,8 @@ export interface ActionStep {
   /** Facing to hold this frame (strikes turn onto their target). */
   face?: number;
   anim: AnimName;
+  /** Where his blade is to land, and how much it is drawn there (0..1, all the way at contact). */
+  blade?: { at: Vector3; weight: number };
   /** True once the move is over and normal control resumes. */
   done: boolean;
 }

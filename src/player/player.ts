@@ -380,6 +380,7 @@ class PlayerController implements Player {
     const step = this.action?.update(dt);
     if (!step) return;
     this.figure.play(step.anim, { once: true, fade: 0.08 });
+    this.figure.cut(step.blade);
     if (step.face !== undefined) this.body.yaw = turnToward(this.body.yaw, step.face, ACTION_TURN * dt);
     if (step.position) this.position.set(step.position.x, step.position.y, step.position.z);
     else this.body.step(dt, step.drive ?? { x: 0, z: 0 }, step.drive ? ACTION_ACCEL : MOVE.brake);

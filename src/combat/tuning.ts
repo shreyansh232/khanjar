@@ -72,7 +72,7 @@ export const COMBO = {
 
 export const MOVES = {
   /** Counter-kill: attack pressed while blocking, from `lead` before a blow lands until `grace` after. */
-  counter: { lead: 0.45, grace: 0.3, duration: 1.15, hitAt: 0.41, contact: 1.1 },
+  counter: { lead: 0.45, grace: 0.3, duration: 1.15, hitAt: 0.41, contact: 1 },
   /** Finishing a weakened enemy: a slower, certain killing cut. */
   finisher: { duration: 1.05, hitAt: 0.45, contact: 1.15 },
   /** The khanjar's execution of a staggered or badly hurt enemy: a quick, certain stab. */

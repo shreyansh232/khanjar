@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { driven, strike } from './combatMoves';
 
@@ -26,6 +27,18 @@ describe('strike', () => {
       expect(Math.abs(left)).toBeLessThan(0.08);
       expect(after).toBeCloseTo(0);
     }
+  });
+
+  it('draws the blade to its mark for the moment of contact, all the way as it lands', () => {
+    const mark = new Vector3(0, 1.15, 1);
+    const move = strike({
+      anim: 'slash1', hitAt: 0.18, duration: 0.48, face: () => 0, gap: () => 0, stepSpeed: 8, mark: () => mark, onHit: () => {},
+    });
+    const drawn: number[] = [];
+    for (let step = move.update(DT); !step.done; step = move.update(DT)) drawn.push(step.blade?.weight ?? 0);
+    expect(drawn[0]).toBe(0);
+    expect(drawn[Math.ceil(0.18 / DT) - 1]).toBeCloseTo(1, 1);
+    expect(drawn.at(-1)).toBe(0);
   });
 
   it('runs in first at a man too far for one step', () => {
