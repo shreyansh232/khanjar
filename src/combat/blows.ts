@@ -63,6 +63,7 @@ export class Blows {
     const damage = ambush ? strike.damage * AMBUSH_DAMAGE : strike.damage;
     const result = victim.fighter.receive({
       weapon: strike.weapon, damage, certain: strike.certain || stealth, force: strike.force, strain: strike.strain,
+      alone: this.arena.fighters.filter((f) => f.alive).length < 2,
     });
     if (result === 'killed') this.kill(victim, stealth ? 'stealth' : strike.how, strike.weapon);
     else this.react(victim, result, strike, damage);
@@ -78,10 +79,11 @@ export class Blows {
     if (this.arena.invulnerable) return;
     const damage = foe.fighter.stats.damage;
     if (this.arena.blocking && offAim(p, player.yaw, foe.position) <= BLOCK_CONE) {
-      const broken = foe.fighter.stats.breaksBlock;
+      const parried = this.arena.blockedFor <= PARRY.window;
+      const broken = foe.fighter.stats.breaksBlock || (!parried && !this.arena.holdsOff());
       events.emit('parry', { at: chest(p, 1.4), weapon: this.arena.weapon, broken });
       if (broken) this.hurtPlayer(foe, damage * BROKEN_BLOCK_DAMAGE);
-      else this.turnAside(foe, this.arena.blockedFor <= PARRY.window);
+      else this.turnAside(foe, parried);
       return;
     }
     this.hurtPlayer(foe, damage);
@@ -142,6 +144,7 @@ export class Blows {
     if (foe.fighter.state !== 'hurt') return;
     foe.animate(hard ? 'stagger' : across < 0 ? 'hitHead' : 'hitChest', { once: true, restart: true });
     this.arena.knock(foe, Math.atan2(way.x, way.z), drive, hard ? 0.45 : 0.24);
+    this.cutsBack(foe);
   }
 
   /** Steel on steel: sparks, his guard gives a little, and the jolt stops the player's blade. */
@@ -155,6 +158,12 @@ export class Blows {
     arena.chain.break();
     this.jolted(foe, 0.5);
     this.rock(driven('hitChest', arena.yawTo(foe.position) + Math.PI, MOVES.recoil.push, MOVES.recoil.duration));
+    this.cutsBack(foe);
+  }
+
+  /** Straight from a blow into one of his own, if he can and no other man's is on its way. */
+  private cutsBack(foe: Combatant): void {
+    if (!this.arena.threatened && foe.fighter.answer()) this.arena.answers = foe;
   }
 
   /** His guard gives way under one blow too many. */

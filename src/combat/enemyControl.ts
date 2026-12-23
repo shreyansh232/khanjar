@@ -9,7 +9,7 @@ import type { Combatant } from './combatant';
 import { pace, Stalker } from './stalking';
 import { offAim } from './targeting';
 import { AttackTurns, spreadBearings } from './turns';
-import { ENEMY } from './tuning';
+import { ENEMY, READ } from './tuning';
 
 /** Farther than this from where he should be, a man runs there, m and m/s. */
 const RUNS_FROM = 2.2;
@@ -54,6 +54,10 @@ export class EnemyControl {
 
   private step(f: Combatant, dt: number, hasTurn: boolean, bearing: number): void {
     if (f.fighter.step(dt) === 'impact') this.blows.enemyBlow(f);
+    if (this.arena.answers === f) {
+      this.arena.answers = null;
+      this.announce(f);
+    }
     const player = this.arena.player.position;
     const state = f.fighter.state;
     if (state !== 'windup') this.swinging.delete(f);
@@ -76,11 +80,16 @@ export class EnemyControl {
     const left = Math.max(0, distance - ENEMY.strikeDistance + ENEMY.settle);
     this.walk(f, player, Math.min(far ? RUN_SPEED : f.fighter.stats.approachSpeed, left * ENEMY.easeIn), dt);
     f.animate(far ? 'run' : 'guard');
-    if (distance > ENEMY.strikeDistance) return;
+    // One blow at a time: he lets another man's land first.
+    if (distance > ENEMY.strikeDistance || this.arena.threatened) return;
     if (offAim(f.position, f.facing, player) > ATTACK_FACING || !f.fighter.beginAttack()) return;
-    // Another man coming at him breaks the player's run of kills.
+    this.announce(f);
+  }
+
+  /** The tell of a coming blow. Another man coming at him also breaks the player's run of kills. */
+  private announce(f: Combatant): void {
     this.arena.streak.break();
-    events.emit('windup', { at: feet(f.position), archetype: f.archetype, seconds: f.fighter.stats.windup });
+    events.emit('windup', { at: feet(f.position), archetype: f.archetype, seconds: f.fighter.windupLeft });
     this.arena.effects.flash(f.swordHand());
   }
 
@@ -92,12 +101,14 @@ export class EnemyControl {
     if (windupLeft > ENEMY.commit) f.faceToward(player, dt);
     if (windupLeft < ENEMY.lungeTime) this.stepIn(f, windupLeft, dt);
     if (this.swinging.has(f)) return;
-    if (windupLeft > stats.swingImpact) {
-      f.animate('guard');
+    const { answering } = f.fighter;
+    if (windupLeft > (answering ? READ.swing : stats.swingImpact)) {
+      // An answer comes straight out of the block or the wound he is still showing.
+      if (!answering) f.animate('guard');
       return;
     }
     this.swinging.add(f);
-    f.animate('heavy', { once: true, restart: true });
+    f.animate(answering ? 'slash2' : 'heavy', { once: true, restart: true });
     events.emit('swing', { at: chest(f.position), weapon: 'sword', by: 'guard', combo: 0 });
   }
 

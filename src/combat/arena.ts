@@ -9,7 +9,7 @@ import type { Combatant } from './combatant';
 import type { Effects } from './effects';
 import { KillStreak } from './streak';
 import { type Intent, LOCK, pickLock } from './targeting';
-import type { PlayerWeapon } from './tuning';
+import { HELD_OFF, type PlayerWeapon } from './tuning';
 import { Vitals } from './vitals';
 
 /** Anyone a blade can reach. */
@@ -43,6 +43,11 @@ export class Arena {
   invulnerable = false;
   /** A blow just knocked the player out of whatever he was doing (cleared by his controls). */
   rocked = false;
+  /** He has just turned the player's blade and goes straight into a cut of his own. */
+  answers: Combatant | null = null;
+  /** Strain on the player's guard, 0..1, and seconds since the last blow on it. */
+  strain = 0;
+  sinceStrained = 0;
   /** Seconds since the block now held was raised. */
   blockedFor = 0;
   /** The guards saw their officer die: they hang back for this long yet, s. */
@@ -63,6 +68,20 @@ export class Arena {
       k.time += dt;
       if (k.time >= k.seconds) this.knocks.delete(who);
     }
+  }
+
+  /** A guard's blow is on its way. */
+  get threatened(): boolean {
+    return this.fighters.some((f) => f.fighter.state === 'windup');
+  }
+
+  /** A blow held off without a parry: false when it was one too many and his guard gives way. */
+  holdsOff(): boolean {
+    this.strain = (this.sinceStrained > HELD_OFF.eases ? 0 : this.strain) + HELD_OFF.strain;
+    this.sinceStrained = 0;
+    if (this.strain < 1) return true;
+    this.strain = 0;
+    return false;
   }
 
   /** Yaw from the player to `at`. */
@@ -97,7 +116,8 @@ export class Arena {
     this.lock = null;
     this.blocking = false;
     this.invulnerable = this.rocked = false;
-    this.blockedFor = this.shaken = 0;
+    this.blockedFor = this.shaken = this.strain = 0;
+    this.answers = null;
     this.knocks.clear();
   }
 }

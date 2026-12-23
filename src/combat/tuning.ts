@@ -93,6 +93,19 @@ export const MOVES = {
  */
 export const PARRY = { window: 0.2, stagger: 1.1, counter: 0.6 } as const;
 
+/** Every blow merely held off, not parried, strains the player's own guard; at 1 it gives way. It eases after a pause, s. */
+export const HELD_OFF = { strain: 0.34, eases: 4 } as const;
+
+/**
+ * Guards read a rhythm: each strike at a man within `memory` s makes him this much likelier to block (or sidestep) the
+ * next, up to `most` in all. From the `steels`rd on he takes it without letting go of his own blow and his guard holds
+ * three times as long (`braced`). Past a whole chain (`knows`) a cut only grazes him (`graze` of its damage) and he cuts back
+ * even when it lands. A pause resets it, and a man with nobody beside him learns only `alone` as fast.
+ * Whoever blocks answers at once: a quick cut, `answer` s after the blades meet. Only heavy men, whose blows break a
+ * block, do not.
+ */
+export const READ = { each: 0.3, most: 0.88, memory: 1.3, alone: 0.5, steels: 3, braced: 0.35, knows: 4, graze: 0.5, answer: 0.38, swing: 0.18 } as const;
+
 /**
  * Chain kills must be earned: a counter-kill or a kill nobody saw coming opens the chain, then the next `chained`
  * attacks on men close by and in front kill outright. Another guard starting his attack ends it.
