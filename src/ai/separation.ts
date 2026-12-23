@@ -7,8 +7,8 @@ export const BODY_SPACE = 0.9;
 export const PLAYER_SPACE = 0.65;
 /** Bodies this far apart in height are on different floors. */
 const SAME_FLOOR = 1.5;
-/** How fast a crowded body gives way, m/s: a shuffle, never a jump. */
-const GIVE_SPEED = 2.5;
+/** The fastest a crowded body gives way, m/s: enough to hold off a running man, never a jump. */
+const GIVE_SPEED = 6;
 /** Radians each way out is turned, so two walking head-on pass each other instead of pushing back and forth. */
 const VEER = 0.6;
 

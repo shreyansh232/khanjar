@@ -137,13 +137,11 @@ export class Porters {
     }
   }
 
-  /** Turns the group's walk to whichever way along the road is farther from `at`. */
+  /** Turns the group round if the violence lies the way it is walking. */
   private retreat({ walker }: Group, at: P2): void {
-    const distance = (i: number): number => {
-      const [x, z] = this.route[Math.min(this.route.length - 1, Math.max(0, i))];
-      return distanceXZ({ x, z }, at);
-    };
-    if (distance(walker.index) > distance(walker.index + walker.direction)) turnBack(walker, this.route);
+    const [x, z] = this.route[Math.min(this.route.length - 1, Math.max(0, walker.index + walker.direction))];
+    const ahead = (x - walker.at.x) * (at.x - walker.at.x) + (z - walker.at.z) * (at.z - walker.at.z) > 0;
+    if (ahead) turnBack(walker, this.route);
     else walker.waiting = 0;
   }
 
@@ -160,7 +158,9 @@ export class Porters {
     const straggler = group.members.some((m) => m.body.alive && distanceXZ(m.body.position, this.slot(group, m)) > STRAGGLE);
     group.halted = straggler ? group.halted + dt : 0;
     const waiting = straggler && group.halted < LONGEST_HALT;
-    const walking = !waiting && walkAlong(group.walker, this.route, speed, WAIT, dt);
+    // Having fled to the end of the road, they stop there until the fright has worn off.
+    const cowering = group.panic > 0 && group.walker.waiting > 0;
+    const walking = !waiting && !cowering && walkAlong(group.walker, this.route, speed, WAIT, dt);
     for (const m of group.members) {
       if (!m.body.alive) continue;
       const moving = this.follow(group, m, speed, dt) || walking;
