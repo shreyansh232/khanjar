@@ -6,6 +6,7 @@ import { edgeTrees } from './edges';
 import { farLand, farPlants, fieldPlants } from './fields';
 import { gardenTrees } from './garden';
 import { farShore } from './farShore';
+import { LANE_PIPAL } from './lanes';
 import { mansionPlants } from './mansion';
 import { FadingBatcher } from './fading';
 import { KATRA_TREES } from './katra';
@@ -19,7 +20,7 @@ import { plantTrees, type TreeSpec } from './trees';
 import { riverMesh } from './water';
 
 const TREES = (): TreeSpec[] => [
-  ...edgeTrees(), ...SQUARE_TREES, ...mansionPlants(), ...NAKHAS_TREES, ...MARBLE_TREES, ...SARAI_TREES, ...KATRA_TREES, ...gardenTrees(),
+  ...edgeTrees(), ...SQUARE_TREES, ...mansionPlants(), ...NAKHAS_TREES, ...MARBLE_TREES, ...SARAI_TREES, ...KATRA_TREES, ...gardenTrees(), LANE_PIPAL,
   ...fieldPlants(), ...farPlants(),
 ];
 

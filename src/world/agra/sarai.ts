@@ -16,7 +16,7 @@ import { treeSeat } from './square';
 import type { TreeSpec } from './trees';
 import { OUTWARD, footprint, type House, type Side } from './types';
 import { RANGE, RANGES } from './westside';
-import { bullockCart, fence, fodder, haystack, openShed, trough } from './yard';
+import { bullockCart, fence, fodder, haystack, openShed, trough, well } from './yard';
 
 export const SARAI_TREES: readonly TreeSpec[] = [
   { species: 'neem', x: 74, z: 8, h: 10 }, { species: 'neem', x: 94, z: -14, h: 9 }, { species: 'neem', x: 95.5, z: 25, h: 8.5 }, { species: 'pipal', x: 39.5, z: 34, h: 9.5 },
@@ -72,17 +72,6 @@ function dome(kit: CityKit, x: number, z: number): void {
     batch.add('plaster', DOME, place(x, RANGE + 0.3, z, 0, 0.95, 0.72, 0.95), { color: colour('#ead9b6') });
   });
   kit.collide(cs(x, RANGE, z, 1.5, 0.8, 1.5), 'terrace-dome');
-}
-
-/** Round kerb, two brick piers and a beam with a wheel; a bucket always half way up. */
-function well(kit: CityKit, [x, z]: Vec2): void {
-  kit.solid(cs(x, 0, z, 6, 0.3, 6), 'sandstone', '#c98a68', { tag: 'well' });
-  kit.solid(cs(x, 0.3, z, 3, 0.62, 3), 'brick', '#ecd4c2', { tag: 'well', round: true });
-  kit.skin(cs(x, 0.93, z, 2.3, 0.02, 2.3), 'dark', '#ffffff', { round: true });
-  for (const s of [-1, 1]) kit.solid(cs(x + s * 1.75, 0.3, z, 0.55, 2.7, 0.55), 'brick', '#e4c9b4', { tag: 'well' });
-  kit.skin(cs(x, 2.75, z, 4.2, 0.18, 0.18), 'timber', '#8f7052');
-  kit.skin(cs(x, 1.3, z, 0.04, 1.5, 0.04), 'sacking', '#b39a6a');
-  kit.skin(cs(x, 1, z, 0.36, 0.36, 0.36), 'leather', '#8a5a3a', { round: true });
 }
 
 /** What came in with today's caravans. */

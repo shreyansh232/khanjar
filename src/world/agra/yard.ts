@@ -133,3 +133,14 @@ export function openShed(kit: CityKit, [x0, z0, x1, z1, eaves]: Shed): void {
   const back = alongX ? cs(cx, 0.75, z0, length, 0.1, 0.1) : cs(x0, 0.75, cz, 0.1, 0.1, length);
   kit.skin(back, 'timber', '#8f7052');
 }
+
+/** Round kerb, two brick piers and a beam with a wheel; a bucket always half way up. */
+export function well(kit: CityKit, [x, z]: Vec2): void {
+  kit.solid(cs(x, 0, z, 6, 0.3, 6), 'sandstone', '#c98a68', { tag: 'well' });
+  kit.solid(cs(x, 0.3, z, 3, 0.62, 3), 'brick', '#ecd4c2', { tag: 'well', round: true });
+  kit.skin(cs(x, 0.93, z, 2.3, 0.02, 2.3), 'dark', '#ffffff', { round: true });
+  for (const s of [-1, 1]) kit.solid(cs(x + s * 1.75, 0.3, z, 0.55, 2.7, 0.55), 'brick', '#e4c9b4', { tag: 'well' });
+  kit.skin(cs(x, 2.75, z, 4.2, 0.18, 0.18), 'timber', '#8f7052');
+  kit.skin(cs(x, 1.3, z, 0.04, 1.5, 0.04), 'sacking', '#b39a6a');
+  kit.skin(cs(x, 1, z, 0.36, 0.36, 0.36), 'leather', '#8a5a3a', { round: true });
+}

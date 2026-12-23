@@ -7,6 +7,7 @@ import { addEdges } from './edges';
 import { addFields } from './fields';
 import { addGarden } from './garden';
 import { addGhat } from './ghat';
+import { addLanes } from './lanes';
 import { addMansion } from './mansion';
 import { addMosque } from './mosque';
 import { addKatra } from './katra';
@@ -41,6 +42,7 @@ export function agraKit(): CityKit {
   addGarden(k);
   addFields(k);
   addPlanks(k);
+  addLanes(k);
   kit = k;
   return k;
 }
