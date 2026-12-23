@@ -4,7 +4,7 @@ import { events } from '../core/events';
 import type { Input } from '../core/input';
 import { type Quality, settings } from '../core/settings';
 import { CONTROLS } from './screens';
-import { element, loadTheme } from './theme';
+import { element } from './theme';
 import './pause.css';
 
 export interface PauseDeps {
@@ -42,7 +42,6 @@ const HTML = `
   </div>`;
 
 export function createPause(deps: PauseDeps): Pause {
-  loadTheme();
   const root = element('div', 'kh-screen kh-pause kh-hidden', HTML);
   const chip = element('div', 'kh-relock kh-hidden', 'Click to continue');
   document.body.append(root, chip);

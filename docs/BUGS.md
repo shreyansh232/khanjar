@@ -139,5 +139,33 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] E1 In the first street, a passer-by at arm's length set off the lesson "Behind him, unseen: one strike is
   enough." The lesson now needs a foe at hand (`Combat.foeAtHand`); the prompt still names him.
 
+- [x] E2 A guard coming down the ward's north stair after a man below could walk on the spot against its side for
+  good: following the path loosely, the edge of his feet carried him up the flight, where he could neither go on nor
+  step down. A walker now refuses what the planner refuses (`NavGrid.creeps`).
+
+- [x] E3 The last page of a man killed in the bazaar or on the maidan said he lay "in the dust of the fort". It now
+  says only that he lies in the dust.
+
+- [ ] E4 (visuals) Turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
+  the last words. The rebuilt people were not yet in the build played; not checked against them.
+- [ ] E5 (story, visuals) Last words: the shot answering Mukund shows the top of Arman's turban and no face.
+- [ ] E6 (render) A scene cutting to a view not yet drawn stalls for up to 2 s (measured with the machine loaded at
+  20 to 40; needs a quiet measurement).
+- [ ] E7 (design) The gate stands open with its two guards well to the sides: a man alone walks through unchallenged,
+  so falling in with the porters buys little.
+- [x] E8 (story) Fixed: the hint is up for 5 s as a scene opens, and a click brings it back. Was: the hint for skipping a scene appears only after Enter, Space or A; a mouse click shows nothing, and
+  the prologue runs two minutes.
+
+- [x] E9 (found by mechanics) One of Mukund's two refuges was inside the inner wall's stone. With no height asked
+  for, the path finder found a floor there: the top of the wall. Seeing a fight he ran out of the palace, up the north
+  stair and along the ramparts. His refuges are now the inner gate and his desk, he stays on the ground, and a man
+  waiting on the spot no longer leaves him running against him.
+
+- [x] E10 (asked after E9) A goal inside stone with no height asked for was still found a place on top of the stone:
+  a man circling the player in a fight, or anyone sent to such a spot, could set off for the wall walk. It now means
+  the floor beside it, at the walker's own height.
+- [x] E11 (found by the check of every fixed destination) Two of the three freed prisoners were sent into houses
+  beside the road. They never got there, and ran on the spot outside the gate for the rest of the mission.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.

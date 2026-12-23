@@ -1,6 +1,6 @@
 // The level's own words on screen: what is overheard, what is being taught, and each new step of the contract as it
 // begins. All of it is text the player can ignore.
-import { element, loadTheme } from './theme';
+import { element } from './theme';
 import './flow.css';
 
 const STEP_MS = 3600;
@@ -19,7 +19,6 @@ export class FlowHud {
   private stepTimer = 0;
 
   constructor() {
-    loadTheme();
     this.overheard.append(this.speaker, this.words);
     this.lesson.append(this.keys, this.advice);
     this.root.setAttribute('aria-live', 'polite');

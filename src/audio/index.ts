@@ -113,4 +113,5 @@ function onFirstGesture(engine: AudioEngine, start: () => void): void {
   };
   window.addEventListener('pointerdown', unlock, true);
   window.addEventListener('keydown', unlock, true);
+  if (engine.context.state === 'running') unlock(); // an early press on the title page woke it
 }
