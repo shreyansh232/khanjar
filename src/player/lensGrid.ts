@@ -1,7 +1,7 @@
 // What the lens must not end up behind that has no collider: awnings, tent cloth, arches, balconies. Built once
 // from whatever the world draws overhead, as a coarse grid of filled cells, so new scenery counts by itself.
 // Cells live in blocks that exist only where something hangs, so the grid grows with the scenery, not the map.
-import { type BufferGeometry, Matrix4, type Mesh, type Object3D, type Ray, Vector3 } from 'three';
+import { Box3, type BufferGeometry, type InstancedMesh, type LOD, Matrix4, type Mesh, type Object3D, type Ray, Vector3 } from 'three';
 
 /** Edge of a cell, m. */
 const CELL = 0.3;
@@ -41,15 +41,31 @@ export class LensGrid {
   static of(world: Object3D, solid: SolidTest = () => false): LensGrid {
     const grid = new LensGrid(solid);
     world.updateMatrixWorld(true);
-    // Distant scenery is drawn without shadows; the player never gets near it.
-    world.traverse((o) => {
-      if ((o as Mesh).isMesh && o.receiveShadow) grid.addGeometry((o as Mesh).geometry, o.matrixWorld);
-    });
+    grid.gather(world);
     grid.forgetAreas();
     return grid;
   }
 
+  private gather(o: Object3D): void {
+    // Distant scenery is drawn without shadows; the player never gets near it. Leaves make way for the lens by themselves.
+    if ((o as Mesh).isMesh && o.receiveShadow && !thinsOut(o as Mesh)) {
+      const { geometry } = o as Mesh;
+      const copies = (o as InstancedMesh).isInstancedMesh ? (o as InstancedMesh).count : 0;
+      if (!copies) this.addGeometry(geometry, o.matrixWorld);
+      for (let i = 0; i < copies; i++) {
+        (o as InstancedMesh).getMatrixAt(i, COPY);
+        this.addGeometry(geometry, COPY.premultiply(o.matrixWorld));
+      }
+    }
+    // Of a tree drawn in several degrees of detail, the one seen from close by.
+    const parts = (o as LOD).isLOD ? [(o as LOD).levels[0].object] : o.children;
+    for (const part of parts) this.gather(part);
+  }
+
   addGeometry(geometry: BufferGeometry, matrix: Matrix4): void {
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const { min, max } = BOUNDS.copy(geometry.boundingBox!).applyMatrix4(matrix);
+    if (max.y < LOW || min.y > HIGH) return; // lawns and hedges: thousands of them
     const position = geometry.getAttribute('position');
     const index = geometry.getIndex();
     const count = index ? index.count : position.count;
@@ -180,10 +196,17 @@ export class LensGrid {
 /** Points of a triangle (as weights of its corners) that must all be covered: near each corner, and the middle. */
 const COVER_PROBES = [[0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8], [1 / 3, 1 / 3, 1 / 3]] as const;
 const NO_AREA = new Float32Array(0);
+/** Drawn so that it thins out between the lens and the player (tree crowns). */
+function thinsOut({ material }: Mesh): boolean {
+  return [material].flat().some((m) => m.userData.thinsOut === true);
+}
+
 const A = new Vector3();
 const B = new Vector3();
 const C = new Vector3();
 const AT = new Vector3();
+const COPY = new Matrix4();
+const BOUNDS = new Box3();
 
 function blockKey(i: number, k: number): number {
   return (Math.floor(i / BLOCK) + SPAN / 2) * SPAN + Math.floor(k / BLOCK) + SPAN / 2;
