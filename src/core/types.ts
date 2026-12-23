@@ -101,6 +101,8 @@ export interface Player {
   readonly position: Vector3;
   /** Facing angle around Y; 0 faces +Z. */
   yaw: number;
+  /** The yaw the movement keys are read against: the mouse's, however far the lens has swung to see past a pier. */
+  readonly controlYaw: number;
   readonly mode: PlayerMode;
   readonly gait: Gait;
   /** True while standing on a building roof or plank. */

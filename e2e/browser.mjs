@@ -3,6 +3,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
@@ -33,13 +34,24 @@ const GPU_ARGS = process.platform === 'darwin' && !process.env.SOFTWARE_GL
   ? ['--use-angle=metal', '--ignore-gpu-blocklist']
   : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
+/**
+ * A browser with one empty page. Now and then, when several start at once, the page's process never comes up and
+ * Playwright would wait for ever: after 30 s that browser is given up and a second one tried.
+ */
+async function openPage(viewport) {
+  for (const last of [false, true]) {
+    const browser = await chromium.launch({ executablePath: findChromium(), args: GPU_ARGS });
+    const page = await Promise.race([browser.newPage({ viewport }), sleep(30_000, null, { ref: false })]);
+    if (page) return { browser, page };
+    console.log(`the browser opened no page within 30 s${last ? '' : ', trying another'}`);
+    await Promise.race([browser.close(), sleep(5_000, null, { ref: false })]);
+  }
+  throw new Error('two browsers in a row opened no page');
+}
+
 /** Opens the game page and waits until main.ts has finished loading assets. */
 export async function openGame(url, { width = 1280, height = 720 } = {}) {
-  const browser = await chromium.launch({
-    executablePath: findChromium(),
-    args: GPU_ARGS,
-  });
-  const page = await browser.newPage({ viewport: { width, height } });
+  const { browser, page } = await openPage({ width, height });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

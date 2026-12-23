@@ -113,6 +113,23 @@ export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
       for (const k of [...keys].reverse()) await page.keyboard.up(k);
       return game.player();
     },
+    /**
+     * Watches for the frame he next moves off; the function returned reads its game time. On a busy machine the key
+     * presses alone can take a second, which must not count as his.
+     */
+    async noteSetOff() {
+      await run(() => {
+        const { position } = window.__khanjar.player;
+        const from = position.clone();
+        window.__setOff = null;
+        window.__onFrame = () => {
+          if (position.distanceTo(from) < 0.02) return;
+          window.__setOff = window.__gameTime;
+          window.__onFrame = undefined;
+        };
+      });
+      return () => run(() => window.__setOff);
+    },
     /** Holds `keys` together until `pred` holds (or times out); returns the last state. */
     async holdUntil(keys, pred, seconds = 6) {
       for (const k of keys) await page.keyboard.down(k);

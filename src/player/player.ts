@@ -88,6 +88,7 @@ class PlayerController implements Player {
   get position(): Vector3 { return this.body.position; }
   get yaw(): number { return this.body.yaw; }
   set yaw(value: number) { this.body.yaw = value; }
+  get controlYaw(): number { return this.camera.yaw; }
   get mode(): PlayerMode { return this.body.mode; }
   get gait(): Gait { return this.currentGait; }
   get onRoof(): boolean { return this.body.onRoof; }

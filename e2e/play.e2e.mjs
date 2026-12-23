@@ -129,13 +129,17 @@ try {
     return { inFight: m.combat.inFight, mode: p.mode, apart: +p.position.distanceTo(m.target.position).toFixed(2), gameTime: +window.__gameTime.toFixed(1) };
   }));
   await page.keyboard.press('KeyE');
-  check('E kills the target', await waitState('escape', 5000) && !(await run(() => window.__khanjar.mission.target.alive)));
+  const struck = await waitState('escape');
+  check('E kills the target', struck && !(await run(() => window.__khanjar.mission.target.alive)), await run(() => {
+    const { mission: m, player: p } = window.__khanjar;
+    return { state: m.state, alive: m.target.alive, mode: p.mode, apart: +p.position.distanceTo(m.target.position).toFixed(2) };
+  }));
   await page.waitForTimeout(600);
   await shot('05-after-strike.png');
 
   // Escape to the safehouse roof.
   await teleport(22, 7.2, 34);
-  const reached = await waitState('complete', 5000);
+  const reached = await waitState('complete');
   check('safehouse roof completes the mission', reached, reached ? '' : { state: await missionState(), at: await player() });
   await page.waitForTimeout(700);
   check('complete screen shown', await page.locator('#restart').isVisible());
