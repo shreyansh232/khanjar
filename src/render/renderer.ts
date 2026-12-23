@@ -8,6 +8,7 @@ import { attend } from '../characters/onStage';
 import { settings } from '../core/settings';
 import type { Renderer } from '../core/types';
 import { atmosphereOf, type Atmosphere } from './atmosphere';
+import { wholeFirst } from './drawOrder';
 import { BloomPass } from './passes/bloom';
 import { DevelopPass } from './passes/develop';
 import { SurroundPass } from './passes/surround';
@@ -36,6 +37,7 @@ class FrameRenderer implements Renderer {
     this.renderer.toneMapping = NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.setOpaqueSort(wholeFirst);
     this.renderer.info.autoReset = false; // one frame is several draws; the counters should show their sum
     settings.onChange(({ quality }) => this.setLevel(QUALITY[quality]));
   }
