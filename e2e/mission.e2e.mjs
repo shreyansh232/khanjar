@@ -262,13 +262,21 @@ try {
   await game.waitGame(0.2);
   await page.keyboard.press('KeyE');
   await game.waitState('escape', 4000);
-  await game.waitGame(0.4);
+  // Word has to travel: the men nearest the palace first, the far side of the bazaar last.
+  await run(() => { window.__khanjar.timeScale = 4; });
+  await page.waitForFunction(() => {
+    const woken = (window.__woken ??= new Set());
+    const live = window.__khanjar.mission.guards.filter((g) => g.alive);
+    for (const g of live) if (g.state === 'alert') woken.add(g);
+    return live.every((g) => woken.has(g));
+  }, null, { timeout: 30_000, polling: 'raf' }).catch(() => undefined);
+  await run(() => { window.__khanjar.timeScale = 1; });
   const roused = await run(() => {
     const live = window.__khanjar.mission.guards.filter((g) => g.alive);
-    return { live: live.length, hunting: live.filter((g) => g.state === 'alert').length, state: window.__khanjar.mission.state, objective: document.querySelector('.kh-objective p').textContent };
+    return { live: live.length, hunting: live.filter((g) => window.__woken.has(g)).length, state: window.__khanjar.mission.state, objective: document.querySelector('.kh-objective p').textContent };
   });
   await game.shot('m08-roused.png');
-  check('the kill rouses the whole fort and sets the escape', roused.state === 'escape' && roused.hunting === roused.live && /safehouse/.test(roused.objective), roused);
+  check('the kill rouses the whole fort and sets the escape', roused.state === 'escape' && roused.hunting === roused.live && /Get out of the qila/.test(roused.objective), roused);
   await at(SAFEHOUSE.x, SAFEHOUSE.y + 0.2, SAFEHOUSE.z, NORTH);
   await game.waitGame(0.5);
   const complete = await game.waitState('complete', 4000);

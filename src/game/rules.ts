@@ -2,8 +2,8 @@
 import type { MissionState } from '../core/types';
 import { SAFEHOUSE } from '../world/layout';
 
-/** `died`: Arman fell in a fight (there is no arrest — he is always armed, so guards fight him). */
-export type MissionEvent = 'begin' | 'targetKilled' | 'reachedSafehouse' | 'died' | 'restart';
+/** `died`: Arman fell in a fight (there is no arrest — he is always armed, so guards fight him). `resume`: again from a checkpoint. */
+export type MissionEvent = 'begin' | 'targetKilled' | 'reachedSafehouse' | 'died' | 'restart' | 'resume' | 'resumeEscape';
 
 /** Arm's reach for picking who a strike is aimed at, m. */
 export const STRIKE_RANGE = 1.8;
@@ -15,7 +15,7 @@ const TRANSITIONS: Partial<Record<MissionState, Partial<Record<MissionEvent, Mis
   stalk: { targetKilled: 'escape', died: 'failed', restart: 'stalk' },
   escape: { reachedSafehouse: 'complete', died: 'failed', restart: 'stalk' },
   complete: { restart: 'stalk' },
-  failed: { restart: 'stalk' },
+  failed: { restart: 'stalk', resume: 'stalk', resumeEscape: 'escape' },
 };
 
 /** The next state, or the same one when `event` does not apply. */

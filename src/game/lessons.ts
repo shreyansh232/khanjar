@@ -1,0 +1,118 @@
+// What the player is taught, and when: one short prompt at the moment it is useful, gone as soon as he has done it, and
+// never again once learned (kept between visits). Pure apart from the store it is given.
+
+export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide';
+
+/** What the lessons need to know about this moment. */
+export interface Moment {
+  /** Metres walked, and run over the roofs, so far. */
+  readonly walked: number;
+  readonly roofRun: number;
+  /** Seconds spent unnoticed among people. */
+  readonly blendedFor: number;
+  readonly climbing: boolean;
+  readonly onRoof: boolean;
+  readonly inFight: boolean;
+  readonly blocked: boolean;
+  /** A guard is making up his mind; hunters have lost the trail. */
+  readonly watched: boolean;
+  readonly hunted: boolean;
+  readonly strikeReady: boolean;
+  readonly struck: boolean;
+  /** Still in the bazaar, before the overlook. */
+  readonly opening: boolean;
+}
+
+export interface Lesson {
+  readonly id: LessonId;
+  /** Keys shown as caps, then what they do. */
+  readonly keys: readonly string[];
+  readonly text: string;
+  readonly when: (m: Moment) => boolean;
+  readonly learned: (m: Moment) => boolean;
+}
+
+/** In order of teaching: the first one that applies is the one shown. */
+export const LESSONS: readonly Lesson[] = [
+  {
+    id: 'block', keys: ['F'], text: 'Raise your blade as he swings. Then strike.',
+    when: (m) => m.inFight, learned: (m) => m.blocked,
+  },
+  {
+    id: 'hide', keys: [], text: 'Break his line of sight and keep walking. He goes to where he last saw you.',
+    when: (m) => m.hunted && !m.inFight, learned: (m) => !m.hunted && !m.inFight,
+  },
+  {
+    id: 'strike', keys: ['E'], text: 'Behind him, unseen: one strike is enough.',
+    when: (m) => m.strikeReady && !m.inFight, learned: (m) => m.struck,
+  },
+  { id: 'walk', keys: ['W', 'A', 'S', 'D'], text: 'Walk. The mouse looks.', when: (m) => m.opening, learned: (m) => m.walked > 5 },
+  {
+    id: 'blend', keys: [], text: 'Walk with people. The watch looks at a man alone.',
+    when: (m) => m.opening && !m.onRoof && !m.climbing, learned: (m) => m.blendedFor > 1.5 || m.onRoof,
+  },
+  {
+    id: 'climb', keys: ['Shift', 'Space'], text: 'Hold both and run at a wall to climb it.',
+    when: (m) => m.opening, learned: (m) => m.onRoof,
+  },
+  {
+    id: 'freerun', keys: ['Shift', 'Space'], text: 'Keep holding them: he takes the gaps himself.',
+    when: (m) => m.opening && m.onRoof, learned: (m) => m.roofRun > 9,
+  },
+];
+
+export interface LessonStore { load(): readonly string[]; save(ids: readonly string[]): void }
+
+export class Lessons {
+  private readonly known: Set<string>;
+  private showing: Lesson | null = null;
+
+  constructor(private readonly store: LessonStore) {
+    this.known = new Set(store.load());
+  }
+
+  /** The prompt for this moment, or null. */
+  update(moment: Moment): Lesson | null {
+    for (const lesson of LESSONS) {
+      if (this.known.has(lesson.id) || !lesson.learned(moment)) continue;
+      // Being taught it, or plainly able to do it already.
+      if (lesson !== this.showing && !lesson.when(moment) && !moment.opening) continue;
+      if (lesson.id === 'hide' && lesson !== this.showing) continue; // nothing to unlearn while nobody hunts
+      this.learn(lesson.id);
+    }
+    this.showing = LESSONS.find((l) => !this.known.has(l.id) && l.when(moment)) ?? null;
+    return this.showing;
+  }
+
+  /** Something that is learned by doing it once, without a prompt of its own. */
+  learn(id: LessonId | 'overlook'): void {
+    if (this.known.has(id)) return;
+    this.known.add(id);
+    this.store.save([...this.known]);
+  }
+
+  knows(id: LessonId | 'overlook'): boolean {
+    return this.known.has(id);
+  }
+}
+
+const KEY = 'khanjar.lessons';
+
+/** The browser's own store; a private window that has none just teaches again. */
+export const browserStore: LessonStore = {
+  load() {
+    try {
+      const ids: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+      return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  },
+  save(ids) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(ids));
+    } catch {
+      // No storage: nothing is remembered, nothing else changes.
+    }
+  },
+};

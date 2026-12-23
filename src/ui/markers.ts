@@ -25,8 +25,10 @@ export interface MarkerModel {
   camera: PerspectiveCamera;
   /** Where the mark stands, or null when he should not be shown. */
   target: Vector3 | null;
-  /** Safehouse roof centre, or null before the kill. */
+  /** Where the contract goes next (after the kill, the safehouse roof), or null. */
   safehouse: Vector3 | null;
+  /** What to call it when it is some other place to go ("Safehouse" when absent). */
+  safehouseLabel?: string;
   guards: readonly GuardMarkerModel[];
   /** Discovered opportunities (a key to lift, a door to unlock): a vermilion diamond with a label. */
   points?: readonly { position: Vector3; label: string }[];
@@ -92,7 +94,7 @@ export class Markers {
 
   update(m: MarkerModel): void {
     this.target.place(m.camera, overHead(m.target), true, 'Rai Mukund');
-    this.safehouse.place(m.camera, m.safehouse, true, 'Safehouse');
+    this.safehouse.place(m.camera, m.safehouse, true, m.safehouseLabel ?? 'Safehouse');
     m.guards.forEach((guard, i) => this.placeGuard(m.camera, guard, i));
     // Unused pool entries must be hidden, or they stay where the last guard left them.
     for (let i = m.guards.length; i < this.guards.length; i++) this.guards[i].place(m.camera, null, false);

@@ -18,6 +18,10 @@ const KEY_REACH = 1.7;
 
 export interface Opportunities {
   readonly interactions: Interaction[];
+  /** The ids of those taken, in order. */
+  readonly performed: readonly string[];
+  /** Takes them again (after `reset`): a checkpoint puts back what had been done. */
+  replay(ids: readonly string[]): void;
   /** Locks everything again (a restart). */
   reset(): void;
 }
@@ -128,13 +132,30 @@ export function buildOpportunities(d: OpportunityDeps): Opportunities {
     perform: () => undefined,
   };
 
+  const performed: string[] = [];
+  const interactions = [key, posternDoor, culvert, cellDoor, backDoor, ledger].map((i) => remembering(i, performed));
   return {
-    interactions: [key, posternDoor, culvert, cellDoor, backDoor, ledger],
+    interactions,
+    performed,
+    replay(ids) {
+      for (const id of ids) interactions.find((i) => i.id === id)?.perform();
+    },
     reset() {
+      performed.length = 0;
       d.collision.restore(removed);
       removed.length = 0;
       posternOpen = false;
       backDoorOpen = false;
     },
   };
+}
+
+/** The same interaction, noting its id in `performed` when it is done (labels and state stay live). */
+function remembering(interaction: Interaction, performed: string[]): Interaction {
+  const { perform } = interaction;
+  interaction.perform = () => {
+    perform();
+    performed.push(interaction.id);
+  };
+  return interaction;
 }

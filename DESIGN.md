@@ -11,7 +11,7 @@ father — a cabal that means to profit from the coming war of succession — an
 in their books.
 
 **History it stands on.** The Taj Mahal is finished and Makrana marble still rolls into Agra by the
-cartload. Dara Shikoh, the favourite, keeps Agra at his father's side; Shuja governs Bengal, Murad
+cartload. The court has sat in Delhi since 1648, with Dara Shikoh, the favourite, at his father's side; Shuja governs Bengal, Murad
 Bakhsh Gujarat, and Aurangzeb campaigns in the Deccan, recalled from Golconda's walls at Dara's urging.
 Everyone with money is choosing a prince. (Shah Jahan falls ill in 1657; the war follows.)
 
@@ -30,53 +30,78 @@ training, not yet a killer.
 - *Flaw:* pride. He wants his victims to know whose son he is — dangerous for a man who must stay
   unseen, and it blinds him to what his father really was.
 
-**The murder.** Three months ago, walking home from durbar by the Kinari gate, Jafar Beg was cut down
-by two hired blades. They did not take his purse. The naib-kotwal (deputy chief of the city watch)
-found "a Rajput katar" by the body and wrote it up as an old Deccan blood feud; the court was glad to
-believe it.
+**The murder.** Three months ago (Zu'l-Hijja 1066, the autumn of 1656) Jafar Beg sent his palki home and walked from
+his durbar with his son, which a man of his rank does not do: a palki has eight bearers, "sixteen ears". He asked Arman
+what a man should do who has put his seal to a thing and wishes it back. Arman said he should not have sealed it. Sent
+on ahead to have the food kept warm, he heard it happen behind him. His father's purse was left and his seal was taken.
+The naib-kotwal had "one katar, Rajput work" written down beside the body, and it was not there.
 
 **The Qasid (allies)** — an old circle of royal couriers who carry what nobody else can, run from a
 pigeon loft above the Kinari Bazaar.
-- **Dayaram** — the elder, forty years on the imperial post roads. Gives Arman his first name, and
-  knows more about Jafar Beg than he says.
+- **Dayaram** — the elder, forty years on the imperial post roads. Has kept the name from Arman for three months,
+  because "a name is a letter: once it leaves my hand I cannot call it back". Jafar Beg came to him that last week, and
+  he told him to wait. He says so only at the end.
 - A Sufi archivist (later) — keeps the circle's records.
 
 **The Iron Hand (Dast-e-Ahan)** — nobles, officials and merchants of every faith who will not gamble
 on one prince. Their plan is concrete: hoard grain and saltpetre now, sell to every army when the
 Emperor dies, let the elder princes bleed each other, and crown the weakest — Murad, who already owes
 them eleven lakh rupees. Members shown so far:
-1. **Rai Mukund** — marble contractor to the Taj works; the Hand's purse. His carts go out to Makrana
-   with stone and come back with saltpetre. *Motive:* when Shah Jahan took the throne, Mukund's father
+1. **Rai Mukund** — marble contractor to the Emperor's works; the Hand's purse. Forty carts leave Makrana
+   with marble and forty-one come into Agra: the last is saltpetre. He writes everything down, at its price: two men,
+   fifty rupees each; Ghazanfar, for the katar, two hundred. *Motive:* when Shah Jahan took the throne, Mukund's father
    had lent to the wrong brother and the family begged for a year. Never the losing side again. Voice:
    dry, practical, a merchant's contempt for princes.
 2. **Ghazanfar, the naib-kotwal** — the next name; wrote the Rajput story and controls the watch.
 3. Mir Munshi (later) — controls paperwork and audience at court.
 
-**The twist (seeded, paid off later).** Jafar Beg's seal is on every page of Mukund's ledger until the
-month he died: he was one of the Iron Hand. Dayaram reveals he came to the Qasid that month wanting
-out — that is why he was killed. Arman's want (clear the name) now runs straight into the truth.
+**The turn.** Everyone knows the killers took Jafar Beg's seal, so Arman expects to find it on the Hand's papers after
+the murder. In Mukund's book it is on every page *before* it, and stops there: he sealed them himself, alive. He was one
+of the Iron Hand, he asked to close his account, and it was closed. Nobody says so aloud; the pages do, and then Arman
+remembers what he answered. What he wanted (to clear the name) now runs straight into the truth.
+
+**How it is written.** People talk about something else: marble, pigeons, a katar's price. No one explains what the
+other already knows. One idea to a line, short enough to read twice. Mukund speaks as an accountant even dying. Each
+line that matters comes back once: "He sells marble", "He was my friend", "He should not have sealed it".
 
 ### V1 scenes (in-engine, skippable — `src/story/`)
-- **Prologue** (~54 s, after Begin): Agra at golden hour; the four princes; the murder after durbar
-  (flashback, sepia); the naib-kotwal's Rajput story; Dayaram on the roof gives the first name; the
-  camera finds Rai Mukund in the crowd and settles behind Arman.
-- **Meeting the mark** (~8 s, first time he is near or in view): Mukund talks saltpetre and kotwal's men.
-- **Last words** (~13 s, after the kill, in the street, slow motion): his reason, Ghazanfar's name,
-  and the barb about Arman's father.
-- **The ledger** (~16 s, on the safehouse roof, before the complete screen): the Iron Hand's plan,
-  the father's seal, the war coming.
+- **Prologue** (~105 s, after Begin): the seal comes down on a road pass; the city it governed; the night walk, the
+  question and what the watch wrote (`nightWalk.ts`, shot day-for-night); the loft, where Dayaram gives up the name; the
+  qila; down behind Arman.
+- **The pigeon** (19 s, once): from the high roof the camera flies with the bird over the gate, the drain, the skylight
+  and the north wall, which then stand on the map. Reading a fort from a pigeon's flight is our invention, not history.
+- **Meeting the mark** (~20 s, once): forty carts, forty-one; "Jafar Beg's account is still open." "Rule it off."
+- **Last words** (~27 s, wherever he falls): he takes Arman for a thief, then knows his hands. Struck from above he never
+  sees him: he takes him for the munshi and dictates one last entry, and Arman's "Look at me" goes unanswered.
+- **The report** (~48 s, safehouse roof): what the bazaar already says about how it was done (the sky fell on him; three
+  prisoners walked out; no drum; the drum). With the book Arman reads the seal off three months of pages; without it
+  Dayaram has to tell him, and Ghazanfar has the book.
+
+### The first contract as a level (`src/game/flow.ts`)
+1. **The high roof** at the west end of the bazaar: walking, crowds, climbing and free-running are taught on the way, one
+   short prompt at a time, each gone once done and never shown again. The pigeon goes up; four ways in are on the map.
+2. **The west road and the maidan**: people talk. Stand near them unhurried and unnoticed and they give something away
+   (the havildar's key, the drain without its grating, the skylight that was taken out; in the cells, what a loose bar
+   would do). Nothing is lost by walking past.
+3. **In** by gate, wall, drain, postern or roof. What is done inside (key, cells, back door, book) stays done.
+4. **The palace**, quiet: the world is hushed in the counting-room.
+5. **Out.** The qila does not know at once: word goes outward from the body at a running man's pace, twelve seconds late
+   if nobody saw, and the men who ran after the prisoners are the last to hear. The kettledrum over the gate keeps on.
+6. **Home**, and a last page: seen, killed, in by, out by, overheard, time.
+
+A fallen man goes on from the last quiet moment (high roof, maidan, inside the walls, the palace, the way out).
 
 Hold Enter / Space (A or Menu on a pad) to skip a scene, or press Esc; `?nocutscenes` turns them off.
 
 ## 3. Versions
 
-**V1 — smallest playable (this build).** One bazaar block. Kill Rai Mukund and escape.
-- Title → prologue → stalk the target through the crowd → strike (E) → last words → escape over the
-  rooftops to the safehouse → the ledger → complete; cut down in a fight → fail → restart.
+**V1 — smallest playable (this build).** The Kinari Bazaar, the west road and the qila. Kill Rai Mukund and escape.
+- Title → prologue → high roof and pigeon → the road, listening → into the qila → strike (E) → last words → out as
+  it wakes → safehouse roof → the report → complete; cut down in a fight → go on from the last quiet moment.
 - Blend into crowds, guard view cones with a detection meter, climbable buildings,
   jumpable alleys and planks over the streets.
 
-**Later (only once V1 is fun):** investigation (eavesdropping, tailing, ledger), Agra Fort durbar,
+**Later (only once V1 is fun):** more investigation (tailing, forged papers), Agra Fort durbar,
 Taj construction site scaffolds, Yamuna ghats, tools (smoke, coin lure, forged farman),
 hiding spots, more of the Iron Hand.
 

@@ -36,7 +36,7 @@ const TITLE_HTML = `
 const ENDINGS = {
   complete: {
     title: 'The First Name',
-    text: 'Rai Mukund is dead and the Iron Hand has lost its purse. On the safehouse roof the Qasid learn what he meant to buy with the coming war — and whose seal is on the pages.',
+    text: 'Rai Mukund is dead. The next name in his book is Ghazanfar, naib-kotwal of Agra: two hundred rupees, for a katar.',
   },
   failed: {
     title: 'Fallen',
@@ -64,30 +64,50 @@ export class TitleScreen {
   }
 }
 
+/** What the last page says about this attempt. */
+export interface Ended {
+  /** Optional objectives finished, as sentences. */
+  readonly done: readonly string[];
+  /** How it was done, line by line. */
+  readonly rows: readonly { readonly label: string; readonly value: string }[];
+  /** Where a fallen man can go on from ("the maidan"), or null when only the beginning is left. */
+  readonly from: string | null;
+}
+
 export class EndScreen {
   private readonly root = element('div', 'kh-screen kh-hidden');
   private readonly heading = element('h1', 'kh-end-title');
   private readonly text = element('p', 'kh-end-text');
+  private readonly record = element('dl', 'kh-record');
   private readonly extras = element('ul', 'kh-end-extras');
+  private readonly onward = pageButton('kh-button', 'resume');
+  private readonly again = pageButton('kh-button', 'restart');
 
-  constructor(onRestart: () => void) {
+  constructor(on: { again: () => void; resume: () => void }) {
     loadTheme();
     const folio = element('div', 'kh-folio');
-    const button = element('button', 'kh-button', 'Restart');
-    button.id = 'restart';
-    button.setAttribute('type', 'button');
-    button.addEventListener('click', onRestart);
-    folio.append(this.heading, element('div', '', ORNAMENT), this.text, this.extras, button, element('p', 'kh-hint', 'or press <span class="kh-key">R</span> · A on a controller'));
+    this.again.addEventListener('click', on.again);
+    this.onward.addEventListener('click', on.resume);
+    folio.append(
+      this.heading, element('div', '', ORNAMENT), this.text, this.record, this.extras, this.onward, this.again,
+      element('p', 'kh-hint', '<span class="kh-key">Enter</span> · A on a controller'),
+    );
     this.root.append(folio);
     document.body.append(this.root);
   }
 
-  /** `done` lists the optional objectives finished, shown under the text. */
-  show(ending: Ending, done: readonly string[] = []): void {
+  show(ending: Ending, { done, rows, from }: Ended): void {
     this.extras.replaceChildren(...done.map((line) => element('li', '', line)));
+    this.record.replaceChildren(...rows.flatMap(({ label, value }) => [element('dt', '', label), element('dd', '', value)]));
+    this.record.classList.toggle('kh-hidden', rows.length === 0);
     this.heading.textContent = ENDINGS[ending].title;
     this.heading.classList.toggle('kh-failed', ending === 'failed');
     this.text.textContent = ENDINGS[ending].text;
+    const onward = ending === 'failed' && from !== null;
+    this.onward.classList.toggle('kh-hidden', !onward);
+    this.onward.textContent = `Go on from ${from}`;
+    this.again.textContent = onward ? 'Start again from the bazaar' : 'Play again';
+    this.again.className = onward ? 'kh-again' : 'kh-button';
     this.root.dataset.ending = ending;
     this.root.classList.remove('kh-hidden');
   }
@@ -95,4 +115,11 @@ export class EndScreen {
   hide(): void {
     this.root.classList.add('kh-hidden');
   }
+}
+
+function pageButton(className: string, id: string): HTMLElement {
+  const button = element('button', className);
+  button.id = id;
+  button.setAttribute('type', 'button');
+  return button;
 }

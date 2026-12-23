@@ -7,6 +7,8 @@ import { element, loadTheme } from './theme';
 
 export interface HudModel {
   state: MissionState;
+  /** The current step of the contract; the state's own line when absent. */
+  objective?: string;
   /** 0..1 for the most alert guard. */
   detection: number;
   /** Any guard actively hunting the player. */
@@ -89,7 +91,7 @@ export class Hud {
   }
 
   update(m: HudModel): void {
-    const objective = OBJECTIVES[m.state];
+    const objective = OBJECTIVES[m.state] && (m.objective ?? OBJECTIVES[m.state]);
     if (this.changed('visible', !!objective)) this.root.classList.toggle('kh-hidden', !objective);
     if (!objective) return;
     if (this.changed('objective', objective)) this.objective.textContent = objective;

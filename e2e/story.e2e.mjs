@@ -32,7 +32,8 @@ try {
   // Prologue: plays straight after Begin, letterboxed, with the HUD hidden and play frozen.
   await game.begin();
   check('prologue plays after Begin', await waitPlaying('prologue', 5000), await story());
-  await page.waitForTimeout(2200);
+  // The seal comes down before anyone speaks.
+  await page.waitForFunction(() => !document.querySelector('.kh-subtitle')?.classList.contains('kh-hidden'), null, { timeout: 8000 }).catch(() => undefined);
   const opening = await overlay();
   check('letterbox up, HUD hidden, subtitle shown', opening.letterbox && opening.hudHidden && opening.subtitle, opening);
   await shot('s01-prologue.png');
@@ -41,14 +42,20 @@ try {
   const after = await story();
   check('play is frozen during a scene', Math.hypot(after.x - before.x, after.z - before.z) < 0.01 && after.detection === 0,
     { before, after });
-  // The prologue ends looking at the qila from a bazaar roof, with Mukund said to be inside it.
-  await run(() => { window.__khanjar.timeScale = 6; });
-  const atFort = await page.waitForFunction(() => window.__khanjar.story.shot === 6, null, { timeout: 60_000 }).then(() => true, () => false);
+  // Every line of the opening, in order: the question his father asks, the name, and where the man is.
+  await run(() => {
+    window.__lines = [];
+    const text = document.querySelector('.kh-line');
+    new MutationObserver(() => window.__lines.push(text.textContent)).observe(text, { childList: true, characterData: true, subtree: true });
+    window.__khanjar.timeScale = 6;
+  });
+  const askedFor = (words) => page.waitForFunction((w) => window.__lines.some((l) => l.includes(w)), words, { timeout: 90_000 }).then(() => true, () => false);
+  const asked = await askedFor('wishes it back');
+  const sent = await askedFor('Bring me the book');
   await run(() => { window.__khanjar.timeScale = 1; });
-  await page.waitForTimeout(1500);
-  const fortLine = await run(() => document.querySelector('.kh-subtitle')?.textContent ?? '');
   await shot('s01b-prologue-fort.png');
-  check('the prologue ends on the qila: camera over the fort, Arman names it', atFort && /qila/.test(fortLine), fortLine);
+  const lines = await run(() => window.__lines);
+  check('the opening asks his father’s question, gives the name and says where the man is', asked && sent && lines.includes('Rai Mukund.') && lines.some((l) => /qila/.test(l)), lines.length);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
   check('a tap does not skip', (await story()).playing === 'prologue');
@@ -106,8 +113,10 @@ try {
   check('complete screen hidden during the ending', !(await page.locator('#restart').isVisible()));
   await page.waitForTimeout(2000);
   await shot('s04-ending.png');
+  await run(() => { window.__khanjar.timeScale = 4; });
   check('complete after the ending plays out',
-    await game.waitState('complete', 25_000), await story());
+    await game.waitState('complete', 40_000), await story());
+  await run(() => { window.__khanjar.timeScale = 1; });
   await page.waitForTimeout(800);
   check('complete screen shown', await page.locator('#restart').isVisible());
   await shot('s05-complete.png');

@@ -1,7 +1,7 @@
-/* Cutscenes: letterbox bars, subtitles in the lower bar, name cards, the flashback grade and skip ring.
+/* Cutscenes: letterbox bars, subtitles in the lower bar, name cards, sheets of paper, the night grade and skip ring.
    Colours and type come from ui/styles.css. */
 body[data-cutscene] .kh-hud, body[data-cutscene] .kh-markers { display: none !important; }
-body[data-grade='memory'] #game { filter: sepia(0.6) saturate(0.75) brightness(1) contrast(1.06); }
+body[data-grade='night'] #game { filter: brightness(0.86) saturate(0.55) contrast(1.05); }
 
 .kh-cine { position: fixed; inset: 0; z-index: 15; pointer-events: none; font-family: var(--serif); overflow: hidden; }
 .kh-cine::after {
@@ -9,7 +9,23 @@ body[data-grade='memory'] #game { filter: sepia(0.6) saturate(0.75) brightness(1
   background: radial-gradient(ellipse at center, transparent 50%, rgba(18, 12, 8, 0.6) 100%);
 }
 .kh-cine[data-active='true']::after { opacity: 1; }
-body[data-grade='memory'] .kh-cine::after { background: radial-gradient(ellipse at center, transparent 35%, rgba(30, 18, 8, 0.8) 100%); }
+body[data-grade='night'] .kh-cine::after {
+  background: radial-gradient(ellipse at center, transparent 30%, rgba(4, 6, 14, 0.7) 100%), rgba(16, 30, 66, 0.26);
+}
+
+/* Paper in front of the lens: always wide enough to fill the frame, whatever its shape. */
+.kh-sheets { position: absolute; inset: 0; overflow: hidden; background: #0c0806; }
+.kh-sheet {
+  position: absolute; left: 50%; top: 50%; width: max(100vw, 160vh); aspect-ratio: 8 / 5;
+  margin: calc(max(100vw, 160vh) * -0.3125) 0 0 calc(max(100vw, 160vh) * -0.5);
+  background-size: 100% 100%; transform-origin: 44% 68%;
+}
+.kh-sheet::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 45% 40%, transparent 35%, rgba(30, 16, 6, 0.55) 100%); }
+.kh-sheet-ink { position: absolute; inset: 0; background-size: 100% 100%; mix-blend-mode: multiply; }
+.kh-sheet-seal, .kh-sheet-shadow { position: absolute; left: 37%; width: 17%; aspect-ratio: 1; bottom: 17%; }
+.kh-sheet-seal { background-size: 100% 100%; mix-blend-mode: multiply; }
+.kh-sheet[data-sheet='pass'] :is(.kh-sheet-seal, .kh-sheet-shadow) { width: 27%; left: 19%; bottom: 19%; }
+.kh-sheet-shadow { background: radial-gradient(circle, rgba(20, 10, 4, 0.8) 30%, transparent 70%); transform: scale(2); }
 
 /* A long lens: the picture softens away from the face the shot is about. */
 .kh-focus {
@@ -45,6 +61,9 @@ body[data-grade='memory'] .kh-cine::after { background: radial-gradient(ellipse 
 }
 .kh-card-title { font-family: var(--caps); font-weight: 700; font-size: clamp(30px, 5vw, 58px); letter-spacing: 0.2em; }
 .kh-card .kh-rule { margin: 6px auto; width: min(360px, 60vw); }
+/* A title alone on black. */
+.kh-cine[data-black='true'] .kh-card { z-index: 4; top: 38vh; background: none; }
+.kh-cine[data-black='true'] .kh-card-title { font-size: clamp(40px, 8vw, 96px); }
 .kh-card-sub { font-style: italic; font-size: clamp(17px, 2vw, 22px); color: var(--paper); letter-spacing: 0.04em; }
 
 .kh-skip {

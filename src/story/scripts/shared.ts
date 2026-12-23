@@ -9,15 +9,15 @@ export const SPEAKER = {
   elder: 'Dayaram',
   mark: 'Rai Mukund',
   clerk: 'The clerk',
-  deputy: 'The naib-kotwal',
+  father: 'Jafar Beg',
+  deputy: 'Ghazanfar, the naib-kotwal',
+  watchman: 'A watchman',
 } as const;
 
 /** Variant seeds that give each staged person a fixed look (see characters/variants.ts). */
 export const SEED = {
   /** Madder-red coat, white pagri: Mirza Jafar Beg, the murdered subahdar. */
   father: 5,
-  /** Saffron: the subahdar's lantern-bearer. */
-  bearer: 37,
   /** Off-white with an indigo pagri, like the safehouse banner: Dayaram, elder of the Qasid. */
   elder: 65,
   killerA: 3,
