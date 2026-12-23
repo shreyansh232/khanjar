@@ -54,6 +54,17 @@ const SURFACES = {
   foliage: { texture: 'turf', tile: 0.8, level: 0.6, hue: 0.4, macro: 0.8, bump: 1.6, rough: [0.4, 0.5] },
 } as const satisfies Record<string, Surface>;
 
+/** How a photographed surface shows a piece's tint: its brightness, and how much of the tint's own saturation is left. */
+export function toneOf(key: keyof typeof SURFACES): { level: number; tint: number } {
+  const surface: Surface = SURFACES[key];
+  return { level: surface.level ?? 1, tint: surface.tint ?? 0.85 };
+}
+
+/** One surface for whole streets seen from afar: colours come from the pieces, with the weather of a stone wall. */
+export function farTownMaterial(): Promise<MeshStandardMaterial> {
+  return surfaceMaterial('farTown', { texture: 'ashlar', tile: 2.9, level: 1, tint: 1, hue: 0.7, macro: 0.6, weather: 1, side: DoubleSide });
+}
+
 export async function createMaterials(): Promise<Record<MaterialKey, Material>> {
   const [water, ...entries] = await Promise.all([
     waterMaterial(),

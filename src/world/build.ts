@@ -41,7 +41,7 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
 
   const world = new Group();
   world.name = 'world';
-  batch.build(world, materials, true);
+  await batch.buildFading(world, materials);
   await addAgra(world, materials);
   world.updateMatrixWorld(true);
   scene.add(world);

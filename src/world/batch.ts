@@ -30,7 +30,7 @@ export interface PieceOptions {
 }
 
 export class Batcher {
-  private readonly parts = new Map<MaterialKey, BufferGeometry[]>();
+  protected readonly parts = new Map<MaterialKey, BufferGeometry[]>();
   private readonly plants: Plant[] = [];
 
   /** `plot`: far scenery wants bigger plots, since most of it is in view at once. */
@@ -55,21 +55,24 @@ export class Batcher {
   /** Merges everything into meshes under `parent`. `shadows: false` suits distant scenery. */
   build(parent: Object3D, materials: Record<MaterialKey, Material>, shadows: boolean): void {
     for (const [key, list] of this.parts) {
-      for (const plot of byPlot(list, this.plot)) {
-        const merged = mergeGeometries(plot);
-        if (!merged) throw new Error(`Could not merge geometry for ${key}`);
-        const mesh = new Mesh(merged, materials[key]);
-        mesh.name = `world:${key}`;
-        mesh.castShadow = shadows && !NO_SHADOW.has(key);
-        mesh.receiveShadow = shadows;
-        mesh.matrixAutoUpdate = false;
-        parent.add(mesh);
-      }
+      for (const plot of byPlot(list, this.plot).values()) parent.add(mergedMesh(key, plot, materials[key], shadows));
       for (const g of list) g.dispose();
     }
     this.parts.clear();
     if (this.plants.length) parent.add(plantAll(this.plants.splice(0), materials.bark, shadows));
   }
+}
+
+/** Pieces of one material as one unmoving mesh. */
+export function mergedMesh(key: MaterialKey, pieces: BufferGeometry[], material: Material, shadows: boolean): Mesh {
+  const merged = mergeGeometries(pieces);
+  if (!merged) throw new Error(`Could not merge geometry for ${key}`);
+  const mesh = new Mesh(merged, material);
+  mesh.name = `world:${key}`;
+  mesh.castShadow = shadows && !NO_SHADOW.has(key);
+  mesh.receiveShadow = shadows;
+  mesh.matrixAutoUpdate = false;
+  return mesh;
 }
 
 /** A copy with only the attributes the batch keeps, and no corner shared between triangles that face apart. */
@@ -86,8 +89,8 @@ function dressed(matrix: Matrix4): BufferGeometry {
   return dressedBox(size.x, size.y, size.z).applyMatrix4(unscaled);
 }
 
-/** Pieces grouped by the plot their middle stands on. */
-function byPlot(pieces: BufferGeometry[], side: number): BufferGeometry[][] {
+/** Pieces grouped by the plot their middle stands on, `side` metres square. */
+export function byPlot(pieces: readonly BufferGeometry[], side = PLOT): Map<string, BufferGeometry[]> {
   const plots = new Map<string, BufferGeometry[]>();
   for (const g of pieces) {
     g.computeBoundingBox();
@@ -97,7 +100,7 @@ function byPlot(pieces: BufferGeometry[], side: number): BufferGeometry[][] {
     if (plot) plot.push(g);
     else plots.set(id, [g]);
   }
-  return [...plots.values()];
+  return plots;
 }
 
 /** Translation, Y rotation and scale in one matrix (the common case for props). */
@@ -113,7 +116,7 @@ export function place(x: number, y: number, z: number, ry = 0, sx = 1, sy = 1, s
  * Lays the texture on each triangle along the axis it faces, in metres. With `grain`, the texture's u runs along the
  * piece's longest side, as a carpenter would saw it, and each piece is cut from another part of the board.
  */
-function boxProjectUV(geom: BufferGeometry, grain: boolean): void {
+export function boxProjectUV(geom: BufferGeometry, grain: boolean): void {
   const pos = geom.getAttribute('position');
   const uv = new Float32Array(pos.count * 2);
   geom.computeBoundingBox();
