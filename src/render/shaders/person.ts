@@ -112,10 +112,11 @@ export const SKIN_ROUGHNESS = /* glsl */`float roughnessFactor = vLook.b;`;
 export const SKIN_LIGHT = /* glsl */`
 	reflectedLight.indirectDiffuse *= vLook.g * vec3( 1.04, 0.99, 0.96 );
 	// Lids and brows hide most of the sky from an eye; without this it mirrors nothing but white.
-	reflectedLight.indirectSpecular *= vLook.g * ( vLook.b < 0.2 ? 0.22 : 0.6 );
+	bool khEye = vLook.b < 0.2;
+	reflectedLight.indirectSpecular *= vLook.g * ( khEye ? 0.22 : 0.6 );
 	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
 		float khRound = dot( normal, directLight.direction );
-		float khThrough = smoothstep( - 0.35, 0.1, khRound ) * smoothstep( 0.45, 0.05, khRound );
+		float khThrough = smoothstep( - 0.35, 0.1, khRound ) * smoothstep( 0.45, 0.05, khRound ) * ( khEye ? 0.0 : 1.0 );
 		reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 0.13, 0.03, 0.014 ) * khThrough * RECIPROCAL_PI;
 	#endif
 `;

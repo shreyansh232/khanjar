@@ -52,7 +52,7 @@ function addMass(batch: Batcher, b: BuildingSpec, palette: FacadePalette, rng: R
   batch.add(palette.bodyKey, UNIT_BOX, place(b.x, 0, b.z, 0, b.w, b.h - 0.02, b.d), {
     color: palette.body, worldUV: true, grime: 1,
   });
-  const roofTone = new Color('#d6a47a').multiplyScalar(range(rng, 0.9, 1.02));
+  const roofTone = new Color('#c0946c').multiplyScalar(range(rng, 0.9, 1.02));
   batch.add('plaster', UNIT_GROUND, place(b.x, b.h, b.z, 0, b.w, 1, b.d), { color: roofTone, worldUV: true });
   addParapet(batch, b, palette.trim);
 }

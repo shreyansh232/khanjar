@@ -36,7 +36,7 @@ export function gridAround(boxes: Iterable<Box3>, margin = 4): GridSpec {
 }
 
 /** Colour a sunlit stone or earth surface throws back. */
-const SUNLIT: readonly [number, number, number] = [2.4, 1.56, 0.96];
+const SUNLIT: readonly [number, number, number] = [1.92, 1.25, 0.77];
 /** Share of the glow a cell keeps after each spread, and the share a blocked side reflects. */
 const SPREAD = 0.965;
 const REFLECT = 0.55;
