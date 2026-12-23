@@ -2,13 +2,15 @@
 // the player by how far the arm reaches and what the lens would then be looking at.
 import { Ray, Vector3 } from 'three';
 import type { Collider } from '../core/collision';
-import { ARM_COST, ARM_OPTIONS, CAMERA } from './cameraTuning';
+import { ARM_COST, ARM_OPTIONS, CAMERA, LAST_RESORTS } from './cameraTuning';
 import type { LensGrid } from './lensGrid';
 
 /** An arm option: swing and lift from `ARM_OPTIONS`, and the shoulder it looks over (+1 right, -1 left, 0 straight behind). */
 export interface ArmChoice { swing: number; lift: number; side: number }
 
 export const PLAIN_ARM: Readonly<ArmChoice> = { swing: 0, lift: 0, side: 1 };
+/** An option with its score and the length of arm it leaves, m. */
+interface Judged { choice: ArmChoice; score: number; free: number }
 const SHOULDERS = [1, -1, 0] as const;
 /** His head may be inside the edge of drawn scenery (an awning, an arch) by this much without it cutting the arm, m. */
 const HEAD_ROOM = 0.45;
@@ -58,6 +60,8 @@ export class LensPath {
   private readonly near: Collider[] = [];
   /** The last sweep had to leave drawn scenery between the lens and the player. */
   private veiled = false;
+  /** Length of arm the option last scored would have, m. */
+  private free = 0;
 
   constructor(private readonly world: readonly Collider[], private readonly drawn: LensGrid | null) {}
 
@@ -122,7 +126,7 @@ export class LensPath {
   score(pivot: Vector3, yaw: number, pitchOf: (lift: number) => number, choice: ArmChoice, wanted: number): number {
     const pitch = pitchOf(choice.lift);
     const distance = LensPath.toLens(yaw + choice.swing, pitch, wanted, choice.side * CAMERA.shoulder, TO_LENS);
-    const free = this.reach(pivot, TO_LENS, distance);
+    const free = this.free = this.reach(pivot, TO_LENS, distance);
     LENS.copy(pivot).addScaledVector(TO_LENS, free);
     const veil = this.veiled || this.chestHidden(pivot, LENS) ? ARM_COST.veiled : 0;
     const flat = Math.cos(pitch);
@@ -135,20 +139,27 @@ export class LensPath {
 
   /** The best way round the player; the one in use stays unless another is clearly better. */
   choose(pivot: Vector3, yaw: number, pitchOf: (lift: number) => number, current: ArmChoice, wanted: number): ArmChoice {
-    const plain = this.score(pivot, yaw, pitchOf, PLAIN_ARM, wanted);
+    const judge = (choice: ArmChoice): number => this.score(pivot, yaw, pitchOf, choice, wanted);
+    const inUse = judge(current);
+    const plain = judge(PLAIN_ARM);
     if (plain > 0.9) return PLAIN_ARM;
-    const inUse = current === PLAIN_ARM ? plain : this.score(pivot, yaw, pitchOf, current, wanted);
-    let best: ArmChoice = PLAIN_ARM;
-    let bestScore = plain;
-    for (const [swing, lift] of ARM_OPTIONS) {
+    let best: Judged = { choice: PLAIN_ARM, score: plain, free: this.free };
+    best = this.search(ARM_OPTIONS, judge, best, inUse);
+    if (best.free < CAMERA.hemmedIn) best = this.search(LAST_RESORTS, judge, best, inUse);
+    return inUse >= best.score - ARM_COST.hysteresis ? current : best.choice;
+  }
+
+  /** The best of `options` over either shoulder, if it beats `best`. */
+  private search(options: typeof ARM_OPTIONS, judge: (c: ArmChoice) => number, best: Judged, inUse: number): Judged {
+    for (const [swing, lift] of options) {
       for (const side of SHOULDERS) {
         // Most options cannot win however clear they are: only a real improvement is worth looking at.
-        if (bestCase(swing, lift, side) <= Math.max(bestScore, inUse + ARM_COST.hysteresis)) continue;
+        if (bestCase(swing, lift, side) <= Math.max(best.score, inUse + ARM_COST.hysteresis)) continue;
         const choice = { swing, lift, side };
-        const score = this.score(pivot, yaw, pitchOf, choice, wanted);
-        if (score > bestScore) { best = choice; bestScore = score; }
+        const score = judge(choice);
+        if (score > best.score) best = { choice, score, free: this.free };
       }
     }
-    return inUse >= bestScore - ARM_COST.hysteresis ? current : best;
+    return best;
   }
 }

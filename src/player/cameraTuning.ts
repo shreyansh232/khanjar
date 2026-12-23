@@ -26,6 +26,8 @@ export const CAMERA = {
   /** The arm never shortens below this; under `hideBelow` the lens is so close the model is hidden. */
   minDistance: 0.4,
   hideBelow: 0.5,
+  /** A best arm shorter than this is no view of him at all. */
+  hemmedIn: 0.9,
   /** Drawn scenery without a collider may shorten the arm to this, no further. */
   sceneryYields: 1.6,
   /** With less than this share of the arm free on the way to a better side, the lens cuts there instead of easing. */
@@ -75,3 +77,6 @@ export const ARM_OPTIONS: ReadonlyArray<readonly [swing: number, lift: number]> 
   [0, 0], [0, 0.12], [0.4, 0], [-0.4, 0], [0, -0.25], [0, -0.5], [0.4, 0.12], [-0.4, 0.12], [0.8, 0], [-0.8, 0], [0.8, 0.12], [-0.8, 0.12],
   [1.2, 0], [-1.2, 0], [1.45, 0.12], [-1.45, 0.12],
 ];
+
+/** From the front quarter, tried only when no other way round leaves the arm `CAMERA.hemmedIn`: he stands in a slot between walls. */
+export const LAST_RESORTS: typeof ARM_OPTIONS = [[2.2, 0], [-2.2, 0], [2.2, 0.2], [-2.2, 0.2]];
