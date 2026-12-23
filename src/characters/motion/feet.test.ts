@@ -1,0 +1,87 @@
+import { Matrix4, Object3D, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { Feet } from './feet';
+
+const DT = 1 / 60;
+const FLAT = (): number => 0;
+const OPEN = (): boolean => false;
+const SAME = new Matrix4();
+/** Thigh and shin, and how high the ankle and the ball of the foot are over the sole, m. */
+const LEG = 0.44;
+const ANKLE = 0.08;
+const BALL = 0.02;
+
+/** A pair of slightly bent legs standing at rest on y = 0. */
+function legs(): { root: Object3D; pelvis: Object3D; feet: Feet; pose: () => void } {
+  const root = new Object3D();
+  const pelvis = new Object3D();
+  pelvis.name = 'pelvis';
+  root.add(pelvis);
+  const bend = 0.25;
+  const all: Array<[Object3D, number]> = [];
+  for (const [side, x] of [['l', 0.1], ['r', -0.1]] as const) {
+    const [thigh, calf, foot, ball] = ['thigh', 'calf', 'foot', 'ball'].map((name) => {
+      const bone = new Object3D();
+      bone.name = `${name}_${side}`;
+      return bone;
+    });
+    thigh.position.x = x;
+    calf.position.y = -LEG;
+    foot.position.y = -LEG;
+    ball.position.set(0, BALL - ANKLE, 0.14);
+    all.push([thigh, -bend], [calf, 2 * bend], [foot, -bend]);
+    pelvis.add(thigh.add(calf.add(foot.add(ball))));
+  }
+  /** What the clip does each frame, before the feet are planted. */
+  const pose = (): void => {
+    pelvis.position.y = ANKLE + 2 * LEG * Math.cos(bend);
+    for (const [bone, turn] of all) bone.rotation.set(turn, 0, 0);
+    root.updateMatrixWorld(true);
+  };
+  pose();
+  return { root, pelvis, feet: Feet.of(root, 0)!, pose };
+}
+
+describe('Feet', () => {
+  it.each([-0.03, 0.02])('stands on the ground when the clip has the body %s m off', (off) => {
+    const { root, pelvis, feet, pose } = legs();
+    for (let i = 0; i < 60; i++) {
+      pose();
+      pelvis.position.y += off;
+      root.updateMatrixWorld(true);
+      feet.plant(DT, FLAT, OPEN, SAME, true, 0);
+    }
+    root.updateMatrixWorld(true);
+    expect(root.getObjectByName('foot_l')!.getWorldPosition(new Vector3()).y).toBeCloseTo(ANKLE, 2);
+    expect(root.getObjectByName('foot_r')!.getWorldPosition(new Vector3()).y).toBeCloseTo(ANKLE, 2);
+  });
+
+  it('keeps one foot down while the clip sweeps both across the ground at walking pace', () => {
+    const { root, feet, pose } = legs();
+    for (let i = 0; i < 30; i++) {
+      pose();
+      feet.plant(DT, FLAT, OPEN, SAME, true, 0);
+    }
+    const last = [new Vector3(), new Vector3()];
+    const balls = ['ball_l', 'ball_r'].map((n) => root.getObjectByName(n)!);
+    balls.forEach((b, i) => b.getWorldPosition(last[i]));
+    const at = new Vector3();
+    const turning = 24;
+    let stood = 0;
+    for (let i = 0; i < turning; i++) {
+      pose();
+      root.getObjectByName('pelvis')!.rotation.y = i * 0.12;
+      root.updateMatrixWorld(true);
+      feet.plant(DT, FLAT, OPEN, SAME, true, 1);
+      root.updateMatrixWorld(true);
+      const moved = balls.map((b, k) => {
+        const by = b.getWorldPosition(at).distanceTo(last[k]);
+        last[k].copy(at);
+        return by;
+      });
+      if (Math.min(...moved) < 0.005) stood++;
+    }
+    // Both move only in the moments one takes over from the other.
+    expect(stood / turning).toBeGreaterThan(0.6);
+  });
+});
