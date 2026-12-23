@@ -42,6 +42,29 @@ export function distanceScale(distance: number): number {
   return clamp(14 / Math.max(distance, 0.1), 0.7, 1.3);
 }
 
+/** An opportunity is pointed out from this close, fully by `full`, and only about on the viewer's level, m. */
+export const HINT = { range: 35, full: 22, level: 4.5 } as const;
+
+/** How strongly to mark an opportunity at `at` for someone at `from`: 0 (not at all) to 1. */
+export function hintStrength(from: { x: number; y: number; z: number }, at: { x: number; y: number; z: number }): number {
+  const distance = Math.hypot(at.x - from.x, at.z - from.z);
+  if (distance >= HINT.range || Math.abs(at.y - from.y) > HINT.level) return 0;
+  return clamp((HINT.range - distance) / (HINT.range - HINT.full), 0, 1);
+}
+
+/** Room a marker's label takes, px. */
+const LABEL = { width: 170, height: 34 };
+
+/** Which labels to drop so none lies over another: `at` is in order of importance, the first keeps its label. */
+export function overlapping(at: readonly { x: number; y: number }[]): boolean[] {
+  const kept: { x: number; y: number }[] = [];
+  return at.map((p) => {
+    const over = kept.some((k) => Math.abs(k.x - p.x) < LABEL.width && Math.abs(k.y - p.y) < LABEL.height);
+    if (!over) kept.push(p);
+    return over;
+  });
+}
+
 function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }

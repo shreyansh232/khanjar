@@ -4,19 +4,19 @@ import './screens.css';
 
 const ORNAMENT = '<div class="kh-rule"><span>&#10022;</span></div>';
 
-const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
+export const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['WASD', 'Move'], ['Mouse', 'Look'], ['Shift', 'Run'],
   ['Shift + Space', 'Free-run'], ['Space', 'Jump · climb · dodge'], ['E / LMB', 'Strike'],
   ['F / RMB', 'Block'], ['F + E', 'Counter'], ['G', 'Break a guard'],
   ['Q', 'Khanjar ↔ talwar'], ['T', 'Throw knife'], ['V', 'Roll from arrows'],
-  ['C', 'Let go'], ['R', 'Restart'],
+  ['C', 'Let go'], ['Hold R', 'Restart'], ['P', 'Pause'],
 ];
 
 const PAD_CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['Left stick', 'Move'], ['Right stick', 'Look'], ['RT', 'Run'],
   ['RT + A', 'Free-run'], ['A', 'Jump · climb · dodge'], ['X', 'Strike'],
   ['LB', 'Block'], ['B', 'Break a guard'], ['Y', 'Khanjar ↔ talwar'],
-  ['RB', 'Throw knife'], ['D-pad down', 'Roll'], ['View', 'Restart'],
+  ['RB', 'Throw knife'], ['D-pad down', 'Roll'], ['Menu', 'Pause'], ['Hold View', 'Restart'],
 ];
 
 const keyRows = (rows: typeof CONTROLS): string =>

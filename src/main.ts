@@ -11,6 +11,7 @@ import { createMission } from './game/mission';
 import { createPlayer } from './player/player';
 import { createRenderer } from './render/renderer';
 import { createStory } from './story';
+import { createPause } from './ui/pause';
 import { buildWorld } from './world/build';
 import { addLayoutColliders } from './world/colliders';
 import { PLAYER_SPAWN } from './world/layout';
@@ -47,17 +48,26 @@ async function main(): Promise<void> {
   canvas.addEventListener('click', () => {
     if (mission.state !== 'title') ctx.input.lockPointer();
   });
+  const pause = createPause({
+    input: ctx.input,
+    canvas,
+    playing: () => mission.state === 'stalk' || mission.state === 'escape',
+    cutscene: () => story.playing !== null,
+    restart: () => mission.restart(),
+  });
 
   const pathfinder = pathfinderFor(collision);
   const clock = new Clock();
   view.renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), MAX_DT) * (debug.timeScale ?? 1);
     ctx.input.poll(dt);
-    if (!story.update(dt)) {
-      if (mission.state !== 'title') player.update(dt);
-      mission.update(dt);
+    if (!pause.update()) {
+      if (!story.update(dt)) {
+        if (mission.state !== 'title') player.update(dt);
+        mission.update(dt);
+      }
+      pathfinder.tick();
     }
-    pathfinder.tick();
     debug.cameraOverride?.(camera);
     view.render(scene, camera);
     ctx.input.endFrame();
