@@ -1,11 +1,12 @@
 // Distance fading on top of the plain Batcher (which merges by material and plot of ground). Each plot hangs on switches
-// the renderer throws by distance: near by a mesh for each material, farther off one welded mesh for them all. Small
+// the renderer throws by distance: near by a mesh for each material, farther off its part of the far town (farTown.ts). Small
 // pieces are simplified sooner and then not drawn at all. Same `add` as the Batcher, so every existing maker (facades,
 // props, chhatris) can draw into it.
-import { Group, InstancedMesh, LOD, Matrix4, Mesh, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
+import { Box3, Group, InstancedMesh, LOD, Matrix4, Sphere, Vector3, type BufferGeometry, type Material, type Mesh, type Object3D } from 'three';
 import { Batcher, byPlot, mergedMesh, type PieceOptions } from '../batch';
 import { farTownMaterial, type MaterialKey } from '../materials';
 import { NEVER_WELDED, weldFar, type FarPiece } from './farPlot';
+import { FarTown, type FarPlot } from './farTown';
 
 /** From how far off (m, to the middle of the plot) a plot is welded, how close together (m) corners must be to be joined, and which pieces stay. */
 interface Step { readonly from: number; readonly weld: number; readonly longer?: number }
@@ -61,36 +62,35 @@ export class FadingBatcher extends Plots {
   /** Like `build`, once the material for far plots has loaded. */
   async buildFading(parent: Object3D, materials: Record<MaterialKey, Material>): Promise<void> {
     const far = await (farTown ??= farTownMaterial());
-    for (const plot of this.take()) parent.add(townPlot(plot, LARGE_STEPS, materials, far));
-    for (const plot of this.small.take()) parent.add(townPlot(plot, SMALL_STEPS, materials, far, SMALL_REACH));
+    const plots = [
+      ...this.take().map((pieces) => townPlot(pieces, LARGE_STEPS, materials)), ...this.small.take().map((pieces) => townPlot(pieces, SMALL_STEPS, materials, SMALL_REACH)),
+    ];
+    if (plots.length) parent.add(...plots.map((p) => p.switch), new FarTown(plots, far));
     for (const batch of [this, this.small]) batch.build(parent, materials, true);
   }
 }
 
-/** One plot: a mesh for each material near by, a single welded one from each step on, and nothing beyond `reach`. */
-function townPlot(pieces: readonly FarPiece[], steps: readonly Step[], materials: Record<MaterialKey, Material>, far: Material, reach?: number): LOD {
+/** One plot: a mesh for each material near by, then the simple shapes that the far town draws, and nothing beyond `reach`. */
+function townPlot(pieces: readonly FarPiece[], steps: readonly Step[], materials: Record<MaterialKey, Material>, reach?: number): FarPlot {
   const lod = new LOD();
   lod.name = reach === undefined ? 'world:plot' : 'world:small pieces';
+  middleOf(pieces, lod.position);
   const near = new Group();
+  near.position.copy(lod.position).negate();
   for (const key of new Set(pieces.map((p) => p.key))) {
     near.add(mergedMesh(key, pieces.filter((p) => p.key === key).map((p) => p.geometry), materials[key], true));
   }
-  const welded = steps.map(({ weld, longer = 0 }) => weldedMesh(pieces.filter((p) => longest(p) > longer), weld, far));
-  for (const { geometry } of pieces) geometry.dispose();
-  lod.position.copy(welded[0].geometry.boundingSphere!.center);
-  for (const level of [near, ...welded]) level.position.copy(lod.position).negate();
   lod.addLevel(near, 0);
-  welded.forEach((mesh, i) => lod.addLevel(mesh, steps[i].from, RELUCTANCE));
-  if (reach !== undefined) lod.addLevel(new Group(), reach, RELUCTANCE);
-  return lod;
+  for (const from of [...steps.map((s) => s.from), ...(reach === undefined ? [] : [reach])]) lod.addLevel(new Group(), from, RELUCTANCE);
+  const shapes = steps.map(({ weld, longer = 0 }) => weldFar(pieces.filter((p) => longest(p) > longer), weld));
+  for (const { geometry } of pieces) geometry.dispose();
+  return { switch: lod, shapes };
 }
 
-function weldedMesh(pieces: readonly FarPiece[], weld: number, material: Material): Mesh {
-  const mesh = new Mesh(weldFar(pieces, weld), material);
-  mesh.name = 'world:far town';
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.geometry.computeBoundingSphere();
-  return mesh;
+function middleOf(pieces: readonly FarPiece[], target: Vector3): void {
+  const box = new Box3();
+  for (const { geometry } of pieces) box.union(geometry.boundingBox!);
+  target.copy(box.getBoundingSphere(new Sphere()).center);
 }
 
 function longest({ geometry }: FarPiece): number {

@@ -1,6 +1,6 @@
 // All trees that share a material in one draw, whatever their kind. Each picks its own shape by its own distance from the
 // camera and is left out by itself where it cannot be seen, in the picture and in every shadow map.
-import { BatchedMesh, Float32BufferAttribute, Vector3, type BufferGeometry, type Camera, type Color, type Material, type Matrix4, type Scene, type WebGLRenderer } from 'three';
+import { BatchedMesh, Float32BufferAttribute, Vector3, type BufferGeometry, type Camera, type Color, type Material, type Matrix4, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 
 export interface Standing {
   /** The shape for each step of distance, nearest first. */
@@ -38,9 +38,9 @@ export class TreeStand extends BatchedMesh {
     this.computeBoundingSphere();
   }
 
-  /** Shadow maps come through here without a scene: they take the shapes the eye sees. */
+  /** Shadow maps come through here without a scene and take the shapes the eye sees; the light baked at load (skyVolume.ts) has a flat camera and sees every tree in full. */
   override onBeforeRender(renderer: WebGLRenderer, scene: Scene | null, camera: Camera, geometry: BufferGeometry, material: Material): void {
-    if (scene) this.look(EYE.setFromMatrixPosition(camera.matrixWorld));
+    if (scene && (camera as PerspectiveCamera).isPerspectiveCamera) this.look(EYE.setFromMatrixPosition(camera.matrixWorld));
     // @ts-expect-error three's own method takes no group and ignores the scene, which its types do not say
     super.onBeforeRender(renderer, scene, camera, geometry, material);
   }
