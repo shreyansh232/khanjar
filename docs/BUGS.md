@@ -172,5 +172,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   for the rest of the mission: at the slot between two roofs of the east range, and at the head of the north stair. A
   crack is now strode over or not at all, and a corner of his path is not given up until the next leg is clear.
 
+- [x] E13 A townsman running from trouble into a wall ran there on the spot until he calmed down (about one in
+  seven of those scared in the streets). He now turns along it.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
