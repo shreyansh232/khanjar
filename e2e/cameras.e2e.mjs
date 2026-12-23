@@ -12,6 +12,8 @@ const PLACES = {
 };
 const MEETINGS = ['desk', 'arcade', 'fountain', 'innerGate', 'ward', 'street'];
 const SHEET = process.env.SHEET;
+/** No scene may hold the suite up longer than this, ms. */
+const SCENE_LIMIT = 25_000;
 
 const game = await bootGame({ cutscenes: true });
 const { page, run, check } = game;
@@ -21,21 +23,29 @@ async function film(scene, place, [x, y, z], how = 'strike') {
   await run(async ({ scene, x, y, z, how }) => {
     const { player, mission, story, collision } = window.__khanjar;
     const { events } = await import('/src/core/events.ts');
-    const { clearSight } = await import('/e2e/tools/sightline.ts');
+    const { sightAround } = await import('/e2e/tools/sightline.ts');
     if (story.playing) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
     mission.target.reset();
     const floor = collision.groundAt(x, z, y + 0.3);
     mission.target.position.set(x, floor, z);
-    player.teleport(x + 0.9, floor, z + 0.3, -Math.PI / 2);
+    // Arman a step away on open floor, facing him.
+    const free = (px, pz) => !collision.colliders.some(({ box }) => px > box.min.x - 0.35 && px < box.max.x + 0.35
+      && pz > box.min.z - 0.35 && pz < box.max.z + 0.35 && box.max.y > floor + 0.4 && box.min.y < floor + 1.7);
+    const turn = [0, 1, -1, 2, -2, 3, -3, 4].map((k) => (k * Math.PI) / 4).find((a) => free(x + Math.sin(a), z + Math.cos(a))) ?? 0;
+    player.teleport(x + Math.sin(turn), floor, z + Math.cos(turn), turn + Math.PI);
     window.__film = [];
-    const scenery = player.character.root.parent;
+    let frame = 0;
+    const clearSight = sightAround(player.character.root.parent, mission.target.position.clone());
     const watch = () => {
       const { story: s, camera } = window.__khanjar;
       if (s.playing !== scene) { if (window.__film.length) window.__filmed = true; else requestAnimationFrame(watch); return; }
       const log = (window.__film[s.shot] ??= { first: null, last: null });
-      const view = s.framing.map((f) => ({ ...f, clear: clearSight(scenery, camera, f.at) }));
-      log.first ??= view;
-      log.last = view;
+      // Every face is judged on a shot's first frame, then on every third: the second opinion is not cheap.
+      if (!log.first || frame++ % 3 === 0) {
+        const view = s.framing.map((f) => ({ ...f, clear: clearSight(camera, f.at) }));
+        log.first ??= view;
+        log.last = view;
+      }
       requestAnimationFrame(watch);
     };
     window.__filmed = false;
@@ -45,31 +55,35 @@ async function film(scene, place, [x, y, z], how = 'strike') {
     } else story.play('target');
     requestAnimationFrame(watch);
   }, { scene, x, y, z, how });
+  await run((speed) => { window.__khanjar.timeScale = speed; }, SHEET ? 2 : 10);
   if (SHEET) await photograph(scene, place);
-  else await run(() => { window.__khanjar.timeScale = 8; });
-  await page.waitForFunction(() => window.__filmed, null, { timeout: 90_000 });
+  const done = await page.waitForFunction(() => window.__filmed, null, { timeout: SCENE_LIMIT }).then(() => true, () => false);
   await run(() => { window.__khanjar.timeScale = 1; });
-  return run(() => window.__film);
+  return done ? run(() => window.__film) : [];
 }
 
-/** One picture from the middle of each shot. */
+/** One picture from the middle of each shot, for at most `SCENE_LIMIT`. */
 async function photograph(scene, place) {
+  const until = Date.now() + SCENE_LIMIT;
   let taken = -1;
-  for (;;) {
-    const shot = await run(() => window.__khanjar.story.shot);
-    if (shot === -1 && taken >= 0) return;
+  while (Date.now() < until) {
+    const { shot, over } = await run(() => ({ shot: window.__khanjar.story.shot, over: window.__filmed }));
+    if (over) return;
     if (shot > taken) {
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(450);
       await page.screenshot({ path: `${SHEET}/${scene}-${place}-${shot}.jpg`, type: 'jpeg', quality: 70 });
       taken = shot;
-    } else await page.waitForTimeout(60);
+    } else await page.waitForTimeout(40);
   }
 }
 
 function judge(name, film) {
   const views = film.flatMap((shot, i) => [shot.first, shot.last].flatMap((faces) => (faces ?? []).map((f) => ({ shot: i, ...f }))));
-  const bad = views.filter((f) => !f.inFrame || f.clear < 0.8 || f.seen < 0.8)
-    .map((f) => `shot ${f.shot} ${f.id} x ${f.x.toFixed(2)} y ${f.y.toFixed(2)} seen ${f.seen} clear ${f.clear}`);
+  const bad = views.filter((f) => {
+    // He is still falling in the first shot of his last words: that one must only keep him in the picture.
+    if (name.startsWith('last words') && f.shot === 0) return f.id === 'mark' && Math.max(Math.abs(f.x), Math.abs(f.y)) > 0.95;
+    return !f.inFrame || f.clear < 0.8 || f.seen < 0.8;
+  }).map((f) => `shot ${f.shot} ${f.id} x ${f.x.toFixed(2)} y ${f.y.toFixed(2)} seen ${f.seen} clear ${f.clear}`);
   check(name, views.length > 6 && bad.length === 0, bad.length ? bad.slice(0, 4).join('; ') : `${film.length} shots, ${views.length} faces checked`);
 }
 

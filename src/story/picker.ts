@@ -11,6 +11,8 @@ const HEAD = 0.24;
 const LENS_ROOM = 0.28;
 const TIGHT_ROOM = 0.12;
 const NEAREST = 0.55;
+/** Nobody's arm, leg or back closer to the lens than this, m: it would fill the picture. */
+export const ELBOW_ROOM = 0.42;
 /** A place on the wrong side of the line between two people is worth this much of one on the right side. */
 const CROSSED = 0.25;
 /** Below this a view is a compromise, and tighter lens room is tried too. */
@@ -38,6 +40,8 @@ export interface Surroundings {
   /** The floor they are on: no camera goes under it. */
   readonly floor: number;
   readonly aspect: number;
+  /** How far the lens stays from everyone, m; `ELBOW_ROOM` when absent. */
+  readonly berth?: number;
 }
 
 /** The line two people make, and the side of it earlier shots were taken from (0: free to choose). */
@@ -60,9 +64,11 @@ export interface TwoBrief {
 interface Candidate extends Placing { readonly prior: number }
 
 const LENSES = [[36, 1], [28, 0.95], [46, 0.88]] as const;
-const HEIGHTS = [[4, 1], [-8, 0.9], [16, 0.95], [30, 0.8], [48, 0.7], [68, 0.6]] as const;
+const HEIGHTS = [[2, 1], [-10, 0.95], [-24, 0.85], [-40, 0.7], [14, 0.95], [30, 0.8], [48, 0.7], [68, 0.6]] as const;
 const SIZES = [[1, 1], [0.78, 0.9], [1.3, 0.85], [0.58, 0.7], [1.7, 0.6]] as const;
 const TURNS = 24;
+/** How far in the view is checked again, as a share of the camera's distance. */
+const CREEP = 0.08;
 
 /** One face, close or medium. */
 export function pickSingle(brief: SingleBrief, around: Surroundings): Picked {
@@ -97,8 +103,8 @@ export function pickTwo(brief: TwoBrief, around: Surroundings): Picked {
         for (let i = 0; i < TURNS; i++) {
           const pos = orbit(middle, distance, (i / TURNS) * Math.PI * 2, height);
           const faces = Math.sqrt(facing(a, pos) * facing(b, pos));
-          // A little headroom: the pair sits above the middle of the frame, clear of the subtitles.
-          const look = middle.clone().addScaledVector(UP, -distance * Math.tan(MathUtils.degToRad(fov / 2)) * 0.22);
+          // A little headroom: the pair sits just above the middle of the frame.
+          const look = middle.clone().addScaledVector(UP, -distance * Math.tan(MathUtils.degToRad(fov / 2)) * 0.14);
           candidates.push({ pos, look, fov, prior: lens * sizing * level * faces * keepsLine(line, pos) });
         }
       }
@@ -117,8 +123,11 @@ function best(candidates: Candidate[], subjects: readonly Face[], around: Surrou
       if (c.prior * worth <= score) break;
       if (c.pos.y < around.floor + 0.2 || !subjects.every((s) => framed(s, c, around.aspect))) continue;
       const seen = Math.min(...subjects.map((s) => visibility(s, c.pos, around)));
-      const worthHere = c.prior * worth * seen ** 3;
-      if (worthHere <= score || !around.space.fits(c.pos, room)) continue;
+      if (c.prior * worth * seen ** 3 <= score) continue;
+      // The camera creeps in during the shot: the view must hold at the end of the move as well.
+      const later = Math.min(seen, ...subjects.map((s) => visibility(s, CREPT.copy(c.pos).lerp(c.look, CREEP), around)));
+      const worthHere = c.prior * worth * later ** 3;
+      if (worthHere <= score || crowded(c.pos, around) || !around.space.fits(c.pos, room)) continue;
       chosen = c;
       score = worthHere;
     }
@@ -136,6 +145,10 @@ export function visibility(face: Face, eye: Vector3, around: Surroundings): numb
   return seen.length / points.length;
 }
 
+function crowded(eye: Vector3, { people, berth = ELBOW_ROOM }: Surroundings): boolean {
+  return [...people.values()].some((limbs) => limbs.some((l) => segmentDistance(eye, eye, l.a, l.b) < l.radius + berth));
+}
+
 function blockedByPeople(face: Face, eye: Vector3, point: Vector3, people: Surroundings['people']): boolean {
   for (const [owner, limbs] of people) {
     for (const limb of limbs) {
@@ -146,9 +159,17 @@ function blockedByPeople(face: Face, eye: Vector3, point: Vector3, people: Surro
   return false;
 }
 
-/** How well a face reads from `eye`: best at three-quarters, fair in profile, nothing from behind. */
+/**
+ * How well a face reads from `eye`: best at three-quarters, fair in profile, nothing from behind; and from level
+ * with the mouth or below it rather than from over the brow, where all there is to see is turban.
+ */
 export function facing(face: Face, eye: Vector3): number {
-  const angle = MathUtils.radToDeg(face.dir.angleTo(TO_EYE.subVectors(eye, face.at)));
+  const to = TO_EYE.subVectors(eye, face.at).normalize();
+  const over = MathUtils.radToDeg(Math.asin(MathUtils.clamp(to.dot(face.up), -1, 1)));
+  return turned(MathUtils.radToDeg(face.dir.angleTo(to))) * brow(over);
+}
+
+function turned(angle: number): number {
   if (angle < 14) return 0.75;
   if (angle < 50) return 1;
   if (angle < 78) return 0.8;
@@ -156,10 +177,18 @@ export function facing(face: Face, eye: Vector3): number {
   return 0.02;
 }
 
-/** A face is framed when it sits inside the safe picture: clear of the edges, the bars and the subtitle strip. */
+function brow(over: number): number {
+  if (over < -45) return 0.4;
+  if (over < 6) return 1;
+  if (over < 18) return 0.8;
+  if (over < 32) return 0.35;
+  return 0.05;
+}
+
+/** A face is framed when it sits inside the safe picture: clear of the edges and the letterbox bars. */
 export function framed(face: Face, placing: Placing, aspect: number): boolean {
   const { x, y, depth } = project(face.at, placing, aspect);
-  return depth > 0 && Math.abs(x) < 0.78 && y > -0.38 && y < 0.7;
+  return depth > 0 && Math.abs(x) < 0.8 && Math.abs(y) < 0.62;
 }
 
 /** Where a point lands in the picture: x and y from -1 to 1, and its distance along the lens. */
@@ -189,13 +218,13 @@ function orbit(center: Vector3, distance: number, turn: number, height: number):
   return new Vector3(center.x + Math.sin(turn) * flat, center.y + Math.sin(up) * distance, center.z + Math.cos(turn) * flat);
 }
 
-/** Aims so the face sits high in the frame with open space ahead of its gaze. */
+/** Aims so the face sits a little high in the frame with open space ahead of its gaze. */
 function leadRoom(face: Face, eye: Vector3, fov: number, aspect: number): Vector3 {
   const ahead = new Vector3().subVectors(face.at, eye);
   const half = ahead.length() * Math.tan(MathUtils.degToRad(fov / 2));
   const right = ahead.normalize().cross(UP).normalize();
   const gaze = Math.sign(right.dot(face.dir)) || 1;
-  return face.at.clone().addScaledVector(right, gaze * half * aspect * 0.2).addScaledVector(UP, -half * 0.2);
+  return face.at.clone().addScaledVector(right, gaze * half * aspect * 0.2).addScaledVector(UP, -half * 0.06);
 }
 
 /** Shortest distance between the segments p1→q1 and p2→q2. */
@@ -211,6 +240,7 @@ export function segmentDistance(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vecto
   return R.copy(p1).addScaledVector(D1, s).distanceTo(TO_EYE.copy(p2).addScaledVector(D2, t));
 }
 
+const CREPT = new Vector3();
 const D1 = new Vector3();
 const D2 = new Vector3();
 const R = new Vector3();

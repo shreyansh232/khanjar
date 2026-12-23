@@ -10,6 +10,8 @@ import { spaceAround, type Space } from './space';
 /** How far around the actors the set is read, m; and how far they may move before it is read again. */
 const REACH = 6.5;
 const REREAD = 2;
+/** A two-shot scoring less than this hides one of the faces. */
+const HOPELESS = 0.05;
 
 /** Shot sizes, as the share of the frame's height a head fills. */
 export const SIZE = { extreme: 0.4, close: 0.3, medium: 0.19, pair: 0.13, wide: 0.085 } as const;
@@ -22,6 +24,8 @@ export interface FrameOpts {
   readonly with?: string;
   /** How far the camera creeps in, as a share of its distance. */
   readonly push?: number;
+  /** Keeps the camera this far from everyone, m, where there is room to: someone is about to fall. */
+  readonly berth?: number;
 }
 
 /** One face the current shot is about, as the camera sees it. */
@@ -60,6 +64,11 @@ export class Operator {
     this.subjects = [];
   }
 
+  /** The shot is about one person only. */
+  get alone(): boolean {
+    return this.subjects.length === 1;
+  }
+
   /** One face. */
   single(id: string, opts: FrameOpts): CameraKey[] {
     const subject = this.performer(id).face();
@@ -70,12 +79,16 @@ export class Operator {
     return move(picked, opts);
   }
 
-  /** Two faces in one frame. */
+  /** Two faces in one frame, or `a` alone where no place shows both. */
   two(a: string, b: string, opts: FrameOpts): CameraKey[] {
     const faces = [this.performer(a).face(), this.performer(b).face()] as const;
     const middle = faces[0].at.clone().add(faces[1].at).multiplyScalar(0.5);
     const around = this.surroundings(middle, new Map([[a, faces[0]], [b, faces[1]]]));
-    const picked = pickTwo({ subjects: faces, size: opts.size, line: this.line(a, b) }, around);
+    const brief = { subjects: faces, size: opts.size, line: this.line(a, b) };
+    const roomy = pickTwo(brief, { ...around, berth: opts.berth });
+    const picked = roomy.score >= HOPELESS || !opts.berth ? roomy : pickTwo(brief, around);
+    // No room for both (a stair, a doorway): the one who matters, alone, beats two halves.
+    if (picked.score < HOPELESS) return this.single(a, { ...opts, size: SIZE.medium, with: b });
     this.subjects = [a, b];
     this.keepSide(a, b, picked.side);
     return move(picked, opts);
@@ -110,6 +123,10 @@ export class Operator {
     const { position: pos, fov, aspect } = this.lens;
     const { x, y, depth } = project(this.performer(id).face().at, { pos, look: this.lens.getWorldDirection(new Vector3()).add(pos), fov }, aspect);
     return { x: (x + 1) / 2, y: (1 - y) / 2, size: 0.12 / (Math.max(0.1, depth) * Math.tan((fov * Math.PI) / 360)) };
+  }
+
+  faceOf(id: string): Vector3 {
+    return this.performer(id).face().at;
   }
 
   private performer(id: string): Performer {

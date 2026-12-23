@@ -61,6 +61,8 @@ export interface Shot {
   readonly camera: readonly CameraKey[] | ((operator: Operator) => readonly CameraKey[]);
   /** How hand-held the camera is: 0 on a tripod, 1 on a shoulder (default for setups the operator finds). */
   readonly handheld?: number;
+  /** The camera turns with this actor's face as it moves (someone falls); half as far when others share the picture. */
+  readonly follow?: string;
   /** The actor whose face stays sharp while the edges of the frame soften. */
   readonly focus?: string;
   readonly ease?: Ease;

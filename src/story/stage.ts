@@ -1,6 +1,6 @@
 // Staged actors for cutscenes: people created for a scene (or Arman's own body, borrowed), placed,
 // turned, walked along straight marks and animated on cue. Everything staged is removed when the scene ends.
-import { Vector3, type Object3D } from 'three';
+import { Vector3, type Mesh, type Object3D } from 'three';
 import { Armory, type Grip } from '../combat/armory';
 import { SPEAR_ON_BACK } from '../characters/template';
 import type { AnimName, Character, GameContext } from '../core/types';
@@ -101,6 +101,9 @@ export class Stage {
       character, performer: new Performer(character.root), armory: new Armory(character.root),
       spear: character.root.getObjectByName(SPEAR_ON_BACK), borrowed: living !== null, grip: 'none', cue, started: 0, look: null,
     };
+    // A skinned mesh is culled by the bounds of the pose it was first drawn in: a man lying down would lose his head
+    // in a close-up of the floor.
+    character.root.traverse((o) => { if ((o as Mesh).isMesh) o.frustumCulled = false; });
     this.actors.set(cue.id, actor);
     return actor;
   }

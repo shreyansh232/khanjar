@@ -4,8 +4,9 @@ import type { Vector3 } from 'three';
 import { events, type CutsceneId } from '../core/events';
 import type { GameContext } from '../core/types';
 import { ClearSet } from './clearSet';
+import { FillLight } from './fillLight';
 import { placeCamera } from './framing';
-import { followAngle, sampleCamera, sway, turnBy, type CameraKey, type Vec3 } from './keyframes';
+import { followAngle, lerp3, sampleCamera, sway, turnBy, type CameraKey, type Vec3 } from './keyframes';
 import { Operator, type FramedFace } from './operator';
 import type { CutsceneOverlay } from './overlay';
 import type { Space } from './space';
@@ -16,6 +17,8 @@ import type { Scene, Shot } from './types';
 /** How quickly a riding camera swings round after the man it follows turns, 1/s. */
 const YAW_FOLLOW_RATE = 1.6;
 const NO_OFFSET: Vec3 = [0, 0, 0];
+/** How much of a followed face's movement the camera turns with when someone else shares the picture. */
+const SHARED_FOLLOW = 0.5;
 
 /** Held to skip (Menu and A on a controller arrive as Enter and Space); Esc skips at once. */
 const HOLD_TO_SKIP = ['Enter', 'Space', 'NumpadEnter'] as const;
@@ -35,9 +38,13 @@ export class Director {
   private readonly operator: Operator;
   /** The current shot's camera move, once the operator has seen the actors in place. */
   private keys: readonly CameraKey[] = [];
+  /** Where the followed face was on the shot's first frame. */
+  private followedFrom: Vec3 | null = null;
+  private readonly fill: FillLight;
 
   constructor(private readonly ctx: GameContext, private readonly stage: Stage, private readonly overlay: CutsceneOverlay) {
     this.operator = new Operator(ctx.scene, ctx.collision, ctx.camera, stage.cast);
+    this.fill = new FillLight(ctx.scene);
   }
 
   /** What is drawn around a point, for scripts that block actors where a scene happens to play. */
@@ -104,6 +111,7 @@ export class Director {
     this.scene = null;
     this.stage.clear();
     this.set.close();
+    this.fill.light(this.ctx.camera, null);
     this.overlay.close();
     this.ctx.camera.fov = this.gameplayFov;
     this.ctx.camera.updateProjectionMatrix();
@@ -132,6 +140,7 @@ export class Director {
       this.yaw = shot.anchorYaw?.() ?? 0;
       this.operator.release();
       this.keys = typeof shot.camera === 'function' ? shot.camera(this.operator) : shot.camera;
+      this.followedFrom = null;
     }
     const clearing = this.scene?.clearSet;
     if (clearing) this.set.update(clearing.around(), clearing.radius);
@@ -151,8 +160,17 @@ export class Director {
     const turn = shot.anchorYaw ? this.yaw : 0;
     const drift = sway(local, this.entered, shot.handheld ?? (typeof shot.camera === 'function' ? 1 : 0));
     const pos = add(add(turnBy(pose.pos, turn), anchor), drift);
-    const look = add(turnBy(pose.look, turn), anchor);
+    const look = shot.follow ? this.following(shot.follow, pose.look) : add(turnBy(pose.look, turn), anchor);
     placeCamera(this.ctx.camera, this.ctx.collision.colliders, pos, look, pose.fov, shot.keepClear);
+    this.fill.light(this.ctx.camera, shot.focus ? this.operator.faceOf(shot.focus) : null);
+  }
+
+  /** The look point carried along with the followed face: all the way when he is alone in the picture. */
+  private following(id: string, look: Vec3): Vec3 {
+    const at = this.operator.faceOf(id).toArray();
+    this.followedFrom ??= at;
+    const moved: Vec3 = [at[0] - this.followedFrom[0], at[1] - this.followedFrom[1], at[2] - this.followedFrom[2]];
+    return add(look, lerp3(NO_OFFSET, moved, this.operator.alone ? 1 : SHARED_FOLLOW));
   }
 }
 

@@ -35,13 +35,36 @@ function isFree(collision: CollisionWorld, space: Space, at: Vector3, [x, z]: Ve
   return !blocked && space.clear(new Vector3(at.x, floor + CHEST, at.z), new Vector3(x, floor + CHEST, z));
 }
 
-/** How far a fallen body must slide along the ground so that neither end of it lies inside a wall. */
-export function clearOfWalls(collision: CollisionWorld, head: Vector3, hips: Vector3): Vec2 {
-  const back = new Vector3().subVectors(hips, head).setY(0).normalize();
-  const buried = (p: Vector3, slide: number): boolean => collision.colliders.some(({ box }) =>
-    box.max.y > p.y + 0.3 && box.distanceToPoint(PROBE.copy(p).addScaledVector(back, slide).setY(p.y + 0.2)) < 0.12);
-  for (let slide = 0; slide < 2; slide += 0.1) if (!buried(head, slide) && !buried(hips, slide)) return [back.x * slide, back.z * slide];
+/** A fallen body as the camera will want it: where the head and hips lie and which way the face looks. */
+export interface Lying { readonly head: Vector3; readonly hips: Vector3; readonly face: Vector3 }
+
+const SLIDES = [0, 0.2, 0.4, 0.6, 0.8, 1, 1.3, 1.6, 2];
+/** Open air wanted over the face, m. */
+const OVER_FACE = 0.7;
+
+/**
+ * The shortest slide along the ground that leaves a fallen man clear of walls and furniture (cushions and tables are
+ * drawn but not solid, so a body can fall into them) with open air over his face. None found: he stays.
+ */
+export function layClear(collision: CollisionWorld, space: Space, { head, hips, face }: Lying): Vec2 {
+  const back = Math.atan2(hips.x - head.x, hips.z - head.z);
+  for (const slide of SLIDES) {
+    for (let i = 0; i < (slide ? TURNS : 1); i++) {
+      const turn = back + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * ((Math.PI * 2) / TURNS);
+      const by = new Vector3(Math.sin(turn) * slide, 0, Math.cos(turn) * slide);
+      if (liesClear(collision, space, head.clone().add(by), hips.clone().add(by), face)) return [by.x, by.z];
+    }
+  }
   return [0, 0];
 }
 
-const PROBE = new Vector3();
+function liesClear(collision: CollisionWorld, space: Space, head: Vector3, hips: Vector3, face: Vector3): boolean {
+  const lift = new Vector3(0, 0.12, 0);
+  const inSolid = [head, hips].some((p) => collision.colliders.some(({ box }) => box.max.y > p.y + LEVEL && box.distanceToPoint(p.clone().add(lift)) < 0.12));
+  const sameFloor = Math.abs(collision.groundAt(head.x, head.z, head.y) - collision.groundAt(hips.x, hips.z, hips.y)) < LEVEL;
+  if (inSolid || !sameFloor) return false;
+  const above = head.clone().addScaledVector(face, OVER_FACE);
+  const aside = new Vector3(hips.z - head.z, 0, head.x - hips.x).setLength(0.22);
+  return space.clear(head, above) && space.clear(head.clone().add(lift), hips.clone().add(lift))
+    && [1, -1].every((side) => space.clear(head.clone().addScaledVector(aside, side).add(lift), above));
+}

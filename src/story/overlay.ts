@@ -1,4 +1,4 @@
-// The cutscene overlay: letterbox bars, the manuscript subtitle panel, name cards, fades to black,
+// The cutscene overlay: letterbox bars, subtitles, name cards, fades to black,
 // the flashback grade and the hold-to-skip ring. While it is up the HUD and markers are hidden.
 import { element, loadTheme } from '../ui/theme';
 import type { Line } from './timeline';

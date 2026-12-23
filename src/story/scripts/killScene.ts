@@ -3,7 +3,7 @@
 // dictates one last entry, and Arman's pride goes unanswered.
 import { Vector3 } from 'three';
 import { SIZE } from '../operator';
-import { clearOfWalls, markNear } from '../marks';
+import { layClear, markNear, type Lying } from '../marks';
 import { Performer } from '../performer';
 import type { ActorCue, Scene, Shot, ShotSource, Vec2 } from '../types';
 import { facingToward, SPEAKER } from './shared';
@@ -17,6 +17,8 @@ const CLEAR_RADIUS = 5;
 const KNEEL_DISTANCE = 0.72;
 /** From the head toward the hips: where the chest is, as a share of the way. */
 const CHEST = 0.45;
+/** The lens stands back this far while he goes down, m: he may fall toward it. */
+const FALLING_ROOM = 1.9;
 /** Long enough for the fall to finish while the cut hides it, s. */
 const FALLEN = 10;
 
@@ -25,14 +27,14 @@ export function killScene(refs: StoryRefs): Scene {
   const { mukund, arman, both } = setups();
 
   const fall: Shot = {
-    duration: 1.5,
-    worldSpeed: 0.3,
+    duration: 2,
+    worldSpeed: 0.6,
     cast: [{ id: 'mark' }, { id: 'arman', look: 'mark' }],
-    camera: (op) => op.single('mark', { size: SIZE.medium, seconds: 1.5, with: 'arman', push: 0.15 }),
-    focus: 'mark',
+    camera: (op) => op.two('mark', 'arman', { size: SIZE.wide, seconds: 2, push: 0.1, berth: FALLING_ROOM }),
+    follow: 'mark',
   };
 
-  /** Lays him flat, slides him clear of any wall he fell into and puts Arman on his knees beside him. */
+  /** Lays him flat, slides him clear of anything he fell into and puts Arman on his knees beside him. */
   const kneel = (): Shot => {
     const cast = layOut(refs);
     return {
@@ -88,17 +90,17 @@ function layOut(refs: StoryRefs): ActorCue[] {
   const { player, collision } = refs;
   const mark = refs.target.character;
   mark.update(FALLEN);
-  const joints = (): { head: Vector3; hips: Vector3 } => ({
-    head: new Performer(mark.root).face().at,
-    hips: mark.root.getObjectByName('pelvis')?.getWorldPosition(new Vector3()) ?? mark.root.position.clone(),
-  });
-  const buried = joints();
-  const [dx, dz] = clearOfWalls(collision, buried.head, buried.hips);
+  const lying = (): Lying => {
+    const { at, dir } = new Performer(mark.root).face();
+    return { head: at, face: dir, hips: mark.root.getObjectByName('pelvis')?.getWorldPosition(new Vector3()) ?? mark.root.position.clone() };
+  };
+  const fell = lying();
+  const [dx, dz] = layClear(collision, refs.spaceAt(fell.head), fell);
   mark.root.position.x += dx;
   mark.root.position.z += dz;
   mark.root.updateMatrixWorld(true);
 
-  const { head, hips } = joints();
+  const { head, hips } = lying();
   const chest = head.clone().lerp(hips, CHEST);
   const floor = collision.groundAt(chest.x, chest.z, chest.y);
   const at = new Vector3(chest.x, floor, chest.z);

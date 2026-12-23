@@ -20,9 +20,12 @@ const LIMBS: readonly (readonly [from: string, to: string, radius: number])[] = 
   ['pelvis', 'neck_01', 0.17],
   ['upperarm_l', 'lowerarm_l', 0.07], ['lowerarm_l', 'hand_l', 0.06],
   ['upperarm_r', 'lowerarm_r', 0.07], ['lowerarm_r', 'hand_r', 0.06],
-  ['thigh_l', 'calf_l', 0.1], ['thigh_r', 'calf_r', 0.1],
+  ['thigh_l', 'calf_l', 0.1], ['calf_l', 'foot_l', 0.09], ['thigh_r', 'calf_r', 0.1], ['calf_r', 'foot_r', 0.09],
 ];
 const HEAD_RADIUS = 0.12;
+/** A wound pagri: this wide, sitting this far above the middle of the head. It hides a face from anyone above it. */
+const PAGRI_RADIUS = 0.135;
+const PAGRI_HEIGHT = 0.17;
 /** A head turns at most this far from where the body points it, rad. */
 const MAX_TURN = 0.95;
 /** How quickly the gaze moves, 1/s. */
@@ -72,6 +75,8 @@ export class Performer {
     const { at, up, dir } = this.face();
     const middle = at.clone().addScaledVector(dir, -0.09);
     out.push({ a: middle.clone().addScaledVector(up, 0.06), b: middle.clone().addScaledVector(up, -0.06), radius: HEAD_RADIUS, head: true });
+    const pagri = middle.clone().addScaledVector(up, PAGRI_HEIGHT);
+    out.push({ a: pagri, b: pagri.clone().addScaledVector(up, 0.08), radius: PAGRI_RADIUS, head: false });
     return out;
   }
 
