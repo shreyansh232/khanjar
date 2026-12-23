@@ -2,6 +2,7 @@
 // sight, which streets round the building to search.
 import { Vector3 } from 'three';
 import type { CollisionWorld } from '../core/collision';
+import type { FiringSpot } from './firingSpot';
 import { distanceXZ, type P2 } from './geometry';
 import type { NavGrid, NavPoint } from './navGrid';
 import { type Goal, LEVEL_TOLERANCE } from './pathSearch';
@@ -14,6 +15,8 @@ const RINGS = [6, 8, 10, 12, 14, 16];
 const BEARINGS = 16;
 /** Hunters keep this far from one another's vantage, m. */
 const APART = 2.5;
+/** What a spot with no view of him loses by it: still worth standing back to, if nowhere sees him. */
+const BLIND_PENALTY = 20;
 const EYE = 1.6;
 const CHEST = 1.2;
 /** A quarry who has moved this far from where the vantage was chosen gets a new one, m. */
@@ -32,16 +35,22 @@ export interface Ground {
   readonly grid: NavGrid;
 }
 
-/** Hunters who share vantages out between them. */
+export interface Vantage extends NavPoint {
+  /** The quarry can be seen from here. */
+  readonly sighted: boolean;
+}
+
+/** Hunters who share places out between them: vantages to watch from, spots to shoot from. */
 export class Posse {
   readonly claims = new Map<Standoff, NavPoint>();
+  readonly firing = new Map<FiringSpot, NavPoint>();
 }
 
 export class Standoff {
   /** Where the quarry was when the way to him proved shut; null while he can be chased. */
   quarry: NavPoint | null = null;
   /** Where to watch him from. */
-  spot: NavPoint | null = null;
+  spot: Vantage | null = null;
   private repickIn = 0;
 
   constructor(private readonly posse: Posse) {}
@@ -54,15 +63,19 @@ export class Standoff {
 
   begin(ground: Ground, at: Goal, from: NavPoint): void {
     this.quarry = { x: at.x, y: at.y ?? from.y, z: at.z };
-    this.choose(ground, from);
+    this.repickIn = REPICK_SECONDS;
+    this.claim(vantage(ground, from, this.quarry, this.taken()));
   }
 
-  /** Keeps the vantage good: a new one when he has moved on, or (now and then) when he cannot be seen from it. */
+  /** Keeps the vantage good: a new one when he has moved on, or (now and then) a better one if it cannot see. */
   update(dt: number, ground: Ground, at: Goal, from: NavPoint): void {
     this.repickIn -= dt;
-    const moved = this.quarry && distanceXZ(at, this.quarry) > MOVED;
-    const blind = this.repickIn <= 0 && this.spot && !sees(ground.collision, this.spot, this.quarry ?? from);
-    if (moved || blind) this.begin(ground, at, from);
+    if (!this.quarry) return;
+    if (distanceXZ(at, this.quarry) > MOVED) return this.begin(ground, at, from);
+    if (this.repickIn > 0 || (this.spot && sees(ground.collision, this.spot, this.quarry))) return;
+    this.repickIn = REPICK_SECONDS;
+    const better = vantage(ground, from, this.quarry, this.taken());
+    if (better?.sighted) this.claim(better);
   }
 
   lift(): void {
@@ -71,18 +84,20 @@ export class Standoff {
     this.posse.claims.delete(this);
   }
 
-  private choose(ground: Ground, from: NavPoint): void {
-    this.repickIn = REPICK_SECONDS;
-    const taken = [...this.posse.claims].filter(([owner]) => owner !== this).map(([, spot]) => spot);
-    this.spot = this.quarry && vantage(ground, from, this.quarry, taken);
-    if (this.spot) this.posse.claims.set(this, this.spot);
+  private taken(): NavPoint[] {
+    return [...this.posse.claims].filter(([owner]) => owner !== this).map(([, spot]) => spot);
+  }
+
+  private claim(spot: Vantage | null): void {
+    this.spot = spot;
+    if (spot) this.posse.claims.set(this, spot);
     else this.posse.claims.delete(this);
   }
 }
 
-/** The best place on `from`'s level to watch `quarry`: in clear view, out from his wall, not already taken. */
-export function vantage(ground: Ground, from: NavPoint, quarry: NavPoint, taken: readonly P2[]): NavPoint | null {
-  let best: NavPoint | null = null;
+/** The best place on `from`'s level to watch `quarry`: out from his wall, not already taken, in view if any is. */
+export function vantage(ground: Ground, from: NavPoint, quarry: NavPoint, taken: readonly P2[]): Vantage | null {
+  let best: Vantage | null = null;
   let bestScore = Infinity;
   for (const ring of RINGS) {
     for (let i = 0; i < BEARINGS; i++) {
@@ -91,9 +106,12 @@ export function vantage(ground: Ground, from: NavPoint, quarry: NavPoint, taken:
       if (!spot || taken.some((t) => distanceXZ(t, spot) < APART)) continue;
       const out = wallDistance(ground.grid, spot, quarry);
       const off = Math.max(0, NEAR_WALL - out) + (out === Infinity ? 0 : Math.max(0, out - FAR_WALL));
-      const score = off * 4 + distanceXZ(from, spot) * 0.3;
-      if (score < bestScore && sees(ground.collision, spot, quarry)) {
-        best = spot;
+      let score = off * 4 + distanceXZ(from, spot) * 0.3;
+      if (score >= bestScore) continue;
+      const sighted = sees(ground.collision, spot, quarry);
+      if (!sighted) score += BLIND_PENALTY;
+      if (score < bestScore) {
+        best = { ...spot, sighted };
         bestScore = score;
       }
     }

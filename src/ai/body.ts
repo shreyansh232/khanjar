@@ -43,11 +43,13 @@ export class Body {
   private readonly camera: Camera;
   private casting = true;
   private readonly path: PathFollower;
+  private readonly world: CollisionWorld;
   /** Set for characters that must animate every frame (fighting guards, the target); the dead always do. */
   priority = false;
 
   constructor(ctx: GameContext, role: Exclude<CharacterRole, 'player'>, seed: number) {
     this.camera = ctx.camera;
+    this.world = ctx.collision;
     this.lod = newLodState(seed % 4);
     this.character = ctx.characters.create(role, seed);
     this.path = new PathFollower(this.character.root.position);
@@ -86,9 +88,9 @@ export class Body {
   }
 
   /** Gives way to another body: through the world, but never over an edge. */
-  nudge(collision: CollisionWorld, dx: number, dz: number): void {
-    pathfinderFor(collision).grid.refresh();
-    if (!this.dropsAt(collision, { x: this.position.x + dx, z: this.position.z + dz })) this.push(collision, dx, dz);
+  nudge(dx: number, dz: number): void {
+    pathfinderFor(this.world).grid.refresh();
+    if (!this.dropsAt(this.world, { x: this.position.x + dx, z: this.position.z + dz })) this.push(this.world, dx, dz);
   }
 
   turnTo(heading: number, dt: number): void {

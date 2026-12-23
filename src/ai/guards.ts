@@ -10,6 +10,7 @@ import type { Vec2 } from '../world/layout';
 import { Archery } from './archery';
 import { Body } from './body';
 import { Volley } from './bowman';
+import { REPORT_WITHIN_SECONDS, type Watchman } from './corpses';
 import { detectionRate, inViewCone } from './detection';
 import { headingTo, type P2, wrapAngle } from './geometry';
 import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
@@ -19,7 +20,7 @@ import { Posse } from './standoff';
 
 const EYE_HEIGHT = 1.6;
 const PLAYER_CHEST = 1.2;
-/** How long men search round a building for someone last seen up on it, s. */
+/** How long men search round a building for someone last seen up on it, or round a body, s. */
 const SWEEP_SECONDS = 12;
 /** A hunting guard engages within this distance (and about the same height), and breaks off beyond `DISENGAGE`. */
 const ENGAGE = 8;
@@ -71,7 +72,7 @@ export function sightRamp(seen: number, distance: number): number {
 const EYE = new Vector3();
 const TARGET_POINT = new Vector3();
 
-export class Guard implements GuardView, Combatant {
+export class Guard implements GuardView, Combatant, Watchman {
   readonly fighter: EnemyFighter;
   private readonly body: Body;
   private readonly armory: Armory;
@@ -116,6 +117,7 @@ export class Guard implements GuardView, Combatant {
   get detection(): number { return this.brain.meter; }
   get alive(): boolean { return this.body.alive; }
   get aware(): boolean { return this.brain.state === 'alert'; }
+  get idle(): boolean { return this.alive && this.brain.state === 'patrol'; }
   get engaged(): boolean { return this.fighting && this.body.alive; }
   get hasKey(): boolean { return this.holdsKey; }
   /** Stood back from a player he cannot reach, with eyes on him: he can call the others. */
@@ -137,6 +139,16 @@ export class Guard implements GuardView, Combatant {
   /** Draws an unaware guard to `at` for `seconds` (a commotion); an alerted one ignores it. */
   lure(at: Goal, seconds: number): void {
     this.duty.lure(at, seconds);
+  }
+
+  /** Walks over to a body he has made out. */
+  investigate(body: Vector3): void {
+    this.duty.lure(body, REPORT_WITHIN_SECONDS, body);
+  }
+
+  /** Hunts round `at` for whoever left a body there. */
+  searchAround(at: Goal): void {
+    this.brain.search(at, SWEEP_SECONDS);
   }
 
   get drawing(): boolean { return this.archery?.drawing ?? false; }
@@ -221,7 +233,7 @@ export class Guard implements GuardView, Combatant {
   }
 
   nudge(dx: number, dz: number): void {
-    this.body.nudge(this.ctx.collision, dx, dz);
+    this.body.nudge(dx, dz);
   }
 
   setShown(shown: boolean): void {
