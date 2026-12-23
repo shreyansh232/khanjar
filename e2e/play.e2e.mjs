@@ -275,7 +275,11 @@ try {
       if (!indoors && collision.lineOfSight(eye, body.clone().setY(0.5))) break;
     }
     finder.faceToward(body, 100);
+    // He stands a moment, or he can turn back to his round before anyone has looked for him.
+    finder.act = () => undefined;
   });
+  await advance(0.6);
+  await run(() => delete window.__khanjar.mission.guards[1].act);
   const reported = await page.waitForFunction(() => window.__causes.includes('body'), null, { timeout: 60_000 }).then(() => true, () => false);
   const found = await run(() => {
     const { guards } = window.__khanjar.mission;
