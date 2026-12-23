@@ -64,6 +64,24 @@ describe('DistrictFolk', () => {
     expect(folk.present.filter((b) => b.position.z > 40 && b.position.z < 110).length).toBeGreaterThan(8);
   });
 
+  it('sends some home, out of sight, while the machine cannot keep up', () => {
+    const { folk, look } = cityAt(-88, 74, -88, 200);
+    for (let i = 0; i < 120; i++) folk.update(0.2);
+    expect(folk.present.length).toBeGreaterThan(FOLK_TUNING.core);
+    folk.strained = true;
+    look(-88, 74, -88, -200);
+    for (let i = 0; i < 20; i++) folk.update(0.5);
+    expect(folk.present.length).toBeLessThanOrEqual(FOLK_TUNING.core);
+    expect(folk.present.length).toBeGreaterThan(5);
+  });
+
+  it('starts with a part of the company and lets the rest join', () => {
+    const { folk } = cityAt(-88, 74, -88, 200);
+    expect(folk.bodies.length).toBe(FOLK_TUNING.core);
+    for (let i = 0; i < 200; i++) folk.update(0.1);
+    expect(folk.bodies.length).toBe(FOLK_TUNING.company);
+  });
+
   it('sends everyone home on a restart', () => {
     const { folk } = cityAt(-88, 74, -88, 200);
     folk.update(1);

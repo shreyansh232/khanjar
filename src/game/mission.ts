@@ -71,6 +71,8 @@ export interface KhanjarMission extends Mission {
    * rule fires; guards stay blind for a moment after the scene too. `markHeld`: the scene has borrowed the mark.
    */
   ambient(dt: number, markHeld?: boolean): void;
+  /** Fewer people in the streets, for a machine that cannot keep up. */
+  thinCrowd(on: boolean): void;
   /** Starts the contract over. */
   restart(): void;
 }
@@ -283,6 +285,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     get blended() { return blended; },
     get restricted() { return restricted; },
     get fleeing() { return crowd.fleeing; },
+    thinCrowd: (on: boolean) => { crowd.strained = on; },
     get ledger() { return done.has('ledger'); },
     get done() { return optionalLines(done); },
     target,

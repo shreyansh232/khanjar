@@ -39,7 +39,7 @@ describe('planFolk', () => {
   });
 
   it('never asks for a group larger than the company', () => {
-    for (const p of plans) expect((p.kind === 'walk' ? p.party.members : p.places).length).toBeLessThan(FOLK_TUNING.company / 2);
+    for (const p of plans) expect((p.kind === 'walk' ? p.party.members : p.places).length).toBeLessThan(FOLK_TUNING.core / 2);
   });
 });
 

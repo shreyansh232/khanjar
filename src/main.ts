@@ -70,6 +70,7 @@ async function main(): Promise<void> {
     }
     debug.cameraOverride?.(camera);
     view.render(scene, camera);
+    mission.thinCrowd(view.strained);
     ctx.input.endFrame();
   });
   document.body.dataset.ready = 'true';

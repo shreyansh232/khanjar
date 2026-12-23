@@ -67,6 +67,10 @@ class FrameRenderer implements Renderer {
     });
   }
 
+  get strained(): boolean {
+    return this.governor.reach < 1;
+  }
+
   resize(w: number, h: number): void {
     this.size = { w, h };
     this.applySize();

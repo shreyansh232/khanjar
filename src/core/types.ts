@@ -134,6 +134,8 @@ export interface Player {
 
 export interface Renderer {
   readonly renderer: WebGLRenderer;
+  /** Fewer pixels have not been enough: the scene itself is too much for this machine. */
+  readonly strained: boolean;
   render(scene: Scene, camera: PerspectiveCamera): void;
   resize(width: number, height: number): void;
 }

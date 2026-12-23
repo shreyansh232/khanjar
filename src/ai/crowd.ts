@@ -41,6 +41,11 @@ export class Crowd {
     this.folk = new DistrictFolk(ctx, this.flights);
   }
 
+  /** Set while the machine cannot keep up: fewer people go out into the quarters. */
+  set strained(strained: boolean) {
+    this.folk.strained = strained;
+  }
+
   /** Feet positions of every living civilian (live references). */
   get positions(): readonly Vector3[] {
     return this.living.map((b) => b.position);
