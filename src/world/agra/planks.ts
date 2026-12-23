@@ -4,7 +4,7 @@ import type { Vec2 } from '../layout';
 import type { CityKit } from './cityKit';
 import { plank } from './parts';
 
-const PLANKS: readonly (readonly [from: Vec2, to: Vec2, y: number])[] = [
+export const PLANKS: readonly (readonly [from: Vec2, to: Vec2, y: number])[] = [
   // The bazaar to the mohalla, over the lane's first stretch, and on to the courtyard houses.
   [[8, -40], [8, -47], 6.6], [[-3, -52], [3, -52], 6.6], [[6, -57], [6, -65], 6.75], [[6, -84.5], [6, -90], 6.5],
   // The bazaar to the streets round the mosque.

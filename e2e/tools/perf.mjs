@@ -1,4 +1,4 @@
-// Frame-time and garbage probe: node e2e/tools/perf.mjs [seconds=5] [street|fight|roof|fort|palace]
+// Frame-time and garbage probe: node e2e/tools/perf.mjs [seconds=5] [street|fight|roof|fort|palace|a district of MAP_SPOTS]
 // Samples rAF deltas (p50/p95/p99/max, main-thread ms per frame, frames > 33 ms per minute), draw calls, triangles and the JS heap's
 // allocation rate (sum of heap growth between samples, so collections don't hide garbage) while the player
 // stands in the busy bazaar, in a 3-guard fight, on a roof overlooking the bazaar, in the fort's outer ward or in the palace court.
@@ -10,7 +10,13 @@ const fight = scenario === 'fight';
 const game = await bootGame();
 await game.begin();
 await game.setInvulnerable(true, { blind: !fight });
-const SPOTS = { roof: [-8, 7, -20], fort: [-98, 0, -3], palace: [-130, 0, 3] };
+/** Busy or far-seeing places in the newer quarters; the last two look over them from above. */
+const MAP_SPOTS = {
+  mohalla: [-10, 0, -64], square: [-92, 0, 56], mansion: [-130, 0, 71.6], nakhas: [-88, 0, -47], marble: [-153.5, 0, -63.5],
+  sarai: [44, 0, 0.6], katra: [38, 0, 62.6], garden: [43.5, 0, 112], village: [54, 0, -70], ghat: [-158, 0, 113],
+  tripolia: [-74, 11.2, 44.5], rampart: [-76, 14.1, -18],
+};
+const SPOTS = { roof: [-8, 7, -20], fort: [-98, 0, -3], palace: [-130, 0, 3], ...MAP_SPOTS };
 await (SPOTS[scenario] ? game.teleport(...SPOTS[scenario]) : game.teleport(0, 0, fight ? -32 : -8));
 if (fight) {
   await game.run(() => {
