@@ -30,7 +30,7 @@ export function addYard(kit: Kit): void {
 function well(kit: Kit, x: number, z: number): void {
   kit.add(cs(x, 0, z, 2.2, 0.9, 2.2), 'sandstone', '#c9a07a', { hit: 'prop', tag: 'fort-well', round: true });
   kit.add(cs(x, 0.9, z, 2.4, 0.12, 2.4), 'sandstone', '#d9b48a', { round: true });
-  kit.add(cs(x, 0.85, z, 1.6, 0.06, 1.6), 'plain', '#1d2a2c', { round: true });
+  kit.add(cs(x, 0.85, z, 1.6, 0.06, 1.6), 'water', '#1d2a2c', { round: true });
   for (const s of [-1, 1]) kit.solid(cs(x + s * 1.05, 0.9, z, 0.18, 1.9, 0.18), 'wood', '#c8a47c', { tag: 'fort-well' });
   kit.skin(cs(x, 2.7, z, 2.5, 0.16, 0.18), 'wood', '#c8a47c');
   kit.skin(cs(x, 1.9, z, 0.5, 0.5, 0.5), 'wood', '#d4b088');
@@ -40,7 +40,7 @@ function well(kit: Kit, x: number, z: number): void {
 function troughs(kit: Kit): void {
   for (const [x, z] of [[-92, -17.8], [-98, -17.8]]) {
     kit.solid(cs(x, 0, z, 3.2, 0.6, 0.7), 'sandstone', '#b8946e', { tag: 'fort-trough' });
-    kit.skin(cs(x, 0.55, z, 2.9, 0.06, 0.45), 'plain', WATER);
+    kit.skin(cs(x, 0.55, z, 2.9, 0.06, 0.45), 'water', WATER);
   }
 }
 
@@ -80,9 +80,11 @@ function tent(kit: Kit, x: number, z: number, i: number): void {
 
 function fire(kit: Kit, x: number, z: number): void {
   kit.solid(cs(x, 0, z, 1.0, 0.25, 1.0), 'sandstone', '#8f7658', { tag: 'fort-fire' });
-  kit.skin(cs(x, 0.25, z, 0.7, 0.05, 0.7), 'glow', '#ff6a1a');
-  kit.skin(cs(x, 0.3, z, 0.3, 0.35, 0.3), 'glow', '#ffb04a');
-  kit.add(cs(x, 0.25, z - 0.0, 0.1, 0.1, 0.1), 'dark', '#ffffff', {});
+  kit.skin(cs(x, 0.2, z, 0.34, 0.07, 0.34), 'glow', '#ff6a1a');
+  for (const [dx, dz, w, d] of [[0, -0.12, 0.7, 0.09], [0.05, 0.13, 0.62, 0.08], [-0.13, 0, 0.09, 0.66], [0.14, 0.02, 0.08, 0.6]]) {
+    kit.skin(cs(x + dx, w > d ? 0.25 : 0.32, z + dz, w, 0.09, d), 'wood', '#3a2c22', { round: false });
+  }
+  kit.flame(x, 0.3, z, 0.7, true);
 }
 
 /** Crates, sacks and jars grouped as cover across the open ward. */
@@ -112,7 +114,7 @@ function culvertYard(kit: Kit): void {
   const z0 = FORT_BOUNDS.south + THICK;
   const x = CULVERT.x;
   kit.skin(cs(x, 0, z0 - 2, CULVERT.half * 2 - 0.2, 0.04, THICK), 'plain', '#3f5560');
-  kit.skin(cs(x, 0, z0 + 2.5, 1.4, 0.03, 5), 'plain', WATER);
+  kit.skin(cs(x, 0, z0 + 2.5, 1.4, 0.03, 5), 'water', WATER);
   for (const s of [-1, 1]) kit.skin(cs(x + s * 0.8, 0, z0 + 2.5, 0.2, 0.14, 5), 'sandstone', '#b8946e');
   kit.skin(cs(x, 0, FORT_BOUNDS.south - 0.6, 3.6, 0.1, 1.2), 'sandstone', '#a07a58');
   kit.skin(cs(x, 1.95, z0 - THICK - 0.05, CULVERT.half * 2 + 0.7, 0.45, 0.14), 'sandstone', '#d9b48a');

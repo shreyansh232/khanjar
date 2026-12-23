@@ -2,7 +2,7 @@
 // turned, walked along straight marks and animated on cue. Everything staged is removed when the scene ends.
 import { Vector3, type Mesh, type Object3D } from 'three';
 import { Armory, type Grip } from '../combat/armory';
-import { SPEAR_ON_BACK } from '../characters/template';
+import { SPEAR_SET_DOWN } from '../characters/template';
 import type { AnimName, Character, GameContext } from '../core/types';
 import { Performer } from './performer';
 import type { ActorCue, Vec2 } from './types';
@@ -99,7 +99,7 @@ export class Stage {
     if (!living) this.ctx.scene.add(character.root);
     const actor: Actor = {
       character, performer: new Performer(character.root), armory: new Armory(character.root),
-      spear: character.root.getObjectByName(SPEAR_ON_BACK), borrowed: living !== null, grip: 'none', cue, started: 0, look: null,
+      spear: character.root.getObjectByName(SPEAR_SET_DOWN), borrowed: living !== null, grip: 'none', cue, started: 0, look: null,
     };
     // A skinned mesh is culled by the bounds of the pose it was first drawn in: a man lying down would lose his head
     // in a close-up of the floor.

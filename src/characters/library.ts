@@ -1,16 +1,13 @@
-// Loads the character GLBs and the shared animation clips once.
+// Loads the people, what they are made of and carry, and the shared animation clips, once.
 import type { AnimationClip, Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { BodyId, ClipName, HairId, OutfitId } from './variants';
-
-export type ModelId = OutfitId | BodyId | HairId;
-
-const MODEL_IDS: readonly ModelId[] = [
-  'male_peasant', 'male_ranger', 'female_peasant', 'male_body', 'female_body', 'hair_beard', 'hair_parted', 'hair_long',
-];
+import { stockArms } from './arms';
+import { loadFabric, type Fabric } from './fabric';
+import { PERSON_IDS, type ClipName, type PersonId } from './variants';
 
 export interface Library {
-  readonly models: Readonly<Record<ModelId, Group>>;
+  readonly people: ReadonlyMap<PersonId, Group>;
+  readonly fabric: Fabric;
   readonly clips: ReadonlyMap<ClipName, AnimationClip>;
   /** Skeleton the clips were authored on (for proportion fitting). */
   readonly animRig: Group;
@@ -20,11 +17,11 @@ const url = (file: string): string => `${import.meta.env.BASE_URL}assets/charact
 
 export async function loadLibrary(): Promise<Library> {
   const loader = new GLTFLoader();
-  const [anims, ...models] = await Promise.all([
-    loader.loadAsync(url('animations.glb')),
-    ...MODEL_IDS.map((id) => loader.loadAsync(url(`${id}.glb`))),
+  const [anims, arms, fabric, ...people] = await Promise.all([
+    loader.loadAsync(url('animations.glb')), loader.loadAsync(url('arms.glb')), loadFabric(PERSON_IDS),
+    ...PERSON_IDS.map(async (id) => [id, (await loader.loadAsync(url(`${id}.glb`))).scene] as const),
   ]);
-  const byId = Object.fromEntries(MODEL_IDS.map((id, i) => [id, models[i].scene])) as Record<ModelId, Group>;
+  stockArms(arms.scene, fabric.garment);
   const clips = new Map(anims.animations.map((c) => [c.name as ClipName, c]));
-  return { models: byId, clips, animRig: anims.scene };
+  return { people: new Map(people), fabric, clips, animRig: anims.scene };
 }

@@ -1,16 +1,18 @@
-// Character factory: Quaternius humans (CC0) dressed per role, sharing geometry, materials and clips.
-import { AnimationClip, Group, Object3D, Vector3 } from 'three';
+// Character factory: tailored people dyed per role, sharing geometry, materials and clips.
+import { AnimationClip, Group, Object3D, type SkinnedMesh, Vector3 } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimName, Character, CharacterFactory, CharacterRole } from '../core/types';
 import { AnimatedCharacter, type Build } from './character';
 import { type Library, loadLibrary } from './library';
-import { shareSkeleton } from './mergeSkinned';
 import { BakedClip } from './motion/bakedClip';
-import { buildTemplate } from './template';
+import { enter, wear } from './onStage';
+import { shareSkeleton } from './rig';
+import { buildTemplate, FAR_MESH, NEAR_MESHES } from './template';
 import { type ClipName, type Variant, pickVariant, variantKey } from './variants';
 
 export async function loadCharacters(): Promise<CharacterFactory> {
   const lib = await loadLibrary();
+  wear(lib.fabric);
   const templates = new Map<string, { group: Group; build: Build }>();
   const baked = new Map<ClipName, BakedClip>();
 
@@ -35,6 +37,8 @@ export async function loadCharacters(): Promise<CharacterFactory> {
       const { group, build } = templateFor(variant);
       const root = cloneSkinned(group);
       shareSkeleton(root);
+      const mesh = (name: string): SkinnedMesh => root.getObjectByName(name) as SkinnedMesh;
+      enter(root, NEAR_MESHES.map(mesh), mesh(FAR_MESH));
       return new AnimatedCharacter(root, { clip, of: (anim) => variant.clips[anim] }, build);
     },
   };
@@ -64,7 +68,7 @@ function buildOf(lib: Library, v: Variant, group: Group): Build {
     return pelvis(rig).getWorldPosition(new Vector3()).y - rig.getWorldPosition(new Vector3()).y;
   };
   return {
-    legRatio: pelvis(lib.models[v.outfit]).position.length() / pelvis(lib.animRig).position.length(),
+    legRatio: pelvis(lib.people.get(v.person)!).position.length() / pelvis(lib.animRig).position.length(),
     stature: height(group) / height(lib.animRig),
   };
 }

@@ -1,20 +1,39 @@
 # World asset attribution
 
-All textures below are from [Poly Haven](https://polyhaven.com), released under
-**CC0 1.0** (public domain, no attribution required; credited here anyway).
-Downloaded as the 1k JPG set (`diff` albedo, `nor_gl` OpenGL normal, `arm` AO/roughness/metal).
-Files are unmodified.
+Surfaces are from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution required; credited here anyway).
 
-| Files (`<id>_{diff,nor_gl,arm}_1k.jpg`) | Used for | Source | Author(s) |
+Changes to all of them: resized to 512-2048 px, ambient occlusion multiplied into the colour, brightness raised so
+eight bits hold it well (contrast raised for `ashlar` and `limewash`, lowered for `marble`), and packed as WebP:
+`<name>_c` is colour, `<name>_n` holds the OpenGL normal's x and y in red and green and roughness in blue.
+
+| Files (`<name>_{c,n}.webp`) | Used for | Source | Author(s) |
 |---|---|---|---|
-| `red_sandstone_wall` | sandstone walls, trims, fort, gate | https://polyhaven.com/a/red_sandstone_wall | Amal Kumar |
-| `white_plaster_rough_02` | limewashed plaster walls, roof terraces | https://polyhaven.com/a/white_plaster_rough_02 | Rob Tuytel |
-| `red_brick_plaster_patch_02` | lakhori-brick walls | https://polyhaven.com/a/red_brick_plaster_patch_02 | Rob Tuytel |
-| `red_sandstone_pavement` | main street paving | https://polyhaven.com/a/red_sandstone_pavement | Amal Kumar |
-| `dry_ground_01` | packed earth lanes, alleys, outskirts | https://polyhaven.com/a/dry_ground_01 | Rob Tuytel |
-| `weathered_brown_planks` | timber: stalls, shutters, planks, carts | https://polyhaven.com/a/weathered_brown_planks | Dimitrios Savva, Rico Cilliers |
+| `ashlar` | dressed stone: fort, trims, houses | https://polyhaven.com/a/sandstone_blocks_08 | Rob Tuytel |
+| `rubble` | weathered courses in dressed stone | https://polyhaven.com/a/medieval_blocks_03 | Rob Tuytel |
+| `slabs` | street and guardroom paving | https://polyhaven.com/a/stone_pavers | Amal Kumar |
+| `limewash` | plaster, small painted things | https://polyhaven.com/a/white_plaster_02 | Rob Tuytel |
+| `brick` | brick walls, brick under plaster | https://polyhaven.com/a/medieval_red_brick | Rob Tuytel |
+| `earth` | packed earth | https://polyhaven.com/a/dirt_floor | eye-candy.xyz |
+| `gravel` | stony patches in earth | https://polyhaven.com/a/brown_mud_dry | Rob Tuytel |
+| `planks` | boards: stalls, shutters, carts | https://polyhaven.com/a/dark_wooden_planks | Amal Kumar |
+| `timber` | posts and furniture | https://polyhaven.com/a/wood_table_worn | Dimitrios Savva, Rico Cilliers |
+| `weave` | cloth | https://polyhaven.com/a/rough_linen | colormass, Rico Cilliers |
+| `sacking` | sacks, awning canvas | https://polyhaven.com/a/hessian_230 | colormass, Rico Cilliers |
+| `iron` | iron and brass | https://polyhaven.com/a/rusty_metal_02 | Rob Tuytel |
+| `thatch` | thatch and straw | https://polyhaven.com/a/thatch_roof_angled | Rob Tuytel, Dimitrios Savva |
+| `turf` | lawns, hedges | https://polyhaven.com/a/leafy_grass | Charlotte Baglioni |
+| `bark` | tree trunks | https://polyhaven.com/a/bark_brown_02 | Rob Tuytel |
+| `tiles` | terracotta floors | https://polyhaven.com/a/patio_tiles | Dario Barresi |
+| `leather` | leather | https://polyhaven.com/a/brown_leather | Rob Tuytel |
+| `marble` | marble | https://ambientcg.com/a/Marble012 | Lennart Demes |
 
-License: https://creativecommons.org/publicdomain/zero/1.0/
+`plants.glb` (trees, palms, shrubs, flowers, grass), `leaves.webp` (sprigs, fronds and flowers) and `ripples.webp` (water)
+are original, grown and drawn by scripts written for this game.
+Jali lattice, carpets, dust and noise are drawn at runtime (`src/world/canvasTextures.ts`, `src/world/surfaces.ts`).
 
-Procedural textures (jali lattice, carpet weave, dust) are drawn at runtime in
-`src/world/canvasTextures.ts`; the sky is three.js `Sky` (MIT).
+## Sky
+
+`sky_4k.webp` is [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) by Greg Zaal and
+Jarod Guest, Poly Haven, CC0 1.0. Changes: turned so its sun is in the middle, cut a little below the horizon, and
+stored log-encoded (`log2(1 + 8x) / 7`) in eight bits.

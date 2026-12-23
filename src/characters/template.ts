@@ -1,15 +1,15 @@
-// Builds one ready-to-clone character per visual variant: outfit + head + hair on one skeleton,
-// tinted materials, props pinned to bones, scaled to height with feet at y=0 facing +Z.
+// Builds one ready-to-clone character per visual variant: a tailored person, dyed, scaled to height with feet at
+// y=0 facing +Z, with weapons pinned to its bones.
 import {
-  AnimationClip, AnimationMixer, Box3, BufferGeometry, Group, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D,
-  Quaternion, SkinnedMesh, Vector3,
+  AnimationClip, AnimationMixer, Color, Group, Matrix4, Mesh, Object3D, Quaternion, SkinnedMesh, Sphere, Vector3,
 } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimName } from '../core/types';
+import { arm } from './arms';
+import { dyed } from './dye';
 import type { Library } from './library';
-import { drawnTalwarProp, headwearProp, khanjarProp, sheathedTalwarProp, spearProp } from './props';
-import { mergeSkinnedParts } from './mergeSkinned';
-import { attachAtWorld, headOnlyGeometry, rebind, worldPosition } from './rig';
+import { drawnTalwarProp, khanjarProp, sheathedKhanjarProp, sheathedTalwarProp, spearProp } from './props';
+import { attachAtWorld, worldPosition } from './rig';
 import type { Variant } from './variants';
 
 /** Names of the two player daggers: one in the sash, one shown in the hand only while stabbing. */
@@ -19,38 +19,37 @@ export const BLADE_IN_SASH = 'khanjar_sash';
 export const TALWAR_AT_HIP = 'talwar_hip';
 export const TALWAR_IN_HAND = 'talwar_hand';
 export const SPEAR_IN_HAND = 'spear_hand';
-export const SPEAR_ON_BACK = 'spear_back';
+/** The spear a fighter let go of to draw his sword; combat/armory.ts lays it on the ground where he stood. */
+export const SPEAR_SET_DOWN = 'spear_down';
+
+/** The meshes in every person's GLB: three drawn close up, one light stand-in for the distance. */
+export const NEAR_MESHES = ['garment', 'skin', 'hair'] as const;
+export const FAR_MESH = 'far';
 
 const UP = new Vector3(0, 1, 0);
-const HAIR_COLOUR = 0x1d1612;
 /** Clip time (s) at which the stab clip's fist is furthest forward. */
 const STAB_CONTACT_TIME = 0.28;
 /** Blade direction at the stab contact frame: forward and slightly down. */
 const STAB_BLADE_DIRECTION = new Vector3(0, -0.25, 1).normalize();
-const headGeometries = new WeakMap<BufferGeometry, BufferGeometry>();
+/** Average colour of the painted skins, for stand-ins that have no picture (linear). */
+const SKIN_MEAN = new Color(0.31, 0.155, 0.085);
+/** Wide enough for every pose, so nobody pays to measure a moving body. */
+const REACH = new Sphere(new Vector3(0, 0.95, 0), 1.9);
 
 export function buildTemplate(lib: Library, v: Variant, clips: Readonly<Record<AnimName, AnimationClip>>): Group {
-  const rig = cloneSkinned(lib.models[v.outfit]);
-  removeHidden(rig, v.hide);
-  const head = addSkinnedParts(rig, lib.models[v.body], true);
-  if (v.hair) addSkinnedParts(rig, lib.models[v.hair], false);
-  tint(rig, v);
-
-  const fit = new Group();
-  fit.add(rig);
+  const rig = tailored(lib, v);
   const root = new Group();
   root.name = 'character';
-  root.add(fit);
-  normalize(root, fit, rig, v.height);
-  if (v.headwear) attachHeadwear(rig, head, headwearProp(v.headwear, v.headwearColor));
+  root.add(rig);
+  root.updateMatrixWorld(true);
   if (v.weapon === 'spear') attachSpears(root, rig, clips.idle, v.swordLength > 0);
   if (v.weapon === 'khanjar') attachKhanjars(root, rig, clips.stab);
   if (v.talwar) {
     attachToBone(rig, 'pelvis', named(sheathedTalwarProp(), TALWAR_AT_HIP), new Vector3(0.17, -0.02, 0.04),
       new Vector3(0.15, -1, -0.45));
   }
+  if (v.shield) attachShield(rig);
   if (v.swordLength > 0) attachInGrip(rig, named(drawnTalwarProp(v.swordLength), TALWAR_IN_HAND, false));
-  mergeSkinnedParts(rig);
   root.traverse((o) => { if ((o as Mesh).isMesh) o.castShadow = true; });
   root.scale.set(v.girth, 1, v.girth);
   return root;
@@ -62,12 +61,22 @@ function named(prop: Object3D, name: string, visible = true): Object3D {
   return prop;
 }
 
-/** The spear in the fist; fighters also get one slung across the back, shown once they draw the talwar. */
+/** The spear in the fist; fighters also have the one they set down to draw the talwar, hidden until then. */
 function attachSpears(root: Object3D, rig: Object3D, idle: AnimationClip, fighter: boolean): void {
   posed(root, idle, 0, () => attachToHand(rig, named(spearProp(), SPEAR_IN_HAND), UP));
   if (!fighter) return;
-  attachToBone(rig, 'spine_03', named(spearProp(), SPEAR_ON_BACK, false), new Vector3(0, -0.15, -0.17),
-    new Vector3(1, 0.9, 0));
+  const down = named(spearProp(), SPEAR_SET_DOWN, false);
+  down.matrixAutoUpdate = false;
+  root.add(down);
+}
+
+/** A dhal slung across the shoulders, bosses outward. */
+function attachShield(rig: Object3D): void {
+  const slung = new Group();
+  const shield = arm('dhal');
+  shield.rotation.set(0.12, Math.PI, 0.5);
+  slung.add(shield);
+  attachToBone(rig, 'spine_03', slung, new Vector3(0, -0.06, -0.13), UP);
 }
 
 /**
@@ -84,88 +93,28 @@ function attachInGrip(rig: Object3D, prop: Object3D): void {
   attachAtWorld(boneOf(rig, 'hand_r'), prop, basis);
 }
 
-function removeHidden(rig: Object3D, tokens: readonly string[]): void {
-  const doomed: Object3D[] = [];
-  rig.traverse((o) => { if ((o as Mesh).isMesh && tokens.some((t) => o.name.includes(t))) doomed.push(o); });
-  for (const o of doomed) o.removeFromParent();
+/** The person's own model, dyed and scaled; its feet already stand on y = 0. */
+function tailored(lib: Library, v: Variant): Group {
+  const rig = new Group();
+  rig.add(cloneSkinned(lib.people.get(v.person)!));
+  dress(rig, lib, v);
+  rig.scale.setScalar(v.height / (rig.getObjectByName('Armature')!.userData.height as number));
+  return rig;
 }
 
-/**
- * Copies the skinned meshes of `source` onto `rig`'s skeleton. For a full body only the head is kept
- * (the outfit covers the rest). Returns the meshes added.
- */
-function addSkinnedParts(rig: Object3D, source: Object3D, headOnly: boolean): SkinnedMesh[] {
-  const added: SkinnedMesh[] = [];
-  source.traverse((o) => {
-    if (!(o as SkinnedMesh).isSkinnedMesh) return;
-    const src = o as SkinnedMesh;
-    const isBody = headOnly && src.geometry.getAttribute('position').count > 3000;
-    const geometry = isBody ? headGeometry(src) : src.geometry;
-    const mesh = new SkinnedMesh(geometry, src.material);
-    mesh.name = src.name;
-    mesh.bindMatrix.copy(src.bindMatrix);
-    mesh.position.copy(src.position);
-    mesh.quaternion.copy(src.quaternion);
-    mesh.scale.copy(src.scale);
-    const parent = (src.parent && rig.getObjectByName(src.parent.name)) || rig;
-    parent.add(mesh);
-    mesh.skeleton = src.skeleton;
-    rebind(mesh, rig);
-    added.push(mesh);
-  });
-  return added;
-}
-
-function headGeometry(body: SkinnedMesh): BufferGeometry {
-  let g = headGeometries.get(body.geometry);
-  if (!g) headGeometries.set(body.geometry, (g = headOnlyGeometry(body.geometry, body.skeleton)));
-  return g;
-}
-
-/** Cloth is authored greyscale, so multiplying by a colour dyes it. Skin gets a gentle tone shift. */
-function tint(rig: Object3D, v: Variant): void {
-  const dyed = new Map<Material, Material>();
-  rig.traverse((o) => {
-    const mesh = o as Mesh;
-    if (!mesh.isMesh) return;
-    const swap = (m: Material): Material => {
-      let out = dyed.get(m);
-      if (!out) dyed.set(m, (out = dyedMaterial(m as MeshStandardMaterial, v)));
-      return out;
-    };
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
-  });
-}
-
-function dyedMaterial(m: MeshStandardMaterial, v: Variant): Material {
-  const colour = /Peasant|Ranger/.test(m.name) ? v.cloth
-    : /Regular|Superhero/.test(m.name) ? v.skin
-      : /Hair/.test(m.name) ? HAIR_COLOUR : null;
-  if (colour === null) return m;
-  const copy = m.clone();
-  copy.color.setHex(colour);
-  return copy;
-}
-
-/** Turns the model to face +Z, scales it to `height` and drops its feet onto y = 0. */
-function normalize(root: Group, fit: Group, rig: Object3D, height: number): void {
-  root.updateMatrixWorld(true);
-  const forward = worldPosition(rig, 'ball_l').sub(worldPosition(rig, 'foot_l'));
-  fit.rotation.y = -Math.atan2(forward.x, forward.z);
-  root.updateMatrixWorld(true);
-  const box = new Box3().setFromObject(fit);
-  const scale = height / (box.max.y - box.min.y);
-  fit.scale.setScalar(scale);
-  fit.position.y = -box.min.y * scale;
-  root.updateMatrixWorld(true);
-}
-
-function attachHeadwear(rig: Object3D, headMeshes: SkinnedMesh[], prop: Object3D): void {
-  const box = new Box3();
-  for (const m of headMeshes) expandByDrawnVertices(box, m);
-  const centre = box.getCenter(new Vector3());
-  const world = new Matrix4().makeTranslation(centre.x, box.max.y - 0.085, centre.z);
-  attachAtWorld(boneOf(rig, 'Head'), prop, world);
+/** Dyes every mesh and gives it its material. Skin is painted, so close up its "dye" is only a change of tone. */
+function dress(rig: Object3D, lib: Library, v: Variant): void {
+  const tone = new Color(v.skin);
+  const flatSkin = tone.clone().multiply(SKIN_MEAN).getHex();
+  const materials = { garment: lib.fabric.garment, skin: lib.fabric.skin(v.person), hair: lib.fabric.hair, [FAR_MESH]: lib.fabric.garment };
+  for (const [name, material] of Object.entries(materials)) {
+    const mesh = rig.getObjectByName(name) as SkinnedMesh | undefined;
+    if (!mesh) throw new Error(`${v.person} has no ${name} mesh`);
+    mesh.geometry = dyed(mesh.geometry, { ...v.dyes, skin: name === FAR_MESH ? flatSkin : v.skin });
+    mesh.geometry.boundingSphere = REACH;
+    mesh.boundingSphere = REACH;
+    mesh.material = material;
+  }
 }
 
 /** Puts a weapon in the right fist (current pose) with its +Y pointing along `direction` in world space. */
@@ -198,20 +147,9 @@ function attachKhanjars(root: Object3D, rig: Object3D, stab: AnimationClip): voi
   inHand.name = BLADE_IN_HAND;
   inHand.visible = false;
   posed(root, stab, STAB_CONTACT_TIME, () => attachToHand(rig, inHand, STAB_BLADE_DIRECTION));
-  const inSash = khanjarProp();
+  const inSash = sheathedKhanjarProp();
   inSash.name = BLADE_IN_SASH;
   attachToBone(rig, 'pelvis', inSash, new Vector3(0.06, 0.04, 0.13), new Vector3(0.5, 1, 0.3));
-}
-
-/** Bounds of the vertices a skinned mesh actually draws (head meshes share the whole body's buffers). */
-function expandByDrawnVertices(box: Box3, mesh: SkinnedMesh): void {
-  const index = mesh.geometry.getIndex();
-  const count = index ? index.count : mesh.geometry.getAttribute('position').count;
-  const p = new Vector3();
-  for (let i = 0; i < count; i++) {
-    mesh.getVertexPosition(index ? index.getX(i) : i, p);
-    box.expandByPoint(mesh.localToWorld(p));
-  }
 }
 
 function boneOf(rig: Object3D, name: string): Object3D {
