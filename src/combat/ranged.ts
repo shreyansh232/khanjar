@@ -70,6 +70,8 @@ export class Ranged implements RangedView {
     this.projectiles = new Projectiles(ctx.scene, ctx.collision);
     this.pickups = new Pickups(ctx.scene);
     this.playerBody = { who: 'player', position: arena.player.position, radius: arrow.radius, height: arrow.height };
+    // An arrow frozen in the air through a scene would land the moment it ended.
+    events.on('cutsceneStart', () => this.projectiles.dropArrows());
     events.on('arrowDraw', ({ at, stage }) => this.effects.flash(new Vector3(at.x, at.y, at.z), stage === 'start' ? 0.7 : 1.1));
   }
 

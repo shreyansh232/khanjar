@@ -66,16 +66,47 @@ describe('running from a guard', () => {
   });
 });
 
+/** A guard 2 m behind Arman on open ground, already fighting him. */
+function fighting() {
+  const ctx = {
+    camera: new PerspectiveCamera(), scene: new Scene(), collision: new CollisionWorld(), input: running,
+    characters: { create: () => fake<Character>({ root: new Object3D() }) },
+  } as unknown as GameContext;
+  const player = createPlayer(ctx, new Vector3());
+  const guard = new Guard(ctx, [[0, -2], [0, -8]], 0, 'regular');
+  guard.provoke({ x: 0, z: 0 });
+  guard.update(DT, { player, blended: false, watching: true });
+  /** Runs `seconds` of the guard's own time. */
+  const run = (seconds: number, sighting: { watching: boolean; scene?: boolean }): void => {
+    for (let t = 0; t < seconds; t += DT) guard.update(DT, { player, blended: false, ...sighting });
+  };
+  return { player, guard, run };
+}
+
+describe('a scene during a hunt', () => {
+  it('takes no time from it: after 8 s he stands where he was, and is soon back in the fight', () => {
+    const { guard, run } = fighting();
+    const at = guard.position.clone();
+    run(8, { watching: false, scene: true });
+    expect(guard.state).toBe('alert');
+    expect(guard.position.distanceTo(at)).toBe(0);
+    // The moment's grace that follows a scene, then he has his eyes back.
+    run(1.5, { watching: false });
+    run(DT, { watching: true });
+    expect(guard.engaged).toBe(true);
+  });
+
+  it('stops the clock of a search too', () => {
+    const { guard, run } = fighting();
+    guard.searchAround({ x: 0, z: 0 });
+    run(14, { watching: false, scene: true }); // longer than any search runs
+    expect(guard.state).toBe('search');
+  });
+});
+
 describe('a guard who leaves the fight', () => {
   it('does not hold his half-swung blow over for the next time', () => {
-    const ctx = {
-      camera: new PerspectiveCamera(), scene: new Scene(), collision: new CollisionWorld(), input: running,
-      characters: { create: () => fake<Character>({ root: new Object3D() }) },
-    } as unknown as GameContext;
-    const player = createPlayer(ctx, new Vector3());
-    const guard = new Guard(ctx, [[0, -2], [0, -8]], 0, 'regular');
-    guard.provoke({ x: 0, z: 0 });
-    guard.update(DT, { player, blended: false, watching: true });
+    const { player, guard } = fighting();
     expect(guard.fighter.beginAttack()).toBe(true);
     // A scene: the guards no longer watch him.
     guard.update(DT, { player, blended: false, watching: false });
