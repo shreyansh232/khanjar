@@ -66,6 +66,23 @@ async function untilBlowDue(i, lead, seconds = 6) {
   return false;
 }
 
+/**
+ * Taps Space in the page on the very frame guard 0's blow is `lead` s away: a key sent from here arrives late on a busy
+ * machine. `left` then brings the blow that close. False when no blow came.
+ */
+const dodgeWhenDue = (lead, left) => run(([lead, left]) => new Promise((done) => {
+  const { fighter } = window.__khanjar.mission.guards[0];
+  const giveUp = window.__gameTime + 6;
+  const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space' }));
+  window.__onFrame = () => {
+    const due = fighter.windupLeft <= lead;
+    if (!due && window.__gameTime < giveUp) return;
+    if (left) fighter.timer = left;
+    key('keydown');
+    window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; done(due); };
+  };
+}), [lead, left]);
+
 async function untilGame(pred, seconds) {
   const end = (await game.gameTime()) + seconds;
   while ((await game.gameTime()) < end) {
@@ -185,8 +202,7 @@ try {
     await fresh();
     await faceOff(0, { gap: 2.6 });
     await run(() => { window.__khanjar.timeScale = 0.1; });
-    const due = await untilBlowDue(0, lead);
-    await page.keyboard.press('Space');
+    const due = await dodgeWhenDue(lead);
     await game.waitGame(0.12);
     await run(() => { window.__khanjar.timeScale = 1; });
     await game.waitGame(0.6);
@@ -195,13 +211,8 @@ try {
   // The hardest case: the press and the blow are processed in the same frame.
   await fresh();
   await faceOff(0, { gap: 2.6 });
-  await untilBlowDue(0, 0.3);
-  await run(() => {
-    window.__khanjar.mission.guards[0].fighter.timer = 0.002;
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
-  });
+  await dodgeWhenDue(0.3, 0.002);
   await game.waitGame(0.1);
-  await page.keyboard.up('Space');
   await game.waitGame(0.6);
   sweep.push({ lead: 'same frame', health: (await combat()).health, dodged: (await events('dodge')).length });
   check('dodging avoids the blow however late (0.3 s .. same frame as impact)',
