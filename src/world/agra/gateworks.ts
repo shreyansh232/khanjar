@@ -7,6 +7,7 @@ import type { MaterialKey } from '../materials';
 import { UNIT_BOX, archHeight, archPanel, merlonGeometry, pishtaq } from '../shapes';
 import { STONE, specOf, type CityKit } from './cityKit';
 import { OCTAGON, cuspedScreen } from './forms';
+import { starPanels } from './panels';
 import { roofKiosk } from './toppings';
 import type { Side } from './types';
 
@@ -59,7 +60,7 @@ export function greatGate(kit: CityKit, g: GateSpec): void {
     const id = `${g.id}-${i}`;
     const box = boxAt(g, a, b, -v, v, 0, g.height);
     kit.mass(box, mat, color, id);
-    for (const side of [...(g.climb ?? '')] as Side[]) if (isOuterEnd(g, side, i, piers.length)) kit.handholds(specOf(id, box), side, trim);
+    for (const side of [...(g.climb ?? '')] as Side[]) if (isOuterEnd(g, side, i, piers.length)) kit.handholds(specOf(id, box), side, trim, 'lane', starPanels);
   });
   for (const face of [-1, 1]) dressFace(kit, g, face, piers, trim);
   crown(kit, g, trim);
@@ -71,6 +72,12 @@ function isOuterEnd(g: GateSpec, side: Side, i: number, count: number): boolean 
   if (alongPassage) return true;
   const low = side === 'e' || side === 's';
   return low ? i === 0 : i === count - 1;
+}
+
+/** Which way (true compass) the face at the low (-1) or high (1) end of the passage looks. */
+function faceSide(g: GateSpec, face: number): Side {
+  if (g.through === 'z') return face > 0 ? 'n' : 's';
+  return face > 0 ? 'w' : 'e';
 }
 
 function dressFace(kit: CityKit, g: GateSpec, face: number, piers: [number, number][], trim: string): void {
@@ -96,7 +103,7 @@ function dressFace(kit: CityKit, g: GateSpec, face: number, piers: [number, numb
       for (const s of [-1, 1]) batch.add('marble', UNIT_BOX, front.clone().multiply(place(o.at * flip + s * (o.half + border + 0.06), 0, 0.12, 0, 0.12, top + 0.12, 0.14)), { color: colour(STONE.white) });
       batch.add('marble', UNIT_BOX, front.clone().multiply(place(o.at * flip, top, 0.12, 0, w + border * 2 + 0.24, 0.12, 0.14)), { color: colour(STONE.white) });
     }
-    for (const [a, b] of piers) {
+    if (!g.climb?.includes(faceSide(g, face))) for (const [a, b] of piers) {
       const room = b - a - 2.2;
       const columns = Math.floor(room / 2.1);
       for (let c = 0; c < columns; c++) {

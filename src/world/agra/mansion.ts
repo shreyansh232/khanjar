@@ -13,6 +13,7 @@ import { archRow, floor, steps } from './parts';
 import { MANSION, MANSION_AXIS as AXIS, RIVER_TERRACE as TERRACE } from './sites';
 import type { TreeSpec } from './trees';
 import type { Side } from './types';
+import type { Rect } from './types';
 
 const [E, S, W, N] = MANSION;
 const WALL = { h: 5.6, t: 1.4 } as const;
@@ -137,18 +138,25 @@ function octKiosk(kit: CityKit, x: number, y: number, z: number): void {
 }
 
 const BED_TONES = ['#7f8a45', '#8a9150', '#74803f'];
-const FLOWERS = ['#c8412f', '#e3a63a', '#d9d2c2', '#b2476a', '#dd7a2c'];
+
+const WALK = 1.7;
+const CHANNEL = 0.8;
+
+/** The four planted quarters. */
+function quarters(): Rect[] {
+  const [x0, x1, z0, z1] = [TERRACE_WEST + 6, W - 6.5, S + 3, N - 3];
+  const cx = (x0 + x1) / 2;
+  const off = WALK + CHANNEL;
+  return [[x0, z0, cx - off, AXIS - off], [x0, AXIS + off, cx - off, z1], [cx + off, z0, x1, AXIS - off], [cx + off, AXIS + off, x1, z1]];
+}
 
 /** Four-part garden: raised walks of brick and stone, narrow channels between them, a pool where they cross. */
 function garden(kit: CityKit): void {
   const [x0, x1, z0, z1] = [TERRACE_WEST + 6, W - 6.5, S + 3, N - 3];
   const cx = (x0 + x1) / 2;
-  const walk = 1.7;
-  const water = 0.8;
+  const [walk, water] = [WALK, CHANNEL];
   const rng = createRng(1640);
-  for (const [a, b] of [[x0, cx - walk - water], [cx + walk + water, x1]]) {
-    for (const [c, d] of [[z0, AXIS - walk - water], [AXIS + walk + water, z1]]) quarter(kit, a, c, b, d, rng);
-  }
+  for (const q of quarters()) quarter(kit, q, rng);
   kit.pool([x0 - 1, AXIS - water, x1, AXIS + water], 0.05);
   kit.pool([cx - water, z0, cx + water, z1], 0.052);
   for (const s of [-1, 1]) {
@@ -164,16 +172,9 @@ function garden(kit: CityKit): void {
   kit.skin(cs(cx, 0.86, AXIS, 1.5, 0.1, 1.5), 'marble', STONE.white, { round: true });
 }
 
-function quarter(kit: CityKit, x0: number, z0: number, x1: number, z1: number, rng: () => number): void {
+function quarter(kit: CityKit, [x0, z0, x1, z1]: Rect, rng: () => number): void {
   floor(kit, [x0, z0, x1, z1], 0.02, 'turf', pick(rng, BED_TONES));
   for (const [bx0, bz0, bx1, bz1] of [[x0, z0, x1, z0 + 0.3], [x0, z1 - 0.3, x1, z1], [x0, z0, x0 + 0.3, z1], [x1 - 0.3, z0, x1, z1]]) kit.skin([bx0, 0, bz0, bx1, 0.14, bz1], 'sandstone', STONE.buff);
-  for (let i = 0; i < 150; i++) {
-    const edge = rng() < 0.7;
-    const x = edge ? (rng() < 0.5 ? x0 + range(rng, 0.5, 1.4) : x1 - range(rng, 0.5, 1.4)) : range(rng, x0 + 1, x1 - 1);
-    const z = range(rng, z0 + 0.6, z1 - 0.6);
-    kit.skin(cs(x, 0, z, 0.26, range(rng, 0.2, 0.42), 0.26), 'foliage', '#6f7d3c', { round: true });
-    kit.skin(cs(x, range(rng, 0.3, 0.42), z, 0.2, 0.12, 0.2), 'foliage', pick(rng, FLOWERS), { round: true });
-  }
 }
 
 /** Cypress along the walks, orange and mango in the quarters. */
@@ -185,5 +186,17 @@ export function mansionTrees(): TreeSpec[] {
     trees.push({ species: 'cypress', x: cx + s * 4.1, z: S + 6 + i * 4.2, h: 6.4 }, { species: 'cypress', x: cx + s * 4.1, z: N - 6 - i * 4.2, h: 6.4 });
   }
   for (const x of [x0 + 5, x0 + 11, x1 - 11, x1 - 5]) for (const z of [S + 9, S + 17, N - 9, N - 17]) trees.push({ species: 'neem', x, z, h: 5.4 });
-  return trees;
+  return [...trees, ...quarters().flatMap(flowerBeds)];
+}
+
+/** Roses in drifts inside each quarter, marigolds thick along its kerbs. */
+function flowerBeds([x0, z0, x1, z1]: Rect): TreeSpec[] {
+  const rng = createRng(Math.round(x0 * 3 + z0));
+  const border = (at: number, from: number, to: number, alongX: boolean): TreeSpec[] => Array.from({ length: Math.round((to - from) / 0.55) }, (_, i) => {
+    const [u, v] = [from + (i + 0.5) * 0.55 + range(rng, -0.12, 0.12), at + range(rng, -0.16, 0.16)];
+    return { species: 'marigold', x: alongX ? u : v, z: alongX ? v : u, h: range(rng, 0.38, 0.62) };
+  });
+  const drifts = Array.from({ length: 5 }, () => [range(rng, x0 + 2.5, x1 - 2.5), range(rng, z0 + 2.5, z1 - 2.5)] as const);
+  const roses = drifts.flatMap(([x, z]) => Array.from({ length: 9 }, (): TreeSpec => ({ species: 'rose', x: x + range(rng, -1.7, 1.7), z: z + range(rng, -1.7, 1.7), h: range(rng, 0.7, 1.15) })));
+  return [...border(z0 + 0.8, x0 + 0.6, x1 - 0.6, true), ...border(z1 - 0.8, x0 + 0.6, x1 - 0.6, true), ...border(x0 + 0.8, z0 + 1.2, z1 - 1.2, false), ...border(x1 - 0.8, z0 + 1.2, z1 - 1.2, false), ...roses];
 }

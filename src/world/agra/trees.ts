@@ -8,7 +8,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createRng, range, type Rng } from '../rand';
 
-export type Species = 'neem' | 'pipal' | 'palm' | 'cypress';
+export type Species = 'neem' | 'pipal' | 'palm' | 'cypress' | 'rose' | 'marigold';
 export interface TreeSpec {
   readonly species: Species;
   readonly x: number;
@@ -22,6 +22,11 @@ export interface TreeSpec {
 const UP = new Vector3(0, 1, 0);
 const TONES: Record<Species, readonly string[]> = {
   neem: ['#7d8a4c', '#8b9656', '#6f7d45'], pipal: ['#7c8f4a', '#8c9a50'], palm: ['#8a9355', '#98985a'], cypress: ['#4f5f3a', '#586842'],
+  rose: ['#6f7d45', '#7d8a4c'], marigold: ['#7f8f48', '#8b9656'],
+};
+/** Colours of the flowers on those that bloom. */
+const BLOOMS: Partial<Record<Species, readonly string[]>> = {
+  rose: ['#c23a35', '#d98a94', '#e9ddcf', '#a62c48'], marigold: ['#e8932a', '#e6b52f', '#d96d1f'],
 };
 
 /** A spray of small leaves on a clear ground. */
@@ -40,6 +45,28 @@ function leafTexture(): CanvasTexture {
     g.beginPath();
     g.ellipse(size / 2 + Math.cos(a) * r, size / 2 + Math.sin(a) * r, range(rng, 4, 8), range(rng, 2, 3.4), rng() * Math.PI, 0, Math.PI * 2);
     g.fill();
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** One full blossom, rings of petals paling outward; tinted by the plant. */
+function petalTexture(): CanvasTexture {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  if (!g) throw new Error('2D canvas unavailable for petals');
+  for (const [ring, count] of [[1, 11], [0.68, 9], [0.38, 7]] as const) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + ring * 2;
+      const light = Math.round(150 + ring * 105);
+      g.fillStyle = `rgb(${light},${light},${light})`;
+      g.beginPath();
+      g.ellipse(size / 2 + Math.cos(a) * size * 0.27 * ring, size / 2 + Math.sin(a) * size * 0.27 * ring, size * 0.2, size * 0.14, a, 0, Math.PI * 2);
+      g.fill();
+    }
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -73,6 +100,7 @@ function branch(from: Vector3, to: Vector3, r0: number, r1: number): BufferGeome
 interface Model {
   leaves: BufferGeometry;
   wood: BufferGeometry;
+  blooms?: BufferGeometry;
 }
 
 /** Crown models are 1 m high in total; instances scale them. */
@@ -123,43 +151,65 @@ function cypressTree(rng: Rng): Model {
   return { leaves: mergeGeometries(leaves)!, wood: branch(new Vector3(), new Vector3(0, 0.2, 0), 0.02, 0.018) };
 }
 
+/** A flowering clump: a low mound of leaves with blossoms on its upper side. */
+function shrub(rng: Rng): Model {
+  const heart = new Vector3(0, 0.3, 0);
+  const on = (r: number, low: number): Vector3 => {
+    const dir = new Vector3(range(rng, -1, 1), range(rng, low, 1), range(rng, -1, 1)).normalize();
+    return new Vector3(dir.x * r, 0.42 + dir.y * r * 0.95, dir.z * r);
+  };
+  const leaves = Array.from({ length: 22 }, () => card(on(range(rng, 0.2, 0.42), -0.8), heart, 0.42, rng));
+  const blooms = Array.from({ length: 11 }, () => card(on(0.5, 0.05), heart, 0.17, rng));
+  return { leaves: mergeGeometries(leaves)!, wood: branch(new Vector3(), new Vector3(0, 0.3, 0), 0.03, 0.02), blooms: mergeGeometries(blooms)! };
+}
+
 function models(): Record<Species, Model> {
   return {
+    rose: shrub(createRng(61)), marigold: shrub(createRng(67)),
     neem: broadTree(createRng(11), 0.36, 0.34), pipal: broadTree(createRng(23), 0.52, 0.26), palm: palmTree(createRng(31)), cypress: cypressTree(createRng(47)),
   };
 }
 
-function materials(patch: (m: MeshStandardMaterial) => Material): { leaf: Material; bark: Material } {
+function materials(patch: (m: MeshStandardMaterial) => Material): { leaf: Material; bark: Material; petal: Material } {
   const leaf = new MeshStandardMaterial({ map: leafTexture(), alphaTest: 0.35, side: DoubleSide, roughness: 0.8, vertexColors: true });
   leaf.name = 'leaves';
-  return { leaf: patch(leaf), bark: patch(new MeshStandardMaterial({ color: '#7c6350', roughness: 1 })) };
+  const petal = new MeshStandardMaterial({ map: petalTexture(), alphaTest: 0.4, side: DoubleSide, roughness: 0.7, vertexColors: true });
+  petal.name = 'petals';
+  return { leaf: patch(leaf), bark: patch(new MeshStandardMaterial({ color: '#7c6350', roughness: 1 })), petal: patch(petal) };
 }
 
 /** Grown trees as instances. `patch` adapts the materials (thinner haze for the far bank). */
 export function plantTrees(specs: readonly TreeSpec[], shadows: boolean, patch: (m: MeshStandardMaterial) => Material = (m) => m): Group {
   const group = new Group();
   group.name = 'world:trees';
-  const { leaf, bark } = materials(patch);
+  const { leaf, bark, petal } = materials(patch);
   const grown = models();
   for (const species of Object.keys(grown) as Species[]) {
     const own = specs.filter((s) => s.species === species);
     if (own.length === 0) continue;
-    for (const [geometry, material, isLeaf] of [[grown[species].leaves, leaf, true], [grown[species].wood, bark, false]] as const) {
-      const mesh = new InstancedMesh(geometry, material, own.length);
-      const rng = createRng(own.length * 7 + species.length);
-      own.forEach((s, i) => {
-        const girth = s.h * range(rng, 0.88, 1.15);
-        mesh.setMatrixAt(i, new Matrix4().compose(
-          new Vector3(s.x, s.y ?? 0, s.z), new Quaternion().setFromAxisAngle(UP, rng() * Math.PI * 2), new Vector3(girth, s.h, girth),
-        ));
-        const tone = isLeaf ? new Color(TONES[species][i % TONES[species].length]).multiplyScalar(range(rng, 0.85, 1.15)) : new Color(1, 1, 1);
-        mesh.setColorAt(i, tone);
-      });
-      mesh.castShadow = shadows;
-      mesh.receiveShadow = shadows;
-      mesh.computeBoundingSphere();
+    const { leaves, wood, blooms } = grown[species];
+    const parts: [BufferGeometry, Material, readonly string[]][] = [[leaves, leaf, TONES[species]], [wood, bark, ['#ffffff']]];
+    if (blooms) parts.push([blooms, petal, BLOOMS[species]!]);
+    for (const [geometry, material, tones] of parts) {
+      const mesh = instances(geometry, material, own, tones);
+      mesh.castShadow = mesh.receiveShadow = shadows;
       group.add(mesh);
     }
   }
   return group;
+}
+
+/** One part of every tree of a kind. The same seed each time, so crown, trunk and flowers turn together. */
+function instances(geometry: BufferGeometry, material: Material, own: readonly TreeSpec[], tones: readonly string[]): InstancedMesh {
+  const mesh = new InstancedMesh(geometry, material, own.length);
+  const rng = createRng(own.length * 7 + own[0].species.length);
+  own.forEach((s, i) => {
+    const girth = s.h * range(rng, 0.88, 1.15);
+    mesh.setMatrixAt(i, new Matrix4().compose(
+      new Vector3(s.x, s.y ?? 0, s.z), new Quaternion().setFromAxisAngle(UP, rng() * Math.PI * 2), new Vector3(girth, s.h, girth),
+    ));
+    mesh.setColorAt(i, new Color(tones[i % tones.length]).multiplyScalar(range(rng, 0.88, 1.12)));
+  });
+  mesh.computeBoundingSphere();
+  return mesh;
 }

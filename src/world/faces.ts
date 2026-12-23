@@ -90,4 +90,9 @@ export class FacePainter {
   add(key: MaterialKey, geometry: BufferGeometry, at: FacePlacement, color: Color, worldUV = false): void {
     this.batch.add(key, geometry, this.matrix(at), { color, worldUV });
   }
+
+  /** A piece at a matrix the caller has worked out, for turns `matrix` does not cover. */
+  place(key: MaterialKey, geometry: BufferGeometry, at: Matrix4, color: Color): void {
+    this.batch.add(key, geometry, at, { color });
+  }
 }

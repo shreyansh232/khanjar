@@ -14,8 +14,8 @@ import { QUALITY, ResolutionGovernor, type QualityLevel } from './quality';
 import { installShaderGlobals, sharedUniforms } from './shaderGlobals';
 import { bakeSkyVolume } from './skyVolume';
 
-const EXPOSURE = 0.8;
-const SKY_LIGHT = 3.5;
+const EXPOSURE = 0.82;
+const SKY_LIGHT = 5.2;
 
 class FrameRenderer implements Renderer {
   readonly renderer: WebGLRenderer;
