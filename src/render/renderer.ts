@@ -16,7 +16,8 @@ import { installShaderGlobals, sharedUniforms } from './shaderGlobals';
 import { bakeSkyVolume } from './skyVolume';
 
 const EXPOSURE = 0.82;
-const SKY_LIGHT = 5.2;
+/** Brightness of the photographed sky as a light, against the sun's: by this hour open shade gets about a fifth of what sunlit ground does. */
+const SKY_LIGHT = 2.4;
 
 class FrameRenderer implements Renderer {
   readonly renderer: WebGLRenderer;
