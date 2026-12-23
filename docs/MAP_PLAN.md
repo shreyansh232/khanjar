@@ -18,7 +18,7 @@ the fort "west" of the bazaar. The new code (`src/world/agra/`) uses the true co
 
 | Quarter | From the sources | Silhouette | Ground route | Roof route | Reason to go | Landmark seen from it |
 |---|---|---|---|---|---|---|
-| Riverfront | Yamuna below the fort's east wall; elephant fights on the strand | Fort wall over water, boats | Strand from the ghat to the marble yard | Fort's outer wall, boat sheds | Way round the fort out of its gate's sight | The tomb over the bend |
+| The strand | Yamuna below the fort's east wall; elephant fights on the strand | Fort wall over water, boats | Between wash lines, nets and huts, from the mansion to the marble yard | Fort's outer wall | Way round the fort out of its gate's sight | The tomb over the bend |
 | Bathing steps | Ghats between the mansions | Row of kiosks on a stone terrace | Ghat street and the steps | Kiosk roofs from the last house | Crowd to vanish in; boats | Fort, far-bank tombs |
 | Prince's Mansion | Dara Shikoh's palace, beside the fort | Octagonal domed towers on a red embankment | Gatehouse, walled garden, river steps | Garden wall, arcade roof, towers | A guarded noble house to enter | River and tomb |
 | Tripolia Square | Square between fort gate and mosque, evening market | Three-arched gate | Open square with stalls and performers | Shop arcades round it | Densest crowd in the city | Mosque and fort at once |

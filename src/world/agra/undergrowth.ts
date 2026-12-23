@@ -10,7 +10,7 @@ import { OUTWARD } from './types';
 import { FIELD_PATHS } from './westside';
 
 /** Reaches of the near bank, south to north, that no boat, landing or bather keeps clear. */
-const REED_BEDS: readonly Vec2[] = [[-120, -100], [-94, -82], [-46, -39], [-30, -26], [22, 45]];
+const REED_BEDS: readonly Vec2[] = [[-120, -100], [-94, -82], [-46, -39], [24, 45]];
 
 export function undergrowth(trees: readonly TreeSpec[]): TreeSpec[] {
   const rng = createRng(1764);

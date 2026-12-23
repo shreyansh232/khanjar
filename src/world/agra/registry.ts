@@ -18,6 +18,7 @@ import { addPlanks } from './planks';
 import { addSarai } from './sarai';
 import { addSquare } from './square';
 import { addSheds } from './sheds';
+import { addStrand } from './strand';
 import { AGRA_HOUSES } from './districts';
 import { houseFaces } from './houseFaces';
 import { addHouses } from './houses';
@@ -37,6 +38,7 @@ export function agraKit(): CityKit {
   addSquare(k);
   addMansion(k);
   addGhat(k);
+  addStrand(k);
   addNakhas(k);
   addMarbleYard(k);
   addSarai(k);

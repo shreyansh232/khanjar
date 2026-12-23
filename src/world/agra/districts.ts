@@ -4,7 +4,8 @@ import { GHAT_LIFE, MANSION_LIFE, MARBLE_HOUSES, MARBLE_LIFE, NAKHAS_LIFE, SQUAR
 import { haveliHouses } from './haveli';
 import { MOHALLA_GATHERINGS, MOHALLA_HAVELIS, MOHALLA_HOUSES, MOHALLA_PATHS } from './mohalla';
 import { NORTHSIDE_GATHERINGS, NORTHSIDE_HOUSES, NORTHSIDE_PATHS } from './northside';
-import { FIELDS, GARDEN, GHAT, KATRA, MANSION, MARBLE_YARD, MOSQUE, NAKHAS, SARAI, SQUARE } from './sites';
+import { FIELDS, GARDEN, GHAT, KATRA, MANSION, MARBLE_YARD, MOSQUE, NAKHAS, SARAI, SQUARE, STRAND } from './sites';
+import { STRAND_LIFE } from './strand';
 import type { District, House } from './types';
 import { FIELD_PATHS, GARDEN_GATHERINGS, GARDEN_HOUSES, GARDEN_PATHS, KATRA_GATHERINGS, KATRA_HOUSES, KATRA_PATHS, KATRA_ROUNDS, SARAI_GATHERINGS, SARAI_HOUSES, SARAI_PATHS, SARAI_ROUNDS, TOLL_ROUNDS } from './westside';
 
@@ -23,6 +24,7 @@ export const DISTRICTS: readonly District[] = [
   { ...NONE, ...SQUARE_LIFE, id: 'square', name: 'Tripolia Square', area: SQUARE },
   { ...NONE, ...MANSION_LIFE, id: 'mansion', name: "The Prince's Mansion", area: MANSION },
   { ...NONE, ...GHAT_LIFE, id: 'ghat', name: 'The bathing steps', area: GHAT },
+  { ...NONE, ...STRAND_LIFE, id: 'strand', name: 'The strand', area: STRAND },
   { ...NONE, ...NAKHAS_LIFE, id: 'nakhas', name: 'The Nakhas', area: NAKHAS },
   { ...NONE, ...MARBLE_LIFE, id: 'marble', name: 'The marble yard', area: MARBLE_YARD, houses: MARBLE_HOUSES },
   { ...NONE, id: 'sarai', name: 'The sarai', area: SARAI, houses: SARAI_HOUSES, paths: SARAI_PATHS, gatherings: SARAI_GATHERINGS, rounds: SARAI_ROUNDS },

@@ -1,9 +1,7 @@
 // How people use the open grounds of the city: where they walk, where they stand about and where guards go round. What
 // is built on them: square.ts, mosque.ts, mansion.ts, ghat.ts, nakhas.ts, marbleYard.ts. Compass: see types.ts.
 import { GHAT, MANSION, MANSION_AXIS as AXIS, RIVER_TERRACE } from './sites';
-import { house, type District, type House } from './types';
-
-type Life = Pick<District, 'paths' | 'gatherings' | 'rounds'>;
+import { house, type House, type Life } from './types';
 
 export const SQUARE_LIFE: Life = {
   paths: [

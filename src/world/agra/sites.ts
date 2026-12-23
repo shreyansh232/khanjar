@@ -30,6 +30,9 @@ export const KATRA: Rect = [33, 48, 94, 88];
 /** A nobleman's walled garden, north of the cloth market. */
 export const GARDEN: Rect = [31, 91, 97, 133];
 
+/** Sand between the fort's river wall and the water. */
+export const STRAND: Rect = [-187, -44, -169, 34];
+
 /** Livestock market below the fort (Pelsaert's Nakhas) and the marble yard at the stone landing. */
 export const NAKHAS: Rect = [-128, -124, -62, -46];
 export const MARBLE_YARD: Rect = [-180, -108, -134, -48];

@@ -85,3 +85,6 @@ export interface District {
   readonly gatherings: readonly Gathering[];
   readonly rounds: readonly Round[];
 }
+
+/** How people use a place: where they walk, where they stand about, where guards go round. */
+export type Life = Pick<District, 'paths' | 'gatherings' | 'rounds'>;
