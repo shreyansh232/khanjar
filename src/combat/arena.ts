@@ -8,8 +8,8 @@ import { AttackChain } from './chain';
 import type { Combatant } from './combatant';
 import type { Effects } from './effects';
 import { KillStreak } from './streak';
-import { type Intent, LOCK, pickLock } from './targeting';
-import { HELD_OFF, type PlayerWeapon } from './tuning';
+import { type Intent, LOCK, type LockCandidate, MARK_ID, meansMark, pickLock } from './targeting';
+import { HELD_OFF, PLAYER, type PlayerWeapon } from './tuning';
 import { Vitals } from './vitals';
 
 /** Anyone a blade can reach. */
@@ -40,6 +40,10 @@ export class Arena {
   /** Living enemies fighting the player this frame. */
   fighters: Combatant[] = [];
   lock: Combatant | null = null;
+  /** The mark, while he is meant over every guard: the ring, the strike prompt and the blade go to him. */
+  markMeant: Victim | null = null;
+  /** Outside a fight: whom a strike would hit from where he stands. */
+  atHand: Victim | null = null;
   /** The player's defence this frame, set by the player's controls. */
   blocking = false;
   invulnerable = false;
@@ -99,14 +103,22 @@ export class Arena {
 
   /** Moves the lock to the enemy the player means within `range` m, and returns him; the lock stays when nobody is. */
   lockNearest(intent: Intent, range: number = LOCK.range): Combatant | null {
-    const standing = this.fighters.filter((f) => f.alive);
-    const candidates = standing.map((f) => ({
-      id: f.id, x: f.position.x, z: f.position.z, attacking: f.fighter.state === 'windup',
-    }));
-    const id = pickLock(this.player.position, intent, candidates, this.lock?.id ?? null, range);
-    const found = standing.find((f) => f.id === id) ?? null;
+    const id = pickLock(this.player.position, intent, this.candidates(), this.lock?.id ?? null, range);
+    const found = this.fighters.find((f) => f.alive && f.id === id) ?? null;
     if (found) this.lock = found;
     return found;
+  }
+
+  /** Decides between `mark`, at arm's length, and the guards a strike could reach (see `meansMark`). */
+  meanMark(intent: Intent, mark: Victim | null): void {
+    const held = this.markMeant ? MARK_ID : this.lock?.id ?? null;
+    const meant = mark && meansMark(this.player.position, intent, mark.position, this.candidates(), held, PLAYER.lungeRange);
+    this.markMeant = meant ? mark : null;
+  }
+
+  private candidates(): LockCandidate[] {
+    return this.fighters.filter((f) => f.alive)
+      .map((f) => ({ id: f.id, x: f.position.x, z: f.position.z, attacking: f.fighter.state === 'windup' }));
   }
 
   reset(): void {
@@ -115,7 +127,7 @@ export class Arena {
     this.streak.break();
     this.chain.break();
     this.fighters = [];
-    this.lock = null;
+    this.lock = this.markMeant = this.atHand = null;
     this.blocking = false;
     this.invulnerable = this.rocked = false;
     this.blockedFor = this.shaken = this.strain = 0;

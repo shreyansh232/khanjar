@@ -207,7 +207,9 @@ export class Guard implements GuardView, Combatant, Watchman {
     const { intent, change } = this.brain.step(dt, this.perceive(sighting, dt));
     this.change = change;
     if (before === 'search' && this.brain.state === 'patrol') this.duty.rejoin();
+    const fought = this.fighting;
     this.fighting = this.shouldFight(sighting);
+    if (fought && !this.fighting) this.fighter.standDown();
     this.body.priority = this.fighting || this.brain.state !== 'patrol';
     const archery = this.fighting || !this.archery ? 'idle' : this.archery.update(dt, sighting.player, this.hunting(sighting));
     if (!this.fighting && archery === 'idle') this.act(intent, dt);

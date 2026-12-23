@@ -109,6 +109,11 @@ export class EnemyFighter {
     return true;
   }
 
+  /** He has left the fight: a blow half swung is dropped, or it would land unannounced when he came back to it. */
+  standDown(): void {
+    if (this.attacking) this.state = 'ready';
+  }
+
   /** Advances timers; returns 'impact' on the frame the blow lands. */
   step(dt: number): 'impact' | null {
     this.sinceBlocked += dt;

@@ -96,7 +96,10 @@ try {
     player.teleport(t.x + 0.6, 0, t.z - 4, 0);
   });
   await toMark();
-  check('target intro plays when near the mark', await waitPlaying('target', 3000), await story());
+  const [near, wall] = [await game.gameTime(), Date.now()];
+  const met = await waitPlaying('target');
+  check('target intro plays when near the mark', met,
+    { ...(await story()), after: `${((await game.gameTime()) - near).toFixed(1)} s of play, ${((Date.now() - wall) / 1000).toFixed(1)} s waited` });
   await page.waitForTimeout(1500);
   check('the clerk speaks first, Rai Mukund answers him', (await overlay()).speaker === 'The clerk'
     && await page.waitForFunction(() => document.querySelector('.kh-speaker')?.textContent === 'Rai Mukund', null, { timeout: 12_000 }).then(() => true, () => false));

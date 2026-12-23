@@ -65,3 +65,21 @@ describe('running from a guard', () => {
     expect(escapes(30, 20)).toBe(Infinity);
   });
 });
+
+describe('a guard who leaves the fight', () => {
+  it('does not hold his half-swung blow over for the next time', () => {
+    const ctx = {
+      camera: new PerspectiveCamera(), scene: new Scene(), collision: new CollisionWorld(), input: running,
+      characters: { create: () => fake<Character>({ root: new Object3D() }) },
+    } as unknown as GameContext;
+    const player = createPlayer(ctx, new Vector3());
+    const guard = new Guard(ctx, [[0, -2], [0, -8]], 0, 'regular');
+    guard.provoke({ x: 0, z: 0 });
+    guard.update(DT, { player, blended: false, watching: true });
+    expect(guard.fighter.beginAttack()).toBe(true);
+    // A scene: the guards no longer watch him.
+    guard.update(DT, { player, blended: false, watching: false });
+    expect(guard.engaged).toBe(false);
+    expect(guard.fighter.windupLeft).toBe(Infinity);
+  });
+});

@@ -2,9 +2,11 @@
 // death, escaping a chase and the crowd's panic. Fights are staged on the open street south of the
 // bazaar: the player at (0, -32) facing north, the guard a few metres ahead. Run: node e2e/combat.e2e.mjs
 import { bootGame } from './harness.mjs';
+import { onTheFrame } from './onTheFrame.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
+const { strikeFromBehind, dodgeWhenDue, tapWhenDue } = onTheFrame(run);
 let failed = 1;
 
 /** Restarts the mission and starts logging combat events into window.__ev. */
@@ -55,49 +57,6 @@ const guard = (i) => run((i) => {
   const g = window.__khanjar.mission.guards[i];
   return { alive: g.alive, state: g.state, fight: g.fighter.state, health: g.fighter.health, windupLeft: g.fighter.windupLeft };
 }, i);
-
-/** Polls until guard `i` is about to land a blow (within `lead` s), up to `seconds` of game time. */
-async function untilBlowDue(i, lead, seconds = 6) {
-  const end = (await game.gameTime()) + seconds;
-  while ((await game.gameTime()) < end) {
-    if ((await guard(i)).windupLeft <= lead) return true;
-    await page.waitForTimeout(10);
-  }
-  return false;
-}
-
-/** E from a step behind guard 0, 0.1 s after he is placed there and in the page: he is on his beat and soon out of reach. */
-const strikeFromBehind = () => run(() => new Promise((done) => {
-  const { player, mission } = window.__khanjar;
-  const guard = mission.guards[0];
-  player.teleport(0, 0, -32, 0);
-  guard.position.set(0, 0, -31);
-  guard.faceToward({ x: 0, z: 0 }, 100);
-  const at = window.__gameTime + 0.1;
-  const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' }));
-  window.__onFrame = () => {
-    if (window.__gameTime < at) return;
-    key('keydown');
-    window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; done(); };
-  };
-}));
-
-/**
- * Taps Space in the page on the very frame guard 0's blow is `lead` s away: a key sent from here arrives late on a busy
- * machine. `left` then brings the blow that close. False when no blow came.
- */
-const dodgeWhenDue = (lead, left) => run(([lead, left]) => new Promise((done) => {
-  const { fighter } = window.__khanjar.mission.guards[0];
-  const giveUp = window.__gameTime + 6;
-  const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space' }));
-  window.__onFrame = () => {
-    const due = fighter.windupLeft <= lead;
-    if (!due && window.__gameTime < giveUp) return;
-    if (left) fighter.timer = left;
-    key('keydown');
-    window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; done(due); };
-  };
-}), [lead, left]);
 
 async function untilGame(pred, seconds) {
   const end = (await game.gameTime()) + seconds;
@@ -174,8 +133,7 @@ try {
   await faceOff(0, { gap: 2.6 });
   await page.keyboard.down('KeyF');
   await game.waitGame(0.3);
-  const due = await untilBlowDue(0, 0.3);
-  await page.keyboard.press('KeyE');
+  const due = await tapWhenDue(0, 0.3, 'KeyE');
   await game.waitGame(1.4);
   await page.keyboard.up('KeyF');
   const countered = (await events('kill')).find((k) => k.how === 'counter');
@@ -188,8 +146,7 @@ try {
   await fresh();
   await faceOff(1, { gap: 2.6 });
   await page.keyboard.down('KeyF');
-  await untilBlowDue(1, 0.3);
-  await page.keyboard.press('KeyE');
+  await tapWhenDue(1, 0.3, 'KeyE');
   await game.waitGame(0.8);
   await page.keyboard.up('KeyF');
   const bruteAfter = await guard(1);
@@ -212,19 +169,12 @@ try {
     await fresh();
     await faceOff(0, { gap: 2.6 });
     await run(() => { window.__khanjar.timeScale = 0.1; });
-    const due = await dodgeWhenDue(lead);
-    await game.waitGame(0.12);
-    await run(() => { window.__khanjar.timeScale = 1; });
-    await game.waitGame(0.6);
-    sweep.push({ lead, due, health: (await combat()).health, dodged: (await events('dodge')).length });
+    sweep.push({ lead, ...(await dodgeWhenDue(lead)) });
   }
   // The hardest case: the press and the blow are processed in the same frame.
   await fresh();
   await faceOff(0, { gap: 2.6 });
-  await dodgeWhenDue(0.3, 0.002);
-  await game.waitGame(0.1);
-  await game.waitGame(0.6);
-  sweep.push({ lead: 'same frame', health: (await combat()).health, dodged: (await events('dodge')).length });
+  sweep.push({ lead: 'same frame', ...(await dodgeWhenDue(0.3, 0.002)) });
   check('dodging avoids the blow however late (0.3 s .. same frame as impact)',
     sweep.every((r) => r.health === 100 && r.dodged === 1), sweep);
 
@@ -272,8 +222,7 @@ try {
   await faceOff(0, { gap: 2.6 });
   await page.keyboard.down('KeyF');
   await game.waitGame(0.3);
-  await untilBlowDue(0, 0.3);
-  await run(() => {
+  await tapWhenDue(0, 0.3, 'KeyE', () => {
     window.__khanjar.mission.guards.slice(2, 5).forEach((g, i) => {
       g.fighter.beginAttack = () => false;
       g.fighter.rand = () => 0;
@@ -281,7 +230,6 @@ try {
       g.provoke({ x: 0, z: -32 });
     });
   });
-  await page.keyboard.press('KeyE');
   await page.keyboard.up('KeyF');
   await untilGame(async () => (await events('kill')).length > 0, 2);
   for (let i = 0; i < 14; i++) {
@@ -330,6 +278,31 @@ try {
   await page.keyboard.press('KeyE');
   const struck = await game.waitState('escape', 5000);
   check('a strike reaches the mark while the guards are far off', chased.inFight && /Strike/.test(chased.prompt) && struck, { ...chased, struck });
+  await run(() => { const { guards, target } = window.__khanjar.mission; delete guards[0].update; delete target.update; });
+
+  // A guard at two metres does not take the strike from the mark a metre in front: prompt and E are both the mark's.
+  await fresh();
+  await faceOff(0, { passive: true });
+  const between = await run(() => new Promise((done) => {
+    const { player, mission } = window.__khanjar;
+    const guard = mission.guards[0];
+    for (const still of [guard, mission.target]) still.update = () => undefined;
+    player.teleport(0, 0, -32, 0);
+    mission.target.position.set(0, 0, -31);
+    const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' }));
+    const at = window.__gameTime + 0.15;
+    window.__onFrame = () => {
+      guard.position.set(0.3, 0, -30); // held at his two metres: the fight would walk him round
+      if (window.__gameTime < at) return;
+      const prompt = [...document.querySelectorAll('.kh-prompt:not(.kh-hidden)')].map((e) => e.textContent).join();
+      const seen = { prompt, inFight: mission.combat.inFight, lock: mission.combat.lockIndex };
+      key('keydown');
+      window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; done(seen); };
+    };
+  }));
+  const taken = await game.waitState('escape', 5000);
+  check('a guard at 2 m does not take the strike from the mark at 1 m', between.inFight && between.lock === 0
+    && /Strike/.test(between.prompt) && taken && (await guard(0)).alive, { ...between, taken });
   await run(() => { const { guards, target } = window.__khanjar.mission; delete guards[0].update; delete target.update; });
 
   // Escaping: out of sight for ~5 s and the hunter gives up the chase.

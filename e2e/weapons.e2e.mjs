@@ -170,8 +170,10 @@ try {
   const rolled = await state();
   const sidestep = await game.player();
   const rolls = (await events('dodge')).length;
+  // Every loose since the reset: an earlier one than `loose` means the listener came too late for it.
+  const shots = (await events('arrowLoose')).map((e) => e.t);
   check('a roll under fire dodges the arrow', rolls >= 1 && rolled.hp === 100 && Math.abs(sidestep.x) > 1.5,
-    { rolls, ...rollTimes, x: sidestep.x, z: sidestep.z, rolled });
+    { rolls, ...rollTimes, shots, x: sidestep.x, z: sidestep.z, rolled });
   await game.waitGame(0.6);
 
   // --- Space rolls too while an archer draws (the jump stands aside) ----------------------------------------------------
