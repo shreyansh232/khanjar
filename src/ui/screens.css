@@ -4,6 +4,5 @@
 .kh-keys summary::-webkit-details-marker { display: none; }
 .kh-keys summary::after { content: ' +'; color: var(--gold); }
 .kh-keys[open] summary::after { content: ' −'; }
-.kh-keys summary:focus-visible { outline: 2px solid var(--lapis); outline-offset: 4px; }
 .kh-keys .kh-controls { margin: 12px auto 0; }
 .kh-keys .kh-hint { margin: 12px 0 0; }
