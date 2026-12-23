@@ -24,9 +24,9 @@ describe('ResolutionGovernor', () => {
     expect(g.scale).toBe(1);
   });
 
-  it('steps down when one frame in seven is late, though most are on time', () => {
+  it('gives way when one frame in seven is late, though most are on time, but no further than it must', () => {
     const g = new ResolutionGovernor();
-    play(g, (scale, i) => every(scale === 1 ? 7 : 1000)(scale, i), 6);
+    play(g, (scale, i) => every(scale === 1 ? 7 : 1000)(scale, i), 8);
     expect(g.scale).toBe(0.88);
   });
 
@@ -69,6 +69,14 @@ describe('ResolutionGovernor', () => {
     expect(g.scale).toBeLessThan(1);
     play(g, () => 16.7, 30);
     expect(g.scale).toBe(1);
+  });
+
+  it('is not misled by frame times that swing by themselves', () => {
+    const g = new ResolutionGovernor();
+    // Pixels cost 10 ms of 22; every other second is 2 ms slower for no reason.
+    play(g, (scale, i) => 12 + 10 * scale * scale + (Math.floor(i / 50) % 2 ? 2 : 0), 12);
+    expect(g.scale).toBeLessThan(1);
+    expect(g.reach).toBe(1);
   });
 
   it('settles at the border instead of swinging', () => {

@@ -19,21 +19,23 @@ export const QUALITY: Record<Quality, QualityLevel> = {
 
 /** A frame that took longer than this (ms) missed its turn on a 60 Hz screen. */
 const LATE_MS = 21;
-const ON_TIME_MS = 16.7;
 const STEPS = [1, 0.88, 0.76, 0.65] as const;
 /** Frames looked back on: about three seconds of smooth play. */
 const WINDOW = 180;
-/** Frames needed before anything is decided. */
-const ENOUGH = 30;
+/** Frames needed before anything is decided: frame times swing by several ms, so a glance would mislead. */
+const ENOUGH = 60;
 /** Shares of late frames in the window: above the first the picture gives way, below the second it may grow again. */
 const LATE_SHARE = { tooMany: 0.08, few: 0.01 };
 /** Frames after a change of size that say nothing about it, while the new pictures are being set up. */
 const SETTLING = 10;
 /**
- * A lower resolution gets this long (s) to prove itself. It has to take away a quarter of the late frames; where nearly
- * every frame is late that share cannot tell, and frames have to get this much shorter instead.
+ * Whether fewer pixels help at all is tried with a big step, down to this scale, because the gain of a small one is
+ * lost among those swings. It gets this long (s) to take away a quarter of the late frames; where nearly every frame
+ * is late that share cannot tell, and frames have to get this much shorter instead.
  */
-const TRIAL = { seconds: 3.5, lateLeft: 0.75, nearlyAll: 0.5, meanLeft: 0.94 };
+const TRIAL = { step: 2, seconds: 3.5, lateLeft: 0.75, nearlyAll: 0.5, meanLeft: 0.94 };
+/** Seconds for which the answer holds: until then the picture goes down step by step without another trial. */
+const PROVEN = 60;
 /** Seconds of calm before a step up. It doubles each time, so a picture at the border settles instead of swinging. */
 const CALM = { first: 12, most: 120 };
 /** Seconds before fewer pixels are tried again after they did not help; doubles as well. */
@@ -92,6 +94,8 @@ export class ResolutionGovernor {
   /** Seconds for which fewer pixels are known not to help, and how long that will be the next time. */
   private hopeless = 0;
   private retry = RETRY.first;
+  /** Seconds for which they are known to help. */
+  private proven = 0;
 
   get scale(): number { return STEPS[this.step]; }
   /** Multiplies the distances out to which people are drawn in full. */
@@ -102,6 +106,7 @@ export class ResolutionGovernor {
     if (ms > 250) return false; // a hidden tab or a loading hitch says nothing about drawing cost
     const s = ms / 1000;
     this.hopeless = Math.max(0, this.hopeless - s);
+    this.proven = Math.max(0, this.proven - s);
     if (this.settling > 0) {
       this.settling--;
       return false;
@@ -122,22 +127,20 @@ export class ResolutionGovernor {
       this.short = true;
       return false;
     }
+    if (this.proven > 0) return this.moveTo(this.step + 1);
     this.trial = { from: this.step, before: this.pace(), left: TRIAL.seconds };
-    return this.moveTo(this.stepFor(this.log.mean));
-  }
-
-  /** A slow machine goes down two steps at once, or its first minute would stutter. */
-  private stepFor(mean: number): number {
-    const share = (step: number): number => (STEPS[step] / this.scale) ** 2;
-    const next = this.step + 1;
-    return next < STEPS.length - 1 && share(next) * mean > ON_TIME_MS ? next + 1 : next;
+    return this.moveTo(Math.min(STEPS.length - 1, Math.max(TRIAL.step, this.step + 1)));
   }
 
   private judge(from: number, before: Pace): boolean {
     this.trial = null;
     const now = this.pace();
     const helped = before.late > TRIAL.nearlyAll ? now.mean < before.mean * TRIAL.meanLeft : now.late < before.late * TRIAL.lateLeft;
-    if (helped) return false;
+    if (helped) {
+      this.proven = PROVEN;
+      // All on time after a big step: half of it may be enough.
+      return now.late <= LATE_SHARE.few && this.step - from > 1 && this.moveTo(this.step - 1);
+    }
     this.hopeless = this.retry;
     this.retry = Math.min(RETRY.most, this.retry * 2);
     this.short = true;
@@ -151,6 +154,7 @@ export class ResolutionGovernor {
       return false;
     }
     this.calmNeeded = Math.min(CALM.most, this.calmNeeded * 2);
+    this.proven = PROVEN; // it was calm here: should the next size be late, the way back needs no trial
     return this.moveTo(this.step - 1);
   }
 
