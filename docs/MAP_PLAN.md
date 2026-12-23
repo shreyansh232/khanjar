@@ -60,12 +60,14 @@ The real city is compressed about 8 to 1, unevenly: near things keep their size,
 - `src/world/agra/sites.ts` positions of the great works; `districts.ts` houses, paths, gatherings, rounds; `registry.ts` gathers them once. Visuals, collision, handholds, crowd, guards and mini-map all read that list.
 - Each district is tested on its own (`routes.test.ts`, `folkPlan.test.ts`): no overlaps, no yard without a way out, lanes clear at shoulder width, three quarters of its houses joined by jumps and planks, every roof with a way up.
   `holds.test.ts` tries every handhold: each climbable face must lead to its roof over a fair part of its width, with no row nobody can hang from. `e2e/map.e2e.mjs` plays the same routes.
-- Trees stand in yards, courts and lane corners (`greenery.ts`), because from a height the city was "a royal park rather than a city" (Pelsaert). They are placed by rule: free ground, shelter near, no lane or
-  gathering in the way. Every trunk is solid.
+- Trees stand in yards, courts and lane corners (`greenery.ts`), because from a height the city was "a royal park rather than a city" (Pelsaert). They are placed by rule: free ground, shelter near, 13 m apart, crowns clear of
+  every way people walk (or the lane goes dark) and nothing within 15 m of a great gate. Every trunk is solid. All trees that share a material are one draw (`treeStand.ts`); each picks its own shape by its distance.
 - Long lanes are broken by covered ways (`coveredWays.ts`: a room across the lane, walked under and run over), houses set forward, and sheds against the foot of the walls (`sheds.ts`: a step up to the first handhold).
 - Buildings use the existing makers (facade, jharokha, chhatri, props), so better materials and parts from the visual work arrive here by themselves.
-- Budget: static pieces are cut into 40 m plots and drawn in layers. Small pieces (under about a metre) become one simple mesh a plot from 45 m and vanish beyond 70 m, where the large ones too turn into one welded mesh, and beyond 150 m into a coarser one (`fading.ts`, `farPlot.ts`). People of the new quarters are a company of 30 who take
-  places near the camera, only where nobody sees them arrive, so a larger city costs no more people. Nine watchmen walk fixed beats. Target 60 fps at every spot in `e2e/tools/perf.mjs`, load under 10 s.
+- Budget: static pieces are cut into 20 m plots that are drawn more simply with distance (`fading.ts`, `weld.ts`, `farPlot.ts`): the full shape, the same with its fine edges joined from about 25 m, and from 56 m (32 m for small pieces) one
+  painted shape a plot, all of them in a single draw (`farTown.ts`). Small pieces are not drawn beyond 56 m. A frame holds 0.6 to 1.0 million triangles, shadows and people included.
+- People: 64 bodies are lent to the places near the camera, only where nobody sees them arrive (`districtFolk.ts`), so a larger city costs no more people. 30 are there from the start and the rest join one by one; when fewer pixels do
+  not help a slow machine, the number goes back to 30. Nine watchmen walk fixed beats. Target: 60 frames a second with the picture at 80 % or more, load under 10 s.
 
 ## Where today's layout contradicts the real city
 
