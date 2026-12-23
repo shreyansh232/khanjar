@@ -34,8 +34,7 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] A15 **Drop attack pressed mid-action**: phantom swing + yaw snap. performLeapStrike returns success.
 - [x] A16 Visible ledge ends run 0.25–0.4 m past grabbable spans near corners/balconies — align drawn bands with spans.
 - [x] A17 (hang-drop, small push; no lowering anim) Climb down from row 0 is a plain 1.35 m drop — hang-drop with a small landing.
-- [x] A18 (feature) drop-to-hang from roof edges (Shift + C); corner wrap; climb-leap (side, back). A leap straight up is not
-  there: Shift + Space climbs hand over hand without a stop.
+- [ ] A18 (feature) drop-to-hang from roof edges; corner wrap; climb-leap (up/side/back).
 
 ## B. Combat / AI / audio (owner: combat fixer)
 - [x] B1 **Late dodge (last ~0.1 s) ignored or doesn't avoid the blow** (playerControl.ts:176 mode/striking gate; i-frame
@@ -70,12 +69,13 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   frame (animationLod.ts, plugged into ai/body.ts) and characters beyond 20 m cast no shadow. Street 276 -> 159 draw
   calls, fight 530 -> 281, main-thread 6.4 -> 3.5 ms/frame, garbage 38 -> 18 MB/s. Left: ~15k triangles per character
   (boots are 9k of them); a decimated far mesh would be the next step.
-- [ ] C5 **Camera loses the player in the daftar** (fort records office), nearly fixed. The cause was the trees in the court:
-  the camera did not know them. Trunk and main boughs now stop the lens, leaves and twigs thin out before it. No browser, 40
-  scripted fights: 2 with more than 0.2 s without a view of him, 0.8 % bad samples; standing by each of 26 trees: 20 spots
-  hidden for good before, none now. `e2e/camera.e2e.mjs` stands him at four of them. Left: the 0.6 m gap between the west
-  wall (x -154.3) and the gallery floor (`fp-daftar.deck`, y 3.35-3.9, x from -154.0): climbing past it, slab or stone
-  screen is in the way. Closing the gap, or no handholds there, would settle it.
+- [ ] C5 **Camera loses the player in the daftar** (fort records office). Scripted fights without a browser, 80 per place:
+  12 fail here (0.2 s or more without a clear view of him) against 3 at the hall plinth and 2 at the tents.
+  Eight of the 12 are on one spot, climbing the wall at about x -154.3, z 11.9-13.5: the lens picks its view first and
+  the stand-off from the climbed wall (`camera.standOff`) then pushes it out to x -152.7, where furniture or a pier
+  hides him; the search does not know about that push. Fix: apply the stand-off to each view before judging it.
+  The other four are on the floor near (-152.5, 12), three with the lens at 0.5-0.7 m and him hidden, one with it
+  jammed over his head in a jump; cause not established. A clear view existed in every bad frame examined.
 
 ## D. Lead's playtest of build d08ebf8 (owner: bug fixer)
 - [x] D1 **Guards cannot find their way inside the fort.** Only the bazaar's cross of streets is routed; elsewhere they
@@ -167,6 +167,13 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   the floor beside it, at the walker's own height.
 - [x] E11 (found by the check of every fixed destination) Two of the three freed prisoners were sent into houses
   beside the road. They never got there, and ran on the spot outside the gate for the rest of the mission.
+
+- [x] E12 (found by sending the garrison all over the fort) A guard sent after a man could be left walking to and fro
+  for the rest of the mission: at the slot between two roofs of the east range, and at the head of the north stair. A
+  crack is now strode over or not at all, and a corner of his path is not given up until the next leg is clear.
+
+- [x] E13 A townsman running from trouble into a wall ran there on the spot until he calmed down (about one in
+  seven of those scared in the streets). He now turns along it.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
