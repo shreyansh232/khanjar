@@ -49,7 +49,7 @@ export const CHAIN: Readonly<Record<PlayerWeapon, readonly StrikeStep[]>> = {
   ],
   khanjar: [
     { hitAt: 0.17, duration: 0.34, damage: 22, contact: 0.95, drive: 0.15, across: 0.2, force: 0.6, strain: 0.2 },
-    { hitAt: 0.175, duration: 0.36, damage: 22, contact: 1.15, drive: 0.15, across: -0.4, force: 0.6, strain: 0.2 },
+    { hitAt: 0.175, duration: 0.36, damage: 22, contact: 0.9, drive: 0.15, across: -0.4, force: 0.6, strain: 0.2 },
     { hitAt: 0.18, duration: 0.46, damage: 34, contact: 1, drive: 0.6, across: -0.5, force: 1.1, strain: 0.4 },
   ],
 };
