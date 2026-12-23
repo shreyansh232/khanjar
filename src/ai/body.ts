@@ -3,6 +3,8 @@
 import { Frustum, Matrix4, Sphere, Vector3, type Camera } from 'three';
 import { STEP_HEIGHT, type CollisionWorld } from '../core/collision';
 import type { AnimName, Character, CharacterRole, GameContext } from '../core/types';
+import { events } from '../core/events';
+import { surfaceAt } from '../player/footing';
 import { castsShadow, type LodState, lodStep, newLodState } from '../characters/animationLod';
 import { distanceXZ, headingTo, turnToward, type P2 } from './geometry';
 import { detourWaypoint } from './navigation';
@@ -18,8 +20,8 @@ const KNEE_HEIGHT = 1;
 const GRAVITY = 20;
 /** Footprint used to look for a drop ahead (small, so a guard can walk right to an edge). */
 const EDGE_PROBE = 0.1;
-/** How quickly the measured ground speed follows actual movement, 1/s. */
-const SPEED_SMOOTHING = 8;
+/** Closer to the camera than this, feet are planted on the ground they stand on and heard on it, m. */
+const FOOTING_DISTANCE = 16;
 /** Scratch vectors for per-frame movement and sight checks. */
 const STEP = new Vector3();
 const FROM = new Vector3();
@@ -35,12 +37,12 @@ export class Body {
   facing = 0;
   private anim: AnimName | null = null;
   private living = true;
-  private readonly lastPosition = new Vector3();
-  private groundSpeed = 0;
   private fallSpeed = 0;
   private readonly lod: LodState;
   private readonly camera: Camera;
   private casting = true;
+  private readonly ground: (x: number, z: number, y: number) => number;
+  private nearby = false;
   /** Set for characters that must animate every frame (fighting guards, the target); the dead always do. */
   priority = false;
 
@@ -49,6 +51,12 @@ export class Body {
     this.lod = newLodState(seed % 4);
     this.character = ctx.characters.create(role, seed);
     ctx.scene.add(this.character.root);
+    this.ground = (x, z, y) => ctx.collision.groundAt(x, z, y);
+    this.character.onFootfall((_, speed) => {
+      if (!this.nearby) return;
+      const { x, y, z } = this.position;
+      events.emit('footstep', { at: { x, y, z }, surface: surfaceAt(ctx.collision, this.position), speed, by: 'npc' });
+    });
   }
 
   get position(): Vector3 {
@@ -88,28 +96,28 @@ export class Body {
     this.facing = facing;
     this.anim = null;
     this.living = true;
-    this.lastPosition.copy(this.position);
-    this.groundSpeed = 0;
   }
 
   /** Applies facing to the scene graph and advances the character's animation. */
   update(dt: number): void {
     this.character.root.rotation.y = this.facing;
-    if (dt > 0) {
-      const moved = Math.hypot(this.position.x - this.lastPosition.x, this.position.z - this.lastPosition.z);
-      this.groundSpeed += (moved / dt - this.groundSpeed) * Math.min(1, dt * SPEED_SMOOTHING);
-      this.character.matchSpeed(this.groundSpeed);
-    }
-    this.lastPosition.copy(this.position);
     const priority = this.priority || !this.living;
     const distance = this.position.distanceTo(this.camera.position);
     this.updateShadow(distance);
+    this.updateFooting(distance);
     const due = lodStep(this.lod, dt, {
       distance,
       onScreen: priority || this.onScreen(),
       priority,
     });
     if (due > 0) this.character.update(due);
+  }
+
+  private updateFooting(distance: number): void {
+    const nearby = distance < FOOTING_DISTANCE;
+    if (nearby === this.nearby) return;
+    this.nearby = nearby;
+    this.character.standOn(nearby ? this.ground : null);
   }
 
   private updateShadow(distance: number): void {

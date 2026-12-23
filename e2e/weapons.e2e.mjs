@@ -68,6 +68,27 @@ const untilGame = async (pred, seconds) => {
   return pred();
 };
 
+/** Holds `held` and taps `tapped` in the page `delay` s of game time after the next arrow is loosed, for `seconds`. */
+const reactToLoose = (held, tapped, delay, seconds) => run(async ([held, tapped, delay, seconds]) => {
+  const { events } = await import('/src/core/events.ts');
+  const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
+  let loosed = Infinity;
+  const off = events.on('arrowLoose', () => { loosed = Math.min(loosed, window.__gameTime); });
+  const giveUp = window.__gameTime + 4;
+  await new Promise((resolve) => {
+    let pressed = false;
+    window.__onFrame = () => {
+      const since = window.__gameTime - loosed;
+      if (!pressed && since >= delay) { key('keydown', held); key('keydown', tapped); pressed = true; }
+      if (since < delay + seconds && window.__gameTime < giveUp) return;
+      window.__onFrame = null;
+      key('keyup', tapped); key('keyup', held);
+      resolve();
+    };
+  });
+  off?.();
+}, [held, tapped, delay, seconds]);
+
 /** Camera that watches `pick()` (a point) from `offset`. */
 const watch = (src, offset) => run(([src, offset]) => {
   const fn = new Function('mission', `return (${src})`);
@@ -163,12 +184,7 @@ try {
   await park([a0]);
   await place(a0, 0, -8, [0, -36]);
   await hunt(a0);
-  await untilGame(async () => (await events('arrowLoose')).length > 0, 3);
-  await game.waitGame(0.12);
-  await page.keyboard.down('KeyA');
-  await page.keyboard.press('KeyV');
-  await game.waitGame(0.7);
-  await page.keyboard.up('KeyA');
+  await reactToLoose('KeyA', 'KeyV', 0.12, 0.7);
   const rolled = await state();
   const sidestep = await game.player();
   check('a roll under fire dodges the arrow', (await events('dodge')).length >= 1 && rolled.hp === 100 && Math.abs(sidestep.x) > 1.5, { rolled, x: sidestep.x });
@@ -180,12 +196,7 @@ try {
   await park([a0]);
   await place(a0, 0, -8, [0, -36]);
   await hunt(a0);
-  await untilGame(async () => (await events('arrowLoose')).length > 0, 3);
-  await game.waitGame(0.12);
-  await page.keyboard.down('KeyA');
-  await page.keyboard.press('Space');
-  await game.waitGame(0.7);
-  await page.keyboard.up('KeyA');
+  await reactToLoose('KeyA', 'Space', 0.12, 0.7);
   const spaceRoll = await game.player();
   check('Space rolls (does not jump) while an arrow is in flight', (await events('dodge')).length >= 1 && Math.abs(spaceRoll.x) > 1.5 && (await state()).hp === 100, spaceRoll);
   await game.waitGame(0.6);

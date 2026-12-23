@@ -9,6 +9,8 @@ export const POSTURE = {
   maxLean: 0.24,
   sinkPerAccel: 0.0025,
   accelFollow: 9,
+  /** How fast his weight comes onto his feet and off them, 1/s. */
+  settle: 14,
   /** How far he turns to look, rad (sideways, up or down), and how fast. */
   lookSide: 1.25,
   lookTilt: 0.5,
@@ -55,6 +57,8 @@ export class Posture {
   private readonly accel = new Vector3();
   private readonly flinch = new Vector3();
   private readonly flinchRate = new Vector3();
+  /** How much of him his feet carry, 0..1. */
+  private weight = 1;
   private give = 0;
   private giveRate = 0;
   private lookYaw = 0;
@@ -82,8 +86,12 @@ export class Posture {
     this.giveRate -= depth * POSTURE.giveSpring * Math.E;
   }
 
-  /** `accel` in m/s² and `look` (null: straight ahead), both in his own frame. */
-  update(dt: number, accel: Vector3, speed: number, look: Vector3 | null): void {
+  /**
+   * `accel` in m/s² and `look` (null: straight ahead), both in his own frame. `standing` is false for a body that is
+   * not carrying its own weight (falling, rolling, dead).
+   */
+  update(dt: number, accel: Vector3, speed: number, look: Vector3 | null, standing: boolean): void {
+    this.weight += ((standing ? 1 : 0) - this.weight) * (1 - Math.exp(-POSTURE.settle * dt));
     this.accel.lerp(accel, 1 - Math.exp(-POSTURE.accelFollow * dt));
     this.turnHead(dt, look);
     // Small fixed steps keep the stiff springs steady through long frames.
@@ -93,10 +101,10 @@ export class Posture {
     this.breath = (this.breath + dt * mix(POSTURE.breathRate, this.winded)) % 1;
   }
 
-  /** Adds it all to `pose`. `onFeet` is false for a body that is not carrying its own weight (falling, rolling, dead). */
-  apply(pose: Pose, onFeet: boolean): void {
+  /** Adds it all to `pose`. */
+  apply(pose: Pose): void {
     const inhale = Math.sin(this.breath * 2 * Math.PI) * mix(POSTURE.breathDepth, this.winded);
-    if (onFeet) this.lean(pose);
+    this.lean(pose);
     PARENT.copy(this.frame);
     for (const { bone, flinch, look, breath } of CHAIN) {
       TURN.copy(this.flinch).multiplyScalar(flinch);
@@ -110,12 +118,13 @@ export class Posture {
   /** Tips the whole body about its feet into the acceleration, and lowers the hips under a landing. */
   private lean(pose: Pose): void {
     const flat = Math.hypot(this.accel.x, this.accel.z);
-    const angle = Math.min(POSTURE.maxLean, flat * POSTURE.leanPerAccel);
+    const angle = Math.min(POSTURE.maxLean, flat * POSTURE.leanPerAccel) * this.weight;
     if (flat > 1e-3) LEAN.setFromAxisAngle(AXIS.set(this.accel.z / flat, 0, -this.accel.x / flat), angle);
     else LEAN.identity();
     const { pelvis, rotations } = pose;
     const at = AXIS.fromArray(pelvis).applyQuaternion(this.frame).applyQuaternion(LEAN);
-    at.y += Math.max(-POSTURE.maxGive, this.give) / this.unit - Math.min(0.05, flat * POSTURE.sinkPerAccel);
+    const sink = Math.min(0.05, flat * POSTURE.sinkPerAccel) - Math.max(-POSTURE.maxGive, this.give);
+    at.y -= (sink * this.weight) / this.unit;
     at.applyQuaternion(this.frameInverse).toArray(pelvis);
     OWN.fromArray(rotations, 0);
     DELTA.copy(this.frameInverse).multiply(LEAN).multiply(this.frame).multiply(OWN).toArray(rotations, 0);

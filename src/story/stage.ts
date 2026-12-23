@@ -103,5 +103,4 @@ function walk(character: Character, from: Vec2, to: Vec2, cue: ActorCue, local: 
   root.position.x = from[0] + (to[0] - from[0]) * k;
   root.position.z = from[1] + (to[1] - from[1]) * k;
   root.rotation.y = Math.atan2(to[0] - from[0], to[1] - from[1]);
-  if (k > 0 && k < 1) character.matchSpeed(Math.hypot(to[0] - from[0], to[1] - from[1]) / time);
 }

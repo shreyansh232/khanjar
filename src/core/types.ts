@@ -34,10 +34,20 @@ export interface Character {
   readonly root: Object3D;
   /** Crossfade to an animation. `once` plays it a single time and holds the last frame. */
   play(name: AnimName, opts?: { once?: boolean; fade?: number }): void;
-  /** Scales the walk/run cycle so the feet keep pace with this ground speed (m/s); no-op otherwise. */
+  /** Walks on the spot at this speed, m/s. A body whose root is moved needs no telling: it steps as it travels. */
   matchSpeed(metersPerSecond: number): void;
   /** Pins hands/feet to world points on top of the animation (null releases them). */
   setLimbTargets(targets: LimbTargets | null): void;
+  /** Plants his feet on the ground `ground` reports (its height at x, z, looking no higher than y); null: feet follow the clip. */
+  standOn(ground: ((x: number, z: number, y: number) => number) | null): void;
+  /** Called as each foot lands while he walks or runs, with his ground speed, m/s. */
+  onFootfall(listener: (foot: 'left' | 'right', speed: number) => void): void;
+  /** Rocks the body away from a blow: `push` is the way it drives him (world, ground plane), `force` 1 for a solid cut. */
+  flinch(push: { x: number; z: number }, force: number): void;
+  /** Takes a landing at `impact` m/s in the knees. */
+  absorb(impact: number): void;
+  /** Turns his head and shoulders toward a point while he is free to look about; null: straight ahead. */
+  lookAt(point: { x: number; y: number; z: number } | null): void;
   update(dt: number): void;
 }
 

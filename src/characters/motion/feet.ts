@@ -1,0 +1,199 @@
+// Keeps feet where they were put. A foot that lands stays on that spot of ground (a stair, a kerb, the street) until
+// the clip lifts it; when the body turns or is shoved away from it, he takes a step. The hips follow the lower foot.
+import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
+import { type Limb, solveTwoBone } from '../ik';
+
+/** Height of the ground at (x, z), looking no higher than `y`. */
+export type GroundAt = (x: number, z: number, y: number) => number;
+
+export const FEET = {
+  /** A ball of the foot this close to its resting height, and this slow over the ground, is standing on it: m, m/s. */
+  contact: 0.045,
+  still: 0.45,
+  /** How far the body may move off a planted foot before he has to step, m: standing, and on the move. */
+  slackStanding: 0.17,
+  slackMoving: 0.13,
+  /** The step he then takes: seconds and height, m. */
+  stepTime: 0.2,
+  stepLift: 0.07,
+  /** Ground higher or lower than this against the body is not something to stand on, m. */
+  reach: 0.5,
+  /** How fast a swinging foot finds the height of the next stair, a lifted foot forgets its spot, and the hips settle, 1/s. */
+  riseFollow: 16,
+  slipFollow: 11,
+  hipFollow: 14,
+  /** The hips glide over a kerb or stair the body hops up in one frame, 1/s; bigger hops than this are not stairs, m. */
+  glide: 11,
+  biggestStair: 0.6,
+  /** How fast the feet take hold when he lands and let go when he leaves the ground, 1/s. */
+  hold: 14,
+  /** Share of the lower foot's drop the hips follow. */
+  hipShare: 0.8,
+} as const;
+
+interface Foot {
+  readonly limb: Limb;
+  readonly ball: Object3D;
+  /** Height of the ball of the foot over the ground when standing flat, m. */
+  readonly resting: number;
+  held: boolean;
+  /** Let go because the body left it behind: it must be lifted before it can plant again. */
+  spent: boolean;
+  readonly spot: Vector3;
+  /** From where the clip has the foot to where it is shown (ground plane). */
+  readonly slip: Vector3;
+  readonly stepFrom: Vector3;
+  /** Progress of a corrective step, 0..1; 1 when none is under way. */
+  step: number;
+  rise: number;
+  readonly lastBall: Vector3;
+  readonly goal: Vector3;
+}
+
+const ANKLE = new Vector3();
+const BALL = new Vector3();
+const KNEE = new Vector3();
+const AWAY = new Vector3();
+const TURN = new Quaternion();
+const PARENT = new Quaternion();
+const SOLES = [new Quaternion(), new Quaternion()];
+
+export class Feet {
+  private readonly feet: readonly Foot[];
+  private grip = 0;
+  private hips = 0;
+  private glide = 0;
+  private lastFloor = 0;
+  private fresh = true;
+
+  /** Null when the skeleton has no legs this can work on. The root must be standing at rest. */
+  static of(root: Object3D): Feet | null {
+    root.updateMatrixWorld(true);
+    const feet = (['l', 'r'] as const).map((side) => {
+      const [thigh, calf, foot, ball] = ['thigh', 'calf', 'foot', 'ball'].map((n) => root.getObjectByName(`${n}_${side}`));
+      if (!thigh || !calf || !foot || !ball) return null;
+      const resting = ball.getWorldPosition(BALL).y - root.getWorldPosition(ANKLE).y;
+      return {
+        limb: { root: thigh, mid: calf, end: foot }, ball, resting, held: false, spent: false, step: 1, rise: 0,
+        spot: new Vector3(), slip: new Vector3(), stepFrom: new Vector3(), lastBall: new Vector3(), goal: new Vector3(),
+      };
+    });
+    const pelvis = root.getObjectByName('pelvis');
+    return pelvis && feet[0] && feet[1] ? new Feet(root, pelvis, [feet[0], feet[1]]) : null;
+  }
+
+  private constructor(private readonly root: Object3D, private readonly pelvis: Object3D, feet: readonly Foot[]) {
+    this.feet = feet;
+  }
+
+  /** The body was put somewhere else: nothing it stood on counts any more. */
+  forget(): void {
+    this.fresh = true;
+    this.hips = this.glide = this.grip = 0;
+    for (const foot of this.feet) {
+      foot.held = foot.spent = false;
+      foot.step = 1;
+      foot.rise = 0;
+      foot.slip.set(0, 0, 0);
+    }
+  }
+
+  /**
+   * After the pose is on the skeleton and its matrices are up to date. `unposed` takes a world point of the shown pose
+   * back to where the clip alone had it (posture must not drag the feet); `standing` is false in the air or on the floor.
+   */
+  plant(dt: number, ground: GroundAt, unposed: Matrix4, standing: boolean, speed: number): void {
+    const floor = this.root.position.y;
+    this.follow(dt, floor, standing);
+    if (this.grip <= 0.01) return;
+    let lowest = 0;
+    this.feet.forEach((foot, i) => {
+      this.track(foot, this.feet[1 - i], dt, ground, unposed, speed);
+      SOLES[i].copy(foot.limb.end.getWorldQuaternion(TURN)).premultiply(PARENT.setFromRotationMatrix(unposed));
+      lowest = Math.min(lowest, foot.rise);
+    });
+    this.hips += (lowest * FEET.hipShare - this.hips) * follow(FEET.hipFollow, dt);
+    this.shiftHips((this.hips + this.glide) * this.grip);
+    this.feet.forEach((foot, i) => this.reach(foot, SOLES[i]));
+    this.fresh = false;
+  }
+
+  /** Eases the hold on the ground in and out, and lets the hips lag behind a stair the body has just hopped up. */
+  private follow(dt: number, floor: number, standing: boolean): void {
+    const hop = floor - this.lastFloor;
+    this.lastFloor = floor;
+    if (standing && !this.fresh && Math.abs(hop) > 0.04 && Math.abs(hop) < FEET.biggestStair) this.glide -= hop;
+    this.glide -= this.glide * follow(FEET.glide, dt);
+    this.grip = standing ? Math.min(1, this.grip + FEET.hold * dt) : Math.max(0, this.grip - FEET.hold * dt);
+    if (this.grip === 0 && !this.fresh) this.forget();
+  }
+
+  /** Decides where one foot goes this frame: on its spot, on its way to a new one, or with the clip. */
+  private track(foot: Foot, other: Foot, dt: number, ground: GroundAt, unposed: Matrix4, speed: number): void {
+    const { root } = this;
+    foot.limb.end.getWorldPosition(ANKLE).applyMatrix4(unposed);
+    foot.ball.getWorldPosition(BALL).applyMatrix4(unposed);
+    const pace = this.fresh || dt <= 0 ? 0 : Math.hypot(BALL.x - foot.lastBall.x, BALL.z - foot.lastBall.z) / dt;
+    foot.lastBall.copy(BALL);
+    const down = BALL.y - root.position.y < foot.resting + FEET.contact && pace < FEET.still + speed * 0.3;
+    if (!down) foot.held = foot.spent = false;
+    else if (!foot.held && !foot.spent && foot.step >= 1) {
+      foot.held = true;
+      foot.spot.copy(BALL).add(foot.slip);
+    }
+    this.slide(foot, other, dt, speed);
+    const height = ground(BALL.x + foot.slip.x, BALL.z + foot.slip.z, root.position.y + FEET.reach) - root.position.y;
+    const rise = Math.abs(height) < FEET.reach ? height : 0;
+    foot.rise += (rise - foot.rise) * (this.fresh ? 1 : follow(FEET.riseFollow, dt));
+    foot.goal.copy(ANKLE).add(foot.slip);
+    foot.goal.y += foot.rise + Math.sin(foot.step * Math.PI) * FEET.stepLift;
+  }
+
+  private slide(foot: Foot, other: Foot, dt: number, speed: number): void {
+    if (foot.step < 1) {
+      foot.step = Math.min(1, foot.step + dt / FEET.stepTime);
+      const left = 1 - foot.step * foot.step * (3 - 2 * foot.step);
+      foot.slip.copy(foot.stepFrom).multiplyScalar(left);
+      return;
+    }
+    if (!foot.held) {
+      foot.slip.multiplyScalar(1 - follow(FEET.slipFollow, dt));
+      return;
+    }
+    foot.slip.copy(foot.spot).sub(BALL).setY(0);
+    const moving = speed > FEET.still;
+    const strayed = foot.slip.length() / (moving ? FEET.slackMoving : FEET.slackStanding);
+    if (strayed <= 1) return;
+    // One foot at a time, unless he is being torn off both.
+    if (!moving && other.step < 1 && strayed < 1.8) return;
+    foot.held = false;
+    foot.spent = moving;
+    if (moving) return;
+    foot.stepFrom.copy(foot.slip);
+    foot.step = 0;
+  }
+
+  private shiftHips(by: number): void {
+    if (Math.abs(by) < 1e-4) return;
+    this.pelvis.getWorldPosition(AWAY);
+    AWAY.y += by;
+    this.pelvis.position.copy(this.pelvis.parent!.worldToLocal(AWAY));
+    this.pelvis.updateMatrixWorld(true);
+  }
+
+  /** Bends the leg so the ankle reaches its goal with the sole as the clip had it. */
+  private reach({ limb, goal }: Foot, sole: Quaternion): void {
+    limb.end.getWorldPosition(ANKLE);
+    ANKLE.lerp(goal, this.grip);
+    limb.mid.getWorldPosition(KNEE);
+    KNEE.add(AWAY.set(0, 0, 0.35).applyQuaternion(this.root.quaternion));
+    solveTwoBone(limb, ANKLE, KNEE);
+    limb.end.parent!.getWorldQuaternion(PARENT).invert();
+    limb.end.quaternion.slerp(PARENT.multiply(sole), this.grip);
+    limb.end.updateMatrixWorld(true);
+  }
+}
+
+function follow(rate: number, dt: number): number {
+  return 1 - Math.exp(-rate * dt);
+}
