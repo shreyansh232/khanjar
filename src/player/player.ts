@@ -227,9 +227,19 @@ class PlayerController implements Player {
     const travel = moving && !circling ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
     const accel = body.mode === 'air' ? MOVE.airAccel : planting ? MOVE.plantBrake
       : moving ? driveAccel(body.groundSpeed, top) : MOVE.brake;
+    const { x: vx, z: vz } = body.velocity;
     const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
+    if (body.lastWall) this.bump(vx, vz);
     this.currentGait = gaitOfSpeed(body.groundSpeed);
     if (landing > 0) this.touchDown(landing, freeDown);
+  }
+
+  /** Stopped by a wall at (`vx`, `vz`) m/s: his body carries on into it, his knees give, and he rocks back. */
+  private bump(vx: number, vz: number): void {
+    const lost = Math.hypot(vx - this.body.velocity.x, vz - this.body.velocity.z);
+    if (lost < MOVE.bumpFrom || this.body.mode !== 'ground') return;
+    this.character.flinch({ x: vx, z: vz }, lost * MOVE.bumpForce);
+    this.character.absorb(lost);
   }
 
   /** Springs into a jump once his knees have bent for it. */

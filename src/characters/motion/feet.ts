@@ -46,6 +46,8 @@ interface Foot {
   /** Progress of a corrective step, 0..1; 1 when none is under way. */
   step: number;
   rise: number;
+  /** Extra height while it hurries after a body that left it behind, m. */
+  lift: number;
   readonly lastBall: Vector3;
   readonly goal: Vector3;
 }
@@ -74,7 +76,7 @@ export class Feet {
       if (!thigh || !calf || !foot || !ball) return null;
       const resting = ball.getWorldPosition(BALL).y - root.getWorldPosition(ANKLE).y;
       return {
-        limb: { root: thigh, mid: calf, end: foot }, ball, resting, held: false, spent: false, step: 1, rise: 0,
+        limb: { root: thigh, mid: calf, end: foot }, ball, resting, held: false, spent: false, step: 1, rise: 0, lift: 0,
         spot: new Vector3(), slip: new Vector3(), stepFrom: new Vector3(), lastBall: new Vector3(), goal: new Vector3(),
       };
     });
@@ -93,7 +95,7 @@ export class Feet {
     for (const foot of this.feet) {
       foot.held = foot.spent = false;
       foot.step = 1;
-      foot.rise = 0;
+      foot.rise = foot.lift = 0;
       foot.slip.set(0, 0, 0);
     }
   }
@@ -135,7 +137,10 @@ export class Feet {
     foot.ball.getWorldPosition(BALL).applyMatrix4(unposed);
     const pace = this.fresh || dt <= 0 ? 0 : Math.hypot(BALL.x - foot.lastBall.x, BALL.z - foot.lastBall.z) / dt;
     foot.lastBall.copy(BALL);
-    const down = BALL.y - root.position.y < foot.resting + FEET.contact && pace < FEET.still + speed * 0.3;
+    // Once he stands, a foot stays put while the clip shuffles it: he steps to the new spot instead of sliding there.
+    const still = speed < FEET.still;
+    const down = BALL.y - root.position.y < foot.resting + FEET.contact && (still || pace < FEET.still + speed * 0.3);
+    if (still) foot.spent = false;
     if (!down) foot.held = foot.spent = false;
     else if (!foot.held && !foot.spent && foot.step >= 1) {
       foot.held = true;
@@ -145,8 +150,9 @@ export class Feet {
     const height = ground(BALL.x + foot.slip.x, BALL.z + foot.slip.z, root.position.y + FEET.reach) - root.position.y;
     const rise = Math.abs(height) < FEET.reach ? height : 0;
     foot.rise += (rise - foot.rise) * (this.fresh ? 1 : follow(FEET.riseFollow, dt));
+    foot.lift += ((foot.spent ? FEET.stepLift : 0) - foot.lift) * follow(FEET.riseFollow, dt);
     foot.goal.copy(ANKLE).add(foot.slip);
-    foot.goal.y += foot.rise + Math.sin(foot.step * Math.PI) * FEET.stepLift;
+    foot.goal.y += foot.rise + foot.lift + Math.sin(foot.step * Math.PI) * FEET.stepLift;
   }
 
   private slide(foot: Foot, other: Foot, dt: number, speed: number): void {

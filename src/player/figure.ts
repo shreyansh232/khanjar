@@ -10,7 +10,7 @@ import { locomotionAnim } from './locomotion';
 const GAZE_DISTANCE = 12;
 const ENEMY_FACE = 1.5;
 /** Seconds each change of motion blends over; anything not named takes its time. */
-const FADES: Partial<Record<AnimName, number>> = { jump: 0.07, run: 0.16 };
+const FADES: Partial<Record<AnimName, number>> = { jump: 0.13, run: 0.16 };
 
 const GAZE = new Vector3();
 

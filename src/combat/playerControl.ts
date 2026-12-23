@@ -63,9 +63,9 @@ export class PlayerControl {
     const { player } = this.arena;
     this.sinceDodge += dt;
     this.arena.blockedFor += dt;
-    if (player.mode !== 'action') {
+    if (player.mode !== 'action' || this.arena.rocked) {
       this.striking = false;
-      this.arena.blocking = false;
+      this.arena.blocking = this.arena.rocked = false;
     }
     if (player.mode === 'dead') {
       this.arena.invulnerable = false;

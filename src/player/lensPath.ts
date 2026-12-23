@@ -14,8 +14,6 @@ interface Judged { choice: ArmChoice; score: number; free: number }
 const SHOULDERS = [1, -1, 0] as const;
 /** His head may be inside the edge of drawn scenery (an awning, an arch) by this much without it cutting the arm, m. */
 const HEAD_ROOM = 0.45;
-/** The same for his chest, which has far less reason to touch anything. */
-const CHEST_ROOM = 0.15;
 
 const LENS = new Vector3();
 const CHEST = new Vector3();
@@ -60,12 +58,21 @@ export class LensPath {
   private readonly near: Collider[] = [];
   /** The last sweep had to leave drawn scenery between the lens and the player. */
   private veiled = false;
+  /** He has been out of sight too long: from now until the plain view shows him again, seeing him counts above all. */
+  private lost = false;
+  private hidden = false;
   /** Length of arm the option last scored would have, m. */
   private free = 0;
+  /** Where he stands, and how far a fight leans the lens off the plain arm: options are judged with both. */
+  private readonly feet = new Vector3();
+  private readonly lean = new Vector3();
 
   constructor(private readonly world: readonly Collider[], private readonly drawn: LensGrid | null) {}
 
-  gather(pivot: Vector3, reach: number): void {
+  /** Before judging or sweeping this frame: collects what is within `reach` of `pivot`. */
+  gather(pivot: Vector3, reach: number, feet: Vector3, lean: Vector3): void {
+    this.feet.copy(feet);
+    this.lean.copy(lean);
     this.near.length = 0;
     for (const c of this.world) {
       if (pivot.x < c.box.min.x - reach || pivot.x > c.box.max.x + reach) continue;
@@ -103,20 +110,25 @@ export class LensPath {
     return this.drawn?.hit(from, dir, solid) ?? solid;
   }
 
-  /** Something stands between a lens at `lens` and the chest of the man whose head is at `pivot`. */
-  private chestHidden(pivot: Vector3, lens: Vector3): boolean {
-    CHEST.copy(pivot).setY(pivot.y - CAMERA.pivotHeight + CAMERA.chest);
+  /** Tells the path that the lens has not seen him for `seconds`. */
+  unseen(seconds: number): void {
+    if (seconds > CAMERA.patience) this.lost = true;
+  }
+
+  /** Something stands between a lens at `lens` and his chest (the pivot trails behind him, so it is no guide to that). */
+  chestHidden(lens: Vector3): boolean {
+    CHEST.copy(this.feet).setY(this.feet.y + CAMERA.chest);
     const distance = VIEW.subVectors(lens, CHEST).length();
     VIEW.divideScalar(distance);
     RAY.set(CHEST, VIEW);
     if (firstHitDistance(RAY, this.near, distance) < distance) return true;
-    return !!this.drawn && this.drawn.hit(CHEST, VIEW, distance, CHEST_ROOM) < distance;
+    return !!this.drawn && this.drawn.crosses(RAY, distance);
   }
 
-  /** Unit vector and length from the head to a lens at (`yaw`, `pitch`) round him, `length` back and `shoulder` m to his right. */
-  static toLens(yaw: number, pitch: number, length: number, shoulder: number, out: Vector3): number {
+  /** Unit vector and length from the head to a lens at (`yaw`, `pitch`) round him, `length` back and `shoulder` m to his right, in a fight moved by its lean. */
+  toLens(yaw: number, pitch: number, length: number, shoulder: number, out: Vector3): number {
     const flat = Math.cos(pitch) * length;
-    out.set(-Math.sin(yaw) * flat - Math.cos(yaw) * shoulder, Math.sin(pitch) * length, -Math.cos(yaw) * flat + Math.sin(yaw) * shoulder);
+    out.set(-Math.sin(yaw) * flat - Math.cos(yaw) * shoulder, Math.sin(pitch) * length, -Math.cos(yaw) * flat + Math.sin(yaw) * shoulder).add(this.lean);
     const distance = out.length();
     out.divideScalar(distance);
     return distance;
@@ -125,10 +137,11 @@ export class LensPath {
   /** 1 is a full arm with nothing in the way; see ARM_COST for what is taken off. */
   score(pivot: Vector3, yaw: number, pitchOf: (lift: number) => number, choice: ArmChoice, wanted: number): number {
     const pitch = pitchOf(choice.lift);
-    const distance = LensPath.toLens(yaw + choice.swing, pitch, wanted, choice.side * CAMERA.shoulder, TO_LENS);
+    const distance = this.toLens(yaw + choice.swing, pitch, wanted, choice.side * CAMERA.shoulder, TO_LENS);
     const free = this.free = this.reach(pivot, TO_LENS, distance);
     LENS.copy(pivot).addScaledVector(TO_LENS, free);
-    const veil = this.veiled || this.chestHidden(pivot, LENS) ? ARM_COST.veiled : 0;
+    this.hidden = this.chestHidden(LENS);
+    const veil = this.hidden && this.lost ? ARM_COST.lost : this.hidden || this.veiled ? ARM_COST.veiled : 0;
     const flat = Math.cos(pitch);
     VIEW.set(Math.sin(yaw + choice.swing) * flat, -Math.sin(pitch), Math.cos(yaw + choice.swing) * flat);
     const blocked = 1 - this.ahead(LENS, VIEW, free) / free;
@@ -142,6 +155,7 @@ export class LensPath {
     const judge = (choice: ArmChoice): number => this.score(pivot, yaw, pitchOf, choice, wanted);
     const inUse = judge(current);
     const plain = judge(PLAIN_ARM);
+    if (!this.hidden) this.lost = false;
     if (plain > 0.9) return PLAIN_ARM;
     let best: Judged = { choice: PLAIN_ARM, score: plain, free: this.free };
     best = this.search(ARM_OPTIONS, judge, best, inUse);

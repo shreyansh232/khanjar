@@ -29,6 +29,8 @@ const BLEND_PER_FADE = 1.5;
 const WALKS_OFF = 0.6;
 /** Where in the jump clip each vertical speed belongs: [m/s, clip seconds]. */
 const JUMP_ARC: ReadonlyArray<readonly [up: number, time: number]> = [[8.6, 0.12], [0, 0.55], [-8, 1.2]];
+/** A jump on the run is a bound: his legs keep this share of the stride, turning over this much slower, between these speeds, m/s. */
+const BOUND = { share: 0.8, pace: 0.3, from: 2, full: 4.5 } as const;
 /** Falling faster than this, his limbs start to flail; by the second value it is all he does, m/s. */
 const FLAIL = [8, 13] as const;
 
@@ -101,13 +103,16 @@ export class Animator {
   private compose(dt: number, travel: Travel): void {
     const { next, layer } = this;
     if (AIRBORNE.has(this.current)) {
-      this.fly(travel.up);
+      this.fly(travel, dt);
       return;
     }
     const overLegs = PLAYBACK[this.current]?.overLegs;
     const held = Math.min(this.time, PLAYBACK[this.current]?.to ?? Infinity);
     this.clip.sample(held, !this.once, next);
-    if (!GAITS.has(this.current) && !overLegs) return;
+    if (!GAITS.has(this.current) && !overLegs) {
+      this.gait.rest();
+      return;
+    }
     if (this.current === 'walk' || this.current === 'run') this.moves.clip(this.moves.of('idle')).sample(this.time, true, next);
     layer.copy(next);
     this.gait.apply(next, travel.left, travel.ahead, dt, this.footfall);
@@ -116,12 +121,20 @@ export class Animator {
   }
 
   /** The jump clip read by how fast he rises or drops: gathered at the push, tucked at the top, reaching for the ground. */
-  private fly(up: number): void {
+  private fly({ up, left, ahead }: Travel, dt: number): void {
     const at = JUMP_ARC.findIndex(([speed]) => up >= speed);
     const to = at < 0 ? JUMP_ARC.length - 1 : Math.max(1, at);
     const [[u0, t0], [u1, t1]] = [JUMP_ARC[to - 1], JUMP_ARC[to]];
     const k = Math.min(1, Math.max(0, (up - u0) / (u1 - u0)));
     this.moves.clip(this.moves.of('jump')).sample(t0 + (t1 - t0) * k, false, this.next);
+    const bound = BOUND.share * smoothstep((Math.hypot(left, ahead) - BOUND.from) / (BOUND.full - BOUND.from));
+    if (bound > 0) {
+      this.layer.copy(this.next);
+      this.gait.apply(this.layer, left, ahead, dt * BOUND.pace, () => undefined);
+      this.next.blend(this.layer, bound);
+    } else {
+      this.gait.rest();
+    }
     const flail = smoothstep((-up - FLAIL[0]) / (FLAIL[1] - FLAIL[0]));
     if (flail <= 0) return;
     this.moves.clip(this.moves.of('fall')).sample(this.time, true, this.layer);

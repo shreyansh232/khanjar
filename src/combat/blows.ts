@@ -157,7 +157,7 @@ export class Blows {
     arena.knock(foe, arena.yawTo(foe.position), 0.2, 0.2);
     arena.chain.break();
     this.jolted(foe, 0.5);
-    arena.player.perform(driven('hitChest', arena.yawTo(foe.position) + Math.PI, MOVES.recoil.push, MOVES.recoil.duration), true);
+    this.rock(driven('hitChest', arena.yawTo(foe.position) + Math.PI, MOVES.recoil.push, MOVES.recoil.duration));
   }
 
   /** His guard gives way under one blow too many. */
@@ -246,7 +246,12 @@ export class Blows {
     const remaining = Math.max(0, this.arena.vitals.health - damage);
     events.emit('hit', { at, weapon: 'sword', lethal: remaining <= 0, victim: 'player', damage, remaining });
     effects.burst('blood', toVector(at));
-    if (this.wound(damage)) player.perform(move, true);
+    if (this.wound(damage)) this.rock(move);
+  }
+
+  /** Cuts short whatever the player was doing: he cannot act again until `move` is over. */
+  private rock(move: PlayerAction): void {
+    if (this.arena.player.perform(move, true)) this.arena.rocked = true;
   }
 
   /** Health off, chain and guard broken; false when it killed him. */

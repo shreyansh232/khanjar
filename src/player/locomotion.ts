@@ -2,6 +2,9 @@
 import type { AnimName, Gait, PlayerMode } from '../core/types';
 
 export const MOVE = {
+  /** Running into a wall at more than this rocks him, m/s, by this much force per m/s lost. */
+  bumpFrom: 2.5,
+  bumpForce: 0.13,
   walkSpeed: 1.5,
   runSpeed: 4.8,
   /** A run held straight this long starts building into a sprint, and is one after `sprintBuild` more, s. */

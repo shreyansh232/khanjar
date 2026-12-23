@@ -8,6 +8,10 @@ export const POSTURE = {
   leanPerAccel: 0.012,
   maxLean: 0.24,
   sinkPerAccel: 0.0025,
+  /** The same when he checks himself: he sits back against his own speed, further than he leans into a start. */
+  brakeLean: 0.024,
+  maxBrakeLean: 0.36,
+  brakeSink: 0.006,
   accelFollow: 9,
   /** How fast his weight comes onto his feet and off them, 1/s. */
   settle: 14,
@@ -118,12 +122,14 @@ export class Posture {
   /** Tips the whole body about its feet into the acceleration, and lowers the hips under a landing. */
   private lean(pose: Pose): void {
     const flat = Math.hypot(this.accel.x, this.accel.z);
-    const angle = Math.min(POSTURE.maxLean, flat * POSTURE.leanPerAccel) * this.weight;
+    const back = flat > 1e-3 ? Math.max(0, -this.accel.z / flat) : 0;
+    const perAccel = mix([POSTURE.leanPerAccel, POSTURE.brakeLean], back);
+    const angle = Math.min(mix([POSTURE.maxLean, POSTURE.maxBrakeLean], back), flat * perAccel) * this.weight;
     if (flat > 1e-3) LEAN.setFromAxisAngle(AXIS.set(this.accel.z / flat, 0, -this.accel.x / flat), angle);
     else LEAN.identity();
     const { pelvis, rotations } = pose;
     const at = AXIS.fromArray(pelvis).applyQuaternion(this.frame).applyQuaternion(LEAN);
-    const sink = Math.min(0.05, flat * POSTURE.sinkPerAccel) - Math.max(-POSTURE.maxGive, this.give);
+    const sink = Math.min(0.08, flat * mix([POSTURE.sinkPerAccel, POSTURE.brakeSink], back)) - Math.max(-POSTURE.maxGive, this.give);
     at.y -= (sink * this.weight) / this.unit;
     at.applyQuaternion(this.frameInverse).toArray(pelvis);
     OWN.fromArray(rotations, 0);
@@ -166,8 +172,8 @@ function turnBone(pose: Pose, bone: number, turn: Vector3): void {
   PARENT.multiply(OWN);
 }
 
-function mix([rested, winded]: readonly [number, number], k: number): number {
-  return rested + (winded - rested) * k;
+function mix([from, to]: readonly [number, number], k: number): number {
+  return from + (to - from) * k;
 }
 
 function clamp(value: number, limit: number): number {

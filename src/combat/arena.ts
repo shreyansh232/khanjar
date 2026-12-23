@@ -39,6 +39,8 @@ export class Arena {
   /** The player's defence this frame, set by the player's controls. */
   blocking = false;
   invulnerable = false;
+  /** A blow just knocked the player out of whatever he was doing (cleared by his controls). */
+  rocked = false;
   /** Seconds since the block now held was raised. */
   blockedFor = 0;
   /** The guards saw their officer die: they hang back for this long yet, s. */
@@ -92,7 +94,7 @@ export class Arena {
     this.fighters = [];
     this.lock = null;
     this.blocking = false;
-    this.invulnerable = false;
+    this.invulnerable = this.rocked = false;
     this.blockedFor = this.shaken = 0;
     this.knocks.clear();
   }
