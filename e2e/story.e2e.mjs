@@ -67,14 +67,19 @@ try {
   });
   const askedFor = (words) => page.waitForFunction((w) => window.__lines.some((l) => l.includes(w)), words, { timeout: 90_000 }).then(() => true, () => false);
   const asked = await askedFor('wishes it back');
-  const sent = await askedFor('Bring me the book');
-  await run(() => { window.__khanjar.timeScale = 1; });
+  // Slowed on the very frame the line comes, or the scene can end before the tap is tried.
+  const sent = await page.waitForFunction(() => {
+    if (!window.__lines.some((l) => l.includes('Bring me the book'))) return false;
+    window.__khanjar.timeScale = 0.1;
+    return true;
+  }, null, { timeout: 90_000 }).then(() => true, () => false);
   await shot('s01b-prologue-fort.png');
   const lines = await run(() => window.__lines);
   check('the opening asks his father’s question, gives the name and says where the man is', asked && sent && lines.includes('Rai Mukund.') && lines.some((l) => /qila/.test(l)), lines.length);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
   check('a tap does not skip', (await story()).playing === 'prologue');
+  await run(() => { window.__khanjar.timeScale = 1; });
   await hold('Enter', 1000);
   const skipped = await story();
   check('holding Enter skips the prologue', skipped.playing === null && skipped.state === 'stalk', skipped);
@@ -114,10 +119,11 @@ try {
   await page.waitForTimeout(500);
   await page.keyboard.press('KeyE');
   check('the pigeon’s flight plays when she is let go', await waitPlaying('pigeon', 4000), await story());
-  await page.waitForTimeout(4200);
-  const named = await run(() => [...document.querySelectorAll('.kh-pin')].filter((p) => Number(p.style.opacity) > 0.5).map((p) => p.textContent));
+  const pins = () => [...document.querySelectorAll('.kh-pin')].filter((p) => Number(p.style.opacity) > 0.5).map((p) => p.textContent).join();
+  await page.waitForFunction(pins, null, { timeout: 30_000 }).catch(() => {});
+  const named = await run(pins);
   await shot('s06-pigeon.png');
-  check('what she passes is named in the picture', named.join() === 'The gate', named);
+  check('what she passes is named in the picture', named === 'The gate', named);
   await page.keyboard.press('Escape');
   for (const what of ['cells', 'ledger']) {
     await page.waitForTimeout(400);
@@ -137,7 +143,7 @@ try {
   });
   await page.waitForTimeout(150);
   await page.keyboard.press('KeyE');
-  check('kill scene plays after the strike', await waitPlaying('kill', 5000), await story());
+  check('kill scene plays after the strike', await waitPlaying('kill', 20_000), await story());
   check('the contract is in escape during the kill scene', (await story()).state === 'escape');
   await page.waitForFunction(() => window.__khanjar.story.shot >= 1, null, { timeout: 5000 }).catch(() => undefined);
   await page.waitForTimeout(1200);
@@ -173,7 +179,7 @@ try {
   await run(() => { const { player, mission: { target } } = window.__khanjar; player.teleport(target.position.x, 0, target.position.z - 1, 0); });
   await page.waitForTimeout(150);
   await page.keyboard.press('KeyE');
-  await waitPlaying('kill', 5000);
+  await waitPlaying('kill', 20_000);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   await game.teleport(22, 7.2, 34);

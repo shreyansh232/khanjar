@@ -379,9 +379,10 @@ try {
   await game.shot('w06-minimap-rotated.png');
   const rate = await run(async () => {
     const m = window.__khanjar.mission.minimap;
-    const a = m.redraws;
-    await new Promise((r) => setTimeout(r, 1000));
-    return m.redraws - a;
+    // Against game time, which stands still when the machine gives the page no frames.
+    const [redraws, from, wall] = [m.redraws, window.__gameTime, performance.now()];
+    while (window.__gameTime - from < 2 && performance.now() - wall < 30_000) await new Promise(requestAnimationFrame);
+    return +((m.redraws - redraws) / (window.__gameTime - from)).toFixed(1);
   });
   check('the map redraws on a throttle (<= 35 Hz)', rate > 5 && rate <= 35, { rate });
 
