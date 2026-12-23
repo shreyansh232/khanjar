@@ -50,6 +50,22 @@ describe('BakedClip', () => {
   });
 });
 
+describe('the roll', () => {
+  it('goes along the floor, whatever height the clip was made at', () => {
+    const rig = new Object3D();
+    const pelvis = new Object3D();
+    pelvis.name = 'pelvis';
+    rig.add(pelvis);
+    const lifted = [0, 1.2, 0, 0, 0.4, 0];
+    const roll = new BakedClip(new AnimationClip('Roll', 1, [new VectorKeyframeTrack('pelvis.position', [0, 1], lifted)]), rig);
+    const pose = new Pose();
+    for (const time of [0, 0.5, 1]) {
+      roll.sample(time, false, pose);
+      expect(pose.pelvis[1]).toBeCloseTo(0.11, 2);
+    }
+  });
+});
+
 describe('Animator', () => {
   it('never jumps from one move to the next, and arrives', () => {
     const a = new Animator(moves(), 1, () => undefined);

@@ -33,6 +33,8 @@ const CLIMB_CAMERA_SIDE = 0.3;
 const ROLL_MIN_SPEED = 2.5;
 /** Scripted moves reach their drive speed almost at once (a lunge must cover ground before the blade lands). */
 const ACTION_ACCEL = 60;
+/** A move turns him onto its line at once, but not between two frames, rad/s. */
+const ACTION_TURN = 22;
 
 /** How deep the knees bend for a jump, as the landing speed (m/s) that would bend them as much. */
 const JUMP_DIP = 3;
@@ -92,7 +94,7 @@ class PlayerController implements Player {
     if (this.body.mode === 'dead' || this.body.mode === 'climb') return false;
     if (this.body.mode === 'action' && !interrupt) return false;
     if (this.body.mode === 'action') this.body.mode = 'ground';
-    this.startAction(action);
+    this.startAction(action, true);
     return this.action === action;
   }
 
@@ -354,7 +356,7 @@ class PlayerController implements Player {
     const step = this.action?.update(dt);
     if (!step) return;
     this.figure.play(step.anim, { once: true, fade: 0.08 });
-    if (step.face !== undefined) this.body.yaw = step.face;
+    if (step.face !== undefined) this.body.yaw = turnToward(this.body.yaw, step.face, ACTION_TURN * dt);
     if (step.position) this.position.set(step.position.x, step.position.y, step.position.z);
     else this.body.step(dt, step.drive ?? { x: 0, z: 0 }, step.drive ? ACTION_ACCEL : MOVE.brake);
     if (!step.done || this.body.mode !== 'action') return;
