@@ -16,7 +16,7 @@ import { timeWarp } from '../combat/timeWarp';
 import { events } from '../core/events';
 import type { GameContext, Mission, MissionState, Player } from '../core/types';
 import { FORT_PLAN } from '../world/fortPlan';
-import { PLAYER_SPAWN, type Vec2 } from '../world/layout';
+import { PLAYER_SPAWN } from '../world/layout';
 import type { Minimap } from '../ui/minimap';
 import { HoldToRestart } from '../ui/restartHold';
 import { EndScreen, TitleScreen } from '../ui/screens';
@@ -85,8 +85,6 @@ const FEEDBACK: Record<string, string> = {
   backDoor: 'Back door unbarred — a quiet way out',
   ledger: 'Ledger taken',
 };
-/** Where Mukund runs when he sees a fight: the inner gate's passage. */
-const REFUGE: readonly Vec2[] = [[-127, 0], [-127, 7]];
 /** The desk waypoint and the fountain waypoint of his loop, where he stops. */
 const PAUSE_AT: ReadonlySet<number> = new Set([0, 5]);
 /** How high on a fallen man a witness must see, m. */
@@ -103,7 +101,7 @@ const BREAKOUT_ROUTE = [
 export function createMission(ctx: GameContext, player: Player): KhanjarMission {
   const crowd = new Crowd(ctx);
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
-  const target = new Target(ctx, FORT_PLAN.targetRoute, REFUGE, PAUSE_AT);
+  const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', 500);
   const { guards, havildar } = buildGarrison(ctx, ctx.collision);
   const doors = new Doors(ctx.scene);

@@ -250,7 +250,7 @@ try {
   await game.waitGame(0.3);
   check('E at the daftar chest takes the ledger', /ledger/i.test(ledgerPrompt ?? '') && (await run(() => window.__khanjar.mission.ledger)), ledgerPrompt);
 
-  // --- Mukund flees toward the inner gate when he sees a fight ------------------------------------------------------------------------------
+  // --- Mukund runs from a fight: to the inner gate or back to his desk --------------------------------------------------------------------
   await fresh();
   await run(() => {
     const { mission } = window.__khanjar;
@@ -261,7 +261,8 @@ try {
   });
   await game.waitGame(0.8);
   const fled = await run(() => ({ fleeing: window.__khanjar.mission.target.fleeing, goal: window.__khanjar.mission.target.flight.goal }));
-  check('seeing a fight, Mukund flees toward the inner gate', fled.fleeing && fled.goal && fled.goal.x < -120 && fled.goal.x > -135, fled);
+  const refuge = FORT_PLAN.targetRefuge.some(([x, z]) => x === fled.goal?.x && z === fled.goal?.z);
+  check('seeing a fight, Mukund runs for one of his refuges', fled.fleeing && refuge, fled);
 
   // --- The kill, the roused fort, escape, complete ----------------------------------------------------------------------------------------------
   await fresh();

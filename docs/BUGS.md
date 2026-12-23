@@ -157,5 +157,10 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [ ] E8 (story) The hint for skipping a scene appears only after Enter, Space or A; a mouse click shows nothing, and
   the prologue runs two minutes.
 
+- [x] E9 (found by mechanics) One of Mukund's two refuges was inside the inner wall's stone. With no height asked
+  for, the path finder found a floor there: the top of the wall. Seeing a fight he ran out of the palace, up the north
+  stair and along the ramparts. His refuges are now the inner gate and his desk, he stays on the ground, and a man
+  waiting on the spot no longer leaves him running against him.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
