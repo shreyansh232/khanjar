@@ -1,5 +1,5 @@
-// Entry point: builds the scene, wires world, characters, player and mission, runs the loop.
-import { Clock, PerspectiveCamera, Scene, Vector3 } from 'three';
+// Builds the scene behind the title page, wires world, characters, player and mission, runs the loop.
+import { Clock, DefaultLoadingManager, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { pathfinderFor } from './ai/pathfinder';
 import { createAudio } from './audio';
 import { loadCharacters } from './characters/factory';
@@ -12,6 +12,7 @@ import { createPlayer } from './player/player';
 import { createRenderer } from './render/renderer';
 import { createStory } from './story';
 import { createPause } from './ui/pause';
+import type { TitlePage } from './ui/titlePage';
 import { buildWorld } from './world/build';
 import { addLayoutColliders } from './world/colliders';
 import { PLAYER_SPAWN } from './world/layout';
@@ -19,7 +20,7 @@ import { PLAYER_SPAWN } from './world/layout';
 /** Caps a frame's step so a stalled tab doesn't tunnel the player through walls. */
 const MAX_DT = 1 / 20;
 
-async function main(): Promise<void> {
+export async function startGame(titlePage: TitlePage): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   if (!canvas) throw new Error('#game canvas missing');
 
@@ -29,10 +30,11 @@ async function main(): Promise<void> {
   const collision = new CollisionWorld();
   addLayoutColliders(collision);
 
+  DefaultLoadingManager.onProgress = (_, done, asked) => titlePage.progress(done / asked);
   const [characters] = await Promise.all([loadCharacters(), buildWorld(scene, collision)]);
   const ctx: GameContext = { scene, camera, collision, input: new Input(canvas), characters };
   const player = createPlayer(ctx, new Vector3(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]));
-  const mission = createMission(ctx, player);
+  const mission = createMission(ctx, player, titlePage);
   const debug = exposeDebug({ player, mission, collision, camera });
   debug.audio = createAudio({ player, mission, camera, collision });
   debug.renderer = view.renderer;
@@ -73,9 +75,5 @@ async function main(): Promise<void> {
     ctx.input.endFrame();
   });
   document.body.dataset.ready = 'true';
+  titlePage.ready();
 }
-
-main().catch((err: unknown) => {
-  console.error(err);
-  document.body.dataset.error = String(err);
-});
