@@ -74,6 +74,7 @@ const AWAY = new Vector3();
 const TURN = new Quaternion();
 const PARENT = new Quaternion();
 const SOLES = [new Quaternion(), new Quaternion()];
+const AS_SHOWN = new Matrix4();
 
 export class Feet {
   private readonly feet: readonly Foot[];
@@ -123,9 +124,20 @@ export class Feet {
    * Toes are kept out of what `solid` reports.
    */
   plant(dt: number, ground: GroundAt, solid: SolidAt, unposed: Matrix4, standing: boolean, speed: number): void {
-    const floor = this.root.position.y;
-    this.follow(dt, floor, standing);
-    if (this.grip <= 0.01) return;
+    this.follow(dt, this.root.position.y, standing);
+    if (this.grip > 0.01) this.stand(dt, ground, solid, unposed, speed);
+    if (!standing) this.riseClear(ground);
+  }
+
+  /** Pushing off into a roll, his feet belong to the clip, but it must not press them into the ground: his hips rise instead. */
+  private riseClear(ground: GroundAt): void {
+    const { x, y, z } = this.root.position;
+    if (Math.abs(ground(x, z, y + FEET.reach) - y) > FEET.contact) return;
+    const under = y - Math.min(...this.feet.map((foot) => foot.sole.lowest(AS_SHOWN)));
+    if (under > 0) this.shiftHips(under);
+  }
+
+  private stand(dt: number, ground: GroundAt, solid: SolidAt, unposed: Matrix4, speed: number): void {
     let lowest = 0;
     this.feet.forEach((foot, i) => {
       this.track(foot, this.feet[1 - i], dt, ground, unposed, speed);

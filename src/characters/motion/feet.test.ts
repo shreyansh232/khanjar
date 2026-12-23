@@ -56,6 +56,21 @@ describe('Feet', () => {
     expect(root.getObjectByName('foot_r')!.getWorldPosition(new Vector3()).y).toBeCloseTo(ANKLE, 2);
   });
 
+  it.each([
+    ['is not pressed into the ground by a move that takes him off his feet', 0, ANKLE],
+    ['stays with the clip in the air', -3, ANKLE - 0.08],
+  ])('%s', (_, ground, height) => {
+    const { root, pelvis, feet, pose } = legs();
+    for (let i = 0; i < 30; i++) {
+      pose();
+      pelvis.position.y -= 0.08;
+      root.updateMatrixWorld(true);
+      feet.plant(DT, () => ground, OPEN, SAME, false, 3);
+    }
+    root.updateMatrixWorld(true);
+    expect(root.getObjectByName('foot_l')!.getWorldPosition(new Vector3()).y).toBeCloseTo(height, 2);
+  });
+
   it('keeps one foot down while the clip sweeps both across the ground at walking pace', () => {
     const { root, feet, pose } = legs();
     for (let i = 0; i < 30; i++) {
