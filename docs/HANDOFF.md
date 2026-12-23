@@ -48,7 +48,8 @@ Shared tools, briefs and those summaries: `/private/tmp/claude-501/s/32819892910
 
 Merge order: D18, camera, level flow, movement and combat, visuals, map; then all suites and a play-through.
 Waiting for the user: the three "bigger ideas" from `docs/INSPIRATION.md` (guard hearing, joining the crowd, the Ghazanfar mission) and the map's
-slice 4 choices (ditch and river gate for the fort, breaking up the bazaar grid).
+ditch and river gate for the fort. Decided on Dec 24: the old bazaar is rebuilt with crooked lanes and courtyards, after the current
+branches are merged; the map agent writes the plan first (`docs/MAP_PLAN.md`), because missions, patrols and tests use today's streets.
 Test runs beside other browsers fail falsely (load above about 20). The lead's `quiet` helper reserves all browser slots for merge checks.
 `lineOfSight` ignores boxes the eye is inside: never stage a guard inside a house. Run browser jobs three at a time and unit tests with `--maxWorkers=3`. `git stash` is shared by all worktrees: avoid it.
 
