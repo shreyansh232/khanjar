@@ -22,8 +22,7 @@ export class Mixer {
   readonly reverb: Reverb;
   private readonly inputs = {} as Record<Bus, GainNode>;
   private readonly ducks = {} as Record<Bus, GainNode>;
-  /** The last node before the speakers. */
-  readonly output: GainNode;
+  private readonly output: GainNode;
   private paused = false;
   private scene = false;
 
@@ -57,6 +56,9 @@ export class Mixer {
   }
 
   input(bus: Bus): AudioNode { return this.inputs[bus]; }
+
+  /** Where to listen in: the whole mix, and each bus after its duck. */
+  get taps(): Readonly<Record<'mix' | Bus, AudioNode>> { return { mix: this.output, ...this.ducks }; }
 
   private balance(seconds: number): void {
     for (const bus of BUSES) {
