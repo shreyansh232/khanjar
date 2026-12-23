@@ -12,6 +12,8 @@ export interface PlayOpts {
   rate?: number;
   /** World position; omitted for sounds made by the player or by the interface. */
   at?: Point;
+  /** Heard from at least this far away, m (an outcry in the crowd never lands in the player's ear). */
+  minDistance?: number;
   /** Seconds from now. */
   delay?: number;
 }
@@ -108,7 +110,7 @@ export class AudioEngine {
     const buses = this.buses;
     if (!ctx || !buses || !this.ready || ctx.state !== 'running') return;
     if ((this.voices.get(bank) ?? 0) >= BANKS[bank].cap) return;
-    const placement = opts.at ? spatialize(this.listener(), opts.at) : { gain: 1, pan: 0 };
+    const placement = opts.at ? spatialize(this.listener(), opts.at, opts.minDistance) : { gain: 1, pan: 0 };
     if (placement.gain <= 0.01) return;
     const file = this.pick(bank);
     const buffer = this.buffers.get(file);

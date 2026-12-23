@@ -126,7 +126,7 @@ await at(POSTERN.x, 0, FORT_BOUNDS.north - 2, NORTH);
 await game.waitGame(0.2);
 const shut = await game.holdUntil(['KeyW'], (p) => p.z > FORT_BOUNDS.north + 1, 4);
 check('the postern is a closed door until opened', shut.z < FORT_BOUNDS.north && shut.z > FORT_BOUNDS.north - 1.5, shut);
-await run(() => { const c = window.__khanjar.collision; const i = c.colliders.findIndex((k) => k.tag === 'fort-postern'); if (i >= 0) c.colliders.splice(i, 1); });
+await run(() => window.__khanjar.collision.remove('fort-postern').length);
 await at(POSTERN.x, 0, FORT_BOUNDS.north - 2, NORTH);
 const out = await game.holdUntil(['KeyW'], (p) => p.z > FORT_BOUNDS.north + 1.5, 4);
 check('the postern lets a runner out once opened', out.z > FORT_BOUNDS.north + 1.5, out);

@@ -24,6 +24,7 @@ export async function startAmbience(engine: AudioEngine, player: Player, mission
   await Promise.all([
     engine.decode('amb_wind', `${AUDIO_URL}sfx/amb_wind.mp3`),
     engine.decode('amb_pigeons', `${AUDIO_URL}sfx/amb_pigeons.mp3`),
+    engine.decode('panic_bed', `${AUDIO_URL}sfx/panic_bed.mp3`),
     engine.decode('dhol', `${AUDIO_URL}dhol.mp3`),
   ]);
   const crowd = engine.stream(`${AUDIO_URL}bazaar.mp3`, 'ambience');

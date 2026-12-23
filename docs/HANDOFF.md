@@ -30,7 +30,26 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## In flight (2026-12-06) — mission 1 in the fort
+## In flight (2026-12-23) — round 4: realism, mechanics, story and sound, bugs, map
+Five agents work in git worktrees under `/Users/shreyanshpandey/khanjar-worktrees/<name>` on `agent/<name>`; the lead reviews and merges into
+`v1-browser`. Nothing from this round is pushed. `integration` and `integration-index` there are the lead's own test copies.
+
+| Branch | Owns | State at 22:30 |
+|---|---|---|
+| `agent/story` | sound, story, first level | Sound merged (no more crowd screams, layered blows). Scene cameras: wip 59e1adf |
+| `agent/mechanics` | movement, combat, falls, camera | Collision index merged. Camera 8b03acc is next to merge. Then movement, combat, earned kill streak, corner-wrap drop |
+| `agent/bugs` | guards, HUD, pause, markers | Pathfinding (b25fb3d, 92182cd, b74361c) **held back**: wall archers stopped shooting (weapons suite). Fix requested |
+| `agent/visuals` | rendering, materials, people, weapons | Renderer 7549c50, materials wip 04f96bf. Street too dark; people come next |
+| `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | River, far bank, edges, mohalla done; mosque, square, mansion, ghat wip 5fd470d. Merges last; contains visuals' commits |
+
+Merge order: camera, pathfinding once weapons and fort pass, story, visuals, map; then all suites and a play-through.
+Waiting for the user: the three "bigger ideas" from `docs/INSPIRATION.md` (guard hearing, joining the crowd, the Ghazanfar mission) and the map's
+slice 4 choices (ditch and river gate for the fort, breaking up the bazaar grid).
+Known test races on a busy machine, not game bugs: fort "outer curtain wall climbs" (he stands on top for 1.2 s and the poll misses it), play
+"X strikes" (one sample; not proven). A real one: parkour "corner wraps round" fails about half the time because he leaves the wall afterwards.
+Run browser jobs three at a time and unit tests with `--maxWorkers=3`. `git stash` is shared by all worktrees: avoid it.
+
+## Done (2026-12-06) — mission 1 in the fort
 Plan: `docs/FORT_MISSION.md`. Committed: 6869360 (fort rebuild, archers, knives, mini-map, climbing pose + free-run
 down), 29db4b8 (fort polish), e84299e (fort mission), 13de2e4 (playtest round 1 fixes), 85d36b6 (playtest round 2
 fixes: camera re-seat/doorways, archer telegraph, opportunity toasts, reframed scenes, dressed interiors).

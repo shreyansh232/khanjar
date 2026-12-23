@@ -18,12 +18,12 @@ const REFERENCE_DISTANCE = 4;
 const MAX_DISTANCE = 60;
 const MAX_PAN = 0.85;
 
-/** Volume and stereo position of a sound at `at`, heard by `listener`. */
-export function spatialize(listener: Listener, at: { x: number; y: number; z: number }): Placement {
+/** Volume and stereo position of a sound at `at`, heard by `listener` and never as if nearer than `minDistance`. */
+export function spatialize(listener: Listener, at: { x: number; y: number; z: number }, minDistance = 0): Placement {
   const dx = at.x - listener.x;
   const dz = at.z - listener.z;
   const dy = at.y - listener.y;
-  const distance = Math.hypot(dx, dy, dz);
+  const distance = Math.max(minDistance, Math.hypot(dx, dy, dz));
   if (distance >= MAX_DISTANCE) return { gain: 0, pan: 0 };
   const gain = REFERENCE_DISTANCE / Math.max(distance, REFERENCE_DISTANCE);
   const ground = Math.hypot(dx, dz);
@@ -59,4 +59,12 @@ export function ambienceMix(height: number, onRoof: boolean): AmbienceMix {
 /** 0 until a guard is properly suspicious (detection 0.3), then ramps to 1 at full detection. */
 export function tensionLevel(detection: number): number {
   return Math.min(1, Math.max(0, (detection - 0.3) / 0.7));
+}
+
+/** How many people must be running before the crowd's fear is at its loudest. */
+const FULL_PANIC = 8;
+
+/** 0..1 loudness of the panic bed: a couple of people running is a stir, a street of them a commotion. */
+export function fearLevel(fleeing: number): number {
+  return fleeing <= 0 ? 0 : Math.min(1, 0.4 + (0.6 * fleeing) / FULL_PANIC);
 }

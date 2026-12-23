@@ -179,7 +179,7 @@ export class Projectiles {
     segmentBox.setFromPoints([a, b]);
     let best = length;
     let surface: 'wall' | 'ground' | null = null;
-    for (const { box } of this.collision.colliders) {
+    for (const { box } of this.collision.near((a.x + b.x) / 2, (a.z + b.z) / 2, length / 2)) {
       if (!box.intersectsBox(segmentBox) || box.containsPoint(a)) continue;
       if (!ray.intersectBox(box, hitPoint)) continue;
       const d = hitPoint.distanceTo(a);
