@@ -7,7 +7,9 @@ import type { Input } from './input';
 
 /** `climb` is one hand-over-hand hop (play once per hold); `hang` holds still on a wall; `roll` breaks a hard landing. */
 export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die'
-  | CombatAnim | StoryAnim;
+  | CombatAnim | StoryAnim | MoveAnim;
+/** `land` takes the weight of a hard landing: down on the knees and up again. */
+export type MoveAnim = 'land';
 /** Cutscene poses: `kneel` crouches low beside someone, `talk` gestures while speaking. */
 export type StoryAnim = 'kneel' | 'talk';
 /**

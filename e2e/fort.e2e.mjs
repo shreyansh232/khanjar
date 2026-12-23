@@ -37,8 +37,11 @@ await page.keyboard.down('ShiftLeft');
 await page.keyboard.down('Space');
 await page.keyboard.down('KeyW');
 await game.until((s) => s.mode === 'climb' && s.y > 4, 6);
-await game.shot('fort-climb.png');
-const topped = await game.until((s) => s.onRoof && s.y > RAMPART - 0.5, 14);
+// With the keys held he is on the walk for about a second before he runs on down into the ward: the picture is taken
+// alongside, because on a busy machine it alone takes longer than that.
+const picture = game.shot('fort-climb.png');
+const topped = await game.until((s) => s.onRoof && Math.abs(s.y - RAMPART) < 0.05, 14);
+await picture;
 for (const k of ['KeyW', 'Space', 'ShiftLeft']) await page.keyboard.up(k);
 check('the outer curtain wall climbs to the wall walk', topped.onRoof && Math.abs(topped.y - RAMPART) < 0.05, topped);
 

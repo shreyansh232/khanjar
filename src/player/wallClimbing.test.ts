@@ -1,0 +1,44 @@
+import { Box3, Object3D, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { CollisionWorld } from '../core/collision';
+import type { Input } from '../core/input';
+import { facePoint, ledgeFaceOf } from '../world/ledges';
+import { PlayerBody } from './body';
+import { inputDirection } from './locomotion';
+import { WallClimbing } from './wallClimbing';
+
+/** A body hanging on the east wall of b13, 1.2 m from its corner, with the camera behind it. */
+function hanging(): { body: PlayerBody; climbing: WallClimbing; cameraYaw: number } {
+  const rig = new Object3D();
+  for (const name of ['hand_l', 'hand_r']) {
+    const hand = new Object3D();
+    hand.name = name;
+    rig.add(hand);
+  }
+  const collision = new CollisionWorld();
+  const input = { wasPressed: () => false, isDown: () => false } as unknown as Input;
+  const face = ledgeFaceOf('b13', { x: 1, z: 0 })!;
+  const at = facePoint(face, face.width / 2 - 1.2, face.rows[1].feet, 0.35);
+  const body = new PlayerBody(new Vector3(at.x, at.y, at.z), collision);
+  body.lastWall = { box: new Box3(new Vector3(face.origin.x - 10, 0, -50), new Vector3(face.origin.x, 9, 50)), climbable: true, tag: 'b13' };
+  body.mode = 'air';
+  const climbing = new WallClimbing(collision, input, rig);
+  expect(climbing.tryGrab(body, { x: -1, z: 0 }, false, { forward: 1, strafe: 0 })).toBe(true);
+  return { body, climbing, cameraYaw: body.yaw };
+}
+
+describe('holding a direction round a corner', () => {
+  it('carries on along the next wall, wherever the camera is still looking from', () => {
+    const { body, climbing, cameraYaw } = hanging();
+    const step = (strafe: number): void => {
+      climbing.update(body, 1 / 60, inputDirection(cameraYaw, 0, strafe), { forward: 0, strafe });
+    };
+    for (let i = 0; i < 90; i++) step(0);
+    const yaw = body.yaw;
+    for (let i = 0; i < 210; i++) step(1);
+    for (let i = 0; i < 60; i++) step(0);
+    expect(body.mode).toBe('climb');
+    expect(Math.cos(body.yaw - yaw)).toBeCloseTo(0);
+    expect(body.position.y).toBeGreaterThan(3);
+  });
+});

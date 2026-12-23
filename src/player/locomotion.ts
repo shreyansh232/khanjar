@@ -23,6 +23,39 @@ export const MOVE = {
   maxBank: 0.22,
 } as const;
 
+/** What a landing does to him, by the speed he hits the ground at, m/s (gravity makes 4 m of drop 13, 7 m 17.5, 14 m 25). */
+export const FALL = {
+  /** Up to `safe` it costs nothing; health lost then climbs along `curve` to all of it at `deadly`. */
+  safe: 13.5,
+  deadly: 24,
+  curve: 1.4,
+  /** Rolling out of it takes this share of the hurt; a deliberate free-run down is ready for more to begin with. */
+  rolled: 0.45,
+  controlledSafe: 19,
+  /** Landing harder than this without a roll buckles his knees: seconds lost at `stagger` and at `deadly`. */
+  stagger: 11.5,
+  staggerTime: [0.45, 1.1],
+} as const;
+
+/** How a landing was broken: not at all, by a roll, by a roll he had planned, or by something soft underfoot. */
+export type Cushion = 'none' | 'roll' | 'controlled' | 'soft';
+
+/** Share of his full health (0..1) a landing at `impact` m/s costs. */
+export function fallHurt(impact: number, cushion: Cushion): number {
+  if (cushion === 'soft') return 0;
+  if (impact >= FALL.deadly) return 1;
+  const safe = cushion === 'controlled' ? FALL.controlledSafe : FALL.safe;
+  const share = Math.max(0, (impact - safe) / (FALL.deadly - safe)) ** FALL.curve;
+  return cushion === 'none' ? share : share * FALL.rolled;
+}
+
+/** Seconds he needs to get up from a landing at `impact` m/s without a roll; 0 when he keeps his feet. */
+export function landingStagger(impact: number): number {
+  if (impact < FALL.stagger) return 0;
+  const [least, most] = FALL.staggerTime;
+  return least + (most - least) * Math.min(1, (impact - FALL.stagger) / (FALL.deadly - FALL.stagger));
+}
+
 export interface Vec2 { x: number; z: number }
 
 /** Unit (or zero) world direction for WASD relative to a camera yaw. Yaw 0 looks along +Z. */

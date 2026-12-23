@@ -10,12 +10,12 @@ import type {
 } from '../core/types';
 import { timeWarp } from '../combat/timeWarp';
 import { PLAYER } from '../combat/tuning';
-import { leapStrike, ROLL_IMPACT, ROLL_IMPACT_CONTROLLED, roll, vault } from './actions';
+import { buckle, leapStrike, ROLL_IMPACT, ROLL_IMPACT_CONTROLLED, roll, vault } from './actions';
 import { PlayerBody, RADIUS } from './body';
 import { SpringArmCamera } from './camera';
 import { LensGrid } from './lensGrid';
 import {
-  MOVE, type Vec2, gaitFor, gaitOfSpeed, inputDirection, locomotionAnim, speedFor, turnToward, wrapAngle, yawOf,
+  type Cushion, landingStagger, MOVE, type Vec2, gaitFor, gaitOfSpeed, inputDirection, locomotionAnim, speedFor, turnToward, wrapAngle, yawOf,
 } from './locomotion';
 import { bankFor, travelDirection, turnRateAt } from './motion';
 import { edgeAhead, mountLanding, PARKOUR, vaultLanding } from './parkour';
@@ -223,9 +223,8 @@ class PlayerController implements Player {
     const travel = moving ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
     const accel = body.mode === 'air' ? MOVE.airAccel : moving ? MOVE.accel : MOVE.brake;
     const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
-    if (landing > 0) events.emit('land', { at: this.position.clone(), speed: landing, surface: body.surface });
-    if (landing > (freeDown ? ROLL_IMPACT_CONTROLLED : ROLL_IMPACT)) this.rollOut();
     this.currentGait = gaitOfSpeed(body.groundSpeed);
+    if (landing > 0) this.touchDown(landing, freeDown);
   }
 
   /** Standing in a fight: turn to face the locked enemy. */
@@ -289,11 +288,23 @@ class PlayerController implements Player {
     return edgeAhead((x, z, y) => collision.groundAt(x, z, y, RADIUS * 0.5), this.position, dir, RADIUS);
   }
 
-  /** A hard landing while moving turns into a forward roll. */
+  /** Takes a landing: rolls out of a hard one on the move, buckles under one standing. The event carries the hurt. */
+  private touchDown(impact: number, planned: boolean): void {
+    const { body } = this;
+    // Dropping nearly straight down (through a skylight) lands in a crouch: a somersault needs forward momentum.
+    const rolls = body.groundSpeed >= ROLL_MIN_SPEED && impact > (planned ? ROLL_IMPACT_CONTROLLED : ROLL_IMPACT);
+    const cushion: Cushion = body.onSoftGround ? 'soft' : !rolls ? 'none' : planned ? 'controlled' : 'roll';
+    if (cushion === 'none') {
+      const seconds = landingStagger(impact);
+      if (seconds > 0) this.startAction(buckle(seconds));
+    } else if (cushion !== 'soft') {
+      this.rollOut();
+    }
+    events.emit('land', { at: this.position.clone(), speed: impact, surface: body.surface, cushion });
+  }
+
   private rollOut(): void {
     const speed = this.body.groundSpeed;
-    // Dropping nearly straight down (through a skylight) lands in a crouch: a somersault needs forward momentum.
-    if (speed < ROLL_MIN_SPEED) return;
     const v = this.body.velocity;
     this.startAction(roll({ x: v.x / speed, z: v.z / speed }, Math.min(speed, MOVE.runSpeed * 0.8)), true);
     events.emit('roll', { at: this.position.clone() });

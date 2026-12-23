@@ -59,11 +59,12 @@ export class WallClimbing {
   private sinceJumpPress = Infinity;
   private regrab = 0;
   /**
-   * The keys held when the ledge was caught keep meaning "up" while they stay exactly as held: the
-   * camera swings round behind the climber, which would otherwise turn them into a shimmy. Any change
-   * of keys (a new one pressed, one let go) reads relative to the wall again.
+   * Keys held when the wall under him changes keep their meaning while they stay exactly as held: "up" when a ledge
+   * is caught, "along" when he goes round a corner. The camera still has to swing round behind him, and until it has
+   * the same keys would read as a shimmy, or as "away from the wall" and drop him. Any change of keys (a new one
+   * pressed, one let go) reads relative to the wall again.
    */
-  private grabAxes: Axes | null = null;
+  private held: { axes: Axes; into: number; side: number } | null = null;
 
   constructor(
     private readonly collision: CollisionWorld,
@@ -92,7 +93,7 @@ export class WallClimbing {
     if (row < 0) return false;
     const u = clampToRow(face.rows[row], uOf(face, body.position))!;
     this.climb = new LedgeClimb(face, row, u, body.position, wristsOf(this.root));
-    this.grabAxes = { ...axes };
+    this.held = { axes: { ...axes }, into: 1, side: 0 };
     if (body.mode === 'ground') events.emit('jump', { at: body.position.clone() });
     body.mode = 'climb';
     body.velocity.set(0, 0, 0);
@@ -124,9 +125,9 @@ export class WallClimbing {
     const climb = this.climb;
     if (!climb) return { anim: 'fall', targets: null };
     const { normal, along } = climb.face;
-    if (this.grabAxes && (axes.forward !== this.grabAxes.forward || axes.strafe !== this.grabAxes.strafe)) this.grabAxes = null;
-    const into = this.grabAxes ? 1 : -(dir.x * normal.x + dir.z * normal.z);
-    const side = this.grabAxes ? 0 : dir.x * along.x + dir.z * along.z;
+    if (this.held && (axes.forward !== this.held.axes.forward || axes.strafe !== this.held.axes.strafe)) this.held = null;
+    const into = this.held ? this.held.into : -(dir.x * normal.x + dir.z * normal.z);
+    const side = this.held ? this.held.side : dir.x * along.x + dir.z * along.z;
     const jumpHeld = this.input.isDown('Space');
     const shift = this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight');
     // Shift + C is the free-run down: climb down fast and drop clear at the bottom. C alone lets go.
@@ -138,7 +139,10 @@ export class WallClimbing {
       else if (climb.idle) return this.sideEject(body, direction);
     }
     const wrapped = Math.abs(side) > 0.5 && !jumpHeld && climb.idle ? this.wrapCorner(climb, side > 0 ? 1 : -1) : null;
-    if (wrapped) this.climb = wrapped;
+    if (wrapped) {
+      this.climb = wrapped;
+      this.held = { axes: { ...axes }, into: 0, side: Math.sign(side) };
+    }
     const step = (wrapped ?? climb).update(dt, {
       up: (into > PUSH_IN || jumpHeld) && !freeDown,
       down: into < -PULL_AWAY || freeDown,
@@ -167,7 +171,7 @@ export class WallClimbing {
       const u = clampToRow(face.rows[face.rows.length - 1], crenelGap(face, uOf(face, pos)));
       if (out > 0.1 || out < -LOWER_REACH || u === null || Math.abs(u - uOf(face, pos)) > GRAB_SLACK) continue;
       this.climb = new LedgeClimb(face, face.rows.length - 1, u, pos, undefined, 'lower');
-      this.grabAxes = null;
+      this.held = null;
       body.mode = 'climb';
       body.velocity.set(0, 0, 0);
       body.yaw = this.climb.yaw;

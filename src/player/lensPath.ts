@@ -77,6 +77,14 @@ export class LensPath {
     return Math.max(CAMERA.minDistance, Math.min(solid, Math.max(scenery, CAMERA.sceneryYields)));
   }
 
+  /** Highest the pivot may ride at (`x`, `z`) over `floor` and still leave the lens room under a ceiling, at most `wanted`. */
+  underCeiling(x: number, floor: number, z: number, wanted: number): number {
+    RAY.origin.set(x, floor, z);
+    RAY.direction.set(0, 1, 0);
+    const rise = wanted - floor;
+    return floor + Math.min(rise, firstHitDistance(RAY, this.near, rise + CAMERA.ceilingRoom) - CAMERA.ceilingRoom);
+  }
+
   /** Clear distance ahead of a lens at `from` looking along unit `dir`, at most `max`. */
   private ahead(from: Vector3, dir: Vector3, max: number): number {
     RAY.set(from, dir);

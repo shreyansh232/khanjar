@@ -5,8 +5,8 @@ import { type BufferGeometry, Matrix4, type Mesh, type Object3D, type Vector3 } 
 
 /** Edge of a cell, m. */
 const CELL = 0.3;
-/** Only scenery between these heights matters: lower things are stepped round, higher ones are out of the arm's reach. */
-const LOW = 1.7;
+/** Only scenery between these heights matters: lower things never come between lens and chest, higher ones are out of the arm's reach. */
+const LOW = 1.1;
 const HIGH = 18;
 const LAYERS = Math.ceil((HIGH - LOW) / CELL);
 /** Surface a cell must hold to count (m²): ropes, lamps and flagpoles stay see-through. */
@@ -92,7 +92,7 @@ export class LensGrid {
       this.addArea((p[0] + p[3] + p[6]) / 3, (p[1] + p[4] + p[7]) / 3, (p[2] + p[5] + p[8]) / 3, area);
       return;
     }
-    if (area > MASSIVE && this.solid((p[0] + p[3] + p[6]) / 3, (p[1] + p[4] + p[7]) / 3, (p[2] + p[5] + p[8]) / 3)) return;
+    if (area > MASSIVE && this.covered(p)) return;
     const longest = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz));
     const steps = Math.ceil(longest / (CELL * 0.7));
     const each = area / (((steps + 1) * (steps + 2)) / 2);
@@ -102,6 +102,13 @@ export class LensGrid {
         this.addArea(p[0] + ux * s + vx * t, p[1] + uy * s + vy * t, p[2] + uz * s + vz * t, each);
       }
     }
+  }
+
+  /** A collider stands behind the whole triangle, not just behind its middle (an arch's panel beside its column). */
+  private covered(p: Float64Array): boolean {
+    return COVER_PROBES.every(([a, b, c]) => this.solid(
+      p[0] * a + p[3] * b + p[6] * c, p[1] * a + p[4] * b + p[7] * c, p[2] * a + p[5] * b + p[8] * c,
+    ));
   }
 
   private addArea(x: number, y: number, z: number, area: number): void {
@@ -129,6 +136,8 @@ export class LensGrid {
   }
 }
 
+/** Points of a triangle (as weights of its corners) that must all be covered: near each corner, and the middle. */
+const COVER_PROBES = [[0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8], [1 / 3, 1 / 3, 1 / 3]] as const;
 const NO_AREA = new Float32Array(0);
 
 function blockKey(i: number, k: number): number {

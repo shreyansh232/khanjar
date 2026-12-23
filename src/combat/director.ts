@@ -4,6 +4,7 @@ import type { Vector3 } from 'three';
 import { events } from '../core/events';
 import type { GameContext, Player } from '../core/types';
 import { STRIKE_RANGE } from '../game/rules';
+import { fallHurt } from '../player/locomotion';
 import { Arena, feet, type Victim } from './arena';
 import { Armory, type Grip } from './armory';
 import { type BlowHooks, Blows } from './blows';
@@ -13,7 +14,6 @@ import { EnemyControl } from './enemyControl';
 import { PlayerControl } from './playerControl';
 import { victimAhead, victimBelow } from './reach';
 import { Ranged, type RangedView } from './ranged';
-import { pickLock } from './targeting';
 import { timeWarp } from './timeWarp';
 import type { PlayerWeapon } from './tuning';
 
@@ -66,6 +66,7 @@ export class Combat implements CombatView {
     this.playerControl = new PlayerControl(ctx, this.arena, blows, this.rangedFire, () => setup.victims());
     this.enemyControl = new EnemyControl(this.arena, blows);
     this.armory = new Armory(player.character.root);
+    events.on('land', ({ speed, cushion = 'none' }) => blows.fallHurts(fallHurt(speed, cushion)));
   }
 
   get inFight(): boolean { return this.fighting; }
@@ -167,12 +168,11 @@ export class Combat implements CombatView {
     events.emit('weaponSwitch', { at: feet(this.player.position), weapon: 'sword', drawn: true });
   }
 
+  /** The ring follows what the player means; while his blade is on its way it stays on the man it is meant for. */
   private updateLock(): void {
-    const fighters = this.arena.fighters.filter((f) => f.alive);
-    const p = this.player.position;
-    const candidates = fighters.map((f) => ({ id: f.id, x: f.position.x, z: f.position.z }));
-    const id = pickLock(p, this.playerControl.aim(), candidates, this.arena.lock?.id ?? null);
-    this.arena.lock = fighters.find((f) => f.id === id) ?? null;
+    const { lock } = this.arena;
+    if (this.playerControl.striking && lock?.alive && this.arena.fighters.includes(lock)) return;
+    if (!this.arena.lockNearest(this.playerControl.intent())) this.arena.lock = null;
   }
 
   private grip(): Grip {

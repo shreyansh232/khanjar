@@ -17,7 +17,7 @@ try {
   await game.waitGame(0.3);
   const t0 = await game.gameTime();
   const up = await game.holdUntil(['ShiftLeft', 'Space', 'KeyD'], (s) => s.onRoof, 5);
-  const climbTime = (await game.gameTime()) - t0;
+  const climbTime = up.t - t0;
   check('free-run scrambles up a 7 m wall', up.onRoof && Math.abs(up.y - 7) < 0.05, `${climbTime.toFixed(2)} s`);
   check('free-run climb is quick (< 4 s)', climbTime < 4, `${climbTime.toFixed(2)} s`);
   await game.shot('p1-freerun-roof.png');
@@ -210,7 +210,8 @@ try {
     await run(([f, u]) => window.__khanjar.player.teleport(
       f.o.x + f.a.x * u + f.n.x * 1.2, 0, f.o.z + f.a.z * u + f.n.z * 1.2, Math.atan2(-f.n.x, -f.n.z)), [f, u]);
     await game.waitGame(0.25);
-    await game.holdUntil(['Space', 'KeyW'], (p) => p.mode === 'climb' && p.y > 3.2, 4); // unhurried, so the stop lands on the lintel
+    // Unhurried, and let go on the frame he gets there: a late key-up climbs on, or right over the top.
+    await game.holdToFrame(['Space', 'KeyW'], (p) => p.mode === 'climb' && p.position.y > 3.2, 4);
     await game.waitGame(1.2); // the lead hand lets the pose settle and the camera swings round behind
     return game.player();
   };
@@ -235,7 +236,7 @@ try {
     await game.waitGame(1);
     const yawAfter = await run(() => window.__khanjar.player.yaw);
     const turned = Math.abs(Math.atan2(Math.sin(yawAfter - yawBefore), Math.cos(yawAfter - yawBefore)));
-    check('shimmying to a building corner wraps round onto the next wall', turned > 1.4 && (await game.player()).mode === 'climb', { yawBefore, yawAfter });
+    check('shimmying to a building corner wraps round onto the next wall', start.mode === 'climb' && turned > 1.4 && (await game.player()).mode === 'climb', { start, yawBefore, yawAfter });
   }
 
   // The camera in the fort's tight rooms and doorways: never inside a collider, never cut off from the head, and

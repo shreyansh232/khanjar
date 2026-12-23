@@ -14,9 +14,15 @@ export const CAMERA = {
   fightSpread: 0.35,
   maxFightDistance: 6.2,
   pivotHeight: 1.55,
+  /** Height of what the view keeps in frame. */
+  chest: 1.25,
   shoulder: 0.55,
   /** The lens is a ball this big: nothing solid comes nearer than this to it. */
   lensRadius: 0.24,
+  /** The pivot stays this far under a ceiling, so a level arm slides along it. */
+  ceilingRoom: 0.3,
+  /** Under a low ceiling the lens may drop below where the mouse pitched it, down to this. */
+  minArmPitch: -0.2,
   /** The arm never shortens below this; under `hideBelow` the lens is so close the model is hidden. */
   minDistance: 0.4,
   hideBelow: 0.5,
@@ -66,7 +72,7 @@ export const ARM_COST = {
 
 /** Arm directions tried when the usual one is poor: [swing round the player, extra pitch (+ looks further down)]. */
 export const ARM_OPTIONS: ReadonlyArray<readonly [swing: number, lift: number]> = [
-  [0, 0], [0, 0.12], [0.4, 0], [-0.4, 0], [0, -0.15], [0.4, 0.12], [-0.4, 0.12], [0.8, 0], [-0.8, 0], [0.8, 0.12], [-0.8, 0.12],
+  [0, 0], [0, 0.12], [0.4, 0], [-0.4, 0], [0, -0.25], [0, -0.5], [0.4, 0.12], [-0.4, 0.12], [0.8, 0], [-0.8, 0], [0.8, 0.12], [-0.8, 0.12],
   [1.2, 0], [-1.2, 0], [1.45, 0.12], [-1.45, 0.12],
   // Last resort, from the front quarter: he stands in a slot with stone on every other side.
   [2.2, 0], [-2.2, 0], [2.2, 0.2], [-2.2, 0.2],

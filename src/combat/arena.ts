@@ -7,6 +7,7 @@ import { AttackChain } from './chain';
 import type { Combatant } from './combatant';
 import type { Effects } from './effects';
 import { KillStreak } from './streak';
+import { type Intent, LOCK, pickLock } from './targeting';
 import type { PlayerWeapon } from './tuning';
 import { Vitals } from './vitals';
 
@@ -61,6 +62,18 @@ export class Arena {
   distanceTo(at: { x: number; z: number }): number {
     const p = this.player.position;
     return Math.hypot(at.x - p.x, at.z - p.z);
+  }
+
+  /** Moves the lock to the enemy the player means within `range` m, and returns him; the lock stays when nobody is. */
+  lockNearest(intent: Intent, range: number = LOCK.range): Combatant | null {
+    const standing = this.fighters.filter((f) => f.alive);
+    const candidates = standing.map((f) => ({
+      id: f.id, x: f.position.x, z: f.position.z, attacking: f.fighter.state === 'windup',
+    }));
+    const id = pickLock(this.player.position, intent, candidates, this.lock?.id ?? null, range);
+    const found = standing.find((f) => f.id === id) ?? null;
+    if (found) this.lock = found;
+    return found;
   }
 
   reset(): void {

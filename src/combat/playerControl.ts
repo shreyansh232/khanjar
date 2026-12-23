@@ -12,6 +12,7 @@ import type { Combatant } from './combatant';
 import type { Ranged } from './ranged';
 import { canDodge, dodgeProtects } from './rules';
 import { victimBelow, victimInReach } from './reach';
+import type { Intent } from './targeting';
 import { CHAIN, MOVES, PLAYER, STREAK, type PlayerWeapon } from './tuning';
 
 const CHAIN_ANIMS: Record<PlayerWeapon, readonly AnimName[]> = {
@@ -48,6 +49,13 @@ export class PlayerControl {
     this.ctx.camera.getWorldDirection(this.look);
     const dir = inputDirection(Math.atan2(this.look.x, this.look.z), forward, strafe);
     return Math.atan2(dir.x, dir.z);
+  }
+
+  /** Where the player pushes and looks: what targeting goes by. */
+  intent(): Intent {
+    const aim = this.aim();
+    this.ctx.camera.getWorldDirection(this.look);
+    return { aim, view: Math.atan2(this.look.x, this.look.z) };
   }
 
   update(dt: number, inFight: boolean): void {
@@ -160,6 +168,7 @@ export class PlayerControl {
       .sort((a, b) => a.fighter.windupLeft - b.fighter.windupLeft)[0];
     if (!foe) return;
     foe.fighter.seize();
+    this.arena.lock = foe;
     this.arena.blocking = false;
     events.emit('counter', { at: chest(foe.position), weapon: this.arena.weapon, archetype: foe.archetype });
     const { hitAt, duration } = MOVES.counter;
@@ -170,7 +179,7 @@ export class PlayerControl {
   private shove(): void {
     const { player } = this.arena;
     if (player.mode !== 'ground') return;
-    const foe = this.nearestFoe(PLAYER.lungeRange);
+    const foe = this.arena.lockNearest(this.intent(), PLAYER.lungeRange);
     const { hitAt, duration, reach } = MOVES.shove;
     this.strikeAt(foe, 'shove', hitAt, duration, 8, () => {
       if (foe?.alive && this.arena.distanceTo(foe.position) <= reach + 0.4) this.shoveLands(foe);
@@ -246,17 +255,13 @@ export class PlayerControl {
     this.blows.playerStrike(target, hit);
   }
 
+  /**
+   * Who a strike goes for. In a fight it is always the locked man, and the lock moves to whoever that is; bystanders
+   * are never struck by accident. Outside one, whoever is in arm's reach.
+   */
   private pickTarget(inFight: boolean): Victim | null {
-    const lock = this.arena.lock;
-    if (inFight && lock?.alive && this.arena.distanceTo(lock.position) <= PLAYER.lungeRange) return lock;
+    if (inFight) return this.arena.lockNearest(this.intent(), PLAYER.lungeRange);
     return victimInReach(this.arena.player, this.victims(), this.ctx.collision);
-  }
-
-  private nearestFoe(range: number): Combatant | null {
-    const lock = this.arena.lock;
-    if (lock?.alive && this.arena.distanceTo(lock.position) <= range) return lock;
-    const near = this.arena.fighters.filter((f) => this.arena.distanceTo(f.position) <= range);
-    return near.sort((a, b) => this.arena.distanceTo(a.position) - this.arena.distanceTo(b.position))[0] ?? null;
   }
 
   /** During a streak: anyone close and in front, except a brute still standing firm. */

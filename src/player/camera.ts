@@ -53,6 +53,8 @@ export class SpringArmCamera {
   yaw: number;
   pitch: number = CAMERA.defaultPitch;
   private readonly pivot = new Vector3();
+  /** Where his feet are this frame: the view frames his body, not the pivot that trails behind it in a fall. */
+  private readonly feet = new Vector3();
   /** The pivot's lean toward the enemies in a fight (ground plane), eased. */
   private readonly lean = new Vector3();
   private armLength: number = CAMERA.distance;
@@ -91,6 +93,7 @@ export class SpringArmCamera {
 
   /** Jumps straight to the target with no smoothing (spawn, teleport). */
   snap(feet: Vector3): void {
+    this.feet.copy(feet);
     this.pivot.copy(feet).setY(feet.y + CAMERA.pivotHeight);
     this.lean.set(0, 0, 0);
     this.armLength = this.wantedLength = CAMERA.distance;
@@ -106,6 +109,7 @@ export class SpringArmCamera {
   }
 
   update(dt: number, { feet, running, lift = 0, wall, fight = null }: CameraSubject): void {
+    this.feet.copy(feet);
     const target = TARGET.set(feet.x, feet.y + CAMERA.pivotHeight + lift, feet.z);
     if (this.pivot.distanceTo(target) > CAMERA.snapDistance) this.snap(feet);
     // The pivot follows quickly in height so a falling climber is not left behind (and run over) by the lens.
@@ -149,14 +153,16 @@ export class SpringArmCamera {
     this.camera.lookAt(AIM.set(this.pivot.x + Math.cos(this.yaw) * this.shoulder * 0.5, this.pivot.y, this.pivot.z - Math.sin(this.yaw) * this.shoulder * 0.5));
   }
 
-  /** The pitch (+ looks down) an option gives: the mouse's plus the lift, capped (but never below what the mouse asked for). */
-  private readonly pitchFor = (lift: number): number =>
-    Math.max(this.pitch, Math.min(CAMERA.maxArmPitch, this.pitch + lift));
+  /** The pitch (+ looks down) an option gives: the mouse's plus the lift, within limits that never undo the mouse's own. */
+  private readonly pitchFor = (lift: number): number => (lift < 0
+    ? Math.min(this.pitch, Math.max(CAMERA.minArmPitch, this.pitch + lift))
+    : Math.max(this.pitch, Math.min(CAMERA.maxArmPitch, this.pitch + lift)));
 
   /** Puts the lens at the end of the arm; the blends are how far each eased value moves this frame (1: all the way). */
   private place(outBlend: number, swingBlend: number, shoulderBlend: number): void {
     const wanted = this.wantedLength;
     this.path.gather(this.pivot, wanted + 1.5);
+    this.pivot.y = this.path.underCeiling(this.pivot.x, this.feet.y + 0.6, this.pivot.z, this.pivot.y);
     this.viewSideNow += (this.viewSide - this.viewSideNow) * swingBlend;
     this.wanted = this.path.choose(this.pivot, this.yaw + this.viewSideNow, this.pitchFor, this.wanted, wanted);
     this.ease(swingBlend, shoulderBlend);
@@ -200,7 +206,7 @@ export class SpringArmCamera {
     const flat = Math.cos(view);
     VIEW.set(Math.sin(yaw) * flat, -Math.sin(view), Math.cos(yaw) * flat);
     const lens = this.camera.position;
-    AIM.copy(this.pivot).setY(this.pivot.y - 0.3);
+    AIM.copy(this.feet).setY(this.feet.y + CAMERA.chest);
     const depth = Math.max(0.3, OFF.subVectors(AIM, lens).dot(VIEW));
     // How far his chest is from the middle of the view, at his distance.
     OFF.addScaledVector(VIEW, -depth);
