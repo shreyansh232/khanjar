@@ -2,7 +2,7 @@
 // turned, walked along straight marks and animated on cue. Everything staged is removed when the scene ends.
 import type { Object3D } from 'three';
 import { Armory, type Grip } from '../combat/armory';
-import { SPEAR_ON_BACK } from '../characters/template';
+import { SPEAR_SET_DOWN } from '../characters/template';
 import type { AnimName, Character, GameContext, Player } from '../core/types';
 import type { ActorCue, Vec2 } from './types';
 
@@ -71,7 +71,7 @@ export class Stage {
     const character = borrowed ? this.player.character : this.ctx.characters.create(cue.role!, cue.seed ?? 0);
     if (!borrowed) this.ctx.scene.add(character.root);
     const actor: Actor = {
-      character, armory: new Armory(character.root), spear: character.root.getObjectByName(SPEAR_ON_BACK), borrowed, grip: 'none', cue, started: 0,
+      character, armory: new Armory(character.root), spear: character.root.getObjectByName(SPEAR_SET_DOWN), borrowed, grip: 'none', cue, started: 0,
     };
     this.actors.set(cue.id, actor);
     return actor;

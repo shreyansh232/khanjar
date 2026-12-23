@@ -30,11 +30,11 @@ const SURFACES = {
     patch: { texture: 'limewash', tile: 2.2, from: 0.6, tint: '#c9b394', own: 1 },
   },
   paving: {
-    texture: 'slabs', tile: 2.6, level: 0.86, tint: 0.65, hue: 0.7, macro: 0.8, weather: 0.8, dust: 0.75,
+    texture: 'slabs', tile: 2.6, level: 0.7, tint: 0.65, hue: 0.7, macro: 0.8, weather: 0.8, dust: 0.75,
     patch: { texture: 'earth', tile: 3, from: 0.63, tint: '#8a6a4c', own: 1 },
   },
   dirt: {
-    texture: 'earth', tile: 3.4, level: 0.78, tint: 0.75, hue: 0.75, macro: 0.8,
+    texture: 'earth', tile: 3.4, level: 0.64, tint: 0.75, hue: 0.75, macro: 0.8,
     patch: { texture: 'gravel', tile: 2.2, from: 0.56, tint: '#8f7354', own: 0.7 },
   },
   tiles: { texture: 'tiles', tile: 1.9, level: 0.75, hue: 0.7, macro: 0.6, weather: 0.6 },

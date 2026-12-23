@@ -66,7 +66,7 @@ function load(file: string, srgb: boolean): Promise<Texture> {
   if (!texture) {
     texture = loader.loadAsync(`${BASE}${file}.webp`).then((t) => {
       t.wrapS = t.wrapT = RepeatWrapping;
-      t.anisotropy = 8;
+      t.anisotropy = 4;
       if (srgb) t.colorSpace = SRGBColorSpace;
       return t;
     });

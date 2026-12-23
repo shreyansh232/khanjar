@@ -1,0 +1,128 @@
+// GLSL for people. Garments carry no pictures: each vertex says how sheltered, how rough and how woven or metallic
+// it is, and the weave itself is laid on by position in the tailor's (rest) pose, so it moves with the cloth.
+import { SLOTS } from '../../characters/dye';
+
+export const PERSON_VERTEX_PARS = /* glsl */`
+attribute vec4 _look;
+varying vec4 vLook;
+varying vec3 vRest;
+varying vec3 vRestNormal;
+`;
+
+export const PERSON_VERTEX = /* glsl */`
+	vLook = _look;
+	vRest = position;
+	vRestNormal = normal;
+`;
+
+/**
+ * Trousers count as a little further away than they are, down to the knee: a skirt swings from its own few joints and
+ * would otherwise let a lifted thigh through where the cloth is only a finger's width above it.
+ */
+export const PERSON_VERTEX_DEPTH = /* glsl */`
+	if ( abs( _look.r * 255.0 - ${SLOTS.indexOf('legs')}.0 ) < 0.5 ) {
+		vec4 khSunk = projectionMatrix * ( mvPosition - vec4( 0.0, 0.0, 0.07 * smoothstep( 0.3, 0.55, position.y ), 0.0 ) );
+		gl_Position.z = khSunk.z / khSunk.w * gl_Position.w;
+	}
+`;
+
+export const PERSON_FRAGMENT_PARS = /* glsl */`
+#define KH_MAIL ${SLOTS.indexOf('mail')}.0
+uniform sampler2D uNoise;
+uniform sampler2D uWeave;
+varying vec4 vLook;
+varying vec3 vRest;
+varying vec3 vRestNormal;
+`;
+
+/** Colour, before lighting. \`vLook\`: slot, shelter, roughness, then weave (0..0.5) or metal (0.5..1). */
+export const GARMENT_COLOR = /* glsl */`
+	// Mail: rows of rings, each half hidden by the next; the holes between show the dark coat beneath.
+	bool khMail = abs( vLook.r * 255.0 - KH_MAIL ) < 0.5;
+	vec3 khRing = vec3( 0.0, 0.0, 1.0 );
+	float khMetal = clamp( vLook.a * 2.0 - 1.0, 0.0, 1.0 );
+	float khWeave = khMetal > 0.0 ? 0.0 : clamp( vLook.a * 2.0, 0.0, 1.0 );
+	vec3 khFacing = abs( vRestNormal );
+	vec2 khThread = khFacing.x > max( khFacing.y, khFacing.z ) ? vRest.zy : khFacing.y > khFacing.z ? vRest.xz : vRest.xy;
+	vec4 khCloth = texture2D( uWeave, khThread * 9.0 );
+	float khFade = texture2D( uNoise, khThread * 0.55 ).r;
+	float khSpot = texture2D( uNoise, khThread * 2.3 + 0.4 ).g;
+	vec3 khDye = vColor.rgb;
+	// Sun and washing take dye out in clouds; thread by thread it was never even.
+	khDye *= mix( 1.0, 0.80 + 0.40 * khFade, 0.4 + 0.6 * khWeave ) * mix( 1.0, 0.72 + 0.56 * khCloth.b, khWeave );
+	khDye = mix( khDye, vec3( dot( khDye, vec3( 0.333 ) ) ) * 1.25, 0.16 * khSpot * khWeave );
+	// Road dust on hems and shoes.
+	float khDusty = smoothstep( 0.42, 0.0, vRest.y - 0.16 * khFade ) * ( 0.25 + 0.55 * khSpot );
+	khDye = mix( khDye, vec3( 0.30, 0.215, 0.135 ), khDusty * 0.6 * ( 1.0 - khMetal ) );
+	khDye *= 0.62 + 0.38 * vLook.g;
+	if ( khMail ) {
+		float khSharp = smoothstep( 7.0, 2.5, length( vViewPosition ) );
+		vec2 khAt = khThread * vec2( 105.0, 125.0 );
+		khAt.x += 0.5 * mod( floor( khAt.y ), 2.0 );
+		vec2 khCell = fract( khAt ) - 0.5;
+		float khR = length( khCell );
+		float khBand = 1.0 - smoothstep( 0.08, 0.17, abs( khR - 0.34 ) );
+		khRing = vec3( khCell / max( khR, 1e-3 ) * ( khR - 0.34 ) * 6.0 * khBand * khSharp, 1.0 );
+		khDye *= mix( 0.62, mix( 0.16, 1.15, khBand ), khSharp );
+	}
+	diffuseColor.rgb = khDye;
+`;
+
+export const GARMENT_ROUGHNESS = /* glsl */`float roughnessFactor = clamp( vLook.b + ( khSpot - 0.5 ) * 0.25 * ( 1.0 - khWeave ), 0.08, 1.0 );`;
+export const GARMENT_METALNESS = /* glsl */`float metalnessFactor = khMetal;`;
+
+/** Relief of the threads and of the small creases every worn cloth has, tilted into view space along the surface's slopes. */
+export const GARMENT_NORMAL = /* glsl */`
+	{
+		float khNear = length( vViewPosition );
+		vec2 khPick = ( khCloth.rg * 2.0 - 1.0 ) * khWeave * smoothstep( 5.0, 1.0, khNear ) * 0.9;
+		// Creases run across the thread at two sizes; leather and plate have only the faintest unevenness.
+		vec2 khCrease = vec2( 0.0 );
+		const float KH_E = 0.006;
+		vec2 khC = khThread * vec2( 1.0, 0.55 ) * 0.42; vec2 khF = khThread.yx * vec2( 0.7, 1.0 ) * 1.1;
+		float khHere = texture2D( uNoise, khC ).b + 0.4 * texture2D( uNoise, khF ).a;
+		khCrease.x = texture2D( uNoise, khC + vec2( KH_E, 0.0 ) ).b + 0.4 * texture2D( uNoise, khF + vec2( 0.0, KH_E ) ).a - khHere;
+		khCrease.y = texture2D( uNoise, khC + vec2( 0.0, KH_E ) ).b + 0.4 * texture2D( uNoise, khF + vec2( KH_E, 0.0 ) ).a - khHere;
+		khPick -= khCrease * mix( 1.2, 7.0, khWeave );
+		khPick += khRing.xy;
+		vec3 khQ0 = dFdx( - vViewPosition ); vec3 khQ1 = dFdy( - vViewPosition );
+		vec2 khS0 = dFdx( khThread ); vec2 khS1 = dFdy( khThread );
+		vec3 khT = cross( khQ1, normal ) * khS0.x + cross( normal, khQ0 ) * khS1.x;
+		vec3 khB = cross( khQ1, normal ) * khS0.y + cross( normal, khQ0 ) * khS1.y;
+		float khSize = max( dot( khT, khT ), dot( khB, khB ) );
+		if ( khSize > 0.0 ) normal = normalize( normal + ( khT * khPick.x + khB * khPick.y ) / sqrt( khSize ) );
+	}
+`;
+
+/** After lighting: shelter dims ambient light, and the nap of cloth catches it edge-on. */
+export const GARMENT_LIGHT = /* glsl */`
+	float khEdgeOn = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
+	reflectedLight.indirectDiffuse *= vLook.g * ( 1.0 + khWeave * 1.1 * khEdgeOn * khEdgeOn * khEdgeOn );
+	reflectedLight.indirectSpecular *= vLook.g;
+	reflectedLight.directSpecular *= mix( 1.0, 0.35, khWeave );
+`;
+
+export const SKIN_COLOR = /* glsl */`
+	#include <map_fragment>
+	#include <color_fragment>
+	diffuseColor.rgb *= 0.55 + 0.45 * vLook.g;
+`;
+export const SKIN_ROUGHNESS = /* glsl */`float roughnessFactor = vLook.b;`;
+/** Light that enters skin comes back out redder and a little further round. */
+export const SKIN_LIGHT = /* glsl */`
+	reflectedLight.indirectDiffuse *= vLook.g * vec3( 1.04, 0.99, 0.96 );
+	// Lids and brows hide most of the sky from an eye; without this it mirrors nothing but white.
+	reflectedLight.indirectSpecular *= vLook.g * ( vLook.b < 0.2 ? 0.22 : 0.6 );
+	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
+		float khRound = dot( normal, directLight.direction );
+		float khThrough = smoothstep( - 0.35, 0.1, khRound ) * smoothstep( 0.45, 0.05, khRound );
+		reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 0.30, 0.075, 0.035 ) * khThrough * RECIPROCAL_PI;
+	#endif
+`;
+
+/** Strands: the picture's alpha ranks them, and each vertex says how many are left at that length. */
+export const HAIR_COLOR = /* glsl */`
+	vec4 khStrand = texture2D( map, vMapUv );
+	if ( khStrand.a < vLook.b ) discard;
+	diffuseColor.rgb = vColor.rgb * khStrand.rgb * ( 0.5 + 0.5 * vLook.g );
+`;

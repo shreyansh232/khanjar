@@ -27,6 +27,8 @@ export const SUN_SHADOW_PARS = /* glsl */`
 			if ( d < z ) { blockers += 1.0; depthSum += d; }
 		}
 		if ( blockers < 0.5 ) return 1.0;
+		// Every probe blocked: deep shade, with no edge near enough to matter.
+		if ( blockers > 5.5 && ( z - depthSum / blockers ) * depthRange * 0.024 < 0.3 ) return 0.0;
 		float gap = ( z - depthSum / blockers ) * depthRange;
 		float radius = clamp( gap * 0.024, minTexels * width / mapSize, 0.36 ) / width;
 		float lit = 0.0;

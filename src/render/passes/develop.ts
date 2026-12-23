@@ -49,7 +49,7 @@ vec3 filmCurve( vec3 c ) {
 	// The look: more contrast through the middle, colour kept honest.
 	float luma = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c = pow( max( c, 0.0 ), vec3( 1.22 ) ) * 1.06;
-	c = mix( vec3( pow( luma, 1.22 ) * 1.06 ), c, 1.22 );
+	c = mix( vec3( pow( luma, 1.22 ) * 1.06 ), c, 1.06 );
 	return clamp( OUT * c, 0.0, 1.0 );
 }
 
@@ -63,11 +63,8 @@ void main() {
 	}
 	c += texture( bloom, vUv ).rgb * 0.055;
 	c = filmCurve( c * exposure );
-	// Grade in display space. Open shade by day is bright to the eye, which opens up for it: lift the lower tones by
-	// a share of themselves, so black stays black and a figure still stands out from the wall behind him.
+	// Grade in display space: cool, slightly lifted shade against warm light.
 	float luma = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-	c *= 1.0 + 0.55 * ( 1.0 - smoothstep( 0.04, 0.46, luma ) );
-	luma = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	c += ( 1.0 - smoothstep( 0.0, 0.45, luma ) ) * vec3( - 0.004, 0.002, 0.010 );
 	c *= mix( vec3( 1.0 ), vec3( 1.02, 1.0, 0.965 ), smoothstep( 0.35, 0.9, luma ) );
 	vec2 v = ( vUv - 0.5 ) * vec2( 1.0, 0.8 );
