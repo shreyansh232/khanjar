@@ -1,0 +1,130 @@
+// Decides the pose of one body: which clip plays, what the legs do meanwhile, how a jump is shaped by its speed.
+// Every change of motion is hidden behind an inertial blend, so any move can start in the middle of any other.
+import type { AnimName } from '../../core/types';
+import type { ClipName } from '../variants';
+import type { BakedClip } from './bakedClip';
+import { PLAYBACK, rateAt, STANCE, UPPER_BODY } from './clipTable';
+import { type Footfall, GaitBlend, smoothstep } from './gaits';
+import { Inertia } from './inertia';
+import { Pose } from './pose';
+
+/** How the body travels in its own frame, m/s. */
+export interface Travel { left: number; ahead: number; up: number }
+
+/** The clips one kind of character moves with, sampled once and shared. */
+export interface MoveSet {
+  clip(name: ClipName): BakedClip;
+  of(anim: AnimName): ClipName;
+}
+
+/** What a body is doing with its feet: on them, or thrown about by the clip (a roll, a fall, a climb). */
+export type Footing = 'standing' | 'none';
+
+const GAITS: ReadonlySet<AnimName> = new Set(['idle', 'walk', 'run', 'guard']);
+const AIRBORNE: ReadonlySet<AnimName> = new Set(['jump', 'fall']);
+const OFF_HIS_FEET: ReadonlySet<AnimName> = new Set(['jump', 'fall', 'roll', 'dodge', 'die', 'knockback', 'climb', 'hang']);
+/** An inertial blend reads as long as a crossfade when it is given this much more time. */
+const BLEND_PER_FADE = 1.5;
+/** Moving faster than this cuts a finished blow's recovery short, m/s. */
+const WALKS_OFF = 0.6;
+/** Where in the jump clip each vertical speed belongs: [m/s, clip seconds]. */
+const JUMP_ARC: ReadonlyArray<readonly [up: number, time: number]> = [[8.6, 0.12], [0, 0.55], [-8, 1.2]];
+/** Falling faster than this, his limbs start to flail; by the second value it is all he does, m/s. */
+const FLAIL = [8, 13] as const;
+
+export class Animator {
+  /** The pose on screen, before posture and footing are added. */
+  readonly pose = new Pose();
+  private readonly before = new Pose();
+  private readonly next = new Pose();
+  private readonly layer = new Pose();
+  private readonly inertia = new Inertia();
+  private readonly gait: GaitBlend;
+  private current: AnimName = 'idle';
+  private clip: BakedClip;
+  private time = 0;
+  private once = false;
+  /** The stance asked for while a blow's recovery still plays. */
+  private waiting: { name: AnimName; fade: number } | null = null;
+  /** Seconds the change made since the last frame blends over; null when nothing changed. */
+  private change: number | null = 0;
+  private lastDt = 0;
+
+  constructor(private readonly moves: MoveSet, stature: number, private readonly footfall: (foot: Footfall) => void) {
+    this.gait = new GaitBlend((name) => moves.clip(name), moves.of('walk'), stature);
+    this.clip = moves.clip(moves.of('idle'));
+  }
+
+  get name(): AnimName { return this.current; }
+
+  get footing(): Footing { return OFF_HIS_FEET.has(this.current) ? 'none' : 'standing'; }
+
+  /** Free to look about: he is not in the middle of a move that needs his whole body. */
+  get atEase(): boolean { return GAITS.has(this.current) || PLAYBACK[this.current]?.overLegs === true; }
+
+  play(name: AnimName, once: boolean, fade: number): void {
+    if (!once && name === this.current) {
+      this.waiting = null;
+      return;
+    }
+    if (!once && GAITS.has(name) && PLAYBACK[this.current]?.recovers && !this.finished) this.waiting = { name, fade };
+    else this.start(name, once, fade);
+  }
+
+  update(dt: number, travel: Travel): void {
+    if (this.waiting && (this.finished || Math.hypot(travel.left, travel.ahead) > WALKS_OFF)) {
+      this.start(this.waiting.name, false, this.waiting.fade);
+    }
+    this.time += dt * rateAt(PLAYBACK[this.current]?.rate, this.time);
+    this.compose(dt, travel);
+    if (this.change !== null) this.inertia.begin(this.pose, this.before, this.next, this.lastDt, this.change);
+    this.change = null;
+    this.inertia.apply(this.next, dt);
+    this.before.copy(this.pose);
+    this.pose.copy(this.next);
+    this.lastDt = dt;
+  }
+
+  private start(name: AnimName, once: boolean, fade: number): void {
+    this.current = name;
+    this.once = once;
+    this.clip = this.moves.clip(this.moves.of(name));
+    this.time = PLAYBACK[name]?.from ?? 0;
+    this.waiting = null;
+    this.change = fade * BLEND_PER_FADE;
+  }
+
+  private get finished(): boolean {
+    return this.time >= (PLAYBACK[this.current]?.to ?? this.clip.duration);
+  }
+
+  private compose(dt: number, travel: Travel): void {
+    const { next, layer } = this;
+    if (AIRBORNE.has(this.current)) {
+      this.fly(travel.up);
+      return;
+    }
+    const overLegs = PLAYBACK[this.current]?.overLegs;
+    const held = Math.min(this.time, PLAYBACK[this.current]?.to ?? Infinity);
+    this.clip.sample(held, !this.once, next);
+    if (!GAITS.has(this.current) && !overLegs) return;
+    if (this.current === 'walk' || this.current === 'run') this.moves.clip(this.moves.of('idle')).sample(this.time, true, next);
+    layer.copy(next);
+    this.gait.apply(next, travel.left, travel.ahead, dt, this.footfall);
+    if (overLegs) next.blend(layer, 1, UPPER_BODY);
+    else if (this.current === 'guard') next.blend(layer, 1, STANCE);
+  }
+
+  /** The jump clip read by how fast he rises or drops: gathered at the push, tucked at the top, reaching for the ground. */
+  private fly(up: number): void {
+    const at = JUMP_ARC.findIndex(([speed]) => up >= speed);
+    const to = at < 0 ? JUMP_ARC.length - 1 : Math.max(1, at);
+    const [[u0, t0], [u1, t1]] = [JUMP_ARC[to - 1], JUMP_ARC[to]];
+    const k = Math.min(1, Math.max(0, (up - u0) / (u1 - u0)));
+    this.moves.clip(this.moves.of('jump')).sample(t0 + (t1 - t0) * k, false, this.next);
+    const flail = smoothstep((-up - FLAIL[0]) / (FLAIL[1] - FLAIL[0]));
+    if (flail <= 0) return;
+    this.moves.clip(this.moves.of('fall')).sample(this.time, true, this.layer);
+    this.next.blend(this.layer, flail);
+  }
+}
