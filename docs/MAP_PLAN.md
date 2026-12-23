@@ -91,7 +91,7 @@ comes into view 38 m off; today it is seen from the crossing, 74 m off. Side lan
 a height or a front line; each house has shops below, rooms above, and a notched corner, a jutting upper storey or a yard wall. The drawing shows plots, not yet those outlines.
 
 **Slanted fronts.** Nine houses turn their street side 6 to 15 degrees to follow the bend (B8n, B9, B10, B11, B12) or the square (A2, A4, A6, B6), and B8n has its corner cut off. Side walls stay square, as party walls do. The wall
-that is seen slants; behind it the collision boxes step back in pieces about 2.5 m long, so none stands more than about 0.6 m off the wall at 15 degrees. Handholds need a straight upright face, so slanted fronts carry shops and awnings and are climbed
+that is seen slants; behind it the collision boxes step back in pieces about 2.5 m long, so none stands more than about 0.7 m off the wall at 15 degrees. Handholds need a straight upright face, so slanted fronts carry shops and awnings and are climbed
 from their lanes, not from the street.
 
 **Ways from the start to the gate**
