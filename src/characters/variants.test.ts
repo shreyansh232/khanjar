@@ -35,16 +35,18 @@ describe('pickVariant', () => {
 
   it('gives civilians varied bodies and dyes', () => {
     const variants = Array.from({ length: 40 }, (_, s) => pickVariant('civilian', s));
-    const others = variants.filter((v) => v.dyes !== ARMAN_DYES);
-    expect(new Set(others.map((v) => v.dyes.main)).size).toBeGreaterThanOrEqual(5);
-    for (const v of others) expect(CIVILIAN_CLOTH).toContain(v.dyes.main);
+    expect(new Set(variants.map((v) => v.dyes.main)).size).toBeGreaterThanOrEqual(5);
+    for (const v of variants) expect(CIVILIAN_CLOTH).toContain(v.dyes.main);
     expect(new Set(variants.map((v) => v.person)).size).toBeGreaterThanOrEqual(4);
   });
 
-  it("dresses a few townsmen in Arman's colours, so he can hide among them", () => {
-    const alike = Array.from({ length: 100 }, (_, s) => pickVariant('civilian', s)).filter((v) => v.dyes === ARMAN_DYES);
-    expect(alike.length).toBeGreaterThan(5);
-    expect(alike.length).toBeLessThan(30);
+  it("leaves Arman's colours to him: nobody else pairs dark blue with a red sash", () => {
+    const [indigo, madder, rose] = [CIVILIAN_CLOTH[1], CIVILIAN_CLOTH[2], CIVILIAN_CLOTH[6]];
+    for (let seed = 0; seed < 300; seed++) {
+      const { dyes } = pickVariant('civilian', seed);
+      expect(dyes).not.toBe(ARMAN_DYES);
+      if (dyes.main === indigo || dyes.turban === indigo) expect([madder, rose]).not.toContain(dyes.sash);
+    }
   });
 
   it('is deterministic per seed and shares cache keys', () => {

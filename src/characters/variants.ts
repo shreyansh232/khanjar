@@ -39,7 +39,7 @@ export interface Variant {
 
 /** Period dyes: saffron, indigo, madder, undyed cotton, turmeric, henna green, safflower rose, lac purple, walnut. */
 export const CIVILIAN_CLOTH = [0xb8702c, 0x2c3c66, 0x8a2f26, 0xd6ccb4, 0xb98f3a, 0x55683f, 0xa9605c, 0x5a3350, 0x6b4a34] as const;
-/** Arman's own colours. Some townsmen and porters wear them too, so he can lose himself among them. */
+/** Arman's own colours: night blue, madder and gold. Nobody else wears them, so the player never loses himself in a crowd. */
 export const ARMAN_DYES = {
   main: 0x1f2436, second: 0x272d42, pale: 0xc4bba2, sash: 0x7a271c, turban: 0x242a3e, trim: 0x9a7848, leather: 0x46301f,
 } as const satisfies Palette;
@@ -133,17 +133,18 @@ function targetVariant(): Variant {
   };
 }
 
-/** One townsman in five dresses in Arman's indigo, off-white and madder. */
-const IN_ARMANS_COLOURS = 0.2;
+const INDIGO = CIVILIAN_CLOTH[1];
+/** Sashes that would make a man in indigo look like Arman from behind. */
+const REDS: readonly number[] = [CIVILIAN_CLOTH[2], CIVILIAN_CLOTH[6]];
 
 function civilianVariant(seed: number): Variant {
   const female = rand(seed, 4) < 0.35;
   const cloth = pick(CIVILIAN_CLOTH, seed, 5);
   const other = pick(CIVILIAN_CLOTH.filter((c) => c !== cloth), seed, 10);
   const person: PersonId = female ? pick(['woman_ghagra', 'woman_peshwaz'] as const, seed, 8) : pick(['man_jama', 'man_dhoti', 'man_jama', 'man_old'] as const, seed, 8);
-  const alike = !female && rand(seed, 12) < IN_ARMANS_COLOURS;
+  const sashes = cloth === INDIGO || other === INDIGO ? CIVILIAN_CLOTH.filter((c) => !REDS.includes(c)) : CIVILIAN_CLOTH;
   return {
-    person, dyes: alike ? ARMAN_DYES : { main: cloth, second: other, sash: pick(CIVILIAN_CLOTH, seed, 13), turban: other, trim: 0xb08a48 },
+    person, dyes: { main: cloth, second: other, sash: pick(sashes, seed, 13), turban: other, trim: 0xb08a48 },
     skin: pick(SKIN_TONES, seed, 9), weapon: null, shield: false, talwar: false, swordLength: 0, girth: 1,
     height: female ? 1.6 : 1.68 + 0.04 * Math.floor(rand(seed, 11) * 3),
     clips: { ...BASE_CLIPS, idle: pick(['Idle_Loop', 'Idle_Talking_Loop', 'Idle_FoldArms_Loop'] as const, seed, 6), run: 'Jog_Fwd_Loop' },
