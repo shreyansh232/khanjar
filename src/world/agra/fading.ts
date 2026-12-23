@@ -4,6 +4,7 @@
 // props, chhatris) can draw into it.
 import { Box3, InstancedMesh, Matrix4, Mesh, Sphere, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
 import { Batcher, byPlot, mergedMesh, type PieceOptions } from '../batch';
+import { letGoOfAll, letGoOfLooks } from '../lean';
 import { farTownMaterial, type MaterialKey } from '../materials';
 import { drawFar, drawOwn, isPicture, NEVER_WELDED, plainer, type FarPiece, type PlainPiece } from './farPlot';
 import { FarTown, type FarPlot } from './farTown';
@@ -68,8 +69,8 @@ export class FadingBatcher extends Plots {
       ...this.take().map((pieces) => townPlot(pieces, LARGE_STEPS, materials)), ...this.small.take().map((pieces) => townPlot(pieces, SMALL_STEPS, materials)),
     ];
     if (plots.length) {
-      const near = new InSteps(plots, 'world:plots');
-      parent.add(near, new FarTown(plots, (plot) => near.stepOf(plot), far));
+      const near = new InSteps(plots.map((p) => p.near), 'world:plots');
+      parent.add(near, new FarTown(plots.map((p) => p.far), (plot) => near.stepOf(plot), far));
     }
     for (const batch of [this, this.small]) batch.build(parent, materials, true);
   }
@@ -79,13 +80,13 @@ export class FadingBatcher extends Plots {
 export class SceneryBatcher extends Plots {
   /** Everything painted into one draw, for what stands across the river. */
   buildFar(parent: Object3D, weld: number, material: Material): void {
-    parent.add(new Mesh(drawFar(this.plain(weld), weld), material));
+    parent.add(new Mesh(letGoOfLooks(drawFar(this.plain(weld), weld)), material));
   }
 
   /** One draw for each material, for land that begins at the city's edge. */
   buildOwn(parent: Object3D, weld: number, materials: Record<MaterialKey, Material>): void {
     const pieces = this.plain(weld);
-    for (const key of new Set(pieces.map((p) => p.key))) parent.add(new Mesh(drawOwn(key, pieces.filter((p) => p.key === key)), materials[key]));
+    for (const key of new Set(pieces.map((p) => p.key))) parent.add(new Mesh(letGoOfLooks(drawOwn(key, pieces.filter((p) => p.key === key))), materials[key]));
     this.build(parent, materials, false);
   }
 
@@ -99,7 +100,7 @@ export class SceneryBatcher extends Plots {
 }
 
 /** One plot: a mesh for each material near by, the same made plainer, then the simple shapes that the far town draws, and nothing beyond its reach. */
-function townPlot(pieces: readonly FarPiece[], { plain, far, reach }: Steps, materials: Record<MaterialKey, Material>): FarPlot & Stepped {
+function townPlot(pieces: readonly FarPiece[], { plain, far, reach }: Steps, materials: Record<MaterialKey, Material>): { near: Stepped; far: FarPlot } {
   const at = middleOf(pieces);
   const [near, plainly]: [Mesh[], Mesh[]] = [[], []];
   const simple = pieces.map((p) => plainer(p, plain.weld));
@@ -107,12 +108,14 @@ function townPlot(pieces: readonly FarPiece[], { plain, far, reach }: Steps, mat
     const mesh = mergedMesh(key, pieces.filter((p) => p.key === key).map((p) => p.geometry), materials[key], true);
     near.push(mesh);
     const again = mesh.clone();
-    if (!isPicture(key)) again.geometry = drawOwn(key, simple.filter((p) => p.key === key));
+    if (!isPicture(key)) again.geometry = letGoOfAll(drawOwn(key, simple.filter((p) => p.key === key)));
     plainly.push(again);
   }
   const shapes = far.map(({ weld, longer = 0 }) => drawFar(simple.filter((_, i) => longest(pieces[i]) > longer), weld));
   for (const { geometry } of pieces) geometry.dispose();
-  return { at, from: [0, plain.from, ...far.map((s) => s.from), ...(reach === undefined ? [] : [reach])], shown: [near, plainly], firstShape: 2, shapes };
+  const from = [0, plain.from, ...far.map((s) => s.from), ...(reach === undefined ? [] : [reach])];
+  // Two things, or whoever keeps the one would hold on to the arrays of the other.
+  return { near: { at, from, shown: [near, plainly] }, far: { firstShape: 2, shapes } };
 }
 
 function middleOf(pieces: readonly FarPiece[]): Vector3 {

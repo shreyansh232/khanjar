@@ -2,6 +2,7 @@
 // by the river's own arithmetic at the banks. Colour says what it is: street dust, pale strand, wet mud, and outside the
 // walls the greens and straws of farmland, on out to where the haze closes.
 import { BufferAttribute, BufferGeometry, Color, Mesh, type Material } from 'three';
+import { letGoOfLooks, packed } from '../lean';
 import { CITY, NEAR_BANK } from './sites';
 import { noise } from './noise';
 import { bankHeight, bankX, inland } from './river';
@@ -64,7 +65,8 @@ export function terrainMesh(material: Material): Mesh {
   geometry.setAttribute('uv', new BufferAttribute(uv, 2));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
-  const mesh = new Mesh(geometry, material);
+  // Packed as the plots are, so that one program draws all their dirt.
+  const mesh = new Mesh(letGoOfLooks(packed(geometry)), material);
   mesh.name = 'world:terrain';
   mesh.receiveShadow = true;
   return mesh;

@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dressedBox } from './box';
+import { letGoOfLooks, packed } from './lean';
 import { NO_SHADOW, type MaterialKey } from './materials';
 import { plantAll, type Plant } from './plants';
 import { UNIT_BOX } from './shapes';
@@ -70,7 +71,7 @@ export class Batcher {
 export function mergedMesh(key: MaterialKey, pieces: BufferGeometry[], material: Material, shadows: boolean): Mesh {
   const merged = mergeGeometries(pieces);
   if (!merged) throw new Error(`Could not merge geometry for ${key}`);
-  const mesh = new Mesh(merged, material);
+  const mesh = new Mesh(letGoOfLooks(packed(merged)), material);
   mesh.name = `world:${key}`;
   mesh.castShadow = shadows && !NO_SHADOW.has(key);
   mesh.receiveShadow = shadows;

@@ -3,6 +3,7 @@
 // cusped arch to what its outline needs. Runs over millions of corners at load, hence the plain loops.
 import { BufferAttribute, BufferGeometry } from 'three';
 import { grainOf, layUV } from '../batch';
+import { packed } from '../lean';
 
 /** Numbers kept for a corner: place, colour and normal, three each, then how many corners were joined into it. */
 export const STRIDE = 10;
@@ -154,6 +155,7 @@ export function drawn(shapes: readonly Shape[], grain: boolean): BufferGeometry 
   const out = new BufferGeometry();
   for (const [name, values] of [['position', position], ['normal', normal], ['color', color]] as const) out.setAttribute(name, new BufferAttribute(values.slice(0, corner * 3), 3));
   out.setAttribute('uv', new BufferAttribute(uv.slice(0, corner * 2), 2));
+  packed(out);
   return out.setIndex(new BufferAttribute(corner < 65536 ? Uint16Array.from(index.subarray(0, place)) : index.slice(0, place), 1));
 }
 
