@@ -130,6 +130,14 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   (`victimAtHand`) drives strike, ring and prompt; a passer-by is struck only when faced, within 1.3 m.
 - [x] D26 A guard who left a fight kept his half-swung blow, which landed with little or no warning when he returned
   (after the last words, say). He drops it (`EnemyFighter.standDown`).
+- [x] D27 After the last words a guard a step away had forgotten him: the scene's time ran out the clock of his chase.
+  A scene now takes no time from a hunt: hunting guards stand through it (`PlayerSighting.scene`), and arrows in the
+  air are taken away as it starts. The 1.5 s grace after it stays.
+
+## E. Play-through of the combined build (owner: bug fixer)
+
+- [x] E1 In the first street, a passer-by at arm's length set off the lesson "Behind him, unseen: one strike is
+  enough." The lesson now needs a foe at hand (`Combat.foeAtHand`); the prompt still names him.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.

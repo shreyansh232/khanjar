@@ -78,6 +78,37 @@ describe('pickSingle', () => {
     expect(picked.score).toBeGreaterThan(0.3);
   });
 
+  it('keeps away from where someone is about to fall', () => {
+    const open = pickSingle({ subject: A, size: 0.09 }, room([]));
+    const toward = new Vector3(open.pos.x, 0, open.pos.z).setLength(1.5);
+    const fall = { a: A.at, b: toward };
+    const picked = pickSingle({ subject: A, size: 0.09 }, { ...room([]), berth: 3.5, fall });
+    expect(segmentDistance(open.pos, open.pos, fall.a, fall.b)).toBeLessThan(3.5); // the view it would have liked best
+    expect(segmentDistance(picked.pos, picked.pos, fall.a, fall.b)).toBeGreaterThanOrEqual(3.5);
+    expect(visibility(A, picked.pos, room([]))).toBe(1);
+  });
+
+  it('leaves the people beside a face room to move', () => {
+    const forearm = (x: number): Limb => ({ a: new Vector3(x, 1.2, 0.5), b: new Vector3(x, 2, 0.5), radius: 0.06, head: false });
+    const eye = new Vector3(0, 1.6, 2);
+    const near = room([], new Map([[A, []], [B, [forearm(0.13)]]]));
+    expect(visibility(A, eye, near)).toBe(1);
+    expect(visibility(A, eye, near, 0.05)).toBeLessThan(1);
+  });
+
+  it('does not skim the edge of furniture to see a man on the floor', () => {
+    const fallen: Face = { at: new Vector3(0, 0.3, 0), dir: new Vector3(0.5, 0.8, 0).normalize(), up: new Vector3(-0.8, 0.5, 0).normalize() };
+    const open = pickSingle({ subject: fallen, size: 0.13 }, room([box(-5, -1, -5, 5, 0, 5)]));
+    const halfway = fallen.at.clone().lerp(open.pos, 0.5);
+    const edge = halfway.y - 0.045; // just under the line from lens to face
+    const bed = box(halfway.x - 0.3, 0, halfway.z - 0.3, halfway.x + 0.3, edge, halfway.z + 0.3);
+    const around = room([box(-5, -1, -5, 5, 0, 5), bed]);
+    const picked = pickSingle({ subject: fallen, size: 0.13 }, around);
+    const chin = fallen.at.clone().setY(fallen.at.y - 0.1);
+    expect(around.space.clear(open.pos, chin)).toBe(false);
+    expect(around.space.clear(picked.pos, chin)).toBe(true);
+  });
+
   it('stays on its side of the line between two people', () => {
     for (const side of [1, -1]) {
       const line = { from: A.at, to: B.at, side };
@@ -101,6 +132,16 @@ describe('pickTwo', () => {
     for (const f of [A, B]) expect(framed(f, picked, 16 / 9)).toBe(true);
     const xs = [A, B].map((f) => project(f.at, picked, 16 / 9).x);
     expect(Math.abs(xs[0] - xs[1])).toBeGreaterThan(0.15);
+  });
+
+  it('gives a man on his back the picture, not whoever bends over him', () => {
+    const fallen: Face = { at: new Vector3(0, 0.3, 0), dir: new Vector3(0.4, 0.8, 0.4).normalize(), up: new Vector3(0.4, 0.4, -0.8).normalize() };
+    const over = fallen.at.clone().sub(new Vector3(0.6, 0.95, 0.1)).normalize();
+    const bent: Face = { at: new Vector3(0.6, 0.95, 0.1), dir: over, up: new Vector3(-0.6, 0.7, 0).normalize() };
+    const picked = pickTwo({ subjects: [fallen, bent], size: 0.13 }, room([box(-5, -1, -5, 5, 0, 5)]));
+    const toLens = picked.pos.clone().sub(fallen.at).normalize();
+    expect(toLens.dot(fallen.up)).toBeLessThan(0); // from the side of his feet, not over the crown
+    for (const f of [fallen, bent]) expect(framed(f, picked, 16 / 9)).toBe(true);
   });
 
   it('gives up honestly when a wall stands between the camera and every view', () => {

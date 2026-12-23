@@ -3,6 +3,7 @@
 // dictates one last entry, and Arman's pride goes unanswered.
 import { Vector3 } from 'three';
 import { SIZE } from '../operator';
+import type { Character } from '../../core/types';
 import { layClear, markNear, type Lying } from '../marks';
 import { Performer } from '../performer';
 import type { ActorCue, Scene, Shot, ShotSource, Vec2 } from '../types';
@@ -13,14 +14,21 @@ import type { StoryRefs } from './refs';
 const SLOW = 0.12;
 /** Passers-by this close to the body are kept out of the frame. */
 const CLEAR_RADIUS = 5;
-/** Arman kneels this far from the middle of the fallen man's chest, m. */
+/** Arman kneels this far from him, m, and this far down from his head toward the hips, as a share of the way: beside the
+ *  head he looks along the body, so the lens at the feet has both of them. */
 const KNEEL_DISTANCE = 0.72;
+const KNEELS_BY = 0.15;
+/** Where the face of a man on his back looks. */
+const SKYWARD = new Vector3(0, 1, 0);
 /** From the head toward the hips: where the chest is, as a share of the way. */
 const CHEST = 0.45;
-/** The lens stands back this far while he goes down, m: he may fall toward it. */
+/** The lens stands back this far while he goes down, m, from him and from where the blow sends him. */
 const FALLING_ROOM = 1.9;
-/** Long enough for the fall to finish while the cut hides it, s. */
+/** How far from his feet his head comes down, m. */
+const FALL_LENGTH = 1.5;
+/** Long enough for any fall to end while the cut hides it, and the steps a falling body can be followed in, s. */
 const FALLEN = 10;
+const STEP = 0.1;
 
 export function killScene(refs: StoryRefs): Scene {
   const mark = refs.target.character;
@@ -30,15 +38,15 @@ export function killScene(refs: StoryRefs): Scene {
     duration: 2,
     worldSpeed: 0.6,
     cast: [{ id: 'mark' }, { id: 'arman', look: 'mark' }],
-    camera: (op) => op.two('mark', 'arman', { size: SIZE.wide, seconds: 2, push: 0.1, berth: FALLING_ROOM }),
+    camera: (op) => op.single('mark', { size: SIZE.wide, seconds: 2, push: 0.1, berth: FALLING_ROOM, fallsTo: landing(refs), with: 'arman' }),
     follow: 'mark',
   };
 
-  /** Lays him flat, slides him clear of anything he fell into and puts Arman on his knees beside him. */
+  /** The cut hides Arman turning him over, clear of anything he fell into, and kneeling beside him: it is only heard. */
   const kneel = (): Shot => {
     const cast = layOut(refs);
     return {
-      ...both(3.4), cast,
+      ...both(3.4), cast, sounds: [{ t: 0, sound: 'cloth', at: mark.root.position.toArray() }],
       lines: [{ at: 0.9, speaker: SPEAKER.mark, text: refs.unseen ? 'Munshi-ji? … Is that you? Bring the book.' : 'The chest is under the desk. … Take it. Go.' }],
     };
   };
@@ -71,7 +79,10 @@ export function killScene(refs: StoryRefs): Scene {
     id: 'kill',
     shots: [fall, kneel, ...(refs.unseen ? mistaken : recognised)],
     clearSet: { around: () => mark.root.position.toArray(), radius: CLEAR_RADIUS, keep: [mark.root, refs.player.character.root] },
-    finish: refs.restorePlayer,
+    finish: () => {
+      refs.restorePlayer();
+      onTheGround(refs);
+    },
   };
 }
 
@@ -85,33 +96,61 @@ function setups(): Record<'mukund' | 'arman' | 'both', (seconds: number) => Shot
   };
 }
 
+/** Struck, he goes down away from Arman. */
+function landing({ target, player }: StoryRefs): Vector3 {
+  const away = target.position.clone().sub(player.position).setY(0).normalize();
+  return target.position.clone().addScaledVector(away, FALL_LENGTH);
+}
+
 /** Puts the two men in place for the talk, wherever he fell. */
 function layOut(refs: StoryRefs): ActorCue[] {
   const { player, collision } = refs;
   const mark = refs.target.character;
-  mark.update(FALLEN);
-  const lying = (): Lying => {
-    const { at, dir } = new Performer(mark.root).face();
-    return { head: at, face: dir, hips: mark.root.getObjectByName('pelvis')?.getWorldPosition(new Vector3()) ?? mark.root.position.clone() };
-  };
-  const fell = lying();
+  layOnBack(refs);
+  const fell = lying(mark);
   const [dx, dz] = layClear(collision, refs.spaceAt(fell.head), fell);
   mark.root.position.x += dx;
   mark.root.position.z += dz;
   mark.root.updateMatrixWorld(true);
 
-  const { head, hips } = lying();
+  const { head, hips } = lying(mark);
   const chest = head.clone().lerp(hips, CHEST);
   const floor = collision.groundAt(chest.x, chest.z, chest.y);
   const at = new Vector3(chest.x, floor, chest.z);
-  const spot = markNear(collision, refs.spaceAt(at), at, besideBody(head, hips, player.position), KNEEL_DISTANCE);
+  const by = head.clone().lerp(hips, KNEELS_BY).setY(floor);
+  const spot = markNear(collision, refs.spaceAt(at), by, besideBody(head, hips, player.position), KNEEL_DISTANCE);
   return [
-    { id: 'mark', look: 'arman' },
+    { id: 'mark', look: 'arman', headUp: true },
     {
       id: 'arman', at: spot, y: floor, facing: facingToward(spot, [chest.x * 0.6 + head.x * 0.4, chest.z * 0.6 + head.z * 0.4]),
       grip: 'khanjar', anims: [{ t: 0, anim: 'kneel' }], look: 'mark',
     },
   ];
+}
+
+function lying({ root }: Character): Lying {
+  const { at } = new Performer(root).face();
+  return { head: at, face: SKYWARD, hips: root.getObjectByName('pelvis')?.getWorldPosition(new Vector3()) ?? root.position.clone() };
+}
+
+/** He falls the way he was struck, often on his face: he is laid on his back where he fell, along the same line. */
+function layOnBack({ target }: StoryRefs): void {
+  const mark = target.character;
+  for (let t = 0; t < FALLEN; t += STEP) mark.update(STEP);
+  const { head, hips } = lying(mark);
+  target.lieFacing(Math.atan2(hips.x - head.x, hips.z - head.z));
+  mark.standOn(null); // with ground under him he would go limp again
+  mark.play('idle', { fade: 0 });
+  mark.play('die', { once: true, fade: 0 });
+  mark.update(FALLEN);
+  const laid = lying(mark);
+  mark.root.position.x += hips.x - laid.hips.x;
+  mark.root.position.z += hips.z - laid.hips.z;
+}
+
+/** The talk is over: his weight goes back onto whatever he lies on. */
+function onTheGround({ target, collision }: StoryRefs): void {
+  target.character.standOn((x, z, y) => collision.groundAt(x, z, y), (x, y, z) => collision.solidAt(x, y, z));
 }
 
 /** Square to the body, on the side Arman struck from. */

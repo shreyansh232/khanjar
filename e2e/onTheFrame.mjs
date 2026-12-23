@@ -67,4 +67,34 @@ export const onTheFrame = (run) => ({
       window.__onFrame = () => { key('keyup'); end(true); };
     };
   }), [i, lead, code, first && String(first)]),
+
+  /** Taps E every 0.22 s of the game's time until guard 0 is dead, for at most 9 s; returns how long he lasted. */
+  mashUntilDead: () => run(() => new Promise((done) => {
+    const [guard] = window.__khanjar.mission.guards;
+    const start = window.__gameTime;
+    const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' }));
+    let next = start;
+    window.__onFrame = () => {
+      const now = window.__gameTime;
+      if (!guard.alive || now > start + 9) {
+        key('keyup');
+        window.__onFrame = undefined;
+        done(+(now - start).toFixed(2));
+      } else if (now >= next) {
+        key('keydown');
+        next = now + 0.22;
+      } else key('keyup');
+    };
+  })),
+
+  /** Whether the strike prompt shows on some frame within `seconds` of the game's time. */
+  promptShows: (seconds) => run((seconds) => new Promise((done) => {
+    const end = window.__gameTime + seconds;
+    window.__onFrame = () => {
+      const shown = document.querySelector('.kh-prompt:not(.kh-hidden)') !== null;
+      if (!shown && window.__gameTime < end) return;
+      window.__onFrame = undefined;
+      done(shown);
+    };
+  }), seconds),
 });

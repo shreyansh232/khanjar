@@ -18,12 +18,15 @@ const SCENE_LIMIT = 25_000;
 const game = await bootGame({ cutscenes: true });
 const { page, run, check } = game;
 
-/** Plays `scene` at a place and reports how each shot framed its faces, at its start and near its end. */
-async function film(scene, place, [x, y, z], how = 'strike') {
-  await run(async ({ scene, x, y, z, how }) => {
+/**
+ * Plays `scene` at a place and reports how each shot framed its faces, at its start and near its end. He is struck from
+ * behind, the way he walks after a reset, or from in `front`.
+ */
+async function film(scene, place, [x, y, z], how = 'strike', front = false) {
+  await run(async ({ scene, x, y, z, how, front }) => {
     const { player, mission, story, collision } = window.__khanjar;
     const { events } = await import('/src/core/events.ts');
-    const { sightAround } = await import('/e2e/tools/sightline.ts');
+    const { sightAround, faceOf } = await import('/e2e/tools/sightline.ts');
     if (story.playing) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
     mission.target.reset();
     const floor = collision.groundAt(x, z, y + 0.3);
@@ -50,7 +53,8 @@ async function film(scene, place, [x, y, z], how = 'strike') {
       const log = (window.__film[s.shot] ??= { first: null, last: null });
       // Every face is judged on a shot's first frame, then on every third: the second opinion is not cheap.
       if (!log.first || frame++ % 3 === 0) {
-        const view = s.framing.map((f) => ({ ...f, clear: clearSight(camera, f.at) }));
+        const lies = faceOf(mission.target.character.root, camera);
+        const view = s.framing.map((f) => ({ ...f, clear: clearSight(camera, f.at), ...(f.id === 'mark' && lies) }));
         log.first ??= view;
         log.last = view;
         log.intruder ||= scene === 'target' && !view.some((f) => f.id === 'arman') && showsArman(camera, player);
@@ -59,11 +63,18 @@ async function film(scene, place, [x, y, z], how = 'strike') {
     };
     window.__filmed = false;
     if (scene === 'kill') {
+      // He has stood there a moment, as he always has in play: the last place's fall is over.
+      const { character } = mission.target;
+      character.play('idle', { fade: 0 });
+      character.update(1 / 60);
+      if (front) mission.target.lieFacing(turn);
+      else mission.target.lieFacing(turn + Math.PI);
       mission.target.kill();
+      mission.target.flinch({ x: -Math.sin(turn), z: -Math.cos(turn) }, 1.5); // the blow drives him away from Arman, as in play
       events.emit('kill', { at: { x, y: floor, z }, victim: 'target', stealth: true, how, weapon: 'khanjar', streak: 0 });
     } else story.play('target');
     requestAnimationFrame(watch);
-  }, { scene, x, y, z, how });
+  }, { scene, x, y, z, how, front });
   await run((speed) => { window.__khanjar.timeScale = speed; }, SHEET ? 2 : 10);
   if (SHEET) await photograph(scene, place);
   const done = await page.waitForFunction(() => window.__filmed, null, { timeout: SCENE_LIMIT }).then(() => true, () => false);
@@ -91,8 +102,10 @@ function judge(name, film) {
   const bad = views.filter((f) => {
     // He is still falling in the first shot of his last words: that one must only keep him in the picture.
     if (name.startsWith('last words') && f.shot === 0) return f.id === 'mark' && Math.max(Math.abs(f.x), Math.abs(f.y)) > 0.95;
+    // From the second shot on he lies on his back, however he fell, and what he says does not come from under a turban.
+    if (name.startsWith('last words') && f.id === 'mark' && (f.sky < 0.5 || f.mouth < 0.5)) return true;
     return !f.inFrame || f.clear < 0.8 || f.seen < 0.8;
-  }).map((f) => `shot ${f.shot} ${f.id} x ${f.x.toFixed(2)} y ${f.y.toFixed(2)} seen ${f.seen} clear ${f.clear}`);
+  }).map((f) => `shot ${f.shot} ${f.id} x ${f.x.toFixed(2)} y ${f.y.toFixed(2)} seen ${f.seen} clear ${f.clear}${f.id === 'mark' ? ` sky ${f.sky.toFixed(2)} mouth ${f.mouth.toFixed(2)}` : ''}`);
   film.forEach((shot, i) => { if (shot.intruder) bad.push(`shot ${i} has Arman in it`); });
   check(name, views.length > 6 && bad.length === 0, bad.length ? bad.slice(0, 4).join('; ') : `${film.length} shots, ${views.length} faces checked`);
 }
@@ -106,6 +119,9 @@ try {
   for (const [place, at] of Object.entries(PLACES)) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(place)) continue;
     judge(`last words at the ${place}: every face in frame and in clear view`, await film('kill', place, at, place === 'desk' ? 'drop' : 'strike'));
+    if (place === 'desk') for (const front of [false, true]) {
+      judge(`last words at the desk, struck from ${front ? 'in front' : 'behind'}: on his back, his face to be seen`, await film('kill', `desk-${front ? 'front' : 'behind'}`, at, 'strike', front));
+    }
   }
   for (const place of MEETINGS) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(place)) continue;
