@@ -17,17 +17,17 @@ export const SPEAKER = {
 
 /** Variant seeds that give each staged person a fixed look (see characters/variants.ts). */
 export const SEED = {
-  /** Madder-red coat, white pagri: Mirza Jafar Beg, the murdered subahdar. */
-  father: 5,
-  /** Off-white with an indigo pagri, like the safehouse banner: Dayaram, elder of the Qasid. */
-  elder: 65,
+  /** Madder-red coat, white turban and sash: Mirza Jafar Beg, the murdered subahdar. */
+  father: 490,
+  /** An old man in off-white with an indigo turban, like the safehouse banner: Dayaram, elder of the Qasid. */
+  elder: 731,
   killerA: 3,
   killerB: 8,
   deputy: 1,
   watchman: 6,
-  /** Turmeric coat: the clerk who keeps Rai Mukund's book. */
-  clerk: 12,
-  /** The man from the cells who asked too much: the same face he has there (game/prisoners.ts). */
+  /** Turmeric coat: the clerk who keeps Rai Mukund's book, the same man as at his desk (game/mission.ts). */
+  clerk: 500,
+  /** The mason from the cells who asked too much: the same face as there (game/prisoners.ts). */
   mason: 402,
 } as const;
 
