@@ -29,6 +29,8 @@ export const sharedUniforms = {
   uVolumeMin: { value: new Vector3() },
   uVolumeSize: { value: new Vector3(1, 1, 1) },
   uBounceScale: { value: 1 },
+  /** The player's chest in camera space: tree crowns between it and the lens thin out. */
+  uHim: { value: new Vector3() },
 };
 
 export type ShaderParameters = WebGLProgramParametersWithUniforms;

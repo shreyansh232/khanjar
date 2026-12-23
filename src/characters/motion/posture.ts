@@ -22,6 +22,9 @@ export const POSTURE = {
   lookSide: 1.25,
   lookTilt: 0.5,
   lookFollow: 6,
+  /** The clips hang his head: his face may point this far below what he looks at, and is lifted by at most `headRise`, rad. */
+  bowedHead: 0.07,
+  headRise: 0.75,
   /** The knees give this much per m/s of landing speed, m, and at most this. */
   givePerImpact: 0.031,
   maxGive: 0.36,
@@ -63,6 +66,9 @@ const PARENT = new Quaternion();
 const INVERSE = new Quaternion();
 const TRUNK = new Vector3();
 const RISE = new Vector3();
+const FACE = new Vector3();
+const SHOULDERS = new Quaternion();
+const [NECK, HEAD] = [boneIndex('neck_01'), boneIndex('Head')];
 
 /** All vectors are in the character's own frame: +Z ahead, +X to his left, +Y up. */
 export class Posture {
@@ -75,15 +81,19 @@ export class Posture {
   private giveRate = 0;
   private lookYaw = 0;
   private lookPitch = 0;
+  /** How far he, and not the clip, has his head, 0..1. */
+  private attention = 0;
   private winded = 0;
   private breath = Math.random();
   private readonly frameInverse: Quaternion;
 
   /**
    * `frame`: the pelvis's parent in the character's frame; `unit`: metres per unit of the pose's pelvis position;
-   * `spine`: where each bone from spine_01 to neck_01 sits on the one below it.
+   * `spine`: where each bone from spine_01 to neck_01 sits on the one below it; `face`: the way he faces, in the head's own frame.
    */
-  constructor(private readonly frame: Quaternion, private readonly unit: number, private readonly spine: readonly Vector3[]) {
+  constructor(
+    private readonly frame: Quaternion, private readonly unit: number, private readonly spine: readonly Vector3[], private readonly face: Vector3,
+  ) {
     this.frameInverse = frame.clone().invert();
   }
 
@@ -103,9 +113,10 @@ export class Posture {
 
   /**
    * `accel` in m/s² and `look` (null: straight ahead), both in his own frame. `standing` is false for a body that is
-   * not carrying its own weight (falling, rolling, dead).
+   * not carrying its own weight (falling, rolling, dead); `headFree` while no move or blow has his head.
    */
-  update(dt: number, accel: Vector3, speed: number, look: Vector3 | null, standing: boolean): void {
+  update(dt: number, accel: Vector3, speed: number, look: Vector3 | null, standing: boolean, headFree: boolean): void {
+    this.attention += ((headFree ? 1 : 0) - this.attention) * (1 - Math.exp(-POSTURE.lookFollow * dt));
     this.weight += ((standing ? 1 : 0) - this.weight) * (1 - Math.exp(-POSTURE.settle * dt));
     this.accel.lerp(accel, 1 - Math.exp(-POSTURE.accelFollow * dt));
     this.turnHead(dt, look);
@@ -123,6 +134,7 @@ export class Posture {
     this.lean(pose);
     PARENT.copy(this.frame);
     for (const { bone, flinch, look, breath, rise } of CHAIN) {
+      if (bone === NECK) SHOULDERS.copy(PARENT);
       TURN.copy(this.flinch).multiplyScalar(flinch);
       TURN.y += this.lookYaw * look;
       TURN.x += this.lookPitch * look * Math.cos(this.lookYaw) + inhale * breath;
@@ -130,6 +142,19 @@ export class Posture {
       TURN.addScaledVector(RISE, rise);
       turnBone(pose, bone, TURN);
     }
+    this.liftFace(pose);
+  }
+
+  /** Brings a face that hangs below what he looks at up to it, half in the neck. PARENT is the head's frame. */
+  private liftFace(pose: Pose): void {
+    FACE.copy(this.face).applyQuaternion(PARENT);
+    const flat = Math.hypot(FACE.x, FACE.z);
+    const low = Math.atan2(-FACE.y, flat) - this.lookPitch - POSTURE.bowedHead;
+    if (low <= 0 || flat < 0.1) return;
+    TURN.set(-FACE.z, 0, FACE.x).multiplyScalar((Math.min(low, POSTURE.headRise) * this.attention) / 2 / flat);
+    PARENT.copy(SHOULDERS);
+    turnBone(pose, NECK, TURN);
+    turnBone(pose, HEAD, TURN);
   }
 
   /** Works out the turn (RISE) that brings a trunk the clip bows too far back up. */

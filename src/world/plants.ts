@@ -6,7 +6,8 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useSharedUniforms } from '../render/shaderGlobals';
-import { LEAF_ALPHA, LEAF_LIGHT, LEAF_NORMAL, LEAF_SWAY } from '../render/shaders/leaves';
+import { CROWN_GAP, LEAF_ALPHA, LEAF_LIGHT, LEAF_NORMAL, LEAF_PARS, LEAF_SWAY, WOOD_PARS, WOOD_VERTEX } from '../render/shaders/leaves';
+import { markBoughs } from './boughs';
 import { createRng, range } from './rand';
 
 export type Species = 'neem' | 'neem2' | 'pipal' | 'fig' | 'mango' | 'palm' | 'cypress' | 'rose' | 'marigold' | 'hedge' | 'grass' | 'reed';
@@ -30,6 +31,8 @@ export interface Plant {
 interface Model {
   /** `far` has the shape for each step of `SPARSE`; low plants have none. */
   readonly parts: readonly { geometry: BufferGeometry; far: readonly BufferGeometry[]; part: Part }[];
+  /** The trunk and the main boughs alone; low plants have none. */
+  readonly boughs?: BufferGeometry;
 }
 type Part = 'leaves' | 'wood' | 'bloom';
 
@@ -37,6 +40,9 @@ type Part = 'leaves' | 'wood' | 'bloom';
 const PLOT = 40;
 /** Beyond each distance (m) a tree is drawn with a smaller share of its leaves, each larger, and only its main boughs. */
 const SPARSE = [{ from: 55, leaves: 0.3, spread: 1.7, wood: 0.35 }, { from: 130, leaves: 0.1, spread: 2.9, wood: 0.1 }] as const;
+/** Share of a tree's wood, thickest first, that is its trunk and main boughs. Palm and cypress are all trunk. */
+const BOUGHS = 0.17;
+const ALL_TRUNK: ReadonlySet<Species> = new Set<Species>(['palm', 'cypress']);
 /** Low plants are not drawn at all beyond this (m). */
 const LOW_REACH = 48;
 const LOW: ReadonlySet<Species> = new Set<Species>(['grass', 'reed', 'marigold', 'rose', 'hedge']);
@@ -56,6 +62,7 @@ const UP = new Vector3(0, 1, 0);
 const models = new Map<Species, Model>();
 let leafPicture: MeshStandardMaterial['map'] = null;
 const materials = new Map<Species, MeshStandardMaterial>();
+const woods = new Map<Material, MeshStandardMaterial>();
 
 /** Loads the grown models once; planting before that plants nothing, which is all a test without files needs. */
 export async function loadPlants(): Promise<void> {
@@ -66,13 +73,18 @@ export async function loadPlants(): Promise<void> {
   picture.flipY = false;
   leafPicture = picture;
   const parts = new Map<Species, { geometry: BufferGeometry; far: BufferGeometry[]; part: Part }[]>();
+  const boughs = new Map<Species, BufferGeometry>();
   for (const node of scene.children) {
     const [species, part] = node.name.split('_') as [Species, Part];
     const { geometry } = node as Mesh;
+    if (part === 'wood' && !LOW.has(species)) {
+      boughs.set(species, firstShare(geometry, ALL_TRUNK.has(species) ? 1 : BOUGHS));
+      markBoughs(geometry, boughs.get(species)!);
+    }
     const far = LOW.has(species) ? [] : SPARSE.map(({ leaves, spread, wood }) => (part === 'wood' ? firstShare(geometry, wood) : sparse(geometry, leaves, spread)));
     parts.set(species, [...(parts.get(species) ?? []), { geometry, far, part }]);
   }
-  for (const [species, list] of parts) models.set(species, { parts: list });
+  for (const [species, list] of parts) models.set(species, { parts: list, boughs: boughs.get(species) });
 }
 
 /** The same shape drawn only as far as its first `share` of triangles (the tool puts the thickest limbs first). */
@@ -107,18 +119,38 @@ function leafMaterial(species: Species): MeshStandardMaterial {
   if (material) return material;
   material = new MeshStandardMaterial({ map: leafPicture, alphaTest: 0.42, side: DoubleSide, roughness: 0.62, vertexColors: true });
   material.name = 'leaves';
-  material.defines = { ...material.defines, KH_THROUGH: 1, KH_SWAY: (SWAY[species] ?? TREE_SWAY).toFixed(4), ...(BLADES.has(species) && { KH_BLADES: 1 }) };
+  material.defines = { ...material.defines, KH_THROUGH: 1, KH_SWAY: (SWAY[species] ?? TREE_SWAY).toFixed(4), ...(BLADES.has(species) && { KH_BLADES: 1 }), ...(!LOW.has(species) && { KH_CROWN: 1 }) };
+  material.userData.thinsOut = !LOW.has(species); // the camera asks: a crown opens where it stands between the lens and the player
   material.onBeforeCompile = (shader) => {
     useSharedUniforms(shader);
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform float uTime;\nvoid main() {')
       .replace('#include <begin_vertex>', `#include <begin_vertex>${LEAF_SWAY}`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', LEAF_ALPHA)
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${LEAF_PARS}\nvoid main() {${CROWN_GAP}`)
+      .replace('#include <map_fragment>', LEAF_ALPHA)
       .replace('#include <normal_fragment_begin>', LEAF_NORMAL)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${LEAF_LIGHT}`);
   };
   material.customProgramCacheKey = () => 'leaves';
   materials.set(species, material);
   return material;
+}
+
+/** The wood of a tree: twigs and thin limbs thin out with the leaves, the trunk and the main boughs never. */
+function crownWood(bark: MeshStandardMaterial): MeshStandardMaterial {
+  let wood = woods.get(bark);
+  if (wood) return wood;
+  wood = bark.clone();
+  wood.name = 'wood';
+  wood.defines = { ...bark.defines, KH_CROWN: 1, KH_BOUGHS: 1 };
+  wood.userData = { ...bark.userData, thinsOut: true };
+  wood.onBeforeCompile = (shader, renderer) => {
+    bark.onBeforeCompile(shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace('void main() {', `${WOOD_PARS}\nvoid main() {${WOOD_VERTEX}`);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${LEAF_PARS}\nvoid main() {${CROWN_GAP}`);
+  };
+  wood.customProgramCacheKey = () => `${bark.customProgramCacheKey()}:crown`;
+  woods.set(bark, wood);
+  return wood;
 }
 
 /** Plants of one kind standing near one another. */
@@ -147,7 +179,8 @@ export function plantAll(
     const near = new Group();
     const far = SPARSE.map(() => new Group());
     for (const { geometry, far: thin, part } of model.parts) {
-      const material = part === 'wood' ? patch(bark as MeshStandardMaterial) : patch(leafMaterial(species));
+      const wood = LOW.has(species) ? bark as MeshStandardMaterial : crownWood(bark as MeshStandardMaterial);
+      const material = patch(part === 'wood' ? wood : leafMaterial(species));
       near.add(instances(geometry, material, own, centre, part, shadows));
       thin.forEach((shape, step) => far[step].add(instances(shape, material, own, centre, part, shadows)));
     }
@@ -157,8 +190,17 @@ export function plantAll(
     if (LOW.has(species)) lod.addLevel(new Group(), LOW_REACH, 0.08);
     else far.forEach((group, step) => lod.addLevel(group, SPARSE[step].from, 0.08));
     group.add(lod);
+    if (model.boughs) group.add(solidBoughs(model.boughs, bark, own));
   }
   return group;
+}
+
+/** What of a tree stops the lens and hides the player. Never drawn: it is there for the camera to read, once (player/lensGrid.ts). */
+function solidBoughs(boughs: BufferGeometry, bark: Material, own: readonly Plant[]): InstancedMesh {
+  const mesh = instances(boughs, bark, own, new Vector3(), 'wood', true);
+  mesh.name = 'boughs';
+  mesh.visible = false;
+  return mesh;
 }
 
 /** One part of every plant in a plot. Turned and tinted by the plant's own place, so crown, trunk and flowers agree. */
