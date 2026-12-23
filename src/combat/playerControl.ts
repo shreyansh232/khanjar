@@ -1,7 +1,6 @@
 // Turns the player's buttons into melee moves: the attack chain (with stealth kills, finishers and
 // chain kills), the drop attack, block and counter-kill, the guard-breaking shove, the dodge, and
 // switching blades. Outcomes are resolved by Blows.
-import { Vector3 } from 'three';
 import { events } from '../core/events';
 import type { AnimName, GameContext } from '../core/types';
 import { block, dodge, strike } from '../player/combatMoves';
@@ -36,7 +35,6 @@ export class PlayerControl {
   private bladeLanded = false;
   private sinceDodge = Infinity;
   private queuedAttack = 0;
-  private readonly look = new Vector3();
 
   constructor(
     private readonly ctx: GameContext, private readonly arena: Arena, private readonly blows: Blows,
@@ -53,9 +51,7 @@ export class PlayerControl {
 
   /** Where the player pushes and looks: what targeting goes by. */
   intent(): Intent {
-    const aim = this.aim();
-    this.ctx.camera.getWorldDirection(this.look);
-    return { aim, view: Math.atan2(this.look.x, this.look.z) };
+    return { aim: this.aim(), view: this.arena.player.controlYaw };
   }
 
   update(dt: number, inFight: boolean): void {

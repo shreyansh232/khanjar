@@ -120,6 +120,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   twice, and the second report read as a new loss. Only the loss of a held lock pauses now.
 - [x] D22 A roll took its direction from the drawn lens, walking from the mouse's yaw: with the lens swung round to see
   past scenery, a roll pressed sideways went forward or back, into the arrow. Both now read `Player.controlYaw`.
+- [x] D23 The lock, the strike and the thrown knife also read the drawn lens: swung aside, they chose whoever it
+  happened to face. All read `Player.controlYaw`. The minimap and markers stay with the lens, being about the screen.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
 quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.
