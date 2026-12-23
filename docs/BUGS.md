@@ -126,5 +126,11 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   hit the guard. The mark is now chosen like one more man (`meansMark`); ring, prompt and blade name the same one.
   Known consequence: during a streak, a nearer mark is chosen before a guard a chain kill would have felled.
 
+- [x] D25 E beside the clerk killed him and not Rai Mukund: outside a fight the strike took whoever was nearest, and
+  the prompt used a different rule (so E could also kill a man it had not named, behind or beside). One choice now
+  (`victimAtHand`) drives strike, ring and prompt; a passer-by is struck only when faced, within 1.3 m.
+- [x] D26 A guard who left a fight kept his half-swung blow, which landed with little or no warning when he returned
+  (after the last words, say). He drops it (`EnemyFighter.standDown`).
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
