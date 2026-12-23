@@ -37,20 +37,24 @@ try {
   await game.freshStalk();
   await game.teleport(0, 0, -30);
   await game.waitGame(0.3);
+  // On a busy machine the counts are read late, so they are brought back to 3 s of the time that really passed.
+  let from = await game.gameTime();
   let before = await counts();
+  const per3s = async (steps) => Math.round((steps * 3) / ((await game.gameTime()) - from));
   await page.keyboard.down('KeyW');
   await game.waitGame(3);
   await page.keyboard.up('KeyW');
   /** Arman's own feet: a patrol walking by in mail is somebody else's. */
   const ownSteps = (delta) => sum(delta, 'step_') - (delta.step_guard ?? 0);
-  const walkSteps = ownSteps(diff(await counts(), before));
+  const walkSteps = await per3s(ownSteps(diff(await counts(), before)));
+  from = await game.gameTime();
   before = await counts();
   await game.teleport(0, 0, -30);
   await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW');
   await game.waitGame(3);
   await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
   const runDelta = diff(await counts(), before);
-  const runSteps = ownSteps(runDelta);
+  const runSteps = await per3s(ownSteps(runDelta));
   check('walking makes ~4 steps/s', walkSteps >= 6 && walkSteps <= 16, `${walkSteps} in 3 s`);
   check('running is faster than walking', runSteps >= 8 && runSteps <= 22, `${runSteps} in 3 s`);
   check('running adds cloth rustle', (runDelta.cloth ?? 0) > 0, runDelta);
