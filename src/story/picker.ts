@@ -67,6 +67,8 @@ const LENSES = [[36, 1], [28, 0.95], [46, 0.88]] as const;
 const HEIGHTS = [[2, 1], [-10, 0.95], [-24, 0.85], [-40, 0.7], [14, 0.95], [30, 0.8], [48, 0.7], [68, 0.6]] as const;
 const SIZES = [[1, 1], [0.78, 0.9], [1.3, 0.85], [0.58, 0.7], [1.7, 0.6]] as const;
 const TURNS = 24;
+/** Share of the frame kept free for the creep and the hand-held sway. */
+const DRIFT = 0.07;
 /** How far in the view is checked again, as a share of the camera's distance. */
 const CREEP = 0.08;
 
@@ -121,7 +123,7 @@ function best(candidates: Candidate[], subjects: readonly Face[], around: Surrou
   for (const [room, worth] of [[LENS_ROOM, 1], [TIGHT_ROOM, 0.5]] as const) {
     for (const c of candidates) {
       if (c.prior * worth <= score) break;
-      if (c.pos.y < around.floor + 0.2 || !subjects.every((s) => framed(s, c, around.aspect))) continue;
+      if (c.pos.y < around.floor + 0.2 || !subjects.every((s) => framed(s, c, around.aspect, DRIFT))) continue;
       const seen = Math.min(...subjects.map((s) => visibility(s, c.pos, around)));
       if (c.prior * worth * seen ** 3 <= score) continue;
       // The camera creeps in during the shot: the view must hold at the end of the move as well.
@@ -185,10 +187,13 @@ function brow(over: number): number {
   return 0.05;
 }
 
-/** A face is framed when it sits inside the safe picture: clear of the edges and the letterbox bars. */
-export function framed(face: Face, placing: Placing, aspect: number): boolean {
+/**
+ * A face is framed when it sits inside the safe picture: clear of the edges and the letterbox bars, with `spare` of
+ * the frame left over for the camera's own drift.
+ */
+export function framed(face: Face, placing: Placing, aspect: number, spare = 0): boolean {
   const { x, y, depth } = project(face.at, placing, aspect);
-  return depth > 0 && Math.abs(x) < 0.8 && Math.abs(y) < 0.62;
+  return depth > 0 && Math.abs(x) < 0.8 - spare && Math.abs(y) < 0.62 - spare;
 }
 
 /** Where a point lands in the picture: x and y from -1 to 1, and its distance along the lens. */

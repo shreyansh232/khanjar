@@ -3,8 +3,8 @@
 import { Vector3, type Object3D } from 'three';
 import type { CollisionWorld } from '../core/collision';
 import type { CameraKey } from './keyframes';
-import type { Performer } from './performer';
-import { framed, pickSingle, pickTwo, project, visibility, type Line, type Picked, type Surroundings } from './picker';
+import type { Face, Performer } from './performer';
+import { ELBOW_ROOM, framed, pickSingle, pickTwo, project, visibility, type Line, type Picked, type Surroundings } from './picker';
 import { spaceAround, type Space } from './space';
 
 /** How far around the actors the set is read, m; and how far they may move before it is read again. */
@@ -84,9 +84,11 @@ export class Operator {
     const faces = [this.performer(a).face(), this.performer(b).face()] as const;
     const middle = faces[0].at.clone().add(faces[1].at).multiplyScalar(0.5);
     const around = this.surroundings(middle, new Map([[a, faces[0]], [b, faces[1]]]));
-    const brief = { subjects: faces, size: opts.size, line: this.line(a, b) };
-    const roomy = pickTwo(brief, { ...around, berth: opts.berth });
-    const picked = roomy.score >= HOPELESS || !opts.berth ? roomy : pickTwo(brief, around);
+    const line = this.line(a, b);
+    const brief = { subjects: faces, size: opts.size, line: line && { ...line, side: line.side || betterSide(faces, line, around) } };
+    let picked = pickTwo(brief, { ...around, berth: opts.berth });
+    // Tighter than asked is still better than losing a face.
+    for (let berth = (opts.berth ?? 0) * 0.7; picked.score < HOPELESS && berth > ELBOW_ROOM; berth *= 0.7) picked = pickTwo(brief, { ...around, berth });
     // No room for both (a stair, a doorway): the one who matters, alone, beats two halves.
     if (picked.score < HOPELESS) return this.single(a, { ...opts, size: SIZE.medium, with: b });
     this.subjects = [a, b];
@@ -150,6 +152,12 @@ export class Operator {
   private keepSide(a: string, b: string | undefined, side: number): void {
     if (b && side !== 0 && !this.sides.has(pairOf(a, b))) this.sides.set(pairOf(a, b), side);
   }
+}
+
+/** The side of the line from which both close-ups that will follow look best. */
+function betterSide(faces: readonly [Face, Face], line: Line, around: Surroundings): number {
+  const worst = (side: number): number => Math.min(...faces.map((subject) => pickSingle({ subject, size: SIZE.close, line: { ...line, side } }, around).score));
+  return worst(1) >= worst(-1) ? 1 : -1;
 }
 
 const pairOf = (a: string, b: string): string => [a, b].sort().join('|');
