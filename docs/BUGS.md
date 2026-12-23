@@ -118,6 +118,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   roof. Coming down now ends the standoff.
 - [x] D21 "Restart contract" from the pause menu reopened the menu (5 of 10 tries): Chrome reports a free pointer
   twice, and the second report read as a new loss. Only the loss of a held lock pauses now.
+- [x] D22 A roll took its direction from the drawn lens, walking from the mouse's yaw: with the lens swung round to see
+  past scenery, a roll pressed sideways went forward or back, into the arrow. Both now read `Player.controlYaw`.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
 quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.

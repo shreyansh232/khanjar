@@ -68,25 +68,33 @@ const untilGame = async (pred, seconds) => {
   return pred();
 };
 
-/** Holds `held` and taps `tapped` in the page `delay` s of game time after the next arrow is loosed, for `seconds`. */
+/**
+ * Holds `held` and taps `tapped` in the page `delay` s of game time after the next arrow is loosed, for `seconds`.
+ * Returns the game times of that loose, of the press and of the arrow's hit, to tell why a dodge failed.
+ */
 const reactToLoose = (held, tapped, delay, seconds) => run(async ([held, tapped, delay, seconds]) => {
   const { events } = await import('/src/core/events.ts');
   const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
   let loosed = Infinity;
-  const off = events.on('arrowLoose', () => { loosed = Math.min(loosed, window.__gameTime); });
+  const at = {};
+  const off = [
+    events.on('arrowLoose', () => { loosed = Math.min(loosed, window.__gameTime); }),
+    events.on('arrowHit', () => { at.hit ??= window.__gameTime; }),
+  ];
   const giveUp = window.__gameTime + 4;
   await new Promise((resolve) => {
     let pressed = false;
     window.__onFrame = () => {
       const since = window.__gameTime - loosed;
-      if (!pressed && since >= delay) { key('keydown', held); key('keydown', tapped); pressed = true; }
+      if (!pressed && since >= delay) { key('keydown', held); key('keydown', tapped); pressed = true; at.press = window.__gameTime; }
       if (since < delay + seconds && window.__gameTime < giveUp) return;
       window.__onFrame = null;
       key('keyup', tapped); key('keyup', held);
       resolve();
     };
   });
-  off?.();
+  off.forEach((stop) => stop());
+  return { loose: loosed, ...at };
 }, [held, tapped, delay, seconds]);
 
 /** Camera that watches `pick()` (a point) from `offset`. */
@@ -185,10 +193,12 @@ try {
   await park([a0]);
   await place(a0, 0, -8, [0, -36]);
   await hunt(a0);
-  await reactToLoose('KeyA', 'KeyV', 0.12, 0.7);
+  const rollTimes = await reactToLoose('KeyA', 'KeyV', 0.12, 0.7);
   const rolled = await state();
   const sidestep = await game.player();
-  check('a roll under fire dodges the arrow', (await events('dodge')).length >= 1 && rolled.hp === 100 && Math.abs(sidestep.x) > 1.5, { rolled, x: sidestep.x });
+  const rolls = (await events('dodge')).length;
+  check('a roll under fire dodges the arrow', rolls >= 1 && rolled.hp === 100 && Math.abs(sidestep.x) > 1.5,
+    { rolls, ...rollTimes, x: sidestep.x, z: sidestep.z, rolled });
   await game.waitGame(0.6);
 
   // --- Space rolls too while an archer draws (the jump stands aside) ----------------------------------------------------

@@ -43,12 +43,11 @@ export class PlayerControl {
     private readonly ranged: Ranged, private readonly victims: () => Victim[], private readonly marks: () => Victim[],
   ) {}
 
-  /** Yaw the player is pushing toward (stick / WASD relative to the camera), or null without input. */
+  /** Yaw the player is pushing toward (stick / WASD, read as walking reads them), or null without input. */
   aim(): number | null {
     const { forward, strafe } = this.ctx.input.moveAxes();
     if (Math.hypot(forward, strafe) < 0.2) return null;
-    this.ctx.camera.getWorldDirection(this.look);
-    const dir = inputDirection(Math.atan2(this.look.x, this.look.z), forward, strafe);
+    const dir = inputDirection(this.arena.player.controlYaw, forward, strafe);
     return Math.atan2(dir.x, dir.z);
   }
 
