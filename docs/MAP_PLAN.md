@@ -121,7 +121,7 @@ Jumps are drawn for today's limits (2.6 m across, 1.5 m up), so all can be done 
 | Mukund's loop, refuge, prisoners' run, porters | `fortPlan.ts`, `game/mission.ts` | Not touched: all east of x = -56. `TARGET_ROUTE` in `layout.ts` is used by nothing and goes |
 | Hiding places | none in the bazaar today | New: hay in the dyers' lane, the covered stretch, the poet's court |
 | Overheard leads, pigeon flight | not in the code on my branch | Story to name the places; I suggest the well and the loft |
-| `play`, `audio`, `combat`, `weapons`, `pause` suites | street points at x = 0, z -40 to -8 | Stay: the street is clear there for 2.5 m either side; `weapons` shoots along x = 0 from -36 to -8, which stays open |
+| `play`, `audio`, `combat`, `weapons`, `pause` suites | street points at x = 0, z -40 to -8 | Stay: x = 0 stays open from -40 to -8, as `weapons` needs to shoot along it. The street narrows to 1.6 m west of that line beside A2 (4 m today), so side positions there need a look |
 | `audio` (-50, -40); `weapons` maidan points | `e2e/` | Stay |
 | `weapons` side step (-4, -4), and guards at (6, -2), (-8, 0) | `e2e/weapons.e2e.mjs` | Stay: inside the square and the street |
 | `play` (-3.5, 13), `parkour` alley (-15, -20) and rows of alleys | `e2e/play`, `e2e/parkour` | Move: 1 and 6 lanes |
@@ -132,8 +132,8 @@ Jumps are drawn for today's limits (2.6 m across, 1.5 m up), so all can be done 
 | Step | What | Time |
 |---|---|---|
 | 1 | Houses as a list, same positions as today; stalls and awnings with a facing. Nothing looks different; all suites must pass unchanged | 25 min |
-| 2 | Eastern half: B6 to B15, the bend, the covered stretch, back lanes; guards and crowd on them | 45 min |
-| 3 | Western half: the square, the well, A1 to A10, courts HV1 to HV3 | 45 min |
+| 2 | Eastern half: B2 to B15, courts HV2 and HV3, the bend, the covered stretch, back lanes; guards and crowd on them | 45 min |
+| 3 | Western half: the square, the well, A1 to A10, court HV1 | 45 min |
 | 4 | Outlines and life: notches, upper storeys, shops, hiding places, washing, people at the well | 40 min |
 | 5 | The prologue shot with story, moved test points, pictures from street, roof and air, frame time | 30 min |
 
