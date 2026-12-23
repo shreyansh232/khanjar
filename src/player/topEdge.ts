@@ -26,6 +26,8 @@ export const TOP = {
   standNarrow: 0.3,
   standRadius: 0.22,
   headroom: 1.6,
+  /** An awning reaches at most this far out over what holds it up, m. */
+  overhang: 0.8,
   /** Half the distance between his hands on the edge, m. */
   hands: 0.2,
   /** A roof has a parapet this high for the hands, this far in from the wall; goods have only their edge, m. */
@@ -49,6 +51,7 @@ const UNTOUCHED = /beast|brazier/;
 const FLUSH = 0.05;
 
 interface Meeting { distance: number; normal: Vec2 }
+interface Met { c: Collider; m: Meeting }
 
 /** Where the line from `p` along `dir` enters the plan of `box`; null when it passes by. */
 function meet(box: Box3, p: Vec2, dir: Vec2): Meeting | null {
@@ -107,21 +110,32 @@ export interface Look {
 
 /** The edge ahead that he can take with his hands to get on top, if any. */
 export function topAhead(colliders: readonly Collider[], pos: Vec3, dir: Vec2, look: Look): TopEdge | null {
-  let nearest: { c: Collider; m: Meeting } | null = null;
+  let nearest: Met | null = null;
+  const overhead: Met[] = [];
   for (const c of colliders) {
     const m = meet(c.box, pos, dir) ?? (c === look.heldBy ? shoulderMeets(c.box, pos, dir) : null);
-    if (!m || m.distance > look.reach || c.box.min.y > pos.y + TOP.headroom || c.box.max.y <= pos.y + look.least) continue;
+    if (!m || m.distance > look.reach + TOP.overhang || c.box.max.y <= pos.y + look.least) continue;
+    if (c.box.min.y > pos.y + TOP.headroom) {
+      if (!c.climbable && c.box.max.y - pos.y <= TOP.mostJumping) overhead.push({ c, m });
+      continue;
+    }
     const nearer = nearest ? nearest.m.distance - m.distance : Infinity;
     if (nearer > FLUSH || (nearer > -FLUSH && c.box.max.y > nearest!.c.box.max.y)) nearest = { c, m };
   }
   if (!nearest) return null;
-  const { c, m } = nearest;
+  const { c, m } = overhanging(overhead, nearest) ?? nearest;
+  if (m.distance > look.reach) return null;
   const most = c.climbable || look.most < TOP.most ? look.most : TOP.mostJumping;
   if (c.box.max.y - pos.y > most + TOP.spare || UNTOUCHED.test(c.tag ?? '')) return null;
   if (-(dir.x * m.normal.x + dir.z * m.normal.z) < TOP.squarely) return null;
   // A roof's parapet takes up what a narrow ledge would have to stand on.
   const stands = c.climbable ? [TOP.stand] : [TOP.stand, TOP.standNarrow];
   return stands.map((stand) => edgeOf(c, pos, dir, m, stand)).find(({ landing }) => roomAt(colliders, c, landing)) ?? null;
+}
+
+/** The awning over his head that he comes to before the thing itself: its edge is the one to take. */
+function overhanging(overhead: readonly Met[], { c, m }: Met): Met | undefined {
+  return overhead.find((o) => m.distance - o.m.distance > FLUSH && m.distance - o.m.distance < TOP.overhang && o.c.box.intersectsBox(c.box));
 }
 
 /** The same for a line through either shoulder. */

@@ -194,5 +194,5 @@ function pullUp(height: number, rise: number): Key[] {
 
 /** How far off the hands' line he is at the stations of a pull. */
 function pullIn(off: number): Key[] {
-  return [[GRIP, Math.min(off, SCRAMBLE.off + 0.06)], [PULLED, SCRAMBLE.off], [STEPPED, SCRAMBLE.off * 0.55]];
+  return [[GRIP, Math.max(SCRAMBLE.off - 0.03, Math.min(off, SCRAMBLE.off + 0.06))], [PULLED, SCRAMBLE.off], [STEPPED, SCRAMBLE.off * 0.55]];
 }

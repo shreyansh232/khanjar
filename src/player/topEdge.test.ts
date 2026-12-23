@@ -31,6 +31,21 @@ describe('edgeToTake', () => {
     expect(taken(worldWith([[-1, 0, 0], [1, 2.3, 1.1], true]))).toBeNull();
   });
 
+  describe('an awning over a stall', () => {
+    const stall = worldWith([[-1.2, 0, 0], [1.2, 2.3, 1]], [[-1.35, 2.06, -0.6], [1.35, 2.2, 1]]);
+
+    it('is taken by its lip, not from beneath', () => {
+      const edge = taken(stall, NORTH, { z: -1.3 })!;
+      expect(edge.grip.y).toBeCloseTo(2.2);
+      expect(edge.grip.z).toBeCloseTo(-0.55);
+    });
+
+    it('does not catch him on his way along the street under it', () => {
+      const along = { x: 1, z: 0 };
+      for (let x = -3; x < 3; x += 0.05) expect(taken(stall, along, { x, z: -0.35 })).toBeNull();
+    });
+  });
+
   it('puts the hands on the parapet of a roof, and on the edge of goods', () => {
     const roof = taken(worldWith([[-3, 0, 0], [3, 1.4, 6], true]))!;
     expect(roof.grip.y).toBeCloseTo(1.4 + TOP.parapet.rise);
