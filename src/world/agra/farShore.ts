@@ -12,7 +12,7 @@ import { bankX, inland } from './river';
 import { FAR_BANK, TAJ } from './sites';
 import { OCTAGON, onionDome } from './forms';
 import { addTaj } from './taj';
-import { plantTrees, type Species, type TreeSpec } from './trees';
+import { plantFar, type Species, type TreeSpec } from './trees';
 
 const RED = new Color('#ae5a3e');
 const BUFF = new Color('#dcb890');
@@ -126,6 +126,6 @@ export function farShore(near: Record<MaterialKey, Material>): Group {
   const group = new Group();
   group.name = 'world:far-shore';
   batch.build(group, farMaterials(near), false);
-  group.add(plantTrees(plantBank(), near.bark, false, (m) => thinHaze(m as MeshStandardMaterial)));
+  group.add(plantFar(plantBank(), near.bark, (m) => thinHaze(m as MeshStandardMaterial)));
   return group;
 }

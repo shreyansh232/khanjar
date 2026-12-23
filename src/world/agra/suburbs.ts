@@ -122,7 +122,7 @@ export function suburbTrees(): TreeSpec[] {
   const gardens = ESTATES.flatMap(([z0, z1]) => Array.from({ length: 15 }, (_, i): TreeSpec => {
     const z = range(rng, z0 + 4, z1 - 4);
     const cypress = i % 3 === 0;
-    return { species: cypress ? 'cypress' : 'neem', x: bankX(NEAR_BANK, z) + 9 + range(rng, 20, DEPTH - 4), z, h: cypress ? range(rng, 8, 11) : range(rng, 5.5, 9) };
+    return { species: cypress ? 'cypress' : 'mango', x: bankX(NEAR_BANK, z) + 9 + range(rng, 20, DEPTH - 4), z, h: cypress ? range(rng, 8, 11) : range(rng, 5.5, 9) };
   }));
   const yards = OUTER_HOUSES.flatMap((h): TreeSpec[] => (rng() < 0.3 ? [{ species: rng() < 0.15 ? 'palm' : 'neem', x: h.x + h.w / 2 + 1.6, z: h.z + h.d / 2 + 1.2, h: range(rng, 6.5, 10) }] : []));
   return [...gardens, ...yards];

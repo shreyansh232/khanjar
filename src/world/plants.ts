@@ -122,10 +122,10 @@ function leafMaterial(species: Species): MeshStandardMaterial {
 }
 
 /** Plants of one kind standing near one another. */
-function byPlot(plants: readonly Plant[]): Plant[][] {
+function byPlot(plants: readonly Plant[], side: number): Plant[][] {
   const plots = new Map<string, Plant[]>();
   for (const p of plants) {
-    const key = `${p.species}:${Math.floor(p.x / PLOT)}:${Math.floor(p.z / PLOT)}`;
+    const key = `${p.species}:${Math.floor(p.x / side)}:${Math.floor(p.z / side)}`;
     const plot = plots.get(key);
     if (plot) plot.push(p);
     else plots.set(key, [p]);
@@ -133,13 +133,14 @@ function byPlot(plants: readonly Plant[]): Plant[][] {
   return [...plots.values()];
 }
 
-/** Grown plants as instances. `patch` adapts the materials, for example to a thinner haze over far country. */
+/** Grown plants as instances. `patch` adapts the materials, for example to a thinner haze over far country; far country also wants larger plots. */
 export function plantAll(
   plants: readonly Plant[], bark: Material, shadows: boolean, patch: (m: MeshStandardMaterial) => Material = (m) => m,
+  plot = PLOT,
 ): Group {
   const group = new Group();
   group.name = 'world:plants';
-  for (const own of byPlot(plants)) {
+  for (const own of byPlot(plants, plot)) {
     const model = models.get(own[0].species);
     if (!model) continue;
     const { species } = own[0];

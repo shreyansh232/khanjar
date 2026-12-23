@@ -8,6 +8,7 @@ import type { MaterialKey } from '../materials';
 import { createRng, range } from '../rand';
 import { UNIT_BOX, UNIT_CYLINDER } from '../shapes';
 import { CityKit } from './cityKit';
+import type { CropSpec } from './crops';
 import { HAMLETS, farFields, patchwork, type Crop, type Field } from './countryside';
 import { TRACKS } from './roads';
 import { treeSeat } from './square';
@@ -75,13 +76,16 @@ export function addFields(kit: CityKit): void {
   bullockWell(kit, WELL);
 }
 
-/** Crops as plants, in the furrows of the walkable fields; an old mango at the village and trees on the banks. */
-export function fieldPlants(): TreeSpec[] {
+/** An old pipal at the village, trees on the banks. */
+export const FIELD_TREES: readonly TreeSpec[] = [
+  { species: 'pipal', x: VILLAGE[0] + 1.6, z: VILLAGE[1] + 1.2, h: 11 }, { species: 'mango', x: 44, z: -86, h: 8 }, { species: 'palm', x: 80.4, z: -80.8, h: 10 },
+  { species: 'palm', x: 81.8, z: -82, h: 8.4 }, { species: 'neem', x: 93, z: -84, h: 8.5 }, { species: 'neem', x: 66, z: -108, h: 9 }, { species: 'neem', x: 91, z: -55, h: 7.5 },
+];
+
+/** Crops as plants, in the furrows of the walkable fields. */
+export function fieldCrops(): CropSpec[] {
   const rng = createRng(1659);
-  const plants: TreeSpec[] = [
-    { species: 'pipal', x: VILLAGE[0] + 1.6, z: VILLAGE[1] + 1.2, h: 11 }, { species: 'neem', x: 44, z: -86, h: 8 }, { species: 'palm', x: 80.4, z: -80.8, h: 10 },
-    { species: 'palm', x: 81.8, z: -82, h: 8.4 }, { species: 'neem', x: 93, z: -84, h: 8.5 }, { species: 'neem', x: 66, z: -108, h: 9 }, { species: 'neem', x: 91, z: -55, h: 7.5 },
-  ];
+  const plants: CropSpec[] = [];
   for (const { corners: [a, b, c, d], crop } of NEAR_FIELDS) {
     if (crop !== 'wheat' && crop !== 'mustard' && crop !== 'greens') continue;
     const [across, along] = [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(d[0] - a[0], d[1] - a[1])];

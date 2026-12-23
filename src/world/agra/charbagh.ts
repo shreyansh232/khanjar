@@ -60,7 +60,7 @@ export function gardenPlants(g: Garden): TreeSpec[] {
     for (let z = a; z <= b; z += 4.2) plants.push({ species: 'cypress', x: cx + s * (OFF + 1.3), z, h: 6.4 });
   }
   for (const [qx0, qz0, qx1, qz1] of quarters(g)) {
-    for (const u of [0.28, 0.72]) for (const v of [0.3, 0.74]) plants.push({ species: 'neem', x: qx0 + (qx1 - qx0) * u, z: qz0 + (qz1 - qz0) * v, h: 5.4 });
+    for (const u of [0.28, 0.72]) for (const v of [0.3, 0.74]) plants.push({ species: (u < 0.5) === (v < 0.5) ? 'mango' : 'fig', x: qx0 + (qx1 - qx0) * u, z: qz0 + (qz1 - qz0) * v, h: 5.4 });
   }
   return [...plants, ...quarters(g).flatMap(flowerBeds)];
 }
