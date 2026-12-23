@@ -190,8 +190,6 @@ export const ENEMY = {
   recoil: 0.5,
   /** Hits while staggered do this much more damage. */
   staggerDamage: 1.5,
-  /** Bodies keep this far apart, m. */
-  bodyGap: 0.72,
 } as const;
 
 /** Game feel. */

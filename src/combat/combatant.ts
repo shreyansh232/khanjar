@@ -31,6 +31,8 @@ export interface Combatant {
   animate(name: AnimName, opts?: { once?: boolean; restart?: boolean }): void;
   /** Displaces him through the collision world (knockback, sidestep). */
   push(dx: number, dz: number): void;
+  /** Moves him a little under his own feet: like `push`, but never over an edge. */
+  nudge(dx: number, dz: number): void;
   /** World position of the sword hand (for the wind-up glint). */
   swordHand(): Vector3;
   /** Struck or spotted the player at `at`: alerted and engaged at once. */

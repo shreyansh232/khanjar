@@ -40,7 +40,6 @@ export class EnemyControl {
     const bearings = spreadBearings(waiting.map((f) => arena.yawTo(f.position)));
     waiting.forEach((f, i) => this.step(f, dt, false, bearings[i]));
     for (const f of fighters) if (f.id === holder) this.step(f, dt, true, 0);
-    arena.separate();
   }
 
   reset(): void {
@@ -103,7 +102,7 @@ export class EnemyControl {
   /** Steps along the way he faces so that he is at blade's length when the blow lands. */
   private stepIn(f: Combatant, left: number, dt: number): void {
     const step = stepSpeed(this.arena.distanceTo(f.position) - ENEMY.contact, left, ENEMY.lungeSpeed) * dt;
-    if (step > 0) f.push(Math.sin(f.facing) * step, Math.cos(f.facing) * step);
+    if (step > 0) f.nudge(Math.sin(f.facing) * step, Math.cos(f.facing) * step);
   }
 
   /** Waits his turn: circles the player at `bearing` (yaw from him), facing him all the while. */

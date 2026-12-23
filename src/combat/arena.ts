@@ -9,7 +9,7 @@ import type { Combatant } from './combatant';
 import type { Effects } from './effects';
 import { KillStreak } from './streak';
 import { type Intent, LOCK, pickLock } from './targeting';
-import { ENEMY, type PlayerWeapon } from './tuning';
+import type { PlayerWeapon } from './tuning';
 import { Vitals } from './vitals';
 
 /** Anyone a blade can reach. */
@@ -61,18 +61,6 @@ export class Arena {
     }
   }
 
-  /** Nobody stands inside anybody: enemies are kept a body's width from the player and from each other. */
-  separate(): void {
-    const { position, mode } = this.player;
-    this.fighters.forEach((f, i) => {
-      if (mode !== 'dead') keepApart(position, f, 1);
-      for (const other of this.fighters.slice(i + 1)) {
-        keepApart(other.position, f, 0.5);
-        keepApart(f.position, other, 1);
-      }
-    });
-  }
-
   /** Yaw from the player to `at`. */
   yawTo(at: { x: number; z: number }): number {
     const p = this.player.position;
@@ -108,16 +96,6 @@ export class Arena {
     this.blockedFor = this.shaken = 0;
     this.knocks.clear();
   }
-}
-
-/** Moves `who` out of the body at `from` by `share` of how far they overlap. */
-function keepApart(from: { x: number; z: number }, who: Combatant, share: number): void {
-  const dx = who.position.x - from.x;
-  const dz = who.position.z - from.z;
-  const apart = Math.hypot(dx, dz);
-  const overlap = (ENEMY.bodyGap - apart) * share;
-  if (overlap <= 0 || apart < 1e-4) return;
-  who.push((dx / apart) * overlap, (dz / apart) * overlap);
 }
 
 /** A plain copy of a position at chest height, for event payloads. */

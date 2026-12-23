@@ -2,59 +2,86 @@
 // out onto the road. Their breakout is the distraction (see Guard.lure); they are not victims.
 import type { Vector3 } from 'three';
 import { Body } from '../ai/body';
-import type { P2 } from '../ai/geometry';
+import { Bystander, FRIGHT_SECONDS, sees } from '../ai/bystander';
+import { distanceXZ, type P2 } from '../ai/geometry';
 import type { GameContext } from '../core/types';
 import type { Vec2 } from '../world/layout';
 
 const RUN_SPEED = 3.6;
-const ARRIVE = 1.2;
+/** A prisoner this close to a waypoint takes the next one. */
+const ARRIVE = 4.2;
+/** How much faster one runs who has seen violence. */
+const PANIC_PACE = 1.3;
+
+interface Prisoner {
+  body: Body;
+  /** While he is still locked up. */
+  caged: Bystander;
+  /** The waypoint of the escape he is running to. */
+  leg: number;
+  panic: number;
+}
 
 export class Prisoners {
-  private readonly bodies: Body[];
+  private readonly prisoners: Prisoner[];
   private freed = false;
-  private leg = 0;
 
   /** `cells` are where each stands; `escape` is the run: the gate, then the road beyond it. */
   constructor(private readonly ctx: GameContext, private readonly cells: readonly Vec2[], private readonly escape: readonly P2[]) {
-    this.bodies = cells.map((_, i) => new Body(ctx, 'civilian', 400 + i));
+    this.prisoners = cells.map((_, i) => {
+      const body = new Body(ctx, 'civilian', 400 + i);
+      return { body, caged: new Bystander(ctx, body), leg: 0, panic: 0 };
+    });
     this.reset();
   }
 
   get released(): boolean { return this.freed; }
-  get positions(): readonly Vector3[] { return this.bodies.map((b) => b.position); }
+  get positions(): readonly Vector3[] { return this.prisoners.map((p) => p.body.position); }
 
   release(): void {
     this.freed = true;
   }
 
+  scare(at: P2 & { y?: number }, radius: number): void {
+    for (const prisoner of this.prisoners) {
+      if (!this.freed) prisoner.caged.scare(at, radius);
+      else if (sees(this.ctx, prisoner.body.position, at, radius)) prisoner.panic = FRIGHT_SECONDS;
+    }
+  }
+
   reset(): void {
     this.freed = false;
-    this.leg = 0;
-    this.bodies.forEach((b, i) => {
+    this.prisoners.forEach((prisoner, i) => {
       const [x, z] = this.cells[i];
-      b.place(x, z, Math.PI);
-      b.character.root.visible = true;
-      b.animate('idle');
+      prisoner.leg = 0;
+      prisoner.panic = 0;
+      prisoner.caged.settle(x, z, Math.PI);
+      prisoner.body.character.root.visible = true;
     });
   }
 
   update(dt: number): void {
-    for (const [i, body] of this.bodies.entries()) {
-      if (this.freed && this.leg < this.escape.length) {
-        const goal = this.escape[this.leg];
-        // Each runs to a spot of his own, so they spread out instead of queuing in the gateway.
-        const last = this.leg === this.escape.length - 1;
-        const spot = { x: goal.x + (last ? i * 6 : 0), z: goal.z + (i - 1) * (last ? 9 : 1.6) };
-        if (body.navigate(this.ctx.collision, spot, RUN_SPEED - i * 0.15, dt)) {
-          body.animate('idle');
-          // Out of sight on the road, they melt into the crowd.
-          if (last) body.character.root.visible = false;
-        } else body.animate('run');
-      }
-      body.update(dt);
-    }
-    if (this.freed && this.leg < this.escape.length && this.bodies.every((b) => Math.hypot(b.position.x - this.escape[this.leg].x, b.position.z - this.escape[this.leg].z) < ARRIVE + 3)) {
-      this.leg++;
-    }
+    this.prisoners.forEach((prisoner, i) => {
+      if (this.freed) this.run(prisoner, i, dt);
+      else prisoner.caged.update(dt);
+      prisoner.body.update(dt);
+    });
+  }
+
+  /** Each takes his next waypoint as he comes to it, so a man held up holds nobody else. */
+  private run(prisoner: Prisoner, i: number, dt: number): void {
+    const { body, leg } = prisoner;
+    if (leg >= this.escape.length) return;
+    prisoner.panic = Math.max(0, prisoner.panic - dt);
+    const goal = this.escape[leg];
+    const last = leg === this.escape.length - 1;
+    // Each makes for a spot of his own, so they spread out instead of queuing in the gateway.
+    const spot = { x: goal.x + (last ? i * 6 : 0), z: goal.z + (i - 1) * (last ? 9 : 1.6) };
+    const speed = (RUN_SPEED - i * 0.15) * (prisoner.panic > 0 ? PANIC_PACE : 1);
+    const there = body.navigate(this.ctx.collision, spot, speed, dt);
+    body.animate(there ? 'idle' : 'run');
+    if (!last && distanceXZ(body.position, goal) < ARRIVE) prisoner.leg++;
+    // Out of sight on the road, they melt into the crowd.
+    else if (last && there) body.character.root.visible = false;
   }
 }

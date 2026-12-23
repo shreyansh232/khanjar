@@ -2,6 +2,7 @@
 // plus the manned archer posts). The havildar on the north rampart carries the postern key.
 import { Volley } from '../ai/bowman';
 import { Guard } from '../ai/guards';
+import { Posse } from '../ai/standoff';
 import type { Archetype } from '../combat/tuning';
 import type { CollisionWorld } from '../core/collision';
 import type { GameContext } from '../core/types';
@@ -36,14 +37,15 @@ export interface Garrison {
 
 export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garrison {
   const volley = new Volley();
+  const posse = new Posse();
   const guards: Guard[] = STREET.map(({ route, archetype, reversed }, i) => {
     const points: readonly Vec2[] = reversed ? [...GUARD_ROUTES[route]].reverse() : GUARD_ROUTES[route];
-    return new Guard(ctx, points, i, archetype);
+    return new Guard(ctx, points, i, archetype, 0, { posse });
   });
   const streetCount = guards.length;
   let havildar: Guard | null = null;
   for (const { points, level, role } of FORT_PLAN.patrols) {
-    const guard = new Guard(ctx, points, guards.length, ARCHETYPE[role], level, { volley, keyHolder: role === 'havildar' });
+    const guard = new Guard(ctx, points, guards.length, ARCHETYPE[role], level, { volley, posse, keyHolder: role === 'havildar' });
     if (role === 'havildar') havildar = guard;
     guards.push(guard);
   }

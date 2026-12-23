@@ -10,16 +10,18 @@ import type { Vec2 } from '../world/layout';
 import { Archery } from './archery';
 import { Body } from './body';
 import { Volley } from './bowman';
+import { REPORT_WITHIN_SECONDS, type Watchman } from './corpses';
 import { detectionRate, inViewCone } from './detection';
 import { headingTo, type P2, wrapAngle } from './geometry';
-import { type BrainChange, GUARD_TUNING, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
-import { RouteCursor } from './path';
+import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
+import { GuardDuty } from './guardDuty';
+import type { Goal } from './pathSearch';
+import { Posse } from './standoff';
 
-const WALK_SPEED = 1.4;
-const SEARCH_SPEED = 2.2;
 const EYE_HEIGHT = 1.6;
 const PLAYER_CHEST = 1.2;
-const LOOK_AROUND_RATE = 1.4;
+/** How long men search round a building for someone last seen up on it, or round a body, s. */
+const SWEEP_SECONDS = 12;
 /** A hunting guard engages within this distance (and about the same height), and breaks off beyond `DISENGAGE`. */
 const ENGAGE = 8;
 const DISENGAGE = 12;
@@ -48,10 +50,11 @@ export interface PlayerSighting {
   rateScale?: number;
 }
 
-/** Optional extras: a post guard stands still facing `facing`; archers share a `volley`. */
+/** Optional extras: a post guard stands still facing `facing`; archers share a `volley`, hunters a `posse`. */
 export interface GuardOptions {
   facing?: number;
   volley?: Volley;
+  posse?: Posse;
   /** Carries the postern key (the havildar); `Guard.takeKey` lifts it. */
   keyHolder?: boolean;
 }
@@ -69,39 +72,42 @@ export function sightRamp(seen: number, distance: number): number {
 const EYE = new Vector3();
 const TARGET_POINT = new Vector3();
 
-export class Guard implements GuardView, Combatant {
+function eyesOf(player: Player): Vector3 {
+  return TARGET_POINT.copy(player.position).setY(player.position.y + EYE_HEIGHT);
+}
+
+export class Guard implements GuardView, Combatant, Watchman {
   readonly fighter: EnemyFighter;
   private readonly body: Body;
   private readonly armory: Armory;
   private readonly brain = new GuardBrain();
-  private readonly route: RouteCursor;
+  private readonly duty: GuardDuty;
   /** Archers only: the bow and the aim. */
   readonly archery: Archery | null;
-  private readonly postFacing: number | null;
-  private lookTime = 0;
+  /** The player is in sight this frame. */
+  private sees = false;
   /** Seconds the player has been in continuous view (decays when out of it): suspicion builds slowly at first. */
   private sightTime = 0;
   private fighting = false;
   private holdsKey: boolean;
   private readonly keyHolder: boolean;
-  /** Drawn away from his route (prisoners breaking out): where, and for how long yet. */
-  private lureAt: P2 | null = null;
-  private lureLeft = 0;
   /** What the brain noticed this frame ('spotted' → shout, 'lostTrail'). */
   change: BrainChange = null;
 
   constructor(
-    private readonly ctx: GameContext, private readonly points: readonly Vec2[], readonly id: number,
+    private readonly ctx: GameContext, points: readonly Vec2[], readonly id: number,
     readonly archetype: Archetype,
     /** Height the patrol walks at: 0 in the streets, the wall walk for rampart guards. */
-    private readonly level = 0,
+    level = 0,
     options: GuardOptions = {},
   ) {
     this.body = new Body(ctx, archetype === 'regular' ? 'guard' : archetype, 20 + id);
     this.armory = new Armory(this.body.character.root);
     this.fighter = new EnemyFighter(archetype);
-    this.route = new RouteCursor(points, 'pingpong');
-    this.postFacing = options.facing ?? null;
+    this.duty = new GuardDuty(ctx.collision, this.body, {
+      points, level, id, postFacing: options.facing ?? null,
+      holdsWall: archetype === 'archer' && level > 0, posse: options.posse ?? new Posse(),
+    });
     this.keyHolder = options.keyHolder ?? false;
     this.holdsKey = this.keyHolder;
     this.archery = archetype === 'archer'
@@ -115,8 +121,11 @@ export class Guard implements GuardView, Combatant {
   get detection(): number { return this.brain.meter; }
   get alive(): boolean { return this.body.alive; }
   get aware(): boolean { return this.brain.state === 'alert'; }
+  get idle(): boolean { return this.alive && this.brain.state === 'patrol'; }
   get engaged(): boolean { return this.fighting && this.body.alive; }
   get hasKey(): boolean { return this.holdsKey; }
+  /** Stood back from a player he cannot reach, with eyes on him: he can call the others. */
+  get watchingAbove(): boolean { return this.alive && this.aware && this.sees && this.duty.standoff.quarry !== null; }
 
   /** Lifts the key (true once); a dead or living holder alike. */
   takeKey(): boolean {
@@ -132,9 +141,18 @@ export class Guard implements GuardView, Combatant {
   }
 
   /** Draws an unaware guard to `at` for `seconds` (a commotion); an alerted one ignores it. */
-  lure(at: P2, seconds: number): void {
-    this.lureAt = at;
-    this.lureLeft = seconds;
+  lure(at: Goal, seconds: number): void {
+    this.duty.lure(at, seconds);
+  }
+
+  /** Walks over to a body he has made out. */
+  investigate(body: Vector3): void {
+    this.duty.lure(body, REPORT_WITHIN_SECONDS, body);
+  }
+
+  /** Hunts round `at` for whoever left a body there. */
+  searchAround(at: Goal): void {
+    this.brain.search(at, SWEEP_SECONDS);
   }
 
   get drawing(): boolean { return this.archery?.drawing ?? false; }
@@ -179,13 +197,13 @@ export class Guard implements GuardView, Combatant {
     const before = this.brain.state;
     const { intent, change } = this.brain.step(dt, this.perceive(sighting, dt));
     this.change = change;
-    if (before === 'search' && this.brain.state === 'patrol') this.rejoinRoute();
+    if (before === 'search' && this.brain.state === 'patrol') this.duty.rejoin();
     this.fighting = this.shouldFight(sighting);
     this.body.priority = this.fighting || this.brain.state !== 'patrol';
     const archery = this.fighting || !this.archery ? 'idle' : this.archery.update(dt, sighting.player, this.hunting(sighting));
-    if (!this.fighting && archery === 'idle' && !this.lured(intent.kind, dt)) this.act(intent, dt);
+    if (!this.fighting && archery === 'idle') this.act(intent, dt);
     this.armory.show(this.grip());
-    this.body.character.lookAt(this.brain.state === 'patrol' ? null : TARGET_POINT.copy(sighting.player.position).setY(sighting.player.position.y + EYE_HEIGHT));
+    this.body.character.lookAt(this.idle ? null : eyesOf(sighting.player));
     this.body.update(dt);
     if (archery !== 'shooting') this.archery?.carry();
   }
@@ -193,21 +211,17 @@ export class Guard implements GuardView, Combatant {
   reset(): void {
     this.brain.reset();
     this.fighter.reset();
-    this.route.reset();
     this.fighting = false;
-    const [x, z] = this.points[0];
-    const [nx, nz] = this.points[1];
-    this.body.place(x, z, this.postFacing ?? Math.atan2(nx - x, nz - z), this.level);
-    this.route.next();
+    this.duty.reset();
     this.archery?.reset();
     this.holdsKey = this.keyHolder;
-    this.lureAt = null;
     this.sightTime = 0;
+    this.sees = false;
     this.armory.show(this.grip());
     this.setShown(true);
   }
 
-  moveToward(goal: P2, speed: number, dt: number, watch?: P2): boolean {
+  moveToward(goal: Goal, speed: number, dt: number, watch?: P2): boolean {
     return this.body.navigate(this.ctx.collision, goal, speed, dt, watch);
   }
 
@@ -225,6 +239,10 @@ export class Guard implements GuardView, Combatant {
 
   push(dx: number, dz: number): void {
     this.body.push(this.ctx.collision, dx, dz);
+  }
+
+  nudge(dx: number, dz: number): void {
+    this.body.nudge(dx, dz);
   }
 
   setShown(shown: boolean): void {
@@ -246,23 +264,6 @@ export class Guard implements GuardView, Combatant {
     return distance <= (this.fighting ? DISENGAGE : ENGAGE);
   }
 
-  /** A calm guard goes to look at a commotion instead of walking his route; true while he does. */
-  private lured(kind: GuardIntent['kind'], dt: number): boolean {
-    if (!this.lureAt || kind !== 'patrol') return false;
-    this.lureLeft -= dt;
-    if (this.lureLeft <= 0) {
-      this.lureAt = null;
-      return false;
-    }
-    if (this.body.navigate(this.ctx.collision, this.lureAt, WALK_SPEED, dt)) {
-      this.body.animate('idle');
-      this.body.turnTo(headingTo(this.position, { x: this.lureAt.x - 4, z: this.lureAt.z }), dt);
-    } else {
-      this.body.animate('walk');
-    }
-    return true;
-  }
-
   /** Hunting a live player the guard is allowed to watch. */
   private hunting({ player, watching }: PlayerSighting): boolean {
     return watching && this.brain.state === 'alert' && player.mode !== 'dead';
@@ -275,7 +276,7 @@ export class Guard implements GuardView, Combatant {
   }
 
   private perceive({ player, blended, watching, rateScale }: PlayerSighting, dt: number): Perception {
-    const playerPos = { x: player.position.x, z: player.position.z };
+    const playerPos = { x: player.position.x, y: player.position.y, z: player.position.z };
     const eye = EYE.copy(this.position);
     eye.y += EYE_HEIGHT;
     const chest = TARGET_POINT.copy(player.position);
@@ -287,62 +288,25 @@ export class Guard implements GuardView, Combatant {
         * (rateScale ?? 1) * sightRamp(this.sightTime, eye.distanceTo(chest))
       : 0;
     this.sightTime = visible ? this.sightTime + dt : Math.max(0, this.sightTime - dt * 2);
-    return { rate, playerPos };
+    this.sees = rate > 0;
+    return { rate, playerPos, searchSeconds: this.duty.standoff.quarry ? SWEEP_SECONDS : undefined };
   }
 
   private act(intent: GuardIntent, dt: number): void {
-    const { collision } = this.ctx;
     switch (intent.kind) {
       case 'patrol':
-        this.patrol(dt);
+        this.duty.patrol(dt);
         break;
       case 'watch':
         this.body.animate('idle');
-        this.body.turnTo(Math.atan2(intent.at.x - this.position.x, intent.at.z - this.position.z), dt);
+        this.body.turnTo(headingTo(this.position, intent.at), dt);
         break;
-      case 'chase': {
-        const arrived = this.body.navigate(collision, intent.at, GUARD_TUNING.chaseSpeed, dt);
-        this.body.animate(arrived ? 'guard' : 'run');
+      case 'chase':
+        this.duty.chase(intent.at, dt);
         break;
-      }
       case 'search':
-        this.search(intent.at, dt);
+        this.duty.search(intent.at, dt);
         break;
     }
-  }
-
-  private patrol(dt: number): void {
-    this.lookTime = 0;
-    if (this.postFacing !== null) {
-      this.holdPost(dt);
-      return;
-    }
-    if (this.body.navigate(this.ctx.collision, this.route.point, WALK_SPEED, dt)) this.route.next();
-    this.body.animate('walk');
-  }
-
-  /** A post guard returns to his spot, then stands watching the way he faces. */
-  private holdPost(dt: number): void {
-    if (this.body.navigate(this.ctx.collision, this.route.point, WALK_SPEED, dt)) {
-      this.body.animate('idle');
-      this.body.turnTo(this.postFacing ?? 0, dt);
-    } else {
-      this.body.animate('walk');
-    }
-  }
-
-  /** After a search the guard may be far from its route; head for the nearest waypoint. */
-  private rejoinRoute(): void {
-    this.route.rejoinAt(this.route.nearestIndex(this.position));
-  }
-
-  private search(at: P2, dt: number): void {
-    if (!this.body.navigate(this.ctx.collision, at, SEARCH_SPEED, dt)) {
-      this.body.animate('walk');
-      return;
-    }
-    this.lookTime += dt;
-    this.body.animate('idle');
-    this.body.turnTo(this.body.facing + LOOK_AROUND_RATE * dt * Math.sign(Math.sin(this.lookTime)), dt);
   }
 }
