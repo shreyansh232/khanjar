@@ -1,11 +1,13 @@
 // The Nakhas: the livestock market held below the fort each morning (Pelsaert). Open trampled ground between the fort's
 // south wall and the mohalla, no two pens alike: rail fences at odd angles, long thatched sheds on posts, troughs, a
-// dealer's platform, haystacks and carts, tamarinds for shade. Elephants stand apart by the river side.
+// dealer's platform, haystacks and carts, tamarinds for shade. Elephants stand apart by the river side. The goods sold
+// beside the animals are in nakhasGoods.ts.
 import { cs } from '../fortKit';
 import type { Vec2 } from '../layout';
 import { createRng, pick, range } from '../rand';
 import type { Beast } from './beasts';
 import type { CityKit } from './cityKit';
+import { addNakhasGoods } from './nakhasGoods';
 import { marketShade } from './parts';
 import type { TreeSpec } from './trees';
 import { bullockCart, fence, fodder, haystack, openShed, trough, type Shed } from './yard';
@@ -41,7 +43,7 @@ export function addNakhas(kit: CityKit): void {
   trough(kit, -120.5, -82, 'z', 5);
   haystack(kit, -87.5, -59.5, 1.7, 3.6);
   haystack(kit, -90.4, -58.4, 1.3, 2.8);
-  haystack(kit, -124, -104, 2, 4.2);
+  haystack(kit, -126.5, -104, 2, 4.2);
   haystack(kit, -106.5, -108, 1.6, 3.4);
   bullockCart(kit, -97.5, -57, 'z', -1, 'hay', true);
   bullockCart(kit, -66, -58, 'x', -1, 'empty');
@@ -50,6 +52,7 @@ export function addNakhas(kit: CityKit): void {
   for (const [x, z] of [[-75, -55], [-112, -54], [-85, -76], [-92, -100], [-116, -82], [-122, -88], [-100, -73], [-68, -83], [-122, -67]] as const) fodder(kit, x + range(rng, -1, 1), z + range(rng, -1, 1), rng);
   dealers(kit);
   livestock(kit);
+  addNakhasGoods(kit);
 }
 
 /** What is for sale today, in its pen or on its rope. Nose directions vary as beasts' do. */

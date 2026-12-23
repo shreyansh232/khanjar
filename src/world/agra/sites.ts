@@ -31,7 +31,7 @@ export const KATRA: Rect = [33, 48, 94, 88];
 export const GARDEN: Rect = [31, 91, 97, 133];
 
 /** Livestock market below the fort (Pelsaert's Nakhas) and the marble yard at the stone landing. */
-export const NAKHAS: Rect = [-126, -114, -66, -46];
+export const NAKHAS: Rect = [-128, -124, -62, -46];
 export const MARBLE_YARD: Rect = [-180, -108, -134, -48];
 
 /** Fields, a village and a bullock well where the city stops. */
