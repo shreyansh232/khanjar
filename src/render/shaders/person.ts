@@ -136,3 +136,8 @@ export const HAIR_COLOR = /* glsl */`
 	if ( khCover < 0.12 ) discard;
 	diffuseColor = vec4( vColor.rgb * khStrand.rgb * ( 0.5 + 0.5 * vLook.g ), khCover );
 `;
+/** Hair shines along its strands, not as a sheet: as one, black hair would mirror the blue of the sky. */
+export const HAIR_LIGHT = /* glsl */`
+	reflectedLight.indirectSpecular *= 0.2 * vLook.g;
+	reflectedLight.directSpecular *= 0.5;
+`;
