@@ -18,18 +18,27 @@ const MIN_AREA = 0.035;
 const FULL = 65535;
 /** Triangles bigger than this are sampled point by point, m². */
 const LARGE = CELL * CELL * 0.5;
+/** Sampling a triangle of more steps than this along its edge takes long: big ones, and long thin strips. */
+const LONG = 12;
 /** Triangles bigger than this are skipped when a collider already stands where they are (walls, roofs), m². */
 const MASSIVE = 1.5;
 /** Cells along each edge of a block, how many blocks stand on one another, and how many fit across the key. */
 const BLOCK = 8;
 const STOREYS = Math.ceil(LAYERS / BLOCK);
 const SPAN = 4096;
-/** Pieces are read once he is this near them, m; those nearer than `NEAR` the lens may need at once. */
+/** Scenery is read once he is this near it, m; the lens may need what is nearer than `NEAR` at once. He looks round for more every so many metres. */
 const REACH = 30;
 const NEAR = 8;
-/** Share of each frame's time that reading may take: for what is near, and for what is only ahead. The clock is asked every so many triangles. */
+const LOOK_EVERY = 4;
+/** So many triangles more count like a metre farther away. */
+const PATIENCE = 5000;
+/** Share of each frame's time that reading may take: for what is near, and for what is only ahead. The clock is asked every so many triangles at the latest. */
 const SHARE = { near: 0.25, ahead: 0.1 } as const;
-const BETWEEN_LOOKS = 32;
+const AT_ONCE = 32;
+
+/** Entries in one chunk of `Chains`, as a power of two. */
+const CHUNK_BITS = 14;
+const CHUNK_MASK = (1 << CHUNK_BITS) - 1;
 
 /** Whether a collider covers the point: the camera already stays clear of that. */
 export type SolidTest = (x: number, y: number, z: number) => boolean;
@@ -43,66 +52,76 @@ interface Block {
 
 /** Which triangles pass through which cell: chains of entries, each naming a triangle and the entry before it. */
 class Chains {
-  private entries = new Int32Array(1 << 14);
+  /** Two numbers an entry, the entries in chunks: growing copies nothing, which would hold up a frame. */
+  private readonly chunks: Int32Array[] = [];
   private count = 1;
 
   /** Adds `triangle` to the chain ending at `last`; returns its new end. */
   add(triangle: number, last: number): number {
-    if (last && this.entries[last * 2] === triangle) return last;
-    if ((this.count + 1) * 2 > this.entries.length) {
-      const longer = new Int32Array(this.entries.length * 2);
-      longer.set(this.entries);
-      this.entries = longer;
-    }
-    this.entries[this.count * 2] = triangle;
-    this.entries[this.count * 2 + 1] = last;
-    return this.count++;
+    if (last && this.triangle(last) === triangle) return last;
+    const entry = this.count++;
+    const chunk = this.chunks[entry >> CHUNK_BITS] ??= new Int32Array(2 << CHUNK_BITS);
+    const at = (entry & CHUNK_MASK) * 2;
+    chunk[at] = triangle;
+    chunk[at + 1] = last;
+    return entry;
   }
 
-  triangle(entry: number): number { return this.entries[entry * 2]; }
-  before(entry: number): number { return this.entries[entry * 2 + 1]; }
+  triangle(entry: number): number { return this.chunks[entry >> CHUNK_BITS][(entry & CHUNK_MASK) * 2]; }
+  before(entry: number): number { return this.chunks[entry >> CHUNK_BITS][(entry & CHUNK_MASK) * 2 + 1]; }
 }
 
 export class LensGrid {
   private readonly blocks = new Map<number, Block>();
   private readonly chains = new Chains();
   private readonly pieces: readonly Piece[];
-  private readonly unread: Piece[];
+  private readonly unread: Set<Piece>;
+  /** Those within reach of where he was when he last looked round, the next one last. */
+  private queue: Piece[] = [];
+  private lookedFrom: { x: number; z: number } | null = null;
 
   /** The grid of everything drawn under `world` that `solid` does not already cover; nothing of it is read yet. */
   constructor(world: Object3D, private readonly solid: SolidTest = () => false) {
     this.pieces = piecesOf(world, LOW, HIGH);
-    this.unread = [...this.pieces];
+    this.unread = new Set(this.pieces);
   }
 
-  /** Reads on for this frame's share of `dt`, the pieces nearest to (`x`, `z`) first. */
+  /** Reads on for this frame's share of `dt`, what stands nearest to (`x`, `z`) first. */
   readOn(x: number, z: number, dt: number): void {
-    const next = this.nearest(x, z);
+    this.lookRound(x, z);
+    const next = this.queue.at(-1);
     if (next) this.read(x, z, dt * 1000 * (gap(next, x, z) < NEAR ? SHARE.near : SHARE.ahead));
   }
 
   /** Reads what stands within reach of (`x`, `z`) for about `ms`. */
   read(x: number, z: number, ms = Infinity): void {
+    this.lookRound(x, z);
     const end = performance.now() + ms;
-    for (let piece = this.nearest(x, z); piece; piece = this.nearest(x, z)) {
+    for (let piece = this.queue.at(-1); piece; piece = this.queue.at(-1)) {
       while (piece.read < piece.triangles) {
-        if (piece.read % BETWEEN_LOOKS === 0 && performance.now() >= end) return;
-        readCorners(piece, piece.read, CORNERS);
-        this.addTriangle(CORNERS, piece.first + piece.read);
-        piece.read++;
+        if (performance.now() >= end) return;
+        this.readSome(piece);
       }
-      this.unread.splice(this.unread.indexOf(piece), 1);
+      this.queue.pop();
+      this.unread.delete(piece);
     }
   }
 
-  private nearest(x: number, z: number): Piece | null {
-    let best: Piece | null = null;
-    let least = REACH;
-    for (const piece of this.unread) {
-      const far = gap(piece, x, z);
-      if (far < least) [best, least] = [piece, far];
+  /** Lines up the unread pieces within reach, the next one last. A long one waits for the boughs and awnings beside it, which are read in no time. */
+  private lookRound(x: number, z: number): void {
+    if (this.lookedFrom && Math.hypot(x - this.lookedFrom.x, z - this.lookedFrom.z) < LOOK_EVERY) return;
+    this.lookedFrom = { x, z };
+    const wait = (p: Piece): number => gap(p, x, z) + p.triangles / PATIENCE;
+    this.queue = [...this.unread].filter((p) => gap(p, x, z) < REACH).sort((a, b) => wait(b) - wait(a));
+  }
+
+  /** Reads a few triangles, or up to the first that takes long. */
+  private readSome(piece: Piece): void {
+    const stop = Math.min(piece.triangles, piece.read + AT_ONCE);
+    while (piece.read < stop) {
+      readCorners(piece, piece.read, CORNERS);
+      if (this.addTriangle(CORNERS, piece.first + piece.read++)) return;
     }
-    return best;
   }
 
   /** True when the cell holding the point is filled. */
@@ -166,9 +185,9 @@ export class LensGrid {
     return block.surface[cell] === FULL ? block.last[cell] : 0;
   }
 
-  /** Fills the cells the triangle `p` (three corners in a row) passes through. */
-  private addTriangle(p: Float64Array, triangle: number): void {
-    if (Math.max(p[1], p[4], p[7]) < LOW || Math.min(p[1], p[4], p[7]) > HIGH) return;
+  /** Fills the cells the triangle `p` (three corners in a row) passes through; true when it was one that takes long. */
+  private addTriangle(p: Float64Array, triangle: number): boolean {
+    if (Math.max(p[1], p[4], p[7]) < LOW || Math.min(p[1], p[4], p[7]) > HIGH) return false;
     const ux = p[3] - p[0];
     const uy = p[4] - p[1];
     const uz = p[5] - p[2];
@@ -176,10 +195,10 @@ export class LensGrid {
     const vy = p[7] - p[1];
     const vz = p[8] - p[2];
     const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
-    if (area > MASSIVE && this.covered(p)) return;
+    if (area > MASSIVE && this.covered(p)) return true;
     if (area < LARGE) {
       this.addArea((p[0] + p[3] + p[6]) / 3, (p[1] + p[4] + p[7]) / 3, (p[2] + p[5] + p[8]) / 3, area, triangle);
-      return;
+      return false;
     }
     const longest = Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz));
     const steps = Math.ceil(longest / (CELL * 0.7));
@@ -191,6 +210,7 @@ export class LensGrid {
         this.addArea(p[0] + ux * s + vx * t, p[1] + uy * s + vy * t, p[2] + uz * s + vz * t, each, triangle);
       }
     }
+    return steps > LONG;
   }
 
   /** A collider stands behind the whole triangle, not just behind its middle (an arch's panel beside its column). */

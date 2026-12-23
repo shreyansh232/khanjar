@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, InstancedMesh, LOD, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
+import { BatchedMesh, BoxGeometry, Group, InstancedMesh, LOD, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { LensGrid } from './lensGrid';
 
@@ -59,6 +59,13 @@ describe('LensGrid', () => {
     all.add(lod);
     const grid = allOf(all);
     expect([grid.filled(0.4, 2.7, 0.4), grid.filled(8.4, 2.7, 0.4), grid.filled(16.4, 2.7, 0.4)]).toEqual([false, true, false]);
+  });
+
+  it('leaves out what is drawn in one batch: the town far off, whose shapes stand at no place of their own', () => {
+    const town = new BatchedMesh(1, 100, 200, new MeshBasicMaterial());
+    town.addInstance(town.addGeometry(cloth(0, 0, 0).geometry.translate(0, 2.7, 0)));
+    town.receiveShadow = true;
+    expect(allOf(new Group().add(town)).filled(0.4, 2.7, 0.4)).toBe(false);
   });
 
   it('reads what stands nearest first, a slice at a time, and nothing out of reach', () => {

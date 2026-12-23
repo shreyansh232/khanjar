@@ -69,13 +69,12 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   frame (animationLod.ts, plugged into ai/body.ts) and characters beyond 20 m cast no shadow. Street 276 -> 159 draw
   calls, fight 530 -> 281, main-thread 6.4 -> 3.5 ms/frame, garbage 38 -> 18 MB/s. Left: ~15k triangles per character
   (boots are 9k of them); a decimated far mesh would be the next step.
-- [ ] C5 **Camera loses the player in the daftar** (fort records office), partly fixed. Views are now judged from where the
-  climbed wall's stand-off leaves the lens, and it pushes the lens no further than there is room. Same 40 scripted fights,
-  no browser: longest time without a view of him 1.2 s before, 0.55 s now; bad samples 2.3 % before, 1.6 % now; fights
-  with more than 0.2 s without a view 7 before, 6 now. Left: the 0.6 m gap between the west wall (x -154.3) and the
-  gallery floor (`fp-daftar.deck`, y 3.35-3.9, x from -154.0): climbing past it, slab or lens room is always in the way.
-  Closing the gap, or no handholds there, would settle it. Two more on the floor near (-152.5, 12); cause not
-  established.
+- [ ] C5 **Camera loses the player in the daftar** (fort records office), nearly fixed. The cause was the trees in the court:
+  the camera did not know them. Trunk and main boughs now stop the lens, leaves and twigs thin out before it. No browser, 40
+  scripted fights: 2 with more than 0.2 s without a view of him, 0.8 % bad samples; standing by each of 26 trees: 20 spots
+  hidden for good before, none now. `e2e/camera.e2e.mjs` stands him at four of them. Left: the 0.6 m gap between the west
+  wall (x -154.3) and the gallery floor (`fp-daftar.deck`, y 3.35-3.9, x from -154.0): climbing past it, slab or stone
+  screen is in the way. Closing the gap, or no handholds there, would settle it.
 
 ## D. Lead's playtest of build d08ebf8 (owner: bug fixer)
 - [x] D1 **Guards cannot find their way inside the fort.** Only the bazaar's cross of streets is routed; elsewhere they

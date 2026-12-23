@@ -1,6 +1,6 @@
 // The drawn scenery as the lens cares about it: one piece for each mesh, or each copy of an instanced one, with the
 // place it takes up. Listing them is quick; their triangles are read later, a few at a time (lensGrid.ts).
-import { Box3, type BufferGeometry, type InstancedMesh, type LOD, Matrix4, type Mesh, type Object3D } from 'three';
+import { type BatchedMesh, Box3, type BufferGeometry, type InstancedMesh, type LOD, Matrix4, type Mesh, type Object3D } from 'three';
 
 export interface Piece {
   readonly geometry: BufferGeometry;
@@ -26,8 +26,9 @@ export function piecesOf(world: Object3D, low: number, high: number): Piece[] {
     first += triangles;
   };
   const visit = (o: Object3D): void => {
-    // Distant scenery is drawn without shadows; the player never gets near it. Tree crowns make way for the lens by themselves.
-    if ((o as Mesh).isMesh && o.receiveShadow && !thinsOut(o as Mesh)) {
+    // Distant scenery is drawn without shadows, or many shapes in one batch (the far town); the player never gets near it.
+    // Tree crowns make way for the lens by themselves.
+    if ((o as Mesh).isMesh && !(o as BatchedMesh).isBatchedMesh && o.receiveShadow && !thinsOut(o as Mesh)) {
       const { geometry } = o as Mesh;
       if (!(o as InstancedMesh).isInstancedMesh) add(geometry, o.matrixWorld);
       else for (let i = 0; i < (o as InstancedMesh).count; i++) add(geometry, placeOf(o as InstancedMesh, i));
