@@ -38,6 +38,17 @@ const CADENCE = { slowest: 0.45, fastest: 2.3 } as const;
 /** Below this speed he stands, above it he is fully stepping, m/s. */
 const STANDING = 0.12;
 const STEPPING = 0.6;
+/** His body can change pace in a few frames; his legs take up the new pace and direction this quickly, 1/s. */
+const FLOW_FOLLOW = 13;
+/** Even when a wall stops him dead, his legs change pace no faster than this, m/s²: they swing in, they do not jump. */
+const FLOW_MOST = 30;
+/** Shortest time from standing to a full step, or back, s. */
+const STEP_IN = 0.16;
+/**
+ * Checking a run, he strides out against it instead of pattering: with a foot out in front the cycle slows to this
+ * share, over this window either side of a landing (share of a step), when he loses more than this much speed, m/s².
+ */
+const CHECK = { pace: 0.35, window: 0.3, from: 5, full: 11 } as const;
 
 /** One clip's share of the blend. */
 interface Part { gait: GaitClip; weight: number }
@@ -48,6 +59,14 @@ export type Footfall = 'left' | 'right';
 export class GaitBlend {
   /** How far through the cycle he is, 0..1 from the left foot's contact. */
   private phase = 0;
+  /** The travel his legs show (own frame, m/s), following the body's. */
+  private left = 0;
+  private ahead = 0;
+  /** How far he is into stepping, 0..1, before easing. */
+  private stepping = 0;
+  private resting = true;
+  /** How hard he is checking himself, 0..1. */
+  private checking = 0;
   private readonly parts: Part[] = [];
   private readonly scratch = new Pose();
   private readonly forward: readonly GaitClip[];
@@ -56,15 +75,21 @@ export class GaitBlend {
     this.forward = [WALKS[walk] ?? WALKS.Walk_Fwd!, JOG_SLOW, JOG, SPRINT];
   }
 
+  /** Another move has the legs: when they step again they start at the pace of the moment (an inertial blend hides it). */
+  rest(): void {
+    this.resting = true;
+  }
+
   /**
    * Advances the cycle and lays the stepping pose over `pose` (a standing one). `left` and `ahead` are the travel
-   * in the body's own frame, m/s. Returns how much he is stepping (0..1) and the feet that landed.
+   * in the body's own frame, m/s. Calls `landed` for each foot that comes down.
    */
-  apply(pose: Pose, left: number, ahead: number, dt: number, landed: (foot: Footfall) => void): number {
+  apply(pose: Pose, left: number, ahead: number, dt: number, landed: (foot: Footfall) => void): void {
     const speed = Math.hypot(left, ahead);
-    const stepping = smoothstep((speed - STANDING) / (STEPPING - STANDING));
-    if (stepping <= 0) return 0;
-    this.mix(left / speed, ahead / speed, speed / this.legRatio);
+    this.follow(left, ahead, speed, dt);
+    if (this.stepping <= 0) return;
+    const shown = Math.hypot(this.left, this.ahead);
+    if (shown > 1e-3) this.mix(this.left / shown, this.ahead / shown, shown / this.legRatio);
     let stride = 0;
     let right = 0;
     for (const { gait, weight } of this.parts) {
@@ -72,9 +97,32 @@ export class GaitBlend {
       right += weight * fraction(gait.right - gait.left);
     }
     const cadence = Math.min(CADENCE.fastest, Math.max(CADENCE.slowest, speed / this.legRatio / stride));
-    this.advance(cadence * dt, right, landed);
-    this.lay(pose, stepping, right);
-    return stepping;
+    this.advance(cadence * dt * this.stridingOut(right), right, landed);
+    this.lay(pose, smoothstep(this.stepping), right);
+  }
+
+  /** Slows the cycle while a foot is out in front of a man who is stopping hard. */
+  private stridingOut(right: number): number {
+    if (this.checking <= 0) return 1;
+    const half = this.phase < right ? this.phase / right : (this.phase - right) / (1 - right);
+    const near = 1 - smoothstep(Math.min(half, 1 - half) / CHECK.window);
+    return 1 - (1 - CHECK.pace) * near * this.checking;
+  }
+
+  private follow(left: number, ahead: number, speed: number, dt: number): void {
+    const lost = dt > 0 && !this.resting ? (Math.hypot(this.left, this.ahead) - speed) * FLOW_FOLLOW : 0;
+    this.checking = smoothstep((lost - CHECK.from) / (CHECK.full - CHECK.from));
+    const goal = Math.min(1, Math.max(0, (speed - STANDING) / (STEPPING - STANDING)));
+    // He stands with his left foot forward, so the right one takes the first step: the cycle at the left's contact.
+    if (this.stepping <= 0) this.phase = 0;
+    const change = Math.hypot(left - this.left, ahead - this.ahead);
+    const k = this.resting || this.stepping <= 0 ? 1
+      : Math.min(1 - Math.exp(-FLOW_FOLLOW * dt), change > 0 ? (FLOW_MOST * dt) / change : 1);
+    this.left += (left - this.left) * k;
+    this.ahead += (ahead - this.ahead) * k;
+    const most = this.resting ? 1 : dt / STEP_IN;
+    this.stepping += Math.min(most, Math.max(-most, goal - this.stepping));
+    this.resting = false;
   }
 
   /** Chooses the clips for a direction and speed: up to two directions, two speeds of each. */

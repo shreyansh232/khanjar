@@ -1,9 +1,15 @@
 // A clip sampled once into a flat table of poses at a fixed rate. Playing it is then two table rows and a blend per
 // bone, for any number of characters, at any time and in any order.
-import type { AnimationClip, Object3D } from 'three';
+import { type AnimationClip, type Object3D, Vector3 } from 'three';
 import { BONE_COUNT, BONES, nlerp, type Pose } from './pose';
 
 const FPS = 30;
+/** Clips that travel along the floor. The roll was made as a dive with 70 cm of air under it. */
+const ON_THE_FLOOR: ReadonlySet<string> = new Set(['Roll']);
+/** How far the body reaches below each joint, m: what is lowest rests on the floor. */
+const FLESH: Partial<Record<string, number>> = { pelvis: 0.11, spine_01: 0.1, spine_02: 0.1, spine_03: 0.1, neck_01: 0.07, Head: 0.1 };
+const LIMB = 0.02;
+const JOINT = new Vector3();
 
 export class BakedClip {
   readonly duration: number;
@@ -19,6 +25,7 @@ export class BakedClip {
     this.pelvis = new Float32Array(this.frames * 3);
     BONES.forEach((name, b) => this.bakeBone(clip, rest, name, b));
     this.bakePelvis(clip, rest);
+    if (ON_THE_FLOOR.has(clip.name)) this.layOnFloor(rest.clone());
   }
 
   /** Writes the pose at `time` seconds (wrapped when `loop`, held at the ends otherwise) into `out`. */
@@ -49,6 +56,21 @@ export class BakedClip {
     const read = clip.tracks.find((t) => t.name === 'pelvis.position')?.InterpolantFactoryMethodLinear(new Float32Array(3));
     const still = rest.getObjectByName('pelvis')?.position.toArray() ?? [0, 0, 0];
     for (let f = 0; f < this.frames; f++) this.pelvis.set(read ? read.evaluate(this.timeOf(f)) : still, f * 3);
+  }
+
+  /** Moves every frame up or down so that the lowest part of the body touches the floor under `rig`. */
+  private layOnFloor(rig: Object3D): void {
+    const joints = BONES.map((name) => rig.getObjectByName(name));
+    const pelvis = joints[0];
+    if (!pelvis?.parent) return;
+    for (let f = 0; f < this.frames; f++) {
+      joints.forEach((joint, b) => joint?.quaternion.fromArray(this.rotations, (f * BONE_COUNT + b) * 4));
+      pelvis.position.fromArray(this.pelvis, f * 3);
+      rig.updateMatrixWorld(true);
+      const heights = joints.map((joint, b) => (joint ? joint.getWorldPosition(JOINT).y - (FLESH[BONES[b]] ?? LIMB) : Infinity));
+      pelvis.getWorldPosition(JOINT).y -= Math.min(...heights);
+      pelvis.parent.worldToLocal(JOINT).toArray(this.pelvis, f * 3);
+    }
   }
 
   private timeOf(frame: number): number {

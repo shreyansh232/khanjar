@@ -8,7 +8,16 @@ export const POSTURE = {
   leanPerAccel: 0.012,
   maxLean: 0.24,
   sinkPerAccel: 0.0025,
+  /** The same when he checks himself: he sits back against his own speed, further than he leans into a start. */
+  brakeLean: 0.024,
+  maxBrakeLean: 0.36,
+  brakeSink: 0.0035,
   accelFollow: 9,
+  /** A trunk tipped further than this keeps only a share of the rest, rad: the sword clips bow deeper than a man on guard. */
+  upright: 0.42,
+  bowKept: 0.25,
+  /** How fast his weight comes onto his feet and off them, 1/s. */
+  settle: 14,
   /** How far he turns to look, rad (sideways, up or down), and how fast. */
   lookSide: 1.25,
   lookTilt: 0.5,
@@ -32,14 +41,17 @@ export const POSTURE = {
   breathDepth: [0.008, 0.04],
 } as const;
 
-/** Share of each turn the bones from the pelvis up to the head take: lean is all pelvis, so the whole body tips. */
+/**
+ * Share of each turn the bones from the pelvis up to the head take: lean is all pelvis, so the whole body tips.
+ * `rise` brings a bowed trunk up, and the head back down so that he still looks where the clip had him look.
+ */
 const CHAIN = [
-  { bone: boneIndex('pelvis'), flinch: 0.12, look: 0, breath: 0 },
-  { bone: boneIndex('spine_01'), flinch: 0.25, look: 0.08, breath: 0.4 },
-  { bone: boneIndex('spine_02'), flinch: 0.3, look: 0.1, breath: 0 },
-  { bone: boneIndex('spine_03'), flinch: 0.33, look: 0.14, breath: -1 },
-  { bone: boneIndex('neck_01'), flinch: -0.2, look: 0.3, breath: 0.3 },
-  { bone: boneIndex('Head'), flinch: -0.35, look: 0.38, breath: 0.3 },
+  { bone: boneIndex('pelvis'), flinch: 0.12, look: 0, breath: 0, rise: 0.35 },
+  { bone: boneIndex('spine_01'), flinch: 0.25, look: 0.08, breath: 0.4, rise: 0.4 },
+  { bone: boneIndex('spine_02'), flinch: 0.3, look: 0.1, breath: 0, rise: 0.35 },
+  { bone: boneIndex('spine_03'), flinch: 0.33, look: 0.14, breath: -1, rise: 0.2 },
+  { bone: boneIndex('neck_01'), flinch: -0.2, look: 0.3, breath: 0.3, rise: -0.6 },
+  { bone: boneIndex('Head'), flinch: -0.35, look: 0.38, breath: 0.3, rise: -0.5 },
 ] as const;
 
 const TURN = new Vector3();
@@ -49,12 +61,16 @@ const DELTA = new Quaternion();
 const OWN = new Quaternion();
 const PARENT = new Quaternion();
 const INVERSE = new Quaternion();
+const TRUNK = new Vector3();
+const RISE = new Vector3();
 
 /** All vectors are in the character's own frame: +Z ahead, +X to his left, +Y up. */
 export class Posture {
   private readonly accel = new Vector3();
   private readonly flinch = new Vector3();
   private readonly flinchRate = new Vector3();
+  /** How much of him his feet carry, 0..1. */
+  private weight = 1;
   private give = 0;
   private giveRate = 0;
   private lookYaw = 0;
@@ -63,8 +79,11 @@ export class Posture {
   private breath = Math.random();
   private readonly frameInverse: Quaternion;
 
-  /** `frame`: the pelvis's parent in the character's frame; `unit`: metres per unit of the pose's pelvis position. */
-  constructor(private readonly frame: Quaternion, private readonly unit: number) {
+  /**
+   * `frame`: the pelvis's parent in the character's frame; `unit`: metres per unit of the pose's pelvis position;
+   * `spine`: where each bone from spine_01 to neck_01 sits on the one below it.
+   */
+  constructor(private readonly frame: Quaternion, private readonly unit: number, private readonly spine: readonly Vector3[]) {
     this.frameInverse = frame.clone().invert();
   }
 
@@ -82,8 +101,12 @@ export class Posture {
     this.giveRate -= depth * POSTURE.giveSpring * Math.E;
   }
 
-  /** `accel` in m/s² and `look` (null: straight ahead), both in his own frame. */
-  update(dt: number, accel: Vector3, speed: number, look: Vector3 | null): void {
+  /**
+   * `accel` in m/s² and `look` (null: straight ahead), both in his own frame. `standing` is false for a body that is
+   * not carrying its own weight (falling, rolling, dead).
+   */
+  update(dt: number, accel: Vector3, speed: number, look: Vector3 | null, standing: boolean): void {
+    this.weight += ((standing ? 1 : 0) - this.weight) * (1 - Math.exp(-POSTURE.settle * dt));
     this.accel.lerp(accel, 1 - Math.exp(-POSTURE.accelFollow * dt));
     this.turnHead(dt, look);
     // Small fixed steps keep the stiff springs steady through long frames.
@@ -93,29 +116,48 @@ export class Posture {
     this.breath = (this.breath + dt * mix(POSTURE.breathRate, this.winded)) % 1;
   }
 
-  /** Adds it all to `pose`. `onFeet` is false for a body that is not carrying its own weight (falling, rolling, dead). */
-  apply(pose: Pose, onFeet: boolean): void {
+  /** Adds it all to `pose`. */
+  apply(pose: Pose): void {
     const inhale = Math.sin(this.breath * 2 * Math.PI) * mix(POSTURE.breathDepth, this.winded);
-    if (onFeet) this.lean(pose);
+    this.rise(pose);
+    this.lean(pose);
     PARENT.copy(this.frame);
-    for (const { bone, flinch, look, breath } of CHAIN) {
+    for (const { bone, flinch, look, breath, rise } of CHAIN) {
       TURN.copy(this.flinch).multiplyScalar(flinch);
       TURN.y += this.lookYaw * look;
       TURN.x += this.lookPitch * look * Math.cos(this.lookYaw) + inhale * breath;
       TURN.z -= this.lookPitch * look * Math.sin(this.lookYaw);
+      TURN.addScaledVector(RISE, rise);
       turnBone(pose, bone, TURN);
     }
+  }
+
+  /** Works out the turn (RISE) that brings a trunk the clip bows too far back up. */
+  private rise(pose: Pose): void {
+    TRUNK.set(0, 0, 0);
+    PARENT.copy(this.frame);
+    this.spine.forEach((offset, i) => {
+      PARENT.multiply(OWN.fromArray(pose.rotations, CHAIN[i].bone * 4));
+      TRUNK.add(AXIS.copy(offset).applyQuaternion(PARENT));
+    });
+    const flat = Math.hypot(TRUNK.x, TRUNK.z);
+    const over = Math.atan2(flat, TRUNK.y) - POSTURE.upright;
+    if (over <= 0 || flat < 1e-6) RISE.set(0, 0, 0);
+    else RISE.set(-TRUNK.z / flat, 0, TRUNK.x / flat).multiplyScalar(over * (1 - POSTURE.bowKept) * this.weight);
   }
 
   /** Tips the whole body about its feet into the acceleration, and lowers the hips under a landing. */
   private lean(pose: Pose): void {
     const flat = Math.hypot(this.accel.x, this.accel.z);
-    const angle = Math.min(POSTURE.maxLean, flat * POSTURE.leanPerAccel);
+    const back = flat > 1e-3 ? Math.max(0, -this.accel.z / flat) : 0;
+    const perAccel = mix([POSTURE.leanPerAccel, POSTURE.brakeLean], back);
+    const angle = Math.min(mix([POSTURE.maxLean, POSTURE.maxBrakeLean], back), flat * perAccel) * this.weight;
     if (flat > 1e-3) LEAN.setFromAxisAngle(AXIS.set(this.accel.z / flat, 0, -this.accel.x / flat), angle);
     else LEAN.identity();
     const { pelvis, rotations } = pose;
     const at = AXIS.fromArray(pelvis).applyQuaternion(this.frame).applyQuaternion(LEAN);
-    at.y += Math.max(-POSTURE.maxGive, this.give) / this.unit - Math.min(0.05, flat * POSTURE.sinkPerAccel);
+    const sink = Math.min(0.08, flat * mix([POSTURE.sinkPerAccel, POSTURE.brakeSink], back)) - Math.max(-POSTURE.maxGive, this.give);
+    at.y -= (sink * this.weight) / this.unit;
     at.applyQuaternion(this.frameInverse).toArray(pelvis);
     OWN.fromArray(rotations, 0);
     DELTA.copy(this.frameInverse).multiply(LEAN).multiply(this.frame).multiply(OWN).toArray(rotations, 0);
@@ -157,8 +199,8 @@ function turnBone(pose: Pose, bone: number, turn: Vector3): void {
   PARENT.multiply(OWN);
 }
 
-function mix([rested, winded]: readonly [number, number], k: number): number {
-  return rested + (winded - rested) * k;
+function mix([from, to]: readonly [number, number], k: number): number {
+  return from + (to - from) * k;
 }
 
 function clamp(value: number, limit: number): number {

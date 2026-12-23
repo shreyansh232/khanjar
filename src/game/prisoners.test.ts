@@ -4,7 +4,7 @@ import { CollisionWorld } from '../core/collision';
 import type { GameContext } from '../core/types';
 import { Prisoners } from './prisoners';
 
-const character = () => ({ root: new Object3D(), play: () => undefined, matchSpeed: () => undefined, update: () => undefined });
+const character = () => ({ root: new Object3D(), play: () => undefined, matchSpeed: () => undefined, standOn: () => undefined, onFootfall: () => undefined, update: () => undefined });
 
 function context(...walls: Box3[]): GameContext {
   const collision = new CollisionWorld();

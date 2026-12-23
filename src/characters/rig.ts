@@ -1,5 +1,5 @@
 // Skeleton plumbing: merging skinned parts onto one skeleton and pinning props to bones.
-import { AnimationClip, BufferGeometry, Matrix4, Object3D, Skeleton, SkinnedMesh, Vector3 } from 'three';
+import { BufferGeometry, Matrix4, Object3D, Skeleton, SkinnedMesh, Vector3 } from 'three';
 
 /** Bones whose triangles make up the head (and neck) of a full body mesh. */
 export const HEAD_BONES = ['Head', 'neck_01'];
@@ -61,14 +61,4 @@ export function worldPosition(root: Object3D, name: string): Vector3 {
   const bone = root.getObjectByName(name);
   if (!bone) throw new Error(`bone ${name} missing`);
   return bone.getWorldPosition(new Vector3());
-}
-
-/** A copy of `clip` with the hip translation scaled, fitting clips to longer or shorter legs. */
-export function scalePelvis(clip: AnimationClip, ratio: number): AnimationClip {
-  const copy = clip.clone();
-  for (const track of copy.tracks) {
-    if (track.name !== 'pelvis.position') continue;
-    track.values = track.values.map((x) => x * ratio);
-  }
-  return copy;
 }

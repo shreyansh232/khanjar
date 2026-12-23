@@ -6,23 +6,42 @@ import { Vitals } from './vitals';
 
 describe('KillStreak', () => {
   const origin = { x: 0, z: 0 };
-  it('chains onto someone close and in front within the window', () => {
+  const ahead = { x: 0, z: 3 };
+
+  it('opens only with a counter-kill or a kill nobody saw coming', () => {
+    for (const [how, opens] of [['counter', true], ['stealth', true], ['drop', true], ['strike', false], ['finisher', false]] as const) {
+      const streak = new KillStreak();
+      streak.onKill(how);
+      expect(streak.canChain(origin, 0, ahead)).toBe(opens);
+    }
+  });
+
+  it('reaches only men close by and in front', () => {
     const streak = new KillStreak();
-    expect(streak.canChain(origin, 0, { x: 0, z: 3 })).toBe(false);
-    streak.onKill();
-    expect(streak.canChain(origin, 0, { x: 0, z: 3 })).toBe(true);
+    streak.onKill('counter');
     expect(streak.canChain(origin, 0, { x: 0, z: -3 })).toBe(false);
     expect(streak.canChain(origin, 0, { x: 0, z: STREAK.range + 1 })).toBe(false);
   });
 
-  it('expires after the window and breaks on a hit', () => {
+  it('allows a set number of chained kills, then has to be earned again', () => {
     const streak = new KillStreak();
-    streak.onKill();
+    streak.onKill('counter');
+    for (let i = 0; i < STREAK.chained; i++) {
+      expect(streak.active).toBe(true);
+      streak.onKill('streak');
+    }
+    expect(streak.active).toBe(false);
+    expect(streak.count).toBe(STREAK.chained + 1);
+    streak.onKill('counter');
+    expect(streak.active).toBe(true);
+  });
+
+  it('expires after the window and ends when broken', () => {
+    const streak = new KillStreak();
+    streak.onKill('counter');
     streak.tick(STREAK.window + 0.1);
     expect(streak.active).toBe(false);
-    streak.onKill();
-    streak.onKill();
-    expect(streak.count).toBe(2);
+    streak.onKill('counter');
     streak.break();
     expect(streak.active).toBe(false);
     expect(streak.count).toBe(0);

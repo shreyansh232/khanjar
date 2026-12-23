@@ -42,7 +42,7 @@ describe('turnBack', () => {
 });
 
 describe('Porters', () => {
-  const character = () => ({ root: new Object3D(), play: () => undefined, matchSpeed: () => undefined, update: () => undefined });
+  const character = () => ({ root: new Object3D(), play: () => undefined, matchSpeed: () => undefined, standOn: () => undefined, onFootfall: () => undefined, update: () => undefined });
   const ctx = {
     collision: new CollisionWorld(), camera: new PerspectiveCamera(), scene: { add: () => undefined },
     characters: { create: character },

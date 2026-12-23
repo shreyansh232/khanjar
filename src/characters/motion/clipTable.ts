@@ -16,7 +16,7 @@ export interface Playback {
 }
 
 export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
-  // Contact: thrust 0.17 s in, hook 0.17 s, rising cut 0.18 s, back cut 0.2 s, turning cut 0.3 s.
+  // Contact: thrust 0.17 s in, hook 0.17 s, rising cut 0.17 s, back cut 0.18 s, turning cut 0.3 s.
   stab: { from: 0.09, recovers: true },
   jab: { rate: 1.3, recovers: true },
   cross: { from: 0.04, rate: 1.1, recovers: true },

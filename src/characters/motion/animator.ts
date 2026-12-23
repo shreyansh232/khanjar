@@ -20,7 +20,9 @@ export interface MoveSet {
 /** What a body is doing with its feet: on them, or thrown about by the clip (a roll, a fall, a climb). */
 export type Footing = 'standing' | 'none';
 
-const GAITS: ReadonlySet<AnimName> = new Set(['idle', 'walk', 'run', 'guard']);
+/** One motion under three names: a standing body with as much of the stride laid over it as he travels. */
+const STRIDE: ReadonlySet<AnimName> = new Set(['idle', 'walk', 'run']);
+const GAITS: ReadonlySet<AnimName> = new Set([...STRIDE, 'guard']);
 const AIRBORNE: ReadonlySet<AnimName> = new Set(['jump', 'fall']);
 const OFF_HIS_FEET: ReadonlySet<AnimName> = new Set(['jump', 'fall', 'roll', 'dodge', 'die', 'knockback', 'climb', 'hang']);
 /** An inertial blend reads as long as a crossfade when it is given this much more time. */
@@ -29,6 +31,8 @@ const BLEND_PER_FADE = 1.5;
 const WALKS_OFF = 0.6;
 /** Where in the jump clip each vertical speed belongs: [m/s, clip seconds]. */
 const JUMP_ARC: ReadonlyArray<readonly [up: number, time: number]> = [[8.6, 0.12], [0, 0.55], [-8, 1.2]];
+/** A jump on the run is a bound: his legs keep this share of the stride, turning over this much slower, between these speeds, m/s. */
+const BOUND = { share: 0.8, pace: 0.3, from: 2, full: 4.5 } as const;
 /** Falling faster than this, his limbs start to flail; by the second value it is all he does, m/s. */
 const FLAIL = [8, 13] as const;
 
@@ -77,7 +81,9 @@ export class Animator {
     }
     this.time += dt * rateAt(PLAYBACK[this.current]?.rate, this.time);
     this.compose(dt, travel);
-    if (this.change !== null) this.inertia.begin(this.pose, this.before, this.next, this.lastDt, this.change);
+    // Nothing has been on screen before the first frame, so there is nothing to blend from.
+    const blend = this.lastDt > 0 ? this.change : 0;
+    if (this.change !== null) this.inertia.begin(this.pose, this.before, this.next, this.lastDt, blend ?? 0);
     this.change = null;
     this.inertia.apply(this.next, dt);
     this.before.copy(this.pose);
@@ -86,8 +92,10 @@ export class Animator {
   }
 
   private start(name: AnimName, once: boolean, fade: number): void {
+    const strideOn = STRIDE.has(this.current) && STRIDE.has(name);
     this.current = name;
     this.once = once;
+    if (strideOn) return;
     this.clip = this.moves.clip(this.moves.of(name));
     this.time = PLAYBACK[name]?.from ?? 0;
     this.waiting = null;
@@ -101,14 +109,17 @@ export class Animator {
   private compose(dt: number, travel: Travel): void {
     const { next, layer } = this;
     if (AIRBORNE.has(this.current)) {
-      this.fly(travel.up);
+      this.fly(travel, dt);
       return;
     }
     const overLegs = PLAYBACK[this.current]?.overLegs;
     const held = Math.min(this.time, PLAYBACK[this.current]?.to ?? Infinity);
-    this.clip.sample(held, !this.once, next);
-    if (!GAITS.has(this.current) && !overLegs) return;
-    if (this.current === 'walk' || this.current === 'run') this.moves.clip(this.moves.of('idle')).sample(this.time, true, next);
+    const base = STRIDE.has(this.current) ? this.moves.clip(this.moves.of('idle')) : this.clip;
+    base.sample(held, !this.once, next);
+    if (!GAITS.has(this.current) && !overLegs) {
+      this.gait.rest();
+      return;
+    }
     layer.copy(next);
     this.gait.apply(next, travel.left, travel.ahead, dt, this.footfall);
     if (overLegs) next.blend(layer, 1, UPPER_BODY);
@@ -116,12 +127,20 @@ export class Animator {
   }
 
   /** The jump clip read by how fast he rises or drops: gathered at the push, tucked at the top, reaching for the ground. */
-  private fly(up: number): void {
+  private fly({ up, left, ahead }: Travel, dt: number): void {
     const at = JUMP_ARC.findIndex(([speed]) => up >= speed);
     const to = at < 0 ? JUMP_ARC.length - 1 : Math.max(1, at);
     const [[u0, t0], [u1, t1]] = [JUMP_ARC[to - 1], JUMP_ARC[to]];
     const k = Math.min(1, Math.max(0, (up - u0) / (u1 - u0)));
     this.moves.clip(this.moves.of('jump')).sample(t0 + (t1 - t0) * k, false, this.next);
+    const bound = BOUND.share * smoothstep((Math.hypot(left, ahead) - BOUND.from) / (BOUND.full - BOUND.from));
+    if (bound > 0) {
+      this.layer.copy(this.next);
+      this.gait.apply(this.layer, left, ahead, dt * BOUND.pace, () => undefined);
+      this.next.blend(this.layer, bound);
+    } else {
+      this.gait.rest();
+    }
     const flail = smoothstep((-up - FLAIL[0]) / (FLAIL[1] - FLAIL[0]));
     if (flail <= 0) return;
     this.moves.clip(this.moves.of('fall')).sample(this.time, true, this.layer);

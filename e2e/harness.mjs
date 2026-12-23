@@ -83,6 +83,7 @@ export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
     async until(pred, seconds = 6) {
       const look = () => run(() => window.__trail?.splice(0) ?? []);
       await look();
+      const alive = stallGuard(seconds);
       let s = { ...(await game.player()), t: await game.gameTime() };
       const end = s.t + seconds;
       const alive = stallGuard(seconds);

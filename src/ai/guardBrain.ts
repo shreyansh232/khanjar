@@ -14,8 +14,8 @@ export const GUARD_TUNING = {
   searchSeconds: 5,
   /** Meter a search starts at, so a re-sighting alerts quickly. */
   searchMeter: 0.5,
-  /** Chase speed, m/s: slower than the player's run (4.8), so a chase can be outrun. */
-  chaseSpeed: 4.2,
+  /** Chase speed, m/s: just under the player's run (4.8); his sprint (6.2) shakes a guard off on a long straight. */
+  chaseSpeed: 4.7,
 } as const;
 
 export interface Perception {

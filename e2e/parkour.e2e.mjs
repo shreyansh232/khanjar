@@ -29,6 +29,23 @@ try {
   const across = await game.holdUntil(['ShiftLeft', 'Space', 'KeyD'], (s) => s.x < -17 && s.mode === 'ground', 4);
   check('free-run leaps the alley automatically', across.onRoof && Math.abs(across.y - 8) < 0.05, across);
 
+  // Keys let go at a full run 1 m short of a roof's edge: he digs his heels in and stays up there, from any angle.
+  await game.freshStalk();
+  for (const deg of [0, 30, 60]) {
+    await run((deg) => {
+      const { player, collision } = window.__khanjar;
+      const yaw = -Math.PI / 2 + (deg * Math.PI) / 180;
+      const [x, z] = [Math.sin(yaw), Math.cos(yaw)];
+      let edge = 0;
+      while (collision.groundAt(-9 + x * edge, -20 + z * edge, 7) > 6.9) edge += 0.02;
+      player.teleport(-9 + x * (edge - 1), 7, -20 + z * (edge - 1), yaw);
+      player.body.velocity.set(x * 6.2, 0, z * 6.2);
+    }, deg);
+    await game.waitGame(0.8);
+    const stood = await game.player();
+    check(`let go 1 m from a roof edge at full run, ${deg} degrees off: stays on the roof`, stood.onRoof && Math.abs(stood.y - 7) < 0.05, stood);
+  }
+
   // Ledge grab: a jump into the wall catches it with no extra button, then pushing in climbs.
   await game.freshStalk();
   await game.teleport(-2.2, 0, -17);

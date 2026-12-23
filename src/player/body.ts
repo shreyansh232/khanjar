@@ -4,7 +4,8 @@ import { Vector3 } from 'three';
 import type { Collider, CollisionWorld } from '../core/collision';
 import type { Surface } from '../core/events';
 import type { PlayerMode } from '../core/types';
-import { isRoof, surfaceUnder } from './climb';
+import { isRoof } from './climb';
+import { supportUnder, surfaceAt } from './footing';
 import { MOVE, type Vec2, approachVec } from './locomotion';
 
 /** Scratch: this frame's displacement (the collision world only reads it). */
@@ -92,19 +93,15 @@ export class PlayerBody {
 
   /** What the feet are on: street, a roof, a plank or a prop (stall, cart, goods). */
   get surface(): Surface {
-    const under = surfaceUnder(this.collision.near(this.position.x, this.position.z, RADIUS), this.position, RADIUS);
-    if (!under) return 'street';
-    if (under.tag === 'plank') return 'plank';
-    return under.climbable ? 'roof' : 'prop';
+    return surfaceAt(this.collision, this.position);
   }
 
   /** Hay, straw or cloth underfoot: a fall onto it hurts nobody. */
   get onSoftGround(): boolean {
-    const under = surfaceUnder(this.collision.near(this.position.x, this.position.z, RADIUS), this.position, RADIUS);
-    return /hay|straw|awning/.test(under?.tag ?? '');
+    return /hay|straw|awning/.test(supportUnder(this.collision, this.position)?.tag ?? '');
   }
 
   private standingOnRoof(): boolean {
-    return isRoof(surfaceUnder(this.collision.near(this.position.x, this.position.z, RADIUS), this.position, RADIUS));
+    return isRoof(supportUnder(this.collision, this.position));
   }
 }

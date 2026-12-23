@@ -1,0 +1,86 @@
+// Arman as he is seen and heard: which animation shows what the body is doing, where he looks, his footfalls.
+import { Vector3 } from 'three';
+import type { CollisionWorld } from '../core/collision';
+import { events } from '../core/events';
+import type { AnimName, Character, Gait, GameContext, Stance } from '../core/types';
+import type { PlayerBody } from './body';
+import { locomotionAnim } from './locomotion';
+import { WallHand } from './wallHand';
+
+/** He looks this far along the camera's view when nobody threatens him, m, and at this height on an enemy. */
+const GAZE_DISTANCE = 12;
+const ENEMY_FACE = 1.5;
+/** Seconds each change of motion blends over; anything not named takes its time. */
+const FADES: Partial<Record<AnimName, number>> = { jump: 0.13, run: 0.16 };
+
+const GAZE = new Vector3();
+
+export class PlayerFigure {
+  readonly character: Character;
+  /** Last animation started; null forces the next one to play from the start. */
+  private anim: AnimName | null = 'idle';
+  private readonly wallHand: WallHand;
+
+  constructor(private readonly ctx: GameContext, private readonly body: PlayerBody) {
+    this.character = ctx.characters.create('player', 0);
+    ctx.scene.add(this.character.root);
+    this.wallHand = new WallHand(ctx.collision);
+    this.stand(ctx.collision);
+    this.follow();
+  }
+
+  /** Feet on the world's ground, and heard on it. */
+  private stand(collision: CollisionWorld): void {
+    this.character.standOn((x, z, y) => collision.groundAt(x, z, y), (x, y, z) => collision.solidAt(x, y, z));
+    this.character.onFootfall((_, speed) => {
+      if (this.body.mode !== 'ground') return;
+      const { x, y, z } = this.body.position;
+      events.emit('footstep', { at: { x, y, z }, surface: this.body.surface, speed, by: 'player' });
+    });
+  }
+
+  play(name: AnimName, opts?: { once?: boolean; fade?: number }): void {
+    if (name === this.anim) return;
+    this.anim = name;
+    this.character.play(name, { once: name === 'jump', fade: FADES[name], ...opts });
+  }
+
+  /** The next animation starts from its beginning, even if it is the one already playing. */
+  restart(): void {
+    this.anim = null;
+  }
+
+  /** Standing, stepping, jumping or falling, as the body is. */
+  move(gait: Gait, fighting: boolean): void {
+    const { mode, velocity, airTime } = this.body;
+    if (mode !== 'ground' && mode !== 'air') return;
+    const anim = locomotionAnim(mode, gait, velocity.y, airTime);
+    this.play(fighting && (anim === 'idle' || anim === 'walk') ? 'guard' : anim);
+  }
+
+  /** Puts the character where the body is and moves it on by `dt`. */
+  update(dt: number, stance: Stance | null): void {
+    this.follow();
+    this.look(stance);
+    // On a climb his hands belong to the ledges.
+    if (this.body.mode !== 'climb') this.character.setLimbTargets(this.wallHand.update(dt, this.body, stance === null));
+    this.character.update(dt);
+  }
+
+  follow(): void {
+    const { root } = this.character;
+    root.position.copy(this.body.position);
+    root.rotation.set(0, this.body.yaw, 0);
+  }
+
+  /** Eyes on the enemy he fights, else on what the player is looking at. */
+  private look(stance: Stance | null): void {
+    const { position } = this.body;
+    if (stance?.face) {
+      this.character.lookAt(GAZE.set(stance.face.x, position.y + ENEMY_FACE, stance.face.z));
+      return;
+    }
+    this.ctx.camera.getWorldDirection(GAZE).multiplyScalar(GAZE_DISTANCE);
+    this.character.lookAt(GAZE.add(position).setY(GAZE.y + ENEMY_FACE));
+  }
+}

@@ -233,19 +233,57 @@ try {
   times.sort((x, y) => x - y);
   check('khanjar kills a regular in an open fight within ~4 s (median of 5)', times[2] <= 4, { times });
 
-  // Kill streak: right after a kill, the next attack on a healthy, blocking guard nearby kills outright.
+  // A kill streak has to be earned. An ordinary kill does not open one: the next man, his blade up, survives a strike.
   await fresh();
   await faceOff(0, { passive: true });
   await faceOff(2, { passive: true, defend: 0, x: 1.4, gap: 1.8 });
   await run(() => { window.__khanjar.mission.guards[0].fighter.health = 10; });
   await page.keyboard.press('KeyE');
   await untilGame(async () => !(await guard(0)).alive, 2);
-  await game.waitGame(0.5);
+  await game.waitGame(1);
   await page.keyboard.press('KeyE');
-  await untilGame(async () => !(await guard(2)).alive, 2);
-  const kills = (await events('kill')).map((k) => k.how);
-  check('finisher on a weakened guard, then a chain kill on the next', kills.join(',') === 'finisher,streak', kills);
+  await game.waitGame(0.8);
+  const plain = (await events('kill')).map((k) => k.how);
+  check('a finisher does not open a chain of kills', plain.join(',') === 'finisher' && (await guard(2)).alive, plain);
+
+  // One clean counter does, and the chain ends after two more.
+  await fresh();
+  await faceOff(0, { gap: 2.6 });
+  await page.keyboard.down('KeyF');
+  await game.waitGame(0.3);
+  await untilBlowDue(0, 0.3);
+  await run(() => {
+    window.__khanjar.mission.guards.slice(2, 5).forEach((g, i) => {
+      g.fighter.beginAttack = () => false;
+      g.fighter.rand = () => 0;
+      g.position.set(1.2 * (i - 1), 0, -29.4);
+      g.provoke({ x: 0, z: -32 });
+    });
+  });
+  await page.keyboard.press('KeyE');
+  await page.keyboard.up('KeyF');
+  await untilGame(async () => (await events('kill')).length > 0, 2);
+  for (let i = 0; i < 14; i++) {
+    await page.keyboard.press('KeyE');
+    await game.waitGame(0.2);
+  }
+  const chain = (await events('kill')).map((k) => k.how);
+  check('a counter-kill opens a chain of two more kills, no further', chain.slice(0, 3).join(',') === 'counter,streak,streak' && !chain.slice(3).includes('streak'), chain);
   await game.shot('c06-streak.png');
+
+  // Mashing strike is no answer to three guards.
+  await fresh();
+  await faceOff(0, { gap: 2.4 });
+  await faceOff(2, { gap: 2.6, x: -2 });
+  await faceOff(3, { gap: 2.6, x: 2 });
+  await run(() => { for (const g of window.__khanjar.mission.guards) g.fighter.rand = Math.random; });
+  const mashEnd = (await game.gameTime()) + 12;
+  while ((await game.gameTime()) < mashEnd && (await combat()).health > 0) {
+    await page.keyboard.press('KeyE');
+    await game.waitGame(0.15);
+  }
+  const standing = await run(() => [0, 2, 3].filter((i) => window.__khanjar.mission.guards[i].alive).length);
+  check('mashing strike does not clear three guards', standing > 0, { standing, health: (await combat()).health, kills: (await events('kill')).map((k) => k.how) });
 
   // Civilians flee after a kill.
   await fresh();
