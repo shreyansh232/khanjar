@@ -69,6 +69,9 @@ describe('GuardBrain', () => {
 
   it('chases slower than the player runs, so a chase can be outrun', () => {
     expect(GUARD_TUNING.chaseSpeed).toBeLessThan(MOVE.runSpeed);
+    // A sprint gains 1.2 to 1.8 m on him every second: enough to escape, not at once.
+    expect(MOVE.sprintSpeed - GUARD_TUNING.chaseSpeed).toBeGreaterThan(1.2);
+    expect(MOVE.sprintSpeed - GUARD_TUNING.chaseSpeed).toBeLessThan(1.8);
   });
 
   it('has word of the player after seeing him, none when it only searches round a body', () => {

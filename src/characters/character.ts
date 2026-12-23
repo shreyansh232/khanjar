@@ -1,176 +1,166 @@
-// One animated character: a cloned rig plus an AnimationMixer with crossfading actions.
-import { AnimationAction, AnimationClip, AnimationMixer, AnimationUtils, LoopOnce, LoopRepeat, Object3D } from 'three';
-import { Vector3 } from 'three';
+// One animated body, layer by layer: the clip or stride (animator), what a living body adds to it (posture), feet
+// that stay where they are put (feet), and hands pinned to holds or a bow (pins). It works out how it travels from
+// how its root is moved, so nothing has to tell it whether to walk or run.
+import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import type { AnimName, Character, LimbTargets } from '../core/types';
-import { findTorso, leanSpine, placePelvis, type Torso } from './bodyPose';
-import { type Limb, solveTwoBone } from './ik';
-import { BLADE_IN_HAND, BLADE_IN_SASH } from './template';
+import { type Build, heightScale } from './build';
+import { Collapse } from './collapse';
+import { Animator, type MoveSet, type Travel } from './motion/animator';
+import { Feet, type GroundAt } from './motion/feet';
+import type { SolidAt } from './motion/limp';
+import { Pose, Skeleton } from './motion/pose';
+import { Posture } from './motion/posture';
+import { LimbPins } from './pins';
 
 const DEFAULT_FADE = 0.2;
-/** How fast the climber's torso pose blends in (when a hold is taken) and out (over the parapet: slower, so he straightens up rather than pops), per second. */
-const BODY_POSE_IN = 9;
-const BODY_POSE_OUT = 3.5;
-/** Locomotion cycles never play slower or faster than this, so they still read as walking/running. */
-const MIN_STRIDE_SCALE = 0.55;
-const MAX_STRIDE_SCALE = 2;
+/** Covering more than this in one frame is being put somewhere, not moving there, m and m/s. */
+const TELEPORT = { least: 0.6, speed: 18 } as const;
+/** The eyes, above the feet, m. */
+const EYES = 1.58;
+/** Acceleration beyond this is a jolt between frames, not something to lean into, m/s². */
+const MAX_ACCEL = 24;
+/** Clips that end with him dead on the ground. */
+const DEATHS: ReadonlySet<AnimName> = new Set(['die', 'knockback']);
+const NOTHING: SolidAt = () => false;
+/** The bones of the trunk above the pelvis, upward. */
+const SPINE = ['spine_01', 'spine_02', 'spine_03', 'neck_01'];
 
-/** Ground speed (m/s) each locomotion clip implies at normal playback; 0 when unknown. */
-export interface NaturalSpeeds {
-  walk: number;
-  run: number;
-}
-
-/**
- * Playback speed per animation. The stab is slowed so its blade lands ~0.3 s in; `hang` is a slow
- * breathing stance under the IK-placed arms and feet; the roll is quickened to ~0.9 s. Melee timings
- * here are matched by combat/tuning.ts (blade contact frames): the heavy blow is slowed into a readable
- * wind-up, the long third cut and the dodge roll are quickened.
- */
-const TIME_SCALE: Partial<Record<AnimName, number>> = {
-  stab: 0.9, climb: 1.3, hang: 0.5, roll: 1.6, slash3: 2, heavy: 0.5, finisher: 1.3, jab: 1.3, cross: 1.2,
-  shove: 1.2, stagger: 0.75, dodge: 2.2,
-};
-/** Clips cut short (seconds of clip) so that playing them once holds their key pose: the raised block. */
-const CLIP_END: Partial<Record<AnimName, number>> = { block: 0.4 };
+const NOW = new Matrix4();
+const CLIP_PELVIS = new Matrix4();
+const PLACE = new Vector3();
+const TURN = new Quaternion();
+const ONE = new Vector3(1, 1, 1);
+const LOOK = new Vector3();
+const PUSH = new Vector3();
 
 export class AnimatedCharacter implements Character {
-  private readonly mixer: AnimationMixer;
-  private readonly actions = new Map<AnimName, AnimationAction>();
-  private current: AnimationAction | null = null;
-  private currentName: AnimName = 'idle';
-  private targets: LimbTargets | null = null;
-  private readonly limbs: Partial<Record<keyof LimbTargets, Limb>>;
-  private readonly torso: Torso | null;
-  private bodyWeight = 0;
-  /** The torso targets last given, in the root's frame. */
-  private readonly heldPelvis = new Vector3();
-  private readonly heldChest = new Vector3();
-  private readonly bladeInHand: Object3D | undefined;
-  private readonly bladeInSash: Object3D | undefined;
+  private readonly animator: Animator;
+  private readonly skeleton: Skeleton;
+  private readonly posture: Posture;
+  private readonly feet: Feet | null;
+  private readonly pins: LimbPins;
+  private readonly pelvis: Object3D;
+  private readonly shown = new Pose();
+  private readonly travel: Travel = { left: 0, ahead: 0, up: 0 };
+  private readonly last = new Vector3();
+  private readonly velocity = new Vector3();
+  private readonly accel = new Vector3();
+  private readonly watched = new Vector3();
+  private watching = false;
+  private ground: GroundAt | null = null;
+  private solid: SolidAt = NOTHING;
+  private readonly collapse = new Collapse();
+  private marching = 0;
+  private footfall: ((foot: 'left' | 'right', speed: number) => void) | null = null;
 
-  constructor(
-    readonly root: Object3D,
-    private readonly clips: Readonly<Record<AnimName, AnimationClip>>,
-    private readonly natural: NaturalSpeeds,
-  ) {
-    this.mixer = new AnimationMixer(root);
-    this.bladeInHand = root.getObjectByName(BLADE_IN_HAND);
-    this.bladeInSash = root.getObjectByName(BLADE_IN_SASH);
-    this.limbs = findLimbs(root);
-    this.torso = findTorso(root);
-    this.play('idle', { fade: 0 });
+  constructor(readonly root: Object3D, moves: MoveSet, private readonly build: Build) {
+    root.updateMatrixWorld(true);
+    this.pelvis = root.getObjectByName('pelvis')!;
+    const parent = this.pelvis.parent!;
+    const frame = root.getWorldQuaternion(new Quaternion()).invert().multiply(parent.getWorldQuaternion(TURN));
+    const spine = SPINE.map((name) => root.getObjectByName(name)!.position.clone());
+    this.posture = new Posture(frame, heightScale(root) * build.legRatio, spine);
+    this.skeleton = new Skeleton(root, build);
+    this.feet = Feet.of(root, build.sole);
+    this.pins = new LimbPins(root);
+    this.animator = new Animator(moves, build.stature, (foot) => this.footfall?.(foot, Math.hypot(this.travel.left, this.travel.ahead)));
+    this.last.copy(root.position);
   }
 
   play(name: AnimName, opts: { once?: boolean; fade?: number } = {}): void {
-    const next = this.action(name);
-    const once = opts.once ?? false;
-    if (next === this.current && !once) return;
-    next.reset();
-    next.setLoop(once ? LoopOnce : LoopRepeat, Infinity);
-    next.clampWhenFinished = once;
-    next.play();
-    const fade = opts.fade ?? DEFAULT_FADE;
-    if (this.current && this.current !== next && fade > 0) next.crossFadeFrom(this.current, fade, false);
-    else if (this.current && this.current !== next) this.current.stop();
-    this.current = next;
-    this.currentName = name;
-    this.showBlade(name === 'stab');
+    if (!DEATHS.has(name)) this.collapse.over();
+    this.animator.play(name, opts.once ?? false, opts.fade ?? DEFAULT_FADE);
   }
 
   matchSpeed(metersPerSecond: number): void {
-    const name = this.currentName;
-    if ((name !== 'walk' && name !== 'run') || !this.current) return;
-    const natural = this.natural[name];
-    if (natural <= 0 || metersPerSecond <= 0.05) return;
-    const scale = metersPerSecond / natural;
-    this.current.timeScale = Math.min(MAX_STRIDE_SCALE, Math.max(MIN_STRIDE_SCALE, scale));
+    this.marching = metersPerSecond;
   }
 
   setLimbTargets(targets: LimbTargets | null): void {
-    this.targets = targets;
+    this.pins.targets = targets;
+  }
+
+  standOn(ground: GroundAt | null, solid: SolidAt = NOTHING): void {
+    if (this.ground && !ground) this.feet?.forget();
+    this.ground = ground;
+    this.solid = solid;
+  }
+
+  onFootfall(listener: (foot: 'left' | 'right', speed: number) => void): void {
+    this.footfall = listener;
+  }
+
+  flinch(push: { x: number; z: number }, force: number): void {
+    const size = Math.hypot(push.x, push.z);
+    if (size < 1e-6) return;
+    this.collapse.struck({ x: push.x / size, z: push.z / size, force });
+    this.posture.strike(this.toOwn(PUSH.set(push.x / size, 0, push.z / size)), force);
+  }
+
+  absorb(impact: number): void {
+    this.posture.land(impact);
+  }
+
+  lookAt(point: { x: number; y: number; z: number } | null): void {
+    this.watching = point !== null;
+    if (point) this.watched.set(point.x, point.y, point.z);
   }
 
   update(dt: number): void {
-    this.mixer.update(dt);
-    const posed = !!this.targets?.pelvis && !!this.targets.chest && !!this.torso;
-    const goal = posed ? 1 : 0;
-    const rate = goal > this.bodyWeight ? BODY_POSE_IN : BODY_POSE_OUT;
-    this.bodyWeight += Math.sign(goal - this.bodyWeight) * Math.min(Math.abs(goal - this.bodyWeight), rate * dt);
-    this.root.updateMatrixWorld(true);
-    if (this.targets) this.applyIK(this.targets);
-    else this.applyTorso(null);
+    if (dt <= 0 || this.collapse.update(dt)) return;
+    this.measure(dt);
+    const { animator, shown, root } = this;
+    animator.update(dt, this.travel);
+    const standing = animator.footing === 'standing' && !this.pins.holdsBody;
+    this.posture.update(dt, this.accel, this.speed, this.gaze(), standing);
+    this.posture.apply(shown.copy(animator.pose));
+    this.skeleton.apply(shown);
+    root.updateMatrixWorld(true);
+    if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.solid, this.beforePosture(), standing, this.speed);
+    this.pins.apply(dt, animator.atEase, animator.aim);
+    if (this.ground && DEATHS.has(animator.name)) this.collapse.watch(dt, root, this.ground, this.solid);
   }
 
-  /**
-   * Hips to the wall and the chest leaning into it, before the limbs are pinned. Once the targets are gone the
-   * pose eases out around the root (so the body straightens as it moves on, instead of snapping upright).
-   */
-  private applyTorso(targets: LimbTargets | null): void {
-    if (!this.torso) return;
-    if (targets?.pelvis && targets.chest) {
-      this.root.worldToLocal(this.heldPelvis.copy(targets.pelvis));
-      this.root.worldToLocal(this.heldChest.copy(targets.chest));
+  private get speed(): number {
+    return Math.hypot(this.travel.left, this.travel.ahead);
+  }
+
+  /** How the root has moved since the last frame, in the body's own frame. */
+  private measure(dt: number): void {
+    const moved = PLACE.copy(this.root.position).sub(this.last);
+    this.last.copy(this.root.position);
+    if (moved.length() > Math.max(TELEPORT.least, TELEPORT.speed * dt)) {
+      moved.set(0, 0, 0);
+      this.velocity.set(0, 0, 0);
+      this.feet?.forget();
     }
-    if (this.bodyWeight <= 0) return;
-    placePelvis(this.torso, this.root.localToWorld(POSE_PELVIS.copy(this.heldPelvis)), this.bodyWeight);
-    leanSpine(this.torso, this.root.localToWorld(POSE_CHEST.copy(this.heldChest)), this.bodyWeight);
+    moved.divideScalar(dt);
+    this.toOwn(this.accel.copy(moved).sub(this.velocity).setY(0).divideScalar(dt).clampLength(0, MAX_ACCEL));
+    this.velocity.copy(moved);
+    this.toOwn(moved);
+    this.travel.left = moved.x;
+    this.travel.ahead = moved.z + this.marching;
+    this.travel.up = moved.y;
   }
 
-  /** Elbows bend back and down, knees toward the wall the character faces. */
-  private applyIK(targets: LimbTargets): void {
-    this.applyTorso(targets);
-    const forward = FORWARD.set(0, 0, 1).applyQuaternion(this.root.quaternion);
-    for (const key of LIMB_KEYS) {
-      const target = targets[key];
-      const limb = this.limbs[key];
-      if (!target || !limb) continue;
-      limb.mid.getWorldPosition(POLE);
-      const arm = key === 'handL' || key === 'handR';
-      POLE.addScaledVector(forward, arm ? -0.4 : 0.5).y += arm ? -0.3 : 0.1;
-      solveTwoBone(limb, target, POLE);
-    }
+  /** World direction → the body's own frame (it only ever turns about the vertical). */
+  private toOwn(v: Vector3): Vector3 {
+    const [sin, cos] = [Math.sin(this.root.rotation.y), Math.cos(this.root.rotation.y)];
+    return v.set(v.x * cos - v.z * sin, v.y, v.x * sin + v.z * cos);
   }
 
-  private action(name: AnimName): AnimationAction {
-    let action = this.actions.get(name);
-    if (!action) {
-      action = this.mixer.clipAction(trimmed(this.clips[name], CLIP_END[name]));
-      action.timeScale = TIME_SCALE[name] ?? 1;
-      this.actions.set(name, action);
-    }
-    return action;
+  /** What he watches, seen from his eyes; null when he is looking where he is going. */
+  private gaze(): Vector3 | null {
+    if (!this.watching || !this.animator.atEase) return null;
+    LOOK.copy(this.watched).sub(this.root.position);
+    LOOK.y -= EYES * this.build.stature;
+    return this.toOwn(LOOK);
   }
 
-  private showBlade(drawn: boolean): void {
-    if (this.bladeInHand) this.bladeInHand.visible = drawn;
-    if (this.bladeInSash) this.bladeInSash.visible = !drawn;
+  /** Takes points of the shown pose back to where the clip alone put them. */
+  private beforePosture(): Matrix4 {
+    const { pose } = this.animator;
+    CLIP_PELVIS.compose(this.skeleton.hipsOf(pose, PLACE), TURN.fromArray(pose.rotations, 0), ONE).premultiply(this.pelvis.parent!.matrixWorld);
+    return CLIP_PELVIS.multiply(NOW.copy(this.pelvis.matrixWorld).invert());
   }
-}
-
-/** `clip` ending at `end` seconds (the whole clip when `end` is undefined). */
-function trimmed(clip: AnimationClip, end: number | undefined): AnimationClip {
-  if (end === undefined) return clip;
-  const fps = 30;
-  return AnimationUtils.subclip(clip, `${clip.name}_to${end}`, 0, Math.round(end * fps), fps);
-}
-
-const FORWARD = new Vector3();
-const POSE_PELVIS = new Vector3();
-const POSE_CHEST = new Vector3();
-const POLE = new Vector3();
-const LIMB_KEYS = ['handL', 'handR', 'footL', 'footR'] as const;
-const LIMB_BONES: Record<(typeof LIMB_KEYS)[number], [string, string, string]> = {
-  handL: ['upperarm_l', 'lowerarm_l', 'hand_l'],
-  handR: ['upperarm_r', 'lowerarm_r', 'hand_r'],
-  footL: ['thigh_l', 'calf_l', 'foot_l'],
-  footR: ['thigh_r', 'calf_r', 'foot_r'],
-};
-
-function findLimbs(root: Object3D): Partial<Record<keyof LimbTargets, Limb>> {
-  const limbs: Partial<Record<keyof LimbTargets, Limb>> = {};
-  for (const key of LIMB_KEYS) {
-    const [r, m, e] = LIMB_BONES[key].map((n) => root.getObjectByName(n));
-    if (r && m && e) limbs[key] = { root: r, mid: m, end: e };
-  }
-  return limbs;
 }

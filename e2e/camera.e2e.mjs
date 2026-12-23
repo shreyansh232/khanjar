@@ -1,0 +1,96 @@
+// Camera e2e: fights driven by scripted "random" input in the places where the lens gets squeezed (the hall's
+// marble plinth and columns, the barracks, the daftar, the tents), sampled every few frames. Fails when the player
+// leaves the frame, is hidden behind something, or a surface right in front of the lens fills the view.
+import { bootGame, SHOTS } from './harness.mjs';
+import { join } from 'node:path';
+
+/** Bad samples in a row that are still forgiven (a pole passing by); samples are ~50 ms apart. */
+const FORGIVEN = 3;
+const KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyF', 'KeyG', 'Space', 'KeyV', 'ShiftLeft'];
+
+/** [name, x, y, z, yaw]: where the fight starts. */
+const SITES = [
+  ['hall plinth', -112, 0.88, 5.2, Math.PI], ['hall columns', -110, 0.88, 3, 0], ['barracks', -112, 0, -25, Math.PI],
+  ['daftar', -154, 0, 13, -Math.PI / 2], ['tents', -97, 0, 19.5, Math.PI / 2], ['bazaar awnings', -2.4, 0, -24, 0],
+];
+
+const game = await bootGame();
+const { page, run, check } = game;
+
+/** Records, every third frame, what the lens sees. Runs in the page so no frame is missed. */
+const startSampling = () => run(async () => {
+  const { Raycaster, Vector3 } = await import('/node_modules/.vite/deps/three.js');
+  const k = window.__khanjar;
+  const world = k.player.character.root.parent.getObjectByName('world');
+  const ray = new Raycaster();
+  const dir = new Vector3();
+  const onScreen = (v, cam) => { v.project(cam); return Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98 && v.z < 1; };
+  window.__cam = { bad: 0, worst: 0, samples: 0, first: null };
+  let frame = 0;
+  k.cameraOverride = (cam) => {
+    if (++frame % 3) return;
+    const s = window.__cam;
+    s.samples++;
+    cam.updateMatrixWorld(true);
+    const p = k.player.position;
+    ray.set(cam.position, cam.getWorldDirection(dir));
+    ray.far = 0.8;
+    const ahead = ray.intersectObject(world, true)[0]?.distance ?? Infinity;
+    const chest = new Vector3(p.x, p.y + 1.25, p.z);
+    ray.far = cam.position.distanceTo(chest) - 0.3;
+    ray.set(cam.position, dir.subVectors(chest, cam.position).normalize());
+    const hidden = ray.far > 0 && ray.intersectObject(world, true).length > 0;
+    const framed = onScreen(new Vector3(p.x, p.y + 1.6, p.z), cam) && onScreen(new Vector3(p.x, p.y + 1.0, p.z), cam);
+    const wrong = [ahead < 0.6 && `wall ${ahead.toFixed(2)}`, hidden && 'player hidden', !framed && 'player off screen'].filter(Boolean);
+    s.bad = wrong.length ? s.bad + 1 : 0;
+    if (s.bad > s.worst) {
+      s.worst = s.bad;
+      s.first = { wrong: wrong.join(', '), player: p.toArray().map((v) => +v.toFixed(2)), camera: cam.position.toArray().map((v) => +v.toFixed(2)), mode: k.player.mode };
+    }
+  };
+});
+
+/** Another run of input: `SEED=77 node e2e/camera.e2e.mjs`. */
+let seed = Number(process.env.SEED ?? 5);
+const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+/** `seconds` of game time of arbitrary fighting around where the player stands, two guards on him. */
+async function brawl(seconds) {
+  const end = (await game.gameTime()) + seconds;
+  const giveUp = Date.now() + seconds * 8000;
+  while ((await game.gameTime()) < end) {
+    if (Date.now() > giveUp) throw new Error(`the game stopped: ${game.errors.slice(0, 2).join(' | ')}`);
+    const held = KEYS.filter(() => random() < 0.25);
+    for (const key of held) await page.keyboard.down(key);
+    await game.waitGame(0.08 + random() * 0.25);
+    for (const key of held) await page.keyboard.up(key);
+  }
+}
+
+try {
+  await game.begin();
+  await game.setInvulnerable(true, { blind: false });
+  await startSampling();
+  for (const [name, x, y, z, yaw] of SITES) {
+    await run(([x, y, z, yaw]) => {
+      const { mission, player } = window.__khanjar;
+      player.teleport(x, y, z, yaw);
+      [0, 2].forEach((id, i) => {
+        const guard = mission.guards[id];
+        guard.position.set(x + (i ? 1.6 : -1.6), y, z + 1.2);
+        guard.fighter.reset();
+        guard.provoke({ x, z });
+      });
+      window.__cam.bad = window.__cam.worst = 0;
+      window.__cam.first = null;
+    }, [x, y, z, yaw]);
+    await brawl(6);
+    const seen = await run(() => window.__cam);
+    await page.screenshot({ path: join(SHOTS, `camera-${name.replace(' ', '-')}.png`) });
+    check(`a fight at the ${name} stays in view`, seen.worst <= FORGIVEN, { badInARow: seen.worst, ...seen.first });
+  }
+  check('no page errors', game.errors.length === 0, game.errors.slice(0, 3).join(' | '));
+} catch (err) {
+  check('suite ran to the end', false, String(err));
+}
+process.exit((await game.finish()) ? 1 : 0);

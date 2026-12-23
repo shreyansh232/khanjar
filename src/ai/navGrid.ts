@@ -7,7 +7,7 @@ import type { P2 } from './geometry';
 export const CELL = 0.5;
 const BODY_RADIUS = 0.3;
 const BODY_HEIGHT = 1.8;
-/** The footprint `Body.navigate` probes for a drop ahead: ground must be within a step of the feet there. */
+/** Footprint a drop is looked for under: ground must be within a step of the feet there. Small, so a body can walk right to an edge. */
 const SUPPORT_RADIUS = 0.1;
 /** A straight walk is checked this often, m: close enough that a stair never rises two steps between samples. */
 const SAMPLE = 0.25;
@@ -74,6 +74,27 @@ export class NavGrid {
     return best;
   }
 
+  /**
+   * The ground a body at `y` stands on at (x, z): under its centre or, over a crack too narrow to fall into
+   * (masonry boxes need not meet exactly), what holds it on both sides. The planner and the body both ask this,
+   * so they agree on what a drop is.
+   */
+  footing(x: number, z: number, y: number): number {
+    const under = this.ground(x, z, y, SUPPORT_RADIUS);
+    return y - under <= REACH ? under : Math.max(under, this.across(x, z, y));
+  }
+
+  /**
+   * The lower side of a crack the body straddles (up to 0.4 m between two tops), whichever way it runs.
+   * A real edge has one side only, so this finds nothing there.
+   */
+  private across(x: number, z: number, y: number): number {
+    return Math.max(
+      Math.min(this.ground(x - BODY_RADIUS, z, y, 0), this.ground(x + BODY_RADIUS, z, y, 0)),
+      Math.min(this.ground(x, z - BODY_RADIUS, y, 0), this.ground(x, z + BODY_RADIUS, y, 0)),
+    );
+  }
+
   /** The height a body standing at `y` has after moving to (x, z), or null: a wall, a low beam or a drop. */
   step(x: number, z: number, y: number): number | null {
     let floor = 0;
@@ -90,6 +111,7 @@ export class NavGrid {
       if (top > floor) floor = top;
       if (top > support && overlaps(box, x, z, SUPPORT_RADIUS)) support = top;
     }
+    if (y - support > REACH) support = Math.max(support, this.across(x, z, y));
     // `floor - support`: never let a footprint creep up the side of a stair and strand the body there.
     return y - support > REACH || floor - support > REACH || ceiling < floor + BODY_HEIGHT ? null : floor;
   }
@@ -99,7 +121,7 @@ export class NavGrid {
    * footprint holds it up (or it is still falling the last of a step).
    */
   settle(at: NavPoint): NavPoint {
-    const ground = this.ground(at.x, at.z, at.y, SUPPORT_RADIUS);
+    const ground = this.footing(at.x, at.z, at.y);
     const stranded = at.y - ground > REACH && at.y - ground <= HOP;
     return { x: at.x, z: at.z, y: stranded ? ground : at.y };
   }

@@ -148,10 +148,26 @@ export function archerWarn(rate: number, seed: number): Float32Array {
   return finish(data, rate, 0.85);
 }
 
+/** Crickets on a warm night, three seconds: two of them, each trilling at its own pitch and in its own time. */
+export function cricket(rate: number, seed: number): Float32Array {
+  const rand = noise(seed);
+  const [near, far] = [{ hz: 4300, every: 0.62, late: 0 }, { hz: 3850, every: 0.83, late: 0.27 }];
+  const chirp = (t: number, { hz, every, late }: typeof near): number => {
+    const u = (t + late) % every;
+    const pulse = Math.max(0, Math.sin(TAU * 27 * u)) ** 2;
+    return u < 0.26 ? Math.sin(TAU * hz * t) * pulse * Math.sin((Math.PI * u) / 0.26) : 0;
+  };
+  const data = buffer(3, rate, (t) => {
+    const swell = Math.min(1, t / 0.4, (3 - t) / 0.4);
+    return (chirp(t, near) + 0.5 * chirp(t, far) + rand() * 0.004) * swell;
+  });
+  return finish(data, rate, 0.7);
+}
+
 type Renderer = (rate: number, seed: number) => Float32Array;
 export const SYNTH: Readonly<Record<string, Renderer>> = {
   bow_draw: bowDraw, arrow_loose: arrowLoose, arrow_thud: arrowThud, arrow_whiz: arrowWhiz,
-  knife_throw: knifeThrow, knife_stick: knifeStick, archer_warn: archerWarn,
+  knife_throw: knifeThrow, knife_stick: knifeStick, archer_warn: archerWarn, cricket,
 };
 
 /** Renders the file `stem_N` (variant N, 1-based) or a bare `stem`; null when no renderer matches. */

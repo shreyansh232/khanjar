@@ -11,12 +11,11 @@ export type Weapon = 'spear' | 'khanjar';
 
 /** Clip names inside animations.glb. */
 export type ClipName =
-  | 'Idle_Loop' | 'Idle_Talking_Loop' | 'Idle_FoldArms_Loop' | 'Walk_Loop' | 'Walk_Formal_Loop'
-  | 'Jog_Fwd_Loop' | 'Sprint_Loop' | 'Jump_Start' | 'Jump_Loop' | 'Death01' | 'Punch_Cross'
-  | 'Sword_Attack' | 'ClimbUp_1m_RM' | 'Melee_Hook' | 'Melee_Hook_Rec' | 'Jump_Land' | 'Roll'
-  | 'Hit_Chest' | 'Hit_Head' | 'Hit_Knockback' | 'Sword_Idle' | 'Sword_Block' | 'Sword_Regular_A'
-  | 'Sword_Regular_B' | 'Sword_Regular_C' | 'Sword_Regular_Combo' | 'Punch_Jab' | 'Idle_Shield_Break'
-  | 'Crouch_Idle_Loop' | 'Crouch_Fwd_Loop' | 'NinjaJump_Start' | 'NinjaJump_Idle_Loop' | 'NinjaJump_Land';
+  | 'Idle_Loop' | 'Idle_Talking_Loop' | 'Idle_FoldArms_Loop' | 'Walk_Formal_Loop' | 'Jog_Fwd_Loop' | 'Sprint_Loop'
+  | 'Walk_Fwd' | 'Jog_Slow_Fwd' | 'Walk_Back' | 'Jog_Back' | 'Walk_Left' | 'Walk_Right' | 'Jog_Left' | 'Jog_Right'
+  | 'Jump_Start' | 'Jump_Loop' | 'Jump_Land' | 'Roll' | 'ClimbUp_1m_RM' | 'Death01' | 'Hit_Chest' | 'Hit_Head'
+  | 'Hit_Knockback' | 'Sword_Idle' | 'Sword_Block' | 'Idle_Shield_Break' | 'Punch_Jab' | 'Punch_Cross'
+  | 'Cut_A' | 'Cut_B' | 'Cut_C' | 'Cut_Overhead' | 'Counter_Cut' | 'Stab_Hook' | 'Crouch_Idle_Loop' | 'Crouch_Fwd_Loop';
 
 export interface Variant {
   readonly person: PersonId;
@@ -46,13 +45,12 @@ export const ARMAN_DYES = {
 const SKIN_TONES = [0xffffff, 0xe2d2c4, 0xc4aa96, 0xf6e6d6] as const;
 
 const BASE_CLIPS: Record<AnimName, ClipName> = {
-  idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Sprint_Loop', jump: 'Jump_Start', fall: 'Jump_Loop',
-  climb: 'ClimbUp_1m_RM', hang: 'Idle_Loop', roll: 'Roll', stab: 'Punch_Cross', die: 'Death01',
-  guard: 'Sword_Idle', block: 'Sword_Block', slash1: 'Sword_Regular_A', slash2: 'Sword_Regular_B',
-  slash3: 'Sword_Regular_C', jab: 'Punch_Jab', cross: 'Punch_Cross', heavy: 'Sword_Attack',
-  counter: 'Sword_Regular_Combo', finisher: 'Sword_Regular_C', shove: 'Punch_Cross', hitChest: 'Hit_Chest',
-  hitHead: 'Hit_Head', knockback: 'Hit_Knockback', stagger: 'Idle_Shield_Break', dodge: 'Roll',
-  kneel: 'Crouch_Idle_Loop', talk: 'Idle_Talking_Loop',
+  idle: 'Idle_Loop', walk: 'Walk_Fwd', run: 'Jog_Fwd_Loop', jump: 'Jump_Start', fall: 'Jump_Loop',
+  climb: 'ClimbUp_1m_RM', hang: 'Idle_Loop', roll: 'Roll', stab: 'Stab_Hook', die: 'Death01',
+  guard: 'Sword_Idle', block: 'Sword_Block', slash1: 'Cut_A', slash2: 'Cut_B', slash3: 'Cut_C',
+  jab: 'Punch_Jab', cross: 'Punch_Cross', heavy: 'Cut_Overhead', counter: 'Counter_Cut', finisher: 'Cut_C',
+  shove: 'Punch_Cross', hitChest: 'Hit_Chest', hitHead: 'Hit_Head', knockback: 'Hit_Knockback',
+  stagger: 'Idle_Shield_Break', dodge: 'Roll', land: 'Jump_Land', kneel: 'Crouch_Idle_Loop', talk: 'Idle_Talking_Loop',
 };
 
 /** Small deterministic hash → [0, 1). */
@@ -82,7 +80,7 @@ export function pickVariant(role: CharacterRole, seed: number): Variant {
 function playerVariant(): Variant {
   return {
     person: 'arman', dyes: ARMAN_DYES, skin: SKIN_TONES[0], weapon: 'khanjar', shield: false, talwar: true, swordLength: 0.78, girth: 1, height: 1.78,
-    clips: { ...BASE_CLIPS, run: 'Jog_Fwd_Loop', stab: 'Melee_Hook' },
+    clips: BASE_CLIPS,
   };
 }
 
@@ -96,7 +94,7 @@ function guardVariant(seed: number): Variant {
       ? { main: 0x9c6d28, second: 0x6e2a20, sash: 0x5e1f1a, turban: 0x7e2a20, trim: 0xb98a3e, legs: 0xb8ab90 }
       : { main: 0x7e2820, second: 0x3a2a26, sash: 0xa67a30, turban: 0xb07f34, trim: 0xb98a3e, legs: 0x4a3a30 },
     skin: pick(SKIN_TONES, seed, 2), weapon: 'spear', shield: mailed, talwar: true, swordLength: 0.74, girth: 1, height: 1.8,
-    clips: { ...BASE_CLIPS, run: 'Jog_Fwd_Loop', stab: 'Sword_Attack' },
+    clips: { ...BASE_CLIPS, stab: 'Cut_Overhead' },
   };
 }
 
@@ -113,7 +111,7 @@ function agileVariant(seed: number): Variant {
   const base = guardVariant(seed);
   return {
     ...base, person: 'agile', shield: false, dyes: { main: 0x3a6076, second: 0x2a3e4c, sash: 0xb07f34, turban: 0xb07f34, trim: 0xd0b070 },
-    swordLength: 0.62, girth: 0.95, height: 1.74, clips: { ...base.clips, heavy: 'Sword_Regular_B' },
+    swordLength: 0.62, girth: 0.95, height: 1.74, clips: { ...base.clips, heavy: 'Cut_B' },
   };
 }
 
@@ -129,7 +127,7 @@ function targetVariant(): Variant {
   return {
     person: 'mukund', dyes: { main: 0xe9e2cf, second: 0x7a1f28, pale: 0xe4dcc6, sash: 0xb98a3a, turban: 0xefe6d0, trim: 0xd2a24a },
     skin: SKIN_TONES[3], weapon: null, shield: false, talwar: true, swordLength: 0, girth: 1, height: 1.76,
-    clips: { ...BASE_CLIPS, walk: 'Walk_Formal_Loop', idle: 'Idle_FoldArms_Loop', run: 'Jog_Fwd_Loop' },
+    clips: { ...BASE_CLIPS, walk: 'Walk_Formal_Loop', idle: 'Idle_FoldArms_Loop' },
   };
 }
 
@@ -150,7 +148,7 @@ function civilianVariant(seed: number): Variant {
     person, dyes: { main: cloth, second: other, sash: pick(sashes, seed, 13), turban: other, trim: 0xb08a48 },
     skin: pick(SKIN_TONES, seed, 9), weapon: null, shield: false, talwar: false, swordLength: 0, girth: 1,
     height: female ? 1.6 : 1.68 + 0.04 * Math.floor(rand(seed, 11) * 3),
-    clips: { ...BASE_CLIPS, idle: pick(female ? FEMALE_IDLES : IDLES, seed, 6), run: 'Jog_Fwd_Loop' },
+    clips: { ...BASE_CLIPS, idle: pick(female ? FEMALE_IDLES : IDLES, seed, 6) },
   };
 }
 

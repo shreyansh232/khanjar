@@ -10,7 +10,8 @@ export interface Point { x: number; y: number; z: number }
 export interface GameEvents {
   /** Player movement. `surface` is what was stood on: street, roof, plank or prop. */
   jump: { at: Point };
-  land: { at: Point; speed: number; surface: Surface };
+  /** `speed`: downward, at impact. `cushion`: what broke the fall (a hard one with 'none' hurts). */
+  land: { at: Point; speed: number; surface: Surface; cushion?: 'none' | 'roll' | 'controlled' | 'soft' };
   roll: { at: Point };
   vault: { at: Point };
   /** A hand closed on a ledge while climbing (one per hand placement). */
@@ -73,7 +74,7 @@ export interface GameEvents {
   // Story. Play is frozen between start and end (audio can duck under the scene).
   cutsceneStart: { scene: CutsceneId };
   cutsceneEnd: { scene: CutsceneId; skipped: boolean };
-  /** A scene asks for a sound: a bank of audio/banks.ts, or `music:<phrase>` of the score (`music:` alone: let it go). */
+  /** A scene, or the level, asks for a sound: a bank of audio/banks.ts, or `music:<phrase>` of the score (`music:` alone: let it go), or how much of the `world` stays audible (`gain`). */
   sceneCue: { sound: string; at?: Point; gain?: number; rate?: number };
   /** Play stopped or resumed (pause menu, lost focus): the world is frozen while `paused`. */
   pause: { paused: boolean };
@@ -81,8 +82,8 @@ export interface GameEvents {
   footstep: { at: Point; surface: Surface; speed: number; by: 'player' | 'npc' };
 }
 
-/** The in-engine scenes: the opening, meeting the mark, his last words, and the report at the safehouse. */
-export type CutsceneId = 'prologue' | 'target' | 'kill' | 'ending';
+/** The in-engine scenes: the opening, the pigeon over the qila, meeting the mark, his last words, and the report at the safehouse. */
+export type CutsceneId = 'prologue' | 'pigeon' | 'target' | 'kill' | 'ending';
 /** How a kill happened, for presentation (sound, camera). */
 export type KillKind = 'stealth' | 'drop' | 'strike' | 'counter' | 'finisher' | 'streak';
 export type Archetype = 'regular' | 'brute' | 'agile' | 'archer';

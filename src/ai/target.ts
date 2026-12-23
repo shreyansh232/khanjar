@@ -69,6 +69,10 @@ export class Target implements TargetView {
     this.body.kill();
   }
 
+  flinch(push: { x: number; z: number }, force: number): void {
+    this.body.flinch(push, force);
+  }
+
   resume(): void {
     if (this.body.alive) this.body.animate(this.pause > 0 ? 'idle' : 'walk', false, true);
   }

@@ -1,76 +1,199 @@
-// Ending (~15.6 s) on the safehouse roof: what the Iron Hand is buying with the coming war — read by Arman
-// from Rai Mukund's ledger if he took it, learned from the Qasid's informants if not — and his father's seal.
-import type { Scene, Shot, Vec2 } from '../types';
-import { around, facingToward, SEED, SPEAKER } from './shared';
+// The report, on the safehouse roof: 45 to 85 s, by what was done on the way. Dayaram has the pigeon back, and heard one
+// thing about the evening, whichever way it went. If Arman opened the cells, one of those he let out has walked here to
+// say what was under the marble. If others died, he is asked who sent him their names. Then the book: Jafar Beg's seal
+// was not stolen to be put on those pages, because it is on them while he lived and stops when he died. Arman reads that
+// off the pages himself, or is told it, if he came home without the book.
+import { makePigeon } from '../../game/pigeon';
+import type { WayIn } from '../../game/places';
+import { SIZE } from '../operator';
+import type { Scene, Shot, ShotSource, Vec2 } from '../types';
+import { rumour, type Deeds, type Rumour } from './deeds';
+import { facingToward, SEED, SPEAKER } from './shared';
 import type { StoryRefs } from './refs';
 
 const ROOF_Y = 7;
-/** Arman on the reed mat, Dayaram stepping out from the pigeon loft. */
-const ARMAN_AT: Vec2 = [19.9, 33.4];
-const ELDER_AT: Vec2 = [21.7, 34.4];
-const ARMAN_FACING = facingToward(ARMAN_AT, ELDER_AT);
-const ELDER_FACING = facingToward(ELDER_AT, ARMAN_AT);
+const ARMAN: Vec2 = [19, 33.9];
+const ELDER: Vec2 = [19.7, 35.3];
+const MASON: Vec2 = [21, 34.1];
+/** Toward the qila, over the parapet. */
+const QILA: Vec2 = [-110, 0];
 
-const cast = [
-  { id: 'arman', at: ARMAN_AT, y: ROOF_Y, facing: ARMAN_FACING, anims: [{ t: 0, anim: 'idle' as const }] },
-  { id: 'elder', role: 'civilian' as const, seed: SEED.elder, at: ELDER_AT, y: ROOF_Y, facing: ELDER_FACING, anims: [{ t: 0, anim: 'talk' as const }] },
-];
-
-/** Arman answers differently once he has read the ledger himself. */
-const seen = (ledger: boolean): Shot => ({
-  duration: 3.6,
-  fadeIn: 0.25,
-  cast,
-  camera: [
-    { t: 0, pos: [20.4, 8.6, 29.8], look: [20.8, 8.3, 34], fov: 48 },
-    { t: 3.6, pos: [20.6, 8.55, 30.4], look: [20.8, 8.3, 34], fov: 44 },
-  ],
-  lines: ledger
-    ? [
-      { at: 0.2, speaker: SPEAKER.elder, text: 'You were inside the qila. Did you reach his desk?' },
-      { at: 1.5, speaker: SPEAKER.arman, text: 'I did. I have read it myself.' },
-    ]
-    : [
-      { at: 0.2, speaker: SPEAKER.elder, text: 'You were seen?' },
-      { at: 1.3, speaker: SPEAKER.arman, text: 'Only by him. I wanted him to know my face.' },
-    ],
-});
-
-/** Side-on two-shot: both faces in profile, the city behind them. */
-const ledgerShot = (read: boolean): Shot => ({
-  duration: 4.4,
-  camera: [
-    { t: 0, pos: around(ARMAN_AT, ARMAN_FACING, 1.0, -3.4, ROOF_Y + 1.7), look: [20.8, ROOF_Y + 1.35, 33.9], fov: 40 },
-    { t: 4.4, pos: around(ARMAN_AT, ARMAN_FACING, 1.1, -3.1, ROOF_Y + 1.65), look: [20.8, ROOF_Y + 1.35, 33.9], fov: 37 },
-  ],
-  lines: [read
-    ? { at: 0.2, speaker: SPEAKER.arman, text: 'Saltpetre in the marble carts. Grain held off the markets. Eleven lakh lent to Prince Murad. They are buying an emperor.' }
-    : { at: 0.2, speaker: SPEAKER.elder, text: 'The qiladar’s munshi talks when the Qasid pay him: saltpetre in the marble carts, grain held off the markets, eleven lakh lent to Prince Murad. They are buying an emperor.' }],
-});
-
-/** Arman alone against the city, from in front and to his left, far enough back to see him and the fort. */
-const seal = (read: boolean): Shot => ({
-  duration: 3.8,
-  camera: [
-    { t: 0, pos: around(ARMAN_AT, ARMAN_FACING, 3.4, -1.5, ROOF_Y + 1.5), look: around(ARMAN_AT, 0, 0, 0, ROOF_Y + 1.4), fov: 38 },
-    { t: 3.8, pos: around(ARMAN_AT, ARMAN_FACING, 3.1, -1.3, ROOF_Y + 1.5), look: around(ARMAN_AT, 0, 0, 0, ROOF_Y + 1.4), fov: 35 },
-  ],
-  lines: [read
-    ? { at: 0.2, speaker: SPEAKER.arman, text: 'My father’s seal. On every page — until the month he died.' }
-    : { at: 0.2, speaker: SPEAKER.arman, text: 'They kept my father’s seal in their accounts. Somewhere there is a page with his name — I will find it.' }],
-});
-
-/** Wide over the city toward the fort as the light goes. */
-const war: Shot = {
-  duration: 3.8,
-  fadeOut: 0.6,
-  camera: [
-    { t: 0, pos: [16.5, 9.6, 36.5], look: [2, 8.8, 28], fov: 50 },
-    { t: 3.8, pos: [15.5, 10.6, 37.2], look: [-2, 9.4, 27], fov: 50 },
-  ],
-  lines: [{ at: 0.2, speaker: SPEAKER.elder, text: 'He came to us that month, wanting out. The war is coming, Arman — and Ghazanfar is next.' }],
+/** The bird went over what he had to go through. */
+const SHE_DID_NOT: Record<WayIn, string> = {
+  gate: 'She did not have to walk.', drain: 'She did not have to crawl.', wall: 'She did not have to climb.',
+  postern: 'She did not have to find the key.', skylight: 'She did not have to climb.',
+};
+const RUMOURS: Record<Rumour, readonly [elder: string, arman: string]> = {
+  sky: ['They are saying the sky fell on him.', 'There was a hole in it.'],
+  key: ['The qila has lost a key.', 'I have not.'],
+  backDoor: ['They swear nobody passed the front of his counting-room.', 'It has a back.'],
+  silence: ['They beat that drum for an hour, and could not say for whom.', 'Nobody saw me.'],
+  drum: ['That drum was for you.', 'They saw my face.'],
 };
 
+type Who = 'elder' | 'arman' | 'mason';
+/** One of them, close, saying `lines` ([second, text]) to another. */
+const face = (id: Who, duration: number, ...lines: readonly (readonly [at: number, text: string])[]): Shot => ({
+  duration, focus: id,
+  camera: (op) => op.single(id, { size: SIZE.close, seconds: duration, with: id === 'elder' ? 'arman' : 'elder', without: id === 'mason' ? [] : ['mason'] }),
+  lines: lines.map(([at, text]) => ({ at, speaker: SPEAKER[id], text })),
+});
+/** The two of them, small against the city. */
+const together = (duration: number, ...lines: readonly (readonly [at: number, who: Who, text: string])[]): Shot => ({
+  duration,
+  camera: (op) => op.two('arman', 'elder', { size: SIZE.wide, seconds: duration }),
+  lines: lines.map(([at, who, text]) => ({ at, speaker: SPEAKER[who], text })),
+});
+
+const onTheRoof: Pick<Shot, 'fadeIn' | 'cast' | 'sounds'> = {
+  fadeIn: 0.5,
+  cast: [
+    { id: 'arman', at: ARMAN, y: ROOF_Y, facing: facingToward(ARMAN, ELDER), look: 'elder', anims: [{ t: 0, anim: 'idle' }] },
+    { id: 'elder', role: 'civilian', seed: SEED.elder, at: ELDER, y: ROOF_Y, facing: facingToward(ELDER, ARMAN), look: 'arman', anims: [{ t: 0, anim: 'idle' }] },
+  ],
+  sounds: [{ t: 0, sound: 'world', gain: 0.6 }, { t: 0.6, sound: 'wings', gain: 0.7 }],
+};
+
+/** What the bazaar already says; after a word about the bird, if she was sent. */
+function meet({ pigeon, wayIn, ...how }: Deeds): Shot[] {
+  const [said, answered] = RUMOURS[rumour(how)];
+  if (!pigeon) return [{ ...together(6.2, [0.8, 'elder', said], [4.2, 'arman', answered]), ...onTheRoof }];
+  return [
+    { ...together(5.6, [0.8, 'elder', 'The bird was home before you.'], [3.2, 'arman', SHE_DID_NOT[wayIn ?? 'gate']]), ...onTheRoof },
+    face('elder', 3.9, [0.4, said]),
+    face('arman', 2.6, [0.4, answered]),
+  ];
+}
+
+const unnamed = (): Shot[] => [
+  face('elder', 3.8, [0.6, 'And the others? Who sent you their names?']),
+  face('arman', 2.4),
+];
+
+/** One of the three from the cells; the lines fit a man or a woman, whoever the seed gives. */
+const visitor = (): Shot[] => [
+  {
+    duration: 4.2, lines: [{ at: 0.6, speaker: SPEAKER.elder, text: 'Someone here says you opened a door.' }],
+    cast: [
+      { id: 'mason', role: 'civilian', seed: SEED.mason, at: MASON, y: ROOF_Y, facing: facingToward(MASON, ARMAN), look: 'arman', anims: [{ t: 0, anim: 'idle' }] },
+      { id: 'elder', facing: facingToward(ELDER, MASON), look: 'mason' },
+      { id: 'arman', facing: facingToward(ARMAN, MASON), look: 'mason' },
+    ],
+    camera: (op) => op.single('elder', { size: SIZE.medium, seconds: 4.2, with: 'mason' }),
+  },
+  { ...face('mason', 5.2, [0.4, 'I asked what was under the marble. They gave me eleven days to forget it.']), cast: [{ id: 'mason', anims: [{ t: 0.2, anim: 'talk' }] }] },
+  { ...face('arman', 1.8, [0.3, 'What was it?']), cast: [{ id: 'mason', anims: [{ t: 0, anim: 'idle' }] }] },
+  face('mason', 3.2, [0.5, 'Saltpetre. Enough for a war.']),
+  face('arman', 1.7, [0.4, 'Whose?']),
+  face('mason', 3, [0.6, 'That is what I asked them.']),
+  {
+    ...together(4, [1.2, 'elder', 'You and I were alone tonight.']),
+    cast: [
+      { id: 'mason', at: MASON, y: ROOF_Y, walkTo: [26.4, 30.6], walkTime: 4, look: null, anims: [{ t: 0, anim: 'walk' }] },
+      { id: 'elder', facing: facingToward(ELDER, ARMAN), look: 'mason' },
+      { id: 'arman', facing: facingToward(ARMAN, ELDER), look: 'mason' },
+    ],
+  },
+];
+
+/** Three months of the book. The seal is on two of them. */
+const pages: Shot = {
+  duration: 11.6,
+  camera: [{ t: 0, pos: [20.4, 8.6, 29.8], look: [20.8, 8.3, 34], fov: 48 }],
+  sheets: [{ at: 0, name: 'shawwal', sealed: -1 }, { at: 3.6, name: 'zulqada', sealed: -1 }, { at: 6.6, name: 'zulhijja' }],
+  sounds: [{ t: 0, sound: 'page' }, { t: 3.6, sound: 'page' }, { t: 6.6, sound: 'page' }, { t: 9.2, sound: 'music:seal' }],
+  lines: [
+    { at: 0.5, speaker: SPEAKER.arman, text: 'Shawwal. Forty carts, and his seal.' },
+    { at: 4, speaker: SPEAKER.arman, text: 'The next month. His seal.' },
+    { at: 7, speaker: SPEAKER.arman, text: 'Then two men, a hundred rupees.' },
+    { at: 9.4, speaker: SPEAKER.arman, text: 'And no seal.' },
+  ],
+};
+
+const alone: Shot['cast'] = [
+  { id: 'elder', facing: facingToward(ELDER, ARMAN), look: 'arman', anims: [{ t: 0, anim: 'idle' }] },
+  { id: 'arman', facing: facingToward(ARMAN, ELDER), look: 'elder' },
+];
+
+const withBook = (): Shot[] => [
+  { ...face('elder', 2, [0.4, 'The book.']), cast: alone },
+  face('arman', 2.4, [0.6, 'I read it.']),
+  face('elder', 3.2, [0.4, 'A courier does not read what he carries.']),
+  face('arman', 5.2, [0.5, 'They took his seal from his body. I thought they wanted it for their papers.']),
+  pages,
+  face('arman', 3.2, [0.9, 'He was alive in Shawwal.']),
+];
+
+const withoutBook = (): Shot[] => [
+  { ...face('elder', 2, [0.4, 'The book.']), cast: alone },
+  face('arman', 2.6, [0.6, 'I left it.']),
+  face('elder', 5.6, [0.4, 'Then Ghazanfar is reading it tonight.'], [3, 'I can tell you what he will find.']),
+  face('arman', 2.8, [0.4, 'A courier never reads.']),
+  {
+    ...face('elder', 5.4, [1, 'Your father’s seal. On every page, until the week he died.']),
+    sounds: [{ t: 1, sound: 'music:seal' }],
+  },
+  face('arman', 2.6, [1, 'He was alive.']),
+];
+
+const heAsked = (): Shot[] => [
+  face('elder', 5.4, [1.4, 'He came to me that week. He asked how a man takes back his name.']),
+  face('arman', 2.6, [0.6, 'What did you tell him?']),
+  face('elder', 2.4, [0.8, 'To wait.']),
+  face('arman', 2.8, [0.9, 'He asked me too.']),
+  together(5, [0.5, 'arman', 'I said he should not have sealed it.']),
+];
+
+/** From behind them, over the roofs to the qila. The bird goes up from Dayaram's hands and back the way she came. */
+function last({ book, pigeon }: Deeds, fly: ((t: number) => void) | null): Shot {
+  const turned = { y: ROOF_Y, look: [QILA[0], 10, QILA[1]] as const, anims: [{ t: 0, anim: 'idle' as const }] };
+  return {
+    duration: 6.4,
+    fadeOut: 1.2,
+    cast: [{ id: 'arman', at: ARMAN, facing: facingToward(ARMAN, QILA), ...turned }, { id: 'elder', at: ELDER, facing: facingToward(ELDER, QILA), ...turned }],
+    camera: [
+      { t: 0, pos: [22.35, 8.55, 34.95], look: [-40, 9, 18.5], fov: 42 },
+      { t: 6.4, pos: [22.75, 8.75, 34.55], look: [-40, 9.6, 18.5], fov: 42 },
+    ],
+    each: fly ?? undefined,
+    sounds: pigeon ? [{ t: 0.9, sound: 'wings' }] : [],
+    lines: [
+      { at: 0.6, speaker: SPEAKER.elder, text: book ? 'What will you do with it?' : 'And now?' },
+      { at: 2.8, speaker: SPEAKER.arman, text: book ? 'Read the rest.' : 'Now I want the book.' },
+    ],
+  };
+}
+
+/** Second at which she goes up, and how fast she climbs and draws away, m/s. */
+const UP_AT = 0.9;
+const AWAY: readonly [x: number, y: number, z: number] = [-7.4, 1.15, -1.7];
+const FROM: readonly [x: number, y: number, z: number] = [19.1, 8.3, 35];
+
 export function ending(refs: StoryRefs): Scene {
-  return { id: 'ending', shots: [seen(refs.ledger), ledgerShot(refs.ledger), seal(refs.ledger), war], finish: refs.restorePlayer };
+  const { deeds } = refs;
+  const bird = deeds.pigeon ? makePigeon() : null;
+  if (bird) {
+    bird.root.visible = false;
+    refs.scene.add(bird.root);
+  }
+  const fly = bird && ((t: number): void => {
+    const s = t - UP_AT;
+    bird.root.visible = s > 0;
+    // She drops a little off the hand before the wings take her.
+    bird.root.position.set(FROM[0] + AWAY[0] * s, FROM[1] + AWAY[1] * s - 0.5 * Math.exp(-3 * s) * Math.sin(s * 4), FROM[2] + AWAY[2] * s);
+    bird.root.lookAt(bird.root.position.x + AWAY[0], bird.root.position.y + AWAY[1], bird.root.position.z + AWAY[2]);
+    bird.pose(t, true);
+  });
+  const shots: ShotSource[] = [
+    ...meet(deeds), ...(deeds.bystanders > 0 ? unnamed() : []), ...(deeds.freed ? visitor() : []),
+    ...(deeds.book ? withBook() : withoutBook()), ...heAsked(), last(deeds, fly),
+  ];
+  return {
+    id: 'ending',
+    shots,
+    finish: () => {
+      if (bird) refs.scene.remove(bird.root);
+      refs.restorePlayer();
+    },
+  };
 }

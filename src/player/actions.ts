@@ -31,6 +31,17 @@ export function roll(dir: { x: number; z: number }, speed: number): PlayerAction
   };
 }
 
+/** Buckles under a hard landing for `seconds`, then rises; nothing else can be done meanwhile. */
+export function buckle(seconds: number): PlayerAction {
+  let time = 0;
+  return {
+    update(dt) {
+      time += dt;
+      return { position: null, anim: 'land', done: time >= seconds };
+    },
+  };
+}
+
 /** A quick hop over a low obstacle (or, taking `time`, a scramble up onto a tall one). */
 export function vault(from: Vec3, to: Vec3, rise: number, time: number = PARKOUR.vaultTime): PlayerAction {
   let t = 0;

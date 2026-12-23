@@ -45,6 +45,11 @@ export class AttackChain {
     return this.advance(durations);
   }
 
+  /** The step under way takes `seconds` longer (he had to run in first). */
+  extend(seconds: number): void {
+    if (this.remaining > 0) this.remaining += seconds;
+  }
+
   /** The chain was cut short (blocked, hurt, a different move): the next press starts at step 1. */
   break(): void {
     this.step = 0;

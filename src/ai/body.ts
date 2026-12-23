@@ -4,9 +4,10 @@ import { Frustum, Matrix4, Sphere, Vector3, type Camera } from 'three';
 import { STEP_HEIGHT, type CollisionWorld } from '../core/collision';
 import type { AnimName, Character, CharacterRole, GameContext } from '../core/types';
 import { castsShadow, type LodState, lodStep, newLodState } from '../characters/animationLod';
+import { GroundContact } from '../characters/groundContact';
 import { distanceXZ, headingTo, turnToward, type P2 } from './geometry';
 import { stepToward } from './path';
-import { PathFollower, pathfinderFor } from './pathfinder';
+import { PathFollower, type Pathfinder, pathfinderFor } from './pathfinder';
 import { type Goal, LEVEL_TOLERANCE } from './pathSearch';
 
 const BODY_RADIUS = 0.3;
@@ -15,14 +16,12 @@ const TURN_RATE = 6;
 const ARRIVE_DISTANCE = 0.35;
 /** Falling bodies accelerate at this rate, m/s². */
 const GRAVITY = 20;
-/** Footprint used to look for a drop ahead (small, so a guard can walk right to an edge). */
-const EDGE_PROBE = 0.1;
+/** A set-back shorter than this would leave him where he is stuck, m. */
+const SET_BACK_AT_LEAST = 0.2;
 /** Tolerance on a step's height, so floats cannot turn a step into a drop. */
 const STEP_REACH = STEP_HEIGHT + 1e-3;
 /** A footprint can hold a body this high over the stair its centre is going down; any more is a real drop. */
 const HOP = 1.2;
-/** How quickly the measured ground speed follows actual movement, 1/s. */
-const SPEED_SMOOTHING = 8;
 /** Scratch vector for per-frame movement. */
 const STEP = new Vector3();
 /** Bounding sphere (about the waist) used to decide whether a character is on screen. */
@@ -38,13 +37,12 @@ export class Body {
   facing = 0;
   private anim: AnimName | null = null;
   private living = true;
-  private readonly lastPosition = new Vector3();
-  private groundSpeed = 0;
   private fallSpeed = 0;
   private readonly lod: LodState;
   private readonly camera: Camera;
   private casting = true;
   private readonly path: PathFollower;
+  private readonly feet: GroundContact;
   private readonly world: CollisionWorld;
   /** Set for characters that must animate every frame (fighting guards, the target); the dead always do. */
   priority = false;
@@ -55,6 +53,7 @@ export class Body {
     this.lod = newLodState(seed % 4);
     this.character = ctx.characters.create(role, seed);
     this.path = new PathFollower(this.character.root.position);
+    this.feet = new GroundContact(this.character, ctx.collision);
     ctx.scene.add(this.character.root);
   }
 
@@ -75,6 +74,11 @@ export class Body {
   kill(fall: AnimName = 'die'): void {
     this.living = false;
     this.animate(fall, true, true);
+  }
+
+  /** Rocks him the way of a blow (unit `push`, ground plane); a dying man falls that way. */
+  flinch(push: P2, force: number): void {
+    this.character.flinch(push, force);
   }
 
   /** Switches animation only when it changes (or `restart` asks), so clips are not restarted every frame. */
@@ -107,22 +111,15 @@ export class Body {
     this.anim = null;
     this.living = true;
     this.path.reset();
-    this.lastPosition.copy(this.position);
-    this.groundSpeed = 0;
   }
 
   /** Applies facing to the scene graph and advances the character's animation. */
   update(dt: number): void {
     this.character.root.rotation.y = this.facing;
-    if (dt > 0) {
-      const moved = Math.hypot(this.position.x - this.lastPosition.x, this.position.z - this.lastPosition.z);
-      this.groundSpeed += (moved / dt - this.groundSpeed) * Math.min(1, dt * SPEED_SMOOTHING);
-      this.character.matchSpeed(this.groundSpeed);
-    }
-    this.lastPosition.copy(this.position);
     const priority = this.priority || !this.living;
     const distance = this.position.distanceTo(this.camera.position);
     this.updateShadow(distance);
+    this.feet.update(distance);
     const due = lodStep(this.lod, dt, {
       distance,
       onScreen: priority || this.onScreen(),
@@ -165,22 +162,36 @@ export class Body {
     this.position.y = Math.max(floor, y - this.fallSpeed * dt);
   }
 
-  /** Walks to `goal`, round walls and up and down stairs (see pathfinder.ts). True on arrival. */
-  navigate(collision: CollisionWorld, goal: Goal, speed: number, dt: number): boolean {
+  /** Walks to `goal`, round walls and up and down stairs (see pathfinder.ts), facing `watch` if given. True on arrival. */
+  navigate(collision: CollisionWorld, goal: Goal, speed: number, dt: number, watch?: P2): boolean {
     if (this.arrived(goal)) return true;
-    const next = this.path.steer(pathfinderFor(collision), goal, dt);
-    if (next) this.dash(collision, next, speed, dt);
+    const finder = pathfinderFor(collision);
+    const next = this.path.steer(finder, goal, dt);
+    if (next) {
+      const { x, z } = this.position;
+      this.dash(collision, next, speed, dt, watch);
+      const held = Math.hypot(this.position.x - x, this.position.z - z) < speed * dt * 0.1;
+      if (this.path.balked(held, dt)) this.setBack(collision, finder);
+    }
     return this.arrived(goal);
+  }
+
+  /** Stuck where the planner sees no obstacle: moves him to a cell beside him, to plan afresh from there. */
+  private setBack(collision: CollisionWorld, finder: Pathfinder): void {
+    finder.balks++;
+    const cell = finder.grid.near(finder.grid.settle(this.position), true)
+      .find((c) => distanceXZ(c, this.position) > SET_BACK_AT_LEAST);
+    if (cell) this.push(collision, cell.x - this.position.x, cell.z - this.position.z);
   }
 
   /**
    * One step straight towards `goal`, sliding along walls and edges and never off a drop (a guard on a wall walk
    * stops at its edge). For short moves and blind flight, where a search would be wasted.
    */
-  dash(collision: CollisionWorld, goal: P2, speed: number, dt: number): void {
+  dash(collision: CollisionWorld, goal: P2, speed: number, dt: number, watch: P2 = goal): void {
     pathfinderFor(collision).grid.refresh();
     const next = stepToward(this.position, goal, speed * dt);
-    this.turnTo(headingTo(this.position, goal), dt);
+    this.turnTo(headingTo(this.position, watch), dt);
     const { x, z } = this.position;
     let to: P2 = next;
     if (this.dropsAt(collision, to)) to = { x: next.x, z };
@@ -192,10 +203,10 @@ export class Body {
   private dropsAt(collision: CollisionWorld, next: P2): boolean {
     const { x, y, z } = this.position;
     const { grid } = pathfinderFor(collision);
-    const ahead = grid.ground(next.x, next.z, y, EDGE_PROBE);
+    const ahead = grid.footing(next.x, next.z, y);
     if (y - ahead <= STEP_REACH) return false;
     // Still held up by the lip he is leaving: fine while the ground under his centre only goes down a step at a time.
-    return y - ahead > HOP || grid.ground(x, z, y, EDGE_PROBE) - ahead > STEP_REACH;
+    return y - ahead > HOP || grid.footing(x, z, y) - ahead > STEP_REACH;
   }
 
   private arrived(goal: Goal): boolean {

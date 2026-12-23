@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { bodyIntervals } from '../world/ledgeRows';
 import { LEDGE_FACES, ledgeFaceOf, uOf } from '../world/ledges';
 import { type ClimbInput, LedgeClimb, type LedgeStep } from './ledgeClimb';
+import { RIG } from './ledgePose';
 
 const face = ledgeFaceOf('b11', { x: 1, z: 0 })!;
 const still: ClimbInput = { up: false, down: false, side: 0, fast: false };
@@ -31,8 +32,8 @@ describe('LedgeClimb', () => {
     const climb = new LedgeClimb(face, 0, 0, at(0, 0));
     const step = run(climb, still, 1) as LedgeStep;
     expect(step.anim).toBe('hang');
-    expect(step.targets?.handL?.y).toBeCloseTo(face.rows[0].y - 0.05);
-    expect(step.targets?.handR?.y).toBeCloseTo(face.rows[0].y - 0.05);
+    expect(step.targets?.handL?.y).toBeCloseTo(face.rows[0].y - RIG.wristBelowGrip);
+    expect(step.targets?.handR?.y).toBeCloseTo(face.rows[0].y - RIG.wristBelowGrip);
   });
 
   it('reaches up one hand at a time', () => {

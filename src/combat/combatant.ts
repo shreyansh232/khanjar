@@ -23,12 +23,16 @@ export interface Combatant {
   readonly aware: boolean;
   /** Close enough to the hunted player that the combat system is steering him. */
   readonly engaged: boolean;
-  /** Walks/runs toward `goal` around obstacles; true on arrival. */
-  moveToward(goal: P2, speed: number, dt: number): boolean;
+  /** Walks/runs toward `goal` around obstacles, facing `watch` if given, else where he goes; true on arrival. */
+  moveToward(goal: P2, speed: number, dt: number, watch?: P2): boolean;
+  /** Rocks his body the way of a blow (unit `push`, ground plane; `force` 1: a solid cut). */
+  flinch(push: P2, force: number): void;
   faceToward(point: P2, dt: number): void;
   animate(name: AnimName, opts?: { once?: boolean; restart?: boolean }): void;
   /** Displaces him through the collision world (knockback, sidestep). */
   push(dx: number, dz: number): void;
+  /** Moves him a little under his own feet: like `push`, but never over an edge. */
+  nudge(dx: number, dz: number): void;
   /** World position of the sword hand (for the wind-up glint). */
   swordHand(): Vector3;
   /** Struck or spotted the player at `at`: alerted and engaged at once. */
@@ -39,6 +43,6 @@ export interface Combatant {
   readonly drawing: boolean;
   /** The arrow loosed this frame (origin and launch velocity), or null; the combat system flies it. */
   takeShot(): ArrowShot | null;
-  /** Dies with `fall` (the death clip by default) and stays down. */
-  kill(fall?: AnimName): void;
+  /** Dies and stays down. */
+  kill(): void;
 }

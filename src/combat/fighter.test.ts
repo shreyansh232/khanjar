@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EnemyFighter } from './fighter';
-import { ARCHETYPES, ENEMY, MOVES } from './tuning';
+import { ARCHETYPES, ENEMY, MOVES, PARRY, READ } from './tuning';
 
 /** Rolls that never defend (1) or always pick the first defence (0). */
 const never = (): number => 0.999;
@@ -96,6 +96,41 @@ describe('EnemyFighter defence', () => {
   });
 });
 
+describe('EnemyFighter under pressure', () => {
+  const heavy = { weapon: 'sword', damage: 30, strain: 0.6 } as const;
+
+  it('a raised guard is battered down by blow after blow, unless it gets a rest', () => {
+    const f = new EnemyFighter('regular', always);
+    expect(f.receive(heavy)).toBe('blocked');
+    expect(f.receive(heavy)).toBe('broken');
+    expect(f.state).toBe('stagger');
+    const rested = new EnemyFighter('regular', always);
+    rested.receive(heavy);
+    stepFor(rested, ENEMY.strainEases + 0.1);
+    expect(rested.receive(heavy)).toBe('blocked');
+  });
+
+  it('a hard blow keeps him reeling longer than a light one', () => {
+    const f = new EnemyFighter('regular', never);
+    f.receive({ weapon: 'sword', damage: 30, force: 1.5 });
+    stepFor(f, ENEMY.hurt + 0.05);
+    expect(f.state).toBe('hurt');
+    stepFor(f, ENEMY.hurtHard - ENEMY.hurt);
+    expect(f.state).toBe('ready');
+  });
+
+  it('a perfect parry leaves him open longer, to a counter too', () => {
+    const f = new EnemyFighter('regular', never);
+    f.beginAttack();
+    f.blocked(true);
+    expect(f.state).toBe('stagger');
+    stepFor(f, PARRY.counter - 0.05);
+    expect(f.counterable).toBe(true);
+    stepFor(f, 0.1);
+    expect(f.counterable).toBe(false);
+  });
+});
+
 describe('EnemyFighter guard break', () => {
   it('a shove staggers a blocking guard, who then takes extra damage', () => {
     const f = new EnemyFighter('regular', always);
@@ -150,5 +185,57 @@ describe('EnemyFighter khanjar execution', () => {
     f.health = 10;
     f.state = 'block';
     expect(f.finishable(22, 'khanjar')).toBe(false);
+  });
+});
+
+describe('EnemyFighter reading a rhythm', () => {
+  /** A cut that does next to nothing, so that only his defence is tested. */
+  const tap = { weapon: 'sword' as const, damage: 1 };
+  /** Rolls just short of blocking a first cut. */
+  const unlucky = (): number => ARCHETYPES.regular.block.sword + 0.05;
+
+  it('blocks a cut he would have missed once he has seen one like it, but not after a pause', () => {
+    const f = new EnemyFighter('regular', unlucky);
+    expect(f.receive(tap)).toBe('hit');
+    stepFor(f, ENEMY.hurt + 0.05);
+    expect(f.receive(tap)).toBe('blocked');
+    stepFor(f, READ.memory + 0.1);
+    expect(f.receive(tap)).toBe('hit');
+  });
+
+  it('answers a block with a quick cut of his own; a brute does not', () => {
+    const f = new EnemyFighter('regular', always);
+    expect(f.answer()).toBe(false);
+    f.receive(tap);
+    expect(f.answer()).toBe(true);
+    expect(f.windupLeft).toBe(READ.answer);
+    expect(stepFor(f, READ.answer + 0.02)).toBe(1);
+    const brute = new EnemyFighter('brute', always);
+    brute.receive(tap);
+    expect(brute.answer()).toBe(false);
+  });
+
+  it('is knocked out of his wind-up by a first cut, not by one more of a string', () => {
+    const f = new EnemyFighter('regular', never);
+    f.beginAttack();
+    f.receive(tap);
+    expect(f.state).toBe('hurt');
+    f.receive(tap);
+    stepFor(f, ENEMY.hurt + 0.05);
+    f.beginAttack();
+    f.receive(tap);
+    expect(f.state).toBe('windup');
+  });
+
+  it('is only grazed past a whole chain, later when he fights alone', () => {
+    const hurtBy = (alone: boolean): number => {
+      const f = new EnemyFighter('regular', never);
+      for (let i = 1; i < READ.knows; i++) f.receive({ ...tap, alone });
+      const before = f.health;
+      f.receive({ ...tap, damage: 10, alone });
+      return before - f.health;
+    };
+    expect(hurtBy(false)).toBe(10 * READ.graze);
+    expect(hurtBy(true)).toBe(10);
   });
 });

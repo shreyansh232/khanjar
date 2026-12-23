@@ -7,6 +7,7 @@ import { ClearSet } from './clearSet';
 import { FillLight } from './fillLight';
 import { placeCamera } from './framing';
 import { followAngle, lerp3, sampleCamera, sway, turnBy, type CameraKey, type Vec3 } from './keyframes';
+import { Night } from './night';
 import { Operator, type FramedFace } from './operator';
 import type { CutsceneOverlay } from './overlay';
 import type { Space } from './space';
@@ -43,10 +44,12 @@ export class Director {
   /** Where the followed face was on the shot's first frame. */
   private followedFrom: Vec3 | null = null;
   private readonly fill: FillLight;
+  private readonly night: Night;
 
   constructor(private readonly ctx: GameContext, private readonly stage: Stage, private readonly overlay: CutsceneOverlay) {
     this.operator = new Operator(ctx.scene, ctx.collision, ctx.camera, stage.cast);
     this.fill = new FillLight(ctx.scene);
+    this.night = new Night(ctx.scene);
   }
 
   /** What is drawn around a point, for scripts that block actors where a scene happens to play. */
@@ -115,6 +118,7 @@ export class Director {
     events.emit('sceneCue', { sound: 'music:' });
     this.set.close();
     this.fill.light(this.ctx.camera, null);
+    this.night.set(false);
     this.overlay.close();
     this.ctx.camera.fov = this.gameplayFov;
     this.ctx.camera.updateProjectionMatrix();
@@ -139,6 +143,7 @@ export class Director {
       this.entered = index;
       this.stage.enter(shot.cast ?? [], shot.clearCast ?? false);
       this.overlay.setGrade(shot.grade);
+      this.night.set(shot.grade === 'night');
       this.overlay.showCard(shot.card ?? null);
       this.yaw = shot.anchorYaw?.() ?? 0;
       this.operator.release();
@@ -146,14 +151,17 @@ export class Director {
       this.followedFrom = null;
       this.sounded = 0;
     }
+    this.overlay.showSheets(shot.sheets ?? [], local);
     this.sound(shot, local);
     shot.each?.(local);
     const clearing = this.scene?.clearSet;
-    if (clearing) this.set.update(clearing.around(), clearing.radius);
+    if (clearing) this.set.update(clearing.around(), shot.emptyStreets ? Infinity : clearing.radius);
     this.stage.update(dt * (shot.worldSpeed ?? 1), local);
+    this.fill.night = shot.grade === 'night';
     this.frame(shot, local, dt);
+    this.overlay.pins.show(shot.pins ?? [], local, this.ctx.camera);
     this.overlay.showLine(lineAt(shot.lines ?? [], local));
-    this.overlay.setBlack(blackness(local, shot.duration, shot.fadeIn, shot.fadeOut));
+    this.overlay.setBlack(shot.black ? 1 : blackness(local, shot.duration, shot.fadeIn, shot.fadeOut), shot.black);
     if (shot.release && local >= shot.duration - shot.release) this.overlay.releaseBars();
     this.overlay.showSkip(this.skip.hintVisible, this.skip.progress);
     this.overlay.setFocus(shot.focus ? this.operator.locate(shot.focus) : null);
@@ -175,7 +183,8 @@ export class Director {
     const pos = add(add(turnBy(pose.pos, turn), anchor), drift);
     const look = shot.follow ? this.following(shot.follow, pose.look) : add(turnBy(pose.look, turn), anchor);
     placeCamera(this.ctx.camera, this.ctx.collision.colliders, pos, look, pose.fov, shot.keepClear);
-    this.fill.light(this.ctx.camera, shot.focus ? this.operator.faceOf(shot.focus) : null, this.operator.shade);
+    const lit = shot.focus ?? shot.lit;
+    this.fill.light(this.ctx.camera, lit ? this.operator.faceOf(lit) : null, this.operator.shade);
   }
 
   /** The look point carried along with the followed face: all the way when he is alone in the picture. */

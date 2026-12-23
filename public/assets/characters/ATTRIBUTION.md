@@ -1,7 +1,8 @@
 # Character assets
 
-Everything here is **CC0 1.0 Universal** (public domain, https://creativecommons.org/publicdomain/zero/1.0/).
-Attribution is not required; it is given here gladly.
+Everything here is **CC0 1.0 Universal** (public domain, https://creativecommons.org/publicdomain/zero/1.0/), except the
+walking and side-stepping gaits credited below to **100STYLE** (CC BY 4.0). Attribution is not required for the rest; it is
+given here gladly.
 
 ## People
 
@@ -26,9 +27,10 @@ script after seventeenth-century Mughal arms.
 
 ## Animation
 
-By **Quaternius** (https://quaternius.com). Support the author: https://www.patreon.com/quaternius
+By **Quaternius** (https://quaternius.com) unless the row says otherwise. Support the author: https://www.patreon.com/quaternius
 
 | File | Source pack | Source file(s) | Changes |
 |---|---|---|---|
-| `animations.glb` | Universal Animation Library [Standard] (https://quaternius.itch.io/universal-animation-library, mirror: https://opengameart.org/content/universal-animation-library) | `Unreal Engine/AL_Standard.fbx`: Idle_Loop, Idle_Talking_Loop, Walk_Loop, Walk_Formal_Loop, Jog_Fwd_Loop, Sprint_Loop, Jump_Start, Jump_Loop, Jump_Land, Death01, Punch_Cross, Sword_Attack | Converted FBX → glTF; kept bone rotations + hip translation only (no root motion, no scale keys). |
-| `animations.glb` | Universal Animation Library 2 [Standard] (https://quaternius.itch.io/universal-animation-library-2, mirror: https://opengameart.org/content/universal-animation-library-2) | `Unreal-Godot/UAL2_Standard.glb`: ClimbUp_1m_RM, Idle_FoldArms_Loop, Melee_Hook | Same track filtering; root motion removed. |
+| `animations.glb` | Universal Animation Library [Standard] (https://quaternius.itch.io/universal-animation-library, mirror: https://opengameart.org/content/universal-animation-library) | `Unreal Engine/AL_Standard.fbx`: Idle_Loop, Idle_Talking_Loop, Walk_Formal_Loop, Jog_Fwd_Loop, Sprint_Loop, Crouch loops, Jump_*, Roll, Hit_Chest, Hit_Head, Death01, Punch_*, Sword_Idle, Sword_Attack | Converted FBX → glTF; kept bone rotations + hip translation only (no root motion, no scale keys). `Cut_Overhead` is Sword_Attack with its lunge shortened. |
+| `animations.glb` | Universal Animation Library 2 [Standard] (https://quaternius.itch.io/universal-animation-library-2, mirror: https://opengameart.org/content/universal-animation-library-2) | `Unreal-Godot/UAL2_Standard.glb`: ClimbUp_1m_RM, Idle_FoldArms_Loop, Idle_Shield_Break, Hit_Knockback, Sword_Block, Sword_Regular_A/B/C and their recoveries, Melee_Hook and its recovery | Same track filtering; root motion removed. `Cut_A`, `Cut_B`, `Cut_C` and `Stab_Hook` are the strikes with shorter lunges (legs re-solved) joined to their recoveries; `Counter_Cut` joins the end of Sword_Block to Cut_B. |
+| `animations.glb` | **100STYLE** by Ian Mason, Sebastian Starke and Taku Komura (https://zenodo.org/records/8127870, paper: *Real-Time Style Modelling of Human Locomotion via Feature-Wise Transformations and Local Motion Phases*, DOI 10.1145/3522618), licensed **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/) | `Neutral_FW, FR, BW, BR, SW, SR.bvh` | Changed: one cycle cut from each capture, made to loop, retargeted to this skeleton, strides lengthened and speed adjusted: `Walk_Fwd`, `Jog_Slow_Fwd`, `Walk_Back`, `Jog_Back`, `Walk_Left`, `Walk_Right`, `Jog_Left`, `Jog_Right`. |

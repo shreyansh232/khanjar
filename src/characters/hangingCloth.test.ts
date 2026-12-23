@@ -45,6 +45,16 @@ describe('HangingCloth', () => {
     expect(tip.getWorldPosition(moving).z).toBeCloseTo(root.position.z, 2);
   });
 
+  it('swings out in a hard stop, but never up over the belt', () => {
+    const { root, tip } = hip();
+    const cloth = new HangingCloth(root);
+    let highest = 0;
+    run(cloth, root, 60, () => { root.position.z += 9 / 60; });
+    run(cloth, root, 60, () => { highest = Math.max(highest, tip.getWorldPosition(new Vector3()).y); });
+    expect(highest).toBeGreaterThan(0.505);
+    expect(highest).toBeLessThan(0.75);
+  });
+
   it('starts from rest after a teleport instead of whipping across', () => {
     const { root, tip } = hip();
     const cloth = new HangingCloth(root);

@@ -47,8 +47,8 @@ export interface AudioDebug {
   mood: string;
   /** The last single phrase the score played. */
   phrase: string | null;
-  /** The last node before the speakers, for tests that record the mix. */
-  readonly output: AudioNode | null;
+  /** The whole mix just before the speakers, and each bus as it leaves the desk: for tests that record them. */
+  readonly taps: Readonly<Record<'mix' | Bus, AudioNode>>;
 }
 
 const AUDIO_URL = `${import.meta.env.BASE_URL}assets/audio/`;
@@ -80,7 +80,7 @@ export class AudioEngine {
       get space() { return mixer.reverb.space; },
       mood: 'silence',
       phrase: null,
-      get output() { return mixer.output; },
+      taps: mixer.taps,
     };
   }
 

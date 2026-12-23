@@ -66,6 +66,39 @@ async function untilBlowDue(i, lead, seconds = 6) {
   return false;
 }
 
+/** E from a step behind guard 0, 0.1 s after he is placed there and in the page: he is on his beat and soon out of reach. */
+const strikeFromBehind = () => run(() => new Promise((done) => {
+  const { player, mission } = window.__khanjar;
+  const guard = mission.guards[0];
+  player.teleport(0, 0, -32, 0);
+  guard.position.set(0, 0, -31);
+  guard.faceToward({ x: 0, z: 0 }, 100);
+  const at = window.__gameTime + 0.1;
+  const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' }));
+  window.__onFrame = () => {
+    if (window.__gameTime < at) return;
+    key('keydown');
+    window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; done(); };
+  };
+}));
+
+/**
+ * Taps Space in the page on the very frame guard 0's blow is `lead` s away: a key sent from here arrives late on a busy
+ * machine. `left` then brings the blow that close. False when no blow came.
+ */
+const dodgeWhenDue = (lead, left) => run(([lead, left]) => new Promise((done) => {
+  const { fighter } = window.__khanjar.mission.guards[0];
+  const giveUp = window.__gameTime + 6;
+  const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'Space' }));
+  window.__onFrame = () => {
+    const due = fighter.windupLeft <= lead;
+    if (!due && window.__gameTime < giveUp) return;
+    if (left) fighter.timer = left;
+    key('keydown');
+    window.__onFrame = () => { key('keyup'); window.__onFrame = undefined; done(due); };
+  };
+}), [lead, left]);
+
 async function untilGame(pred, seconds) {
   const end = (await game.gameTime()) + seconds;
   while ((await game.gameTime()) < end) {
@@ -98,18 +131,11 @@ try {
   await game.shot('c01-talwar-drawn.png');
 
   // Stealth: the khanjar from behind kills an unaware guard outright.
-  await game.teleport(0, 0, -32);
-  await run(() => {
-    const g = window.__khanjar.mission.guards[0];
-    g.position.set(0, 0, -31);
-    g.faceToward({ x: 0, z: 0 }, 100);
-  });
-  await game.waitGame(0.1);
-  await page.keyboard.press('KeyE');
+  await strikeFromBehind();
   await game.waitGame(1);
   const stealthKill = (await events('kill'))[0];
   check('khanjar from behind kills an unaware guard in one strike', !(await guard(0)).alive && stealthKill?.stealth === true,
-    stealthKill);
+    stealthKill ?? { guard: await guard(0), ...(await combat()) });
   check('a lone stealth kill does not trigger slow-motion', (await run(() => window.__slowCalls)) === 0);
 
   // Open fight: a plain talwar cut wounds but doesn't kill.
@@ -137,10 +163,11 @@ try {
   await faceOff(0, { gap: 2.6 });
   await page.keyboard.down('KeyF');
   const parried = await untilGame(async () => (await events('parry')).length > 0, 6);
-  await game.waitGame(0.2);
+  // Read before the picture: held long enough his guard gives way, and a slow picture leaves time for more blows.
+  const first = { ...(await combat()), blows: (await events('parry')).map((e) => ({ broken: e.broken })) };
   await game.shot('c03-block.png');
   await page.keyboard.up('KeyF');
-  check('block negates the damage', parried && (await combat()).health === 100, await combat());
+  check('block negates the damage', parried && first.health === 100, first);
 
   // Counter-kill: attack while blocking as the blow is about to land.
   await fresh();
@@ -185,8 +212,7 @@ try {
     await fresh();
     await faceOff(0, { gap: 2.6 });
     await run(() => { window.__khanjar.timeScale = 0.1; });
-    const due = await untilBlowDue(0, lead);
-    await page.keyboard.press('Space');
+    const due = await dodgeWhenDue(lead);
     await game.waitGame(0.12);
     await run(() => { window.__khanjar.timeScale = 1; });
     await game.waitGame(0.6);
@@ -195,13 +221,8 @@ try {
   // The hardest case: the press and the blow are processed in the same frame.
   await fresh();
   await faceOff(0, { gap: 2.6 });
-  await untilBlowDue(0, 0.3);
-  await run(() => {
-    window.__khanjar.mission.guards[0].fighter.timer = 0.002;
-    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
-  });
+  await dodgeWhenDue(0.3, 0.002);
   await game.waitGame(0.1);
-  await page.keyboard.up('Space');
   await game.waitGame(0.6);
   sweep.push({ lead: 'same frame', health: (await combat()).health, dodged: (await events('dodge')).length });
   check('dodging avoids the blow however late (0.3 s .. same frame as impact)',
@@ -233,34 +254,83 @@ try {
   times.sort((x, y) => x - y);
   check('khanjar kills a regular in an open fight within ~4 s (median of 5)', times[2] <= 4, { times });
 
-  // Kill streak: right after a kill, the next attack on a healthy, blocking guard nearby kills outright.
+  // A kill streak has to be earned. An ordinary kill does not open one: the next man, his blade up, survives a strike.
   await fresh();
   await faceOff(0, { passive: true });
   await faceOff(2, { passive: true, defend: 0, x: 1.4, gap: 1.8 });
   await run(() => { window.__khanjar.mission.guards[0].fighter.health = 10; });
   await page.keyboard.press('KeyE');
   await untilGame(async () => !(await guard(0)).alive, 2);
-  await game.waitGame(0.5);
+  await game.waitGame(1);
   await page.keyboard.press('KeyE');
-  await untilGame(async () => !(await guard(2)).alive, 2);
-  const kills = (await events('kill')).map((k) => k.how);
-  check('finisher on a weakened guard, then a chain kill on the next', kills.join(',') === 'finisher,streak', kills);
+  await game.waitGame(0.8);
+  const plain = (await events('kill')).map((k) => k.how);
+  check('a finisher does not open a chain of kills', plain.join(',') === 'finisher' && (await guard(2)).alive, plain);
+
+  // One clean counter does, and the chain ends after two more.
+  await fresh();
+  await faceOff(0, { gap: 2.6 });
+  await page.keyboard.down('KeyF');
+  await game.waitGame(0.3);
+  await untilBlowDue(0, 0.3);
+  await run(() => {
+    window.__khanjar.mission.guards.slice(2, 5).forEach((g, i) => {
+      g.fighter.beginAttack = () => false;
+      g.fighter.rand = () => 0;
+      g.position.set(1.2 * (i - 1), 0, -29.4);
+      g.provoke({ x: 0, z: -32 });
+    });
+  });
+  await page.keyboard.press('KeyE');
+  await page.keyboard.up('KeyF');
+  await untilGame(async () => (await events('kill')).length > 0, 2);
+  for (let i = 0; i < 14; i++) {
+    await page.keyboard.press('KeyE');
+    await game.waitGame(0.2);
+  }
+  const chain = (await events('kill')).map((k) => k.how);
+  check('a counter-kill opens a chain of two more kills, no further', chain.slice(0, 3).join(',') === 'counter,streak,streak' && !chain.slice(3).includes('streak'), chain);
   await game.shot('c06-streak.png');
+
+  // Mashing strike is no answer to three guards.
+  await fresh();
+  await faceOff(0, { gap: 2.4 });
+  await faceOff(2, { gap: 2.6, x: -2 });
+  await faceOff(3, { gap: 2.6, x: 2 });
+  await run(() => { for (const g of window.__khanjar.mission.guards) g.fighter.rand = Math.random; });
+  const mashEnd = (await game.gameTime()) + 12;
+  while ((await game.gameTime()) < mashEnd && (await combat()).health > 0) {
+    await page.keyboard.press('KeyE');
+    await game.waitGame(0.15);
+  }
+  const standing = await run(() => [0, 2, 3].filter((i) => window.__khanjar.mission.guards[i].alive).length);
+  check('mashing strike does not clear three guards', standing > 0, { standing, health: (await combat()).health, kills: (await events('kill')).map((k) => k.how) });
 
   // Civilians flee after a kill.
   await fresh();
-  await game.teleport(0, 0, -32);
-  await run(() => {
-    const g = window.__khanjar.mission.guards[0];
-    g.position.set(0, 0, -31);
-    g.faceToward({ x: 0, z: 0 }, 100);
-  });
-  await game.waitGame(0.1);
-  await page.keyboard.press('KeyE');
+  await strikeFromBehind();
   await game.waitGame(0.8);
   const fleeing = await run(() => window.__khanjar.mission.fleeing);
   check('civilians scream and flee after a kill', fleeing > 0 && (await events('civilianScream')).length > 0, { fleeing });
   await game.shot('c07-crowd-flees.png');
+
+  // A guard is after him, too far off to strike, and the mark stands at arm's length: the strike is the mark's.
+  await fresh();
+  await faceOff(0, { gap: 6 });
+  await run(() => {
+    const { guards, target } = window.__khanjar.mission;
+    for (const still of [guards[0], target]) still.update = () => undefined;
+    target.position.set(0, 0, -31);
+  });
+  await game.waitGame(0.4);
+  const chased = await run(() => ({
+    inFight: window.__khanjar.mission.combat.inFight,
+    prompt: [...document.querySelectorAll('.kh-prompt:not(.kh-hidden)')].map((e) => e.textContent).join(),
+  }));
+  await page.keyboard.press('KeyE');
+  const struck = await game.waitState('escape', 5000);
+  check('a strike reaches the mark while the guards are far off', chased.inFight && /Strike/.test(chased.prompt) && struck, { ...chased, struck });
+  await run(() => { const { guards, target } = window.__khanjar.mission; delete guards[0].update; delete target.update; });
 
   // Escaping: out of sight for ~5 s and the hunter gives up the chase.
   await fresh();

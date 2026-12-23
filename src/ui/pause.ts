@@ -58,6 +58,8 @@ export function createPause(deps: PauseDeps): Pause {
   let cutsceneAt = -Infinity;
   /** The pointer has been captured at some time, so its absence now is worth a prompt. */
   let locked = false;
+  /** It is captured now: only losing it pauses, not a second word that it is free (browsers send those). */
+  let held = false;
   let stickHeld = false;
 
   function show(): void {
@@ -148,7 +150,8 @@ export function createPause(deps: PauseDeps): Pause {
   document.addEventListener('pointerlockchange', () => {
     const has = document.pointerLockElement === deps.canvas;
     // Only the loss of a lock pauses; Esc that skips a cutscene loses it too, and must not.
-    if (!has && locked && !deps.cutscene() && performance.now() - cutsceneAt > SAME_PRESS) open();
+    if (!has && held && !deps.cutscene() && performance.now() - cutsceneAt > SAME_PRESS) open();
+    held = has;
     locked ||= has;
   });
   window.addEventListener('blur', open);

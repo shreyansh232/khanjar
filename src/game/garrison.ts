@@ -15,12 +15,12 @@ const ARCHETYPE: Record<PatrolRole, Archetype> = {
   guard: 'regular', archer: 'archer', brute: 'brute', agile: 'agile', havildar: 'regular',
 };
 
-/** The bazaar's street guards: which route, who, and whether they walk it backwards. */
+/** The bazaar's street guards: which route, who, and whether they walk it backwards. The first men Arman meets are the plainest to read. */
 const STREET: readonly { route: number; archetype: Archetype; reversed?: boolean }[] = [
   { route: 0, archetype: 'regular' },
   { route: 1, archetype: 'brute' },
   { route: 2, archetype: 'regular' },
-  { route: 0, archetype: 'agile', reversed: true },
+  { route: 0, archetype: 'regular', reversed: true },
 ];
 
 /** How far above a post's nominal level its floor may be (a pavilion deck), and the footprint probed, m. */

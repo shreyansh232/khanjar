@@ -29,7 +29,7 @@ export class AttackTurns {
     const current = contenders.find((c) => c.id === this.holder);
     this.held += dt;
     if (current?.busy) return this.holder;
-    if (this.holder !== null) this.release();
+    if (this.holder !== null) this.release(contenders.length);
     this.gap -= dt;
     if (this.gap > 0) return null;
     const ready = contenders.filter((c) => c.ready);
@@ -54,10 +54,10 @@ export class AttackTurns {
     this.last = null;
   }
 
-  private release(): void {
+  private release(around: number): void {
     this.holder = null;
     const [min, max] = ENEMY.attackGap;
-    this.gap = min + (max - min) * this.rand();
+    this.gap = (min + (max - min) * this.rand()) * (around >= 3 ? ENEMY.crowdGap : 1);
   }
 }
 
