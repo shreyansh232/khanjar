@@ -13,6 +13,8 @@ export interface StillWorld {
 
 /** Starts working out the bounced light off colliders and lamps; `still.bounce` appears when it is done. */
 export function gatherStillLight(world: Object3D, colliders: readonly Collider[], lamps: readonly GlowSource[]): StillWorld {
+  // Nothing in it ever moves, so its matrices need not be put together again every frame.
+  world.traverse((o) => { o.matrixAutoUpdate = false; });
   const still: StillWorld = { world, bounce: null };
   const solid = colliders.filter((c) => c.tag !== 'bounds');
   const request: BounceRequest = {
