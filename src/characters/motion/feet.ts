@@ -31,6 +31,8 @@ export const FEET = {
   /** The same at a walk, where the ground does not wait for him, s. */
   stepWalking: 0.15,
   stepLift: 0.07,
+  /** From this share of the step on the foot is on the ground and moves no more. */
+  touches: 0.9,
   /** The same while the other foot is off the ground too, m. */
   stepLow: 0.03,
   /** Ground higher or lower than this against the body is not something to stand on, m. */
@@ -226,11 +228,13 @@ export class Feet {
     const down = over - this.sunk < FEET.contact && stands;
     if (still) foot.spent = false;
     if (!down) foot.held = foot.spent = false;
-    else if (!foot.held && !foot.spent && foot.step >= 1) {
+    else if (!foot.held && !foot.spent && foot.step >= FEET.touches) {
       foot.held = true;
-      foot.spot.copy(BALL).add(foot.slip);
+      // A step ends where the foot was last shown: where the clip has it by now, it would scrape along for a frame.
+      if (foot.step >= 1) foot.spot.copy(BALL).add(foot.slip);
     }
     this.slide(foot, other, dt, speed);
+    if (!foot.held && foot.step < 1) foot.spot.copy(BALL).add(foot.slip);
     const height = ground(BALL.x + foot.slip.x, BALL.z + foot.slip.z, root.position.y + FEET.reach) - root.position.y;
     const rise = Math.abs(height) < FEET.reach ? height : 0;
     foot.rise += (rise - foot.rise) * (this.fresh ? 1 : follow(FEET.riseFollow, dt));
@@ -274,9 +278,11 @@ export class Feet {
   private slide(foot: Foot, other: Foot, dt: number, speed: number): void {
     if (foot.step < 1) {
       foot.step = Math.min(1, foot.step + dt / (speed > FEET.still ? FEET.stepWalking : FEET.stepTime));
-      const left = 1 - foot.step * foot.step * (3 - 2 * foot.step);
-      foot.slip.copy(foot.stepFrom).multiplyScalar(left);
-      return;
+      if (!foot.held) {
+        const way = Math.min(1, foot.step / FEET.touches);
+        foot.slip.copy(foot.stepFrom).multiplyScalar(1 - way * way * (3 - 2 * way));
+        return;
+      }
     }
     if (!foot.held) {
       foot.slip.multiplyScalar(1 - follow(FEET.slipFollow, dt));

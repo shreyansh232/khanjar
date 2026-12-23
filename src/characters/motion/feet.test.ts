@@ -99,6 +99,25 @@ describe('Feet', () => {
     expect(root.getObjectByName('foot_r')!.getWorldPosition(new Vector3()).z).toBeCloseTo(0.33, 2);
   });
 
+  it('sets a foot down once and for all while his pose is still settling', () => {
+    const { root, pelvis, feet, pose } = legs();
+    const foot = root.getObjectByName('foot_l')!;
+    const last = new Vector3();
+    let scraped = 0;
+    for (let i = 0; i < 60; i++) {
+      pose();
+      if (i === 20) root.position.z += 0.2;
+      pelvis.position.z = Math.min(0.1, Math.max(0, i - 27) * 0.012);
+      root.updateMatrixWorld(true);
+      feet.plant(DT, FLAT, OPEN, SAME, true, 0);
+      const at = foot.getWorldPosition(new Vector3());
+      if (i > 0 && Math.max(at.y, last.y) < ANKLE + 0.012) scraped += Math.abs(at.z - last.z);
+      last.copy(at);
+    }
+    expect(last.z).toBeGreaterThan(0.2);
+    expect(scraped).toBeLessThan(0.005);
+  });
+
   it('keeps one foot down while the clip sweeps both across the ground at walking pace', () => {
     const { root, feet, pose } = legs();
     for (let i = 0; i < 30; i++) {
