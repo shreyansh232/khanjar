@@ -38,15 +38,21 @@ The login expired at 23:47 and stopped all five; unfinished work was saved as `w
 map 1e9aed3). Mechanics and bugs were resumed; visuals, story and map were replaced by new agents, each given its predecessor's own summary.
 Shared tools, briefs and those summaries: `/private/tmp/claude-501/s/328198929104/scratchpad` (`bin/slot`, `bin/quiet`, `briefs/`, `handover/`).
 
-| Branch | Owns | State at 00:50, Dec 24 |
+| Branch | Owns | State at 01:45, Dec 24 |
 |---|---|---|
-| `agent/story` | sound, story, first level | Sound, score, scene cameras merged. Level flow, guard waves, prologue and ending written, not yet verified in a browser |
-| `agent/mechanics` | movement, combat, falls, camera | Camera candidate e3c3fdb under test in `integration-index`; it also carries new strike targeting and falls that hurt. Movement and combat are wip, unseen in a browser |
-| `agent/bugs` | guards, HUD, pause, markers | Merged up to 216eb16: Esc/P pause, hold R to restart, why he was spotted, last seen marker. D18 (guard frozen at a crack by the gate tower) fixed in b5c5994, waits for its browser runs |
-| `agent/visuals` | rendering, materials, people, weapons | Not merged (33e7e40). New Arman, people, light, trees done; picture washed out, no contact shadow, frame cost a third too high |
-| `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | All districts built, not yet looked at closely; merges last; contains visuals' commits |
+| `agent/story` | sound, story, first level | Round one done at 9ad8296, in the combined build |
+| `agent/mechanics` | movement, combat, falls, camera | Round one done at 4ba79b8, in the combined build. Now joining its motion with visuals' new bodies on `agent/joined` (from caeab8e + 9e2457a; seven files conflict) |
+| `agent/bugs` | guards, HUD, pause, markers | D18 (guard frozen at a crack by the gate tower) fixed, in the combined build. Next: D8, D14, then a hunt through the merged game |
+| `agent/visuals` | rendering, materials, people, weapons | Looks approved for round one (9e2457a). Frame cost being cut: near people and the render passes |
+| `agent/map` | Agra 1656 (`docs/AGRA_1656.md`, `docs/MAP_PLAN.md`) | All districts built. Frame cost being cut: houses, land, trees, number of people (7ea64d2, not measured). Merges last |
 
-Merge order: D18, camera, level flow, movement and combat, visuals, map; then all suites and a play-through.
+**Combined build**: the `integration` worktree, detached, on top of v1-browser 3df05c9: camera, D18, movement and combat, first level. 616 unit
+tests pass. All 13 browser suites are the condition for moving `v1-browser` to it (a fast-forward); their logs go to `merge15/` in the scratchpad.
+The camera and D18 alone (ae72d03) passed nine of twelve suites; climb time, late dodge and running footsteps failed one check each under load. Those
+three were timed across round trips to the browser; they are now timed in the page or against the game time that passed, which the combined run has yet to prove.
+
+Merge order: combined build, `agent/joined` with visuals, map, then the bazaar; then all suites and a play-through.
+Frame time is the open risk: target p95 under 16.7 ms on high. Measured beside other jobs, visuals had 48 ms p95 in the street and the map 20 to 48 ms.
 Waiting for the user: the three "bigger ideas" from `docs/INSPIRATION.md` (guard hearing, joining the crowd, the Ghazanfar mission) and the map's
 ditch and river gate for the fort. Decided on Dec 24: the old bazaar is rebuilt with crooked lanes and courtyards, after the current
 branches are merged; the map agent writes the plan first (`docs/MAP_PLAN.md`), because missions, patrols and tests use today's streets.
