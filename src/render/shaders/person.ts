@@ -99,6 +99,9 @@ export const GARMENT_LIGHT = /* glsl */`
 	float khEdgeOn = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
 	reflectedLight.indirectDiffuse *= vLook.g * ( 1.0 + khWeave * 1.1 * khEdgeOn * khEdgeOn * khEdgeOn );
 	reflectedLight.indirectSpecular *= vLook.g;
+	// The picture of the sky has no city in it; a blade here would mirror as much warm stone and dust as blue.
+	float khMirror = dot( reflectedLight.indirectSpecular, vec3( 0.333 ) );
+	reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, khMirror * vec3( 1.12, 1.0, 0.84 ), 0.65 * khMetal );
 	reflectedLight.directSpecular *= mix( 1.0, 0.35, khWeave );
 `;
 

@@ -10,7 +10,7 @@ export type ArmName =
 
 /** Bright steel, thumb-worn gilding, madder velvet on scabbards, lacquered hide. */
 const FINISH: Palette = {
-  steel: 0xc9ccd0, gold: 0xc79a4a, leather: 0x3d2415, wood: 0x6a4526, red: 0x6e1d18, pale: 0xc8ab78, dark: 0x1d1715, white: 0xe6dcc4,
+  steel: 0xcfcac0, gold: 0xc79a4a, leather: 0x3d2415, wood: 0x6a4526, red: 0x6e1d18, pale: 0xc8ab78, dark: 0x1d1715, white: 0xe6dcc4,
 };
 
 const shapes = new Map<ArmName, BufferGeometry>();
