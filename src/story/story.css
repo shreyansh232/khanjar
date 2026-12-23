@@ -11,6 +11,13 @@ body[data-grade='memory'] #game { filter: sepia(0.6) saturate(0.75) brightness(1
 .kh-cine[data-active='true']::after { opacity: 1; }
 body[data-grade='memory'] .kh-cine::after { background: radial-gradient(ellipse at center, transparent 35%, rgba(30, 18, 8, 0.8) 100%); }
 
+/* A long lens: the picture softens away from the face the shot is about. */
+.kh-focus {
+  position: absolute; inset: 0; backdrop-filter: blur(3.5px); -webkit-backdrop-filter: blur(3.5px);
+  --soft: radial-gradient(ellipse calc(var(--r) * 5.5) calc(var(--r) * 5) at var(--x) calc(var(--y) + var(--r) * 1.4), transparent 45%, #000 100%);
+  -webkit-mask-image: var(--soft); mask-image: var(--soft);
+}
+
 .kh-bar { position: absolute; left: 0; right: 0; height: 11vh; z-index: 1; background: var(--umber); transition: transform 0.9s ease-in-out; }
 .kh-bar-top { top: 0; transform: translateY(-101%); border-bottom: 1px solid rgba(195, 154, 69, 0.7); }
 .kh-bar-bottom { bottom: 0; transform: translateY(101%); border-top: 1px solid rgba(195, 154, 69, 0.7); }

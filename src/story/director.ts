@@ -1,11 +1,14 @@
 // Plays one scene at a time: walks the playhead through its shots, moves the camera, cues the staged
 // cast, shows subtitles and cards, fades, and lets the player skip. Announces start and end on the bus.
+import type { Vector3 } from 'three';
 import { events, type CutsceneId } from '../core/events';
 import type { GameContext } from '../core/types';
 import { ClearSet } from './clearSet';
 import { placeCamera } from './framing';
-import { followAngle, sampleCamera, turnBy, type Vec3 } from './keyframes';
+import { followAngle, sampleCamera, sway, turnBy, type CameraKey, type Vec3 } from './keyframes';
+import { Operator, type FramedFace } from './operator';
 import type { CutsceneOverlay } from './overlay';
+import type { Space } from './space';
 import type { Stage } from './stage';
 import { advance, blackness, lineAt, SkipHold, type Playhead } from './timeline';
 import type { Scene, Shot } from './types';
@@ -29,8 +32,21 @@ export class Director {
   private yaw = 0;
   /** A hold only counts once the buttons have been let go since the scene began (Begin, a free-run). */
   private armed = false;
+  private readonly operator: Operator;
+  /** The current shot's camera move, once the operator has seen the actors in place. */
+  private keys: readonly CameraKey[] = [];
 
-  constructor(private readonly ctx: GameContext, private readonly stage: Stage, private readonly overlay: CutsceneOverlay) {}
+  constructor(private readonly ctx: GameContext, private readonly stage: Stage, private readonly overlay: CutsceneOverlay) {
+    this.operator = new Operator(ctx.scene, ctx.collision, ctx.camera, stage.cast);
+  }
+
+  /** What is drawn around a point, for scripts that block actors where a scene happens to play. */
+  readonly spaceAt = (at: Vector3): Space => this.operator.spaceAt(at);
+
+  /** The faces the shot on screen is about and how they sit in the frame (empty for wides and during play). */
+  get framing(): FramedFace[] {
+    return this.scene ? this.operator.framing() : [];
+  }
 
   get playing(): CutsceneId | null {
     return this.scene?.id ?? null;
@@ -55,6 +71,7 @@ export class Director {
     this.gameplayFov = this.ctx.camera.fov;
     this.skip.reset();
     this.armed = false;
+    this.operator.reset();
     this.overlay.open();
     if (scene.clearSet) this.set.open(this.ctx.scene, scene.clearSet.keep);
     events.emit('cutsceneStart', { scene: scene.id });
@@ -113,6 +130,8 @@ export class Director {
       this.overlay.setGrade(shot.grade);
       this.overlay.showCard(shot.card ?? null);
       this.yaw = shot.anchorYaw?.() ?? 0;
+      this.operator.release();
+      this.keys = typeof shot.camera === 'function' ? shot.camera(this.operator) : shot.camera;
     }
     const clearing = this.scene?.clearSet;
     if (clearing) this.set.update(clearing.around(), clearing.radius);
@@ -122,14 +141,16 @@ export class Director {
     this.overlay.setBlack(blackness(local, shot.duration, shot.fadeIn, shot.fadeOut));
     if (shot.release && local >= shot.duration - shot.release) this.overlay.releaseBars();
     this.overlay.showSkip(this.skip.hintVisible, this.skip.progress);
+    this.overlay.setFocus(shot.focus ? this.operator.locate(shot.focus) : null);
   }
 
   private frame(shot: Shot, local: number, dt: number): void {
-    const pose = sampleCamera(shot.camera, local, shot.ease);
+    const pose = sampleCamera(this.keys, local, shot.ease);
     const anchor = shot.anchor?.() ?? NO_OFFSET;
     if (shot.anchorYaw) this.yaw = followAngle(this.yaw, shot.anchorYaw(), YAW_FOLLOW_RATE, dt);
     const turn = shot.anchorYaw ? this.yaw : 0;
-    const pos = add(turnBy(pose.pos, turn), anchor);
+    const drift = sway(local, this.entered, shot.handheld ?? (typeof shot.camera === 'function' ? 1 : 0));
+    const pos = add(add(turnBy(pose.pos, turn), anchor), drift);
     const look = add(turnBy(pose.look, turn), anchor);
     placeCamera(this.ctx.camera, this.ctx.collision.colliders, pos, look, pose.fov, shot.keepClear);
   }
