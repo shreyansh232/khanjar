@@ -12,6 +12,9 @@ export const FEET = {
   /** A ball of the foot this close to its resting height, and this slow over the ground, is standing on it: m, m/s. */
   contact: 0.045,
   still: 0.45,
+  /** Below this speed there is always a foot on the ground, m/s; the other passes over it at least this high, m. */
+  walks: 2.4,
+  clears: 0.035,
   /** How far the body may move off a planted foot before he has to step, m: standing, and on the move. */
   slackStanding: 0.17,
   slackMoving: 0.13,
@@ -59,6 +62,7 @@ interface Foot {
   settled: number;
   /** How far it is drawn back out of a wall ahead, m. */
   drawn: number;
+  /** Where the clip had the ball of the foot last frame, in the body's own frame. */
   readonly lastBall: Vector3;
   readonly goal: Vector3;
 }
@@ -77,6 +81,7 @@ export class Feet {
   private hips = 0;
   private glide = 0;
   private lastFloor = 0;
+  private readonly lastAt = new Vector3();
   private fresh = true;
 
   /** Null when the skeleton has no legs this can work on. The root must be standing at rest, its soles `sole` m over its origin. */
@@ -131,6 +136,7 @@ export class Feet {
     this.hips += (lowest * FEET.hipShare - this.hips) * follow(FEET.hipFollow, dt);
     this.shiftHips((this.hips + this.glide) * this.grip);
     this.feet.forEach((foot, i) => this.reach(foot, SOLES[i]));
+    this.lastAt.copy(this.root.position);
     this.fresh = false;
   }
 
@@ -149,11 +155,12 @@ export class Feet {
     const { root } = this;
     foot.limb.end.getWorldPosition(ANKLE).applyMatrix4(unposed);
     foot.ball.getWorldPosition(BALL).applyMatrix4(unposed);
-    const pace = this.fresh || dt <= 0 ? 0 : Math.hypot(BALL.x - foot.lastBall.x, BALL.z - foot.lastBall.z) / dt;
-    foot.lastBall.copy(BALL);
+    const pace = this.fresh || dt <= 0 ? 0 : this.stray(foot) / dt;
     // Once he stands, a foot stays put while the clip shuffles it: he steps to the new spot instead of sliding there.
     const still = speed < FEET.still;
-    const down = BALL.y - root.position.y < foot.resting + FEET.contact && (still || pace < FEET.still + speed * 0.3);
+    const over = BALL.y - root.position.y - foot.resting;
+    const stands = still || pace < FEET.still + speed * 0.3 || (speed < FEET.walks && !other.held);
+    const down = over < FEET.contact && stands;
     if (still) foot.spent = false;
     if (!down) foot.held = foot.spent = false;
     else if (!foot.held && !foot.spent && foot.step >= 1) {
@@ -164,9 +171,19 @@ export class Feet {
     const height = ground(BALL.x + foot.slip.x, BALL.z + foot.slip.z, root.position.y + FEET.reach) - root.position.y;
     const rise = Math.abs(height) < FEET.reach ? height : 0;
     foot.rise += (rise - foot.rise) * (this.fresh ? 1 : follow(FEET.riseFollow, dt));
-    foot.lift += ((foot.spent ? FEET.stepLift : 0) - foot.lift) * follow(FEET.riseFollow, dt);
+    const lift = foot.spent ? FEET.stepLift : down || speed > FEET.walks ? 0 : Math.max(0, FEET.clears - over);
+    foot.lift += (lift - foot.lift) * follow(FEET.riseFollow, dt);
     foot.goal.copy(ANKLE).add(foot.slip);
     foot.goal.y += this.settle(foot, dt, unposed) + foot.rise + foot.lift + Math.sin(foot.step * Math.PI) * FEET.stepLift;
+  }
+
+  /** How far the clip and his travel, but not his turning, moved the ball of the foot this frame: a pivoting foot still stands. */
+  private stray(foot: Foot): number {
+    const { position, quaternion } = this.root;
+    AWAY.copy(BALL).sub(position).applyQuaternion(TURN.copy(quaternion).invert());
+    const by = AWAY.clone().sub(foot.lastBall).applyQuaternion(quaternion).add(position).sub(this.lastAt);
+    foot.lastBall.copy(AWAY);
+    return Math.hypot(by.x, by.z);
   }
 
   /** The clip was made for other shoes: how far to move the foot so that its sole is not in the floor, nor over it while it stands. */
