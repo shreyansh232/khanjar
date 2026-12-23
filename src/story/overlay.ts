@@ -1,4 +1,4 @@
-// The cutscene overlay: letterbox bars, the manuscript subtitle panel, name cards, fades to black,
+// The cutscene overlay: letterbox bars, subtitles, name cards, fades to black,
 // the flashback grade and the hold-to-skip ring. While it is up the HUD and markers are hidden.
 import { element, loadTheme } from '../ui/theme';
 import type { Line } from './timeline';
@@ -8,6 +8,7 @@ import './story.css';
 export class CutsceneOverlay {
   private readonly root = element('div', 'kh-cine');
   private readonly black = element('div', 'kh-cine-black');
+  private readonly focus = element('div', 'kh-focus kh-hidden');
   private readonly card = element('div', 'kh-card kh-hidden');
   private readonly cardTitle = element('div', 'kh-card-title');
   private readonly cardSub = element('div', 'kh-card-sub');
@@ -25,7 +26,7 @@ export class CutsceneOverlay {
     this.skip.innerHTML = '<span class="kh-skip-ring"></span>Hold <span class="kh-key">Enter</span> or <span class="kh-key">A</span> to skip';
     this.root.append(
       element('div', 'kh-bar kh-bar-top'), element('div', 'kh-bar kh-bar-bottom'),
-      this.black, this.card, this.subtitle, this.skip,
+      this.focus, this.black, this.card, this.subtitle, this.skip,
     );
     document.body.append(this.root);
   }
@@ -40,6 +41,7 @@ export class CutsceneOverlay {
     delete document.body.dataset.grade;
     this.root.dataset.active = 'false';
     this.setBlack(0);
+    this.setFocus(null);
     this.showLine(null);
     this.showCard(null);
     this.showSkip(false, 0);
@@ -52,6 +54,15 @@ export class CutsceneOverlay {
 
   setBlack(amount: number): void {
     this.black.style.opacity = amount.toFixed(3);
+  }
+
+  /** Softens the picture away from a face at `x`, `y` (0..1 of the screen) filling `size` of its height; null sharpens it all. */
+  setFocus(face: { x: number; y: number; size: number } | null): void {
+    this.focus.classList.toggle('kh-hidden', !face);
+    if (!face) return;
+    this.focus.style.setProperty('--x', `${(face.x * 100).toFixed(1)}%`);
+    this.focus.style.setProperty('--y', `${(face.y * 100).toFixed(1)}%`);
+    this.focus.style.setProperty('--r', `${(face.size * 100).toFixed(1)}vh`);
   }
 
   setGrade(grade: Grade | undefined): void {
