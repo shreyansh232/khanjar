@@ -1,10 +1,12 @@
 // Character factory: tailored people dyed per role, sharing geometry, materials and clips.
-import { AnimationClip, Group, Object3D, type SkinnedMesh, Vector3 } from 'three';
+import type { AnimationClip, Group, SkinnedMesh } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimName, Character, CharacterFactory, CharacterRole } from '../core/types';
-import { AnimatedCharacter, type Build } from './character';
+import { type Build, buildOf } from './build';
+import { AnimatedCharacter } from './character';
 import { type Library, loadLibrary } from './library';
 import { BakedClip } from './motion/bakedClip';
+import { Pose } from './motion/pose';
 import { enter, wear } from './onStage';
 import { shareSkeleton } from './rig';
 import { buildTemplate, FAR_MESH, NEAR_MESHES } from './template';
@@ -21,7 +23,7 @@ export async function loadCharacters(): Promise<CharacterFactory> {
     let t = templates.get(key);
     if (!t) {
       const group = buildTemplate(lib, v, clipsOf(lib, v));
-      templates.set(key, (t = { group, build: buildOf(lib, v, group) }));
+      templates.set(key, (t = { group, build: buildOf(cloneSkinned(group), lib.animRig, standing()) }));
     }
     return t;
   };
@@ -29,6 +31,11 @@ export async function loadCharacters(): Promise<CharacterFactory> {
     let b = baked.get(name);
     if (!b) baked.set(name, (b = new BakedClip(clipNamed(lib, name), lib.animRig)));
     return b;
+  };
+  const standing = (): Pose => {
+    const pose = new Pose();
+    clip('Idle_Loop').sample(0, false, pose);
+    return pose;
   };
 
   return {
@@ -54,21 +61,4 @@ function clipNamed(lib: Library, name: ClipName): AnimationClip {
 function clipsOf(lib: Library, v: Variant): Record<AnimName, AnimationClip> {
   const entries = Object.entries(v.clips).map(([anim, name]) => [anim, clipNamed(lib, name)]);
   return Object.fromEntries(entries) as Record<AnimName, AnimationClip>;
-}
-
-/** How this figure's legs compare with those of the skeleton the clips were made on. */
-function buildOf(lib: Library, v: Variant, group: Group): Build {
-  const pelvis = (rig: Object3D): Object3D => {
-    const bone = rig.getObjectByName('pelvis');
-    if (!bone) throw new Error('rig has no pelvis');
-    return bone;
-  };
-  const height = (rig: Object3D): number => {
-    rig.updateMatrixWorld(true);
-    return pelvis(rig).getWorldPosition(new Vector3()).y - rig.getWorldPosition(new Vector3()).y;
-  };
-  return {
-    legRatio: pelvis(lib.people.get(v.person)!).position.length() / pelvis(lib.animRig).position.length(),
-    stature: height(group) / height(lib.animRig),
-  };
 }

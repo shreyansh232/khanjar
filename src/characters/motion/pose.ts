@@ -1,6 +1,7 @@
 // A pose as plain numbers: one local rotation per animated bone plus where the pelvis sits. Clips are sampled into
 // poses, poses are blended, and only the finished one is written to the skeleton, so nothing ever builds up on it.
-import type { Object3D } from 'three';
+import type { Object3D, Vector3 } from 'three';
+import type { Build } from '../build';
 
 const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
 const SIDES = ['l', 'r'];
@@ -70,15 +71,20 @@ export function nlerp(a: Float32Array, i: number, b: Float32Array, j: number, k:
 export class Skeleton {
   private readonly bones: ReadonlyArray<Object3D | null>;
 
-  /** `legRatio`: this skeleton's pelvis height over the clip rig's, so feet reach the ground on any build. */
-  constructor(root: Object3D, readonly legRatio: number) {
+  constructor(root: Object3D, private readonly build: Pick<Build, 'legRatio' | 'raise'>) {
     this.bones = BONES.map((name) => root.getObjectByName(name) ?? null);
   }
 
   apply(pose: Pose): void {
-    const { rotations, pelvis } = pose;
-    this.bones.forEach((bone, b) => bone?.quaternion.fromArray(rotations, b * 4));
-    this.bones[0]?.position.set(pelvis[0], pelvis[1], pelvis[2]).multiplyScalar(this.legRatio);
+    this.bones.forEach((bone, b) => bone?.quaternion.fromArray(pose.rotations, b * 4));
+    if (this.bones[0]) this.hipsOf(pose, this.bones[0].position);
+  }
+
+  /** Where `pose` puts this skeleton's pelvis, in its parent's frame (Z up, as the clips were made). */
+  hipsOf(pose: Pose, out: Vector3): Vector3 {
+    out.fromArray(pose.pelvis).multiplyScalar(this.build.legRatio);
+    out.z += this.build.raise;
+    return out;
   }
 }
 

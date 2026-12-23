@@ -9,11 +9,14 @@ const STEP = 1 / 90;
 const MAX_STEPS = 4;
 /** Farther than this (m) in one frame is a teleport: the cloth starts again from rest. */
 const JUMP = 1.5;
-/** Pull back to the cut shape (1/s²) and share of speed kept per step, by kind of cloth. */
+/**
+ * Pull back to the cut shape (1/s²), share of speed kept per step, and how far starting, stopping and turning may swing
+ * it from that shape (rad; a lifted leg may carry it further), by kind of cloth.
+ */
 const NATURE = {
-  skirt: { spring: 95, keep: 0.955 },
-  sash: { spring: 26, keep: 0.972 },
-  tail: { spring: 34, keep: 0.965 },
+  skirt: { spring: 95, keep: 0.955, swing: 0.6 },
+  sash: { spring: 26, keep: 0.972, swing: 0.9 },
+  tail: { spring: 34, keep: 0.965, swing: 1 },
 } as const;
 /** Legs in their cloth, metres, and how far down each skirt panel they are felt. */
 const THIGH = 0.105;
@@ -93,7 +96,7 @@ export class HangingCloth {
   }
 
   private swing({ kind, links, outward }: Chain, steps: number, fresh: boolean): void {
-    const { spring, keep } = NATURE[kind];
+    const { spring, keep, swing } = NATURE[kind];
     const parent = links[0].bone.parent!;
     WORLD.copy(parent.matrixWorld);
     OUT.copy(outward).transformDirection(WORLD);
@@ -110,6 +113,7 @@ export class HangingCloth {
         l.at.addScaledVector(TIP.subVectors(TARGET, l.at), Math.min(1, spring * STEP * STEP));
         l.at.y += GRAVITY * STEP * STEP;
         l.before.copy(KEPT);
+        holdBack(l.at, ANCHOR, TARGET, swing);
         if (kind !== 'tail') this.layOverLegs(ANCHOR, l.at);
         l.at.sub(ANCHOR).setLength(length).add(ANCHOR);
       }
@@ -150,6 +154,17 @@ export class HangingCloth {
       }
     }
   }
+}
+
+/** Turns `joint` about `anchor` until it is no more than `most` rad from the way to `cut`. */
+function holdBack(joint: Vector3, anchor: Vector3, cut: Vector3, most: number): void {
+  FROM.subVectors(cut, anchor).normalize();
+  TIP.subVectors(joint, anchor);
+  const length = TIP.length();
+  const along = TIP.dot(FROM);
+  if (along >= length * Math.cos(most)) return;
+  TIP.addScaledVector(FROM, -along).normalize();
+  joint.copy(anchor).addScaledVector(FROM, length * Math.cos(most)).addScaledVector(TIP, length * Math.sin(most));
 }
 
 function link(bone: Object3D, next: Object3D): Link {

@@ -3,6 +3,7 @@
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import { type Limb, solveTwoBone } from '../ik';
 import type { SolidAt } from './limp';
+import { Sole } from './sole';
 
 /** Height of the ground at (x, z), looking no higher than `y`. */
 export type GroundAt = (x: number, z: number, y: number) => number;
@@ -41,6 +42,7 @@ interface Foot {
   readonly ball: Object3D;
   /** Height of the ball of the foot over the ground when standing flat, m. */
   readonly resting: number;
+  readonly sole: Sole;
   held: boolean;
   /** Let go because the body left it behind: it must be lifted before it can plant again. */
   spent: boolean;
@@ -53,6 +55,8 @@ interface Foot {
   rise: number;
   /** Extra height while it hurries after a body that left it behind, m. */
   lift: number;
+  /** How far it is moved up (or down) for its sole to stand on the ground, m. */
+  settled: number;
   /** How far it is drawn back out of a wall ahead, m. */
   drawn: number;
   readonly lastBall: Vector3;
@@ -75,15 +79,16 @@ export class Feet {
   private lastFloor = 0;
   private fresh = true;
 
-  /** Null when the skeleton has no legs this can work on. The root must be standing at rest. */
-  static of(root: Object3D): Feet | null {
+  /** Null when the skeleton has no legs this can work on. The root must be standing at rest, its soles `sole` m over its origin. */
+  static of(root: Object3D, sole: number): Feet | null {
     root.updateMatrixWorld(true);
+    const floor = root.getWorldPosition(ANKLE).y + sole;
     const feet = (['l', 'r'] as const).map((side) => {
       const [thigh, calf, foot, ball] = ['thigh', 'calf', 'foot', 'ball'].map((n) => root.getObjectByName(`${n}_${side}`));
       if (!thigh || !calf || !foot || !ball) return null;
-      const resting = ball.getWorldPosition(BALL).y - root.getWorldPosition(ANKLE).y;
+      const resting = ball.getWorldPosition(BALL).y - floor;
       return {
-        limb: { root: thigh, mid: calf, end: foot }, ball, resting, held: false, spent: false, step: 1, rise: 0, lift: 0, drawn: 0,
+        limb: { root: thigh, mid: calf, end: foot }, ball, resting, sole: new Sole(foot, ball, floor), held: false, spent: false, step: 1, rise: 0, lift: 0, settled: 0, drawn: 0,
         spot: new Vector3(), slip: new Vector3(), stepFrom: new Vector3(), lastBall: new Vector3(), goal: new Vector3(),
       };
     });
@@ -102,7 +107,7 @@ export class Feet {
     for (const foot of this.feet) {
       foot.held = foot.spent = false;
       foot.step = 1;
-      foot.rise = foot.lift = foot.drawn = 0;
+      foot.rise = foot.lift = foot.settled = foot.drawn = 0;
       foot.slip.set(0, 0, 0);
     }
   }
@@ -121,7 +126,7 @@ export class Feet {
       this.track(foot, this.feet[1 - i], dt, ground, unposed, speed);
       this.drawBack(foot, dt, solid);
       SOLES[i].copy(foot.limb.end.getWorldQuaternion(TURN)).premultiply(PARENT.setFromRotationMatrix(unposed));
-      lowest = Math.min(lowest, foot.rise);
+      lowest = Math.min(lowest, foot.rise + Math.min(0, foot.settled));
     });
     this.hips += (lowest * FEET.hipShare - this.hips) * follow(FEET.hipFollow, dt);
     this.shiftHips((this.hips + this.glide) * this.grip);
@@ -161,7 +166,16 @@ export class Feet {
     foot.rise += (rise - foot.rise) * (this.fresh ? 1 : follow(FEET.riseFollow, dt));
     foot.lift += ((foot.spent ? FEET.stepLift : 0) - foot.lift) * follow(FEET.riseFollow, dt);
     foot.goal.copy(ANKLE).add(foot.slip);
-    foot.goal.y += foot.rise + foot.lift + Math.sin(foot.step * Math.PI) * FEET.stepLift;
+    foot.goal.y += this.settle(foot, dt, unposed) + foot.rise + foot.lift + Math.sin(foot.step * Math.PI) * FEET.stepLift;
+  }
+
+  /** The clip was made for other shoes: how far to move the foot so that its sole is not in the floor, nor over it while it stands. */
+  private settle(foot: Foot, dt: number, unposed: Matrix4): number {
+    const gap = this.root.position.y - foot.sole.lowest(unposed);
+    const wanted = foot.held ? Math.max(gap, -FEET.contact) : Math.max(0, gap);
+    foot.settled += (wanted - foot.settled) * (this.fresh ? 1 : follow(FEET.riseFollow, dt));
+    foot.settled = Math.max(foot.settled, gap);
+    return foot.settled;
   }
 
   /** Toes do not go through a wall: the foot is drawn back until they are clear of it. Low things he can step on do not count. */

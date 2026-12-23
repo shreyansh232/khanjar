@@ -3,6 +3,7 @@
 // how its root is moved, so nothing has to tell it whether to walk or run.
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import type { AnimName, Character, LimbTargets } from '../core/types';
+import { type Build, heightScale } from './build';
 import { Collapse } from './collapse';
 import { Animator, type MoveSet, type Travel } from './motion/animator';
 import { Feet, type GroundAt } from './motion/feet';
@@ -32,14 +33,6 @@ const ONE = new Vector3(1, 1, 1);
 const LOOK = new Vector3();
 const PUSH = new Vector3();
 
-/** How a skeleton compares with the one the clips were made on. */
-export interface Build {
-  /** Pelvis height over the clip rig's, in the rig's own units (scales the hip track). */
-  legRatio: number;
-  /** The same as drawn in the world (scales the stride). */
-  stature: number;
-}
-
 export class AnimatedCharacter implements Character {
   private readonly animator: Animator;
   private readonly skeleton: Skeleton;
@@ -66,9 +59,9 @@ export class AnimatedCharacter implements Character {
     const parent = this.pelvis.parent!;
     const frame = root.getWorldQuaternion(new Quaternion()).invert().multiply(parent.getWorldQuaternion(TURN));
     const spine = SPINE.map((name) => root.getObjectByName(name)!.position.clone());
-    this.posture = new Posture(frame, parent.getWorldScale(PLACE).y * build.legRatio, spine);
-    this.skeleton = new Skeleton(root, build.legRatio);
-    this.feet = Feet.of(root);
+    this.posture = new Posture(frame, heightScale(root) * build.legRatio, spine);
+    this.skeleton = new Skeleton(root, build);
+    this.feet = Feet.of(root, build.sole);
     this.pins = new LimbPins(root);
     this.animator = new Animator(moves, build.stature, (foot) => this.footfall?.(foot, Math.hypot(this.travel.left, this.travel.ahead)));
     this.last.copy(root.position);
@@ -167,8 +160,7 @@ export class AnimatedCharacter implements Character {
   /** Takes points of the shown pose back to where the clip alone put them. */
   private beforePosture(): Matrix4 {
     const { pose } = this.animator;
-    PLACE.fromArray(pose.pelvis).multiplyScalar(this.build.legRatio);
-    CLIP_PELVIS.compose(PLACE, TURN.fromArray(pose.rotations, 0), ONE).premultiply(this.pelvis.parent!.matrixWorld);
+    CLIP_PELVIS.compose(this.skeleton.hipsOf(pose, PLACE), TURN.fromArray(pose.rotations, 0), ONE).premultiply(this.pelvis.parent!.matrixWorld);
     return CLIP_PELVIS.multiply(NOW.copy(this.pelvis.matrixWorld).invert());
   }
 }
