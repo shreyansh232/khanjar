@@ -42,6 +42,8 @@ function legs(): { root: Object3D; pelvis: Object3D; feet: Feet; pose: () => voi
   return { root, pelvis, feet: Feet.of(root, 0)!, pose };
 }
 
+const ankles = (root: Object3D): number[] => ['foot_l', 'foot_r'].map((name) => root.getObjectByName(name)!.getWorldPosition(new Vector3()).y);
+
 describe('Feet', () => {
   it.each([-0.03, 0.02])('stands on the ground when the clip has the body %s m off', (off) => {
     const { root, pelvis, feet, pose } = legs();
@@ -69,6 +71,32 @@ describe('Feet', () => {
     }
     root.updateMatrixWorld(true);
     expect(root.getObjectByName('foot_l')!.getWorldPosition(new Vector3()).y).toBeCloseTo(height, 2);
+  });
+
+  it('comes down when he slows to a walk and the clip has both feet in the air', () => {
+    const { root, pelvis, feet, pose } = legs();
+    for (let i = 0; i < 40; i++) {
+      pose();
+      pelvis.position.y += 0.08;
+      root.updateMatrixWorld(true);
+      feet.plant(DT, FLAT, OPEN, SAME, true, 1.5);
+    }
+    expect(Math.min(...ankles(root))).toBeCloseTo(ANKLE, 2);
+  });
+
+  it('steps with one foot and then the other when his stance changes under him, and does not hop', () => {
+    const { root, feet, pose } = legs();
+    const lower: number[] = [];
+    for (let i = 0; i < 90; i++) {
+      pose();
+      if (i === 20) root.position.z += 0.33;
+      root.updateMatrixWorld(true);
+      feet.plant(DT, FLAT, OPEN, SAME, true, 0);
+      lower.push(Math.min(...ankles(root)) - ANKLE);
+    }
+    expect(Math.max(...lower)).toBeLessThan(0.045);
+    expect(root.getObjectByName('foot_l')!.getWorldPosition(new Vector3()).z).toBeCloseTo(0.33, 2);
+    expect(root.getObjectByName('foot_r')!.getWorldPosition(new Vector3()).z).toBeCloseTo(0.33, 2);
   });
 
   it('keeps one foot down while the clip sweeps both across the ground at walking pace', () => {

@@ -18,9 +18,14 @@ export const FEET = {
   /** How far the body may move off a planted foot before he has to step, m: standing, and on the move. */
   slackStanding: 0.17,
   slackMoving: 0.13,
+  /** Standing, a foot waits for the other to finish its step until the body is so many times that far off it. */
+  torn: 3.5,
   /** Setting off he pushes from the foot he stands on: for so long it may stay behind this far, s and m. */
   settingOff: 0.12,
   slackSettingOff: 0.22,
+  /** Slower than this he runs no more: he comes down until a foot is on the ground, fully so at a walk, m/s, and how fast, 1/s. */
+  lands: 3.4,
+  sinks: 16,
   /** The step he then takes: seconds and height, m. */
   stepTime: 0.2,
   /** The same at a walk, where the ground does not wait for him, s. */
@@ -45,6 +50,9 @@ export const FEET = {
   clear: 30,
   /** Share of the lower foot's drop the hips follow. */
   hipShare: 0.8,
+  /** They also come down for a leg too short for its spot, by at most this, m; stretched to this share of its length a leg is at its end. */
+  crouch: 0.12,
+  straight: 0.99,
 } as const;
 
 interface Foot {
@@ -53,6 +61,8 @@ interface Foot {
   /** Height of the ball of the foot over the ground when standing flat, m. */
   readonly resting: number;
   readonly sole: Sole;
+  /** Hip to ankle with the knee all but straight, m. */
+  readonly leg: number;
   held: boolean;
   /** Let go because the body left it behind: it must be lifted before it can plant again. */
   spent: boolean;
@@ -73,6 +83,8 @@ interface Foot {
   /** Where the clip had the ball of the foot last frame, in the body's own frame. */
   readonly lastBall: Vector3;
   readonly goal: Vector3;
+  /** How far off the ground its sole is without a step or a lift, m. */
+  above: number;
 }
 
 const ANKLE = new Vector3();
@@ -89,6 +101,8 @@ export class Feet {
   private grip = 0;
   private hips = 0;
   private glide = 0;
+  /** How far he is let down because neither foot was on the ground, m. */
+  private sunk = 0;
   /** How far his hips are up to keep a clip's soles out of the ground, m. */
   private cleared = 0;
   private lastFloor = 0;
@@ -105,9 +119,11 @@ export class Feet {
       const [thigh, calf, foot, ball] = ['thigh', 'calf', 'foot', 'ball'].map((n) => root.getObjectByName(`${n}_${side}`));
       if (!thigh || !calf || !foot || !ball) return null;
       const resting = ball.getWorldPosition(BALL).y - floor;
+      const at = [thigh, calf, foot].map((bone) => bone.getWorldPosition(new Vector3()));
+      const leg = (at[0].distanceTo(at[1]) + at[1].distanceTo(at[2])) * FEET.straight;
       return {
-        limb: { root: thigh, mid: calf, end: foot }, ball, resting, sole: new Sole(foot, ball, floor), held: false, spent: false, step: 1, stepHigh: 0, rise: 0, lift: 0, settled: 0, drawn: 0,
-        spot: new Vector3(), slip: new Vector3(), stepFrom: new Vector3(), lastBall: new Vector3(), goal: new Vector3(),
+        limb: { root: thigh, mid: calf, end: foot }, ball, resting, sole: new Sole(foot, ball, floor), leg, held: false, spent: false, step: 1, stepHigh: 0, rise: 0, lift: 0, settled: 0, drawn: 0,
+        spot: new Vector3(), slip: new Vector3(), stepFrom: new Vector3(), lastBall: new Vector3(), goal: new Vector3(), above: 0,
       };
     });
     const pelvis = root.getObjectByName('pelvis');
@@ -121,7 +137,7 @@ export class Feet {
   /** The body was put somewhere else: nothing it stood on counts any more. */
   forget(): void {
     this.fresh = true;
-    this.hips = this.glide = this.grip = 0;
+    this.hips = this.glide = this.grip = this.sunk = 0;
     for (const foot of this.feet) {
       foot.held = foot.spent = false;
       foot.step = 1;
@@ -163,11 +179,28 @@ export class Feet {
       SOLES[i].copy(foot.limb.end.getWorldQuaternion(TURN)).premultiply(PARENT.setFromRotationMatrix(unposed));
       lowest = Math.min(lowest, foot.rise + Math.min(0, foot.settled));
     });
-    this.hips += (lowest * FEET.hipShare - this.hips) * follow(FEET.hipFollow, dt);
-    this.shiftHips((this.hips + this.glide) * this.grip);
+    const short = Math.max(...this.feet.map((foot) => (foot.held ? this.shortOf(foot) : 0)));
+    this.hips += (lowest * FEET.hipShare - Math.min(FEET.crouch, short) - this.hips) * follow(FEET.hipFollow, dt);
+    this.sink(dt, speed);
+    this.shiftHips((this.hips + this.glide - this.sunk) * this.grip);
     this.feet.forEach((foot, i) => this.reach(foot, SOLES[i]));
     this.lastAt.copy(this.root.position);
     this.fresh = false;
+  }
+
+  /** Slowing down from a run, the clips blend into a pose with both feet in the air: he comes down until one of them stands. */
+  private sink(dt: number, speed: number): void {
+    const share = Math.min(1, Math.max(0, (FEET.lands - speed) / (FEET.lands - FEET.walks)));
+    const hovers = Math.min(...this.feet.map((foot) => foot.above));
+    this.sunk += (hovers * share - this.sunk) * follow(FEET.sinks, dt);
+    for (const foot of this.feet) foot.goal.y -= Math.min(this.sunk, foot.above);
+  }
+
+  /** How far his hips are too high for this leg to reach its goal, m. */
+  private shortOf({ limb, leg, goal }: Foot): number {
+    limb.root.getWorldPosition(AWAY);
+    const aside = Math.min(leg, Math.hypot(goal.x - AWAY.x, goal.z - AWAY.z));
+    return Math.max(0, AWAY.y - goal.y - Math.sqrt(leg * leg - aside * aside));
   }
 
   /** Eases the hold on the ground in and out, and lets the hips lag behind a stair the body has just hopped up. */
@@ -190,7 +223,7 @@ export class Feet {
     const still = speed < FEET.still;
     const over = BALL.y - root.position.y - foot.resting;
     const stands = still || this.moving < FEET.settingOff || pace < FEET.still + speed * 0.3 || (speed < FEET.walks && !other.held);
-    const down = over < FEET.contact && stands;
+    const down = over - this.sunk < FEET.contact && stands;
     if (still) foot.spent = false;
     if (!down) foot.held = foot.spent = false;
     else if (!foot.held && !foot.spent && foot.step >= 1) {
@@ -201,7 +234,7 @@ export class Feet {
     const height = ground(BALL.x + foot.slip.x, BALL.z + foot.slip.z, root.position.y + FEET.reach) - root.position.y;
     const rise = Math.abs(height) < FEET.reach ? height : 0;
     foot.rise += (rise - foot.rise) * (this.fresh ? 1 : follow(FEET.riseFollow, dt));
-    const lift = foot.spent ? FEET.stepLift : down || speed > FEET.walks ? 0 : Math.max(0, FEET.clears - over);
+    const lift = foot.spent ? FEET.stepLift : down || speed > FEET.walks ? 0 : Math.max(0, FEET.clears - Math.max(0, foot.above - this.sunk));
     foot.lift += (lift - foot.lift) * follow(FEET.riseFollow, dt);
     foot.goal.copy(ANKLE).add(foot.slip);
     foot.goal.y += this.settle(foot, dt, unposed) + foot.rise + foot.lift + Math.sin(foot.step * Math.PI) * foot.stepHigh;
@@ -222,6 +255,7 @@ export class Feet {
     const wanted = foot.held ? Math.max(gap, -FEET.contact) : Math.max(0, gap);
     foot.settled += (wanted - foot.settled) * (this.fresh ? 1 : follow(FEET.riseFollow, dt));
     foot.settled = Math.max(foot.settled, gap);
+    foot.above = foot.settled - gap;
     return foot.settled;
   }
 
@@ -254,7 +288,7 @@ export class Feet {
     const strayed = foot.slip.length() / slack;
     if (strayed <= 1) return;
     // One foot at a time, unless he is being torn off both.
-    if (!moving && other.step < 1 && strayed < 1.8) return;
+    if (!moving && other.step < 1 && strayed < FEET.torn) return;
     foot.held = false;
     foot.spent = speed > FEET.walks;
     if (foot.spent) return;
