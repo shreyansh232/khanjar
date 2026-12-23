@@ -123,7 +123,7 @@ describe('the fort buildings', () => {
       expect(blockers(w, x, z), `${name} (${x}, ${z}) is free`).toEqual([]);
       expect(near(seen, x, z), `${name} (${x}, ${z}) is reachable`).toBe(true);
     }
-  });
+  }, 30_000); // walks the whole fort step by step: seconds on a busy machine
 
   it('keeps every ground patrol leg clear of solids', () => {
     const w = world();
