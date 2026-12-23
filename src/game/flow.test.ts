@@ -8,7 +8,7 @@ import { Lessons, LESSONS, type Moment } from './lessons';
 import { Steps } from './objectives';
 import { GATE_FRONT, OVERLOOK, wayInAt } from './places';
 import { Ledgerbook, rows } from './record';
-import { helped, hearsAfter, Rouse, type Death } from './rouse';
+import { helped, hearsAfter, Rouse, searchesAt, type Death } from './rouse';
 
 const spawn = { x: 0, y: 0, z: -38 };
 const inWard = { x: -100, y: 0, z: 0 };
@@ -97,7 +97,7 @@ describe('lessons', () => {
 });
 
 describe('the qila waking', () => {
-  const death = (change: Partial<Death> = {}): Death => ({ at: { x: atDesk.x, z: atDesk.z }, unseen: false, indoors: true, done: new Set<Optional>(), ...change });
+  const death = (change: Partial<Death> = {}): Death => ({ at: { x: atDesk.x, y: 0, z: atDesk.z }, unseen: false, indoors: true, done: new Set<Optional>(), ...change });
   const palace = { position: { x: -146, z: 12 } };
   const gate = { position: { x: -70.5, z: 5 } };
 
@@ -119,6 +119,12 @@ describe('the qila waking', () => {
     }
     expect(heard).toEqual([palace, gate]);
     expect(drums).toBeGreaterThanOrEqual(4);
+  });
+  it('sends the palace to the body, or to the front door when he has a back one, and holds everyone else where he is', () => {
+    const at = (p: { position: { x: number; z: number } }) => ({ ...p.position, y: 0 });
+    expect(searchesAt(death(), at(palace))).toEqual(death().at);
+    expect(searchesAt(death({ done: new Set(['backDoor']) }), at(palace)).z).toBeLessThan(14);
+    expect(searchesAt(death(), at(gate))).toEqual(at(gate));
   });
   it('says what earlier work is worth now', () => {
     expect(helped(death())).toBeNull();

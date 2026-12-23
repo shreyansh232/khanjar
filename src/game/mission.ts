@@ -175,8 +175,8 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
 
   /** The mark is dead: the qila learns of it, from the palace outward. */
   function targetDown(): void {
-    const { x, z } = target.position;
-    flow.killed({ at: { x, z }, unseen: !guards.some((g) => g.aware) && !witnessed(), indoors: inBox(target.position, FORT_PLAN.daftar.room) });
+    const { x, y, z } = target.position;
+    flow.killed({ at: { x, y, z }, unseen: !guards.some((g) => g.aware) && !witnessed(), indoors: inBox(target.position, FORT_PLAN.daftar.room) });
     dispatch('targetKilled');
   }
 

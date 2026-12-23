@@ -267,7 +267,7 @@ try {
   await page.waitForFunction(() => {
     const woken = (window.__woken ??= new Set());
     const live = window.__khanjar.mission.guards.filter((g) => g.alive);
-    for (const g of live) if (g.state === 'alert') woken.add(g);
+    for (const g of live) if (g.state === 'alert' || g.state === 'search') woken.add(g);
     return live.every((g) => woken.has(g));
   }, null, { timeout: 30_000, polling: 'raf' }).catch(() => undefined);
   await run(() => { window.__khanjar.timeScale = 1; });

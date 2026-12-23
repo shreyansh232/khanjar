@@ -110,7 +110,7 @@ try {
   await run(() => {
     // Everyone who has ever been roused since the kill: a man who finds nothing goes back to his post.
     window.__woken = new Set();
-    window.__watch = setInterval(() => window.__khanjar.mission.guards.forEach((g) => { if (g.state === 'alert') window.__woken.add(g); }), 30);
+    window.__watch = setInterval(() => window.__khanjar.mission.guards.forEach((g) => { if (g.state === 'alert' || g.state === 'search') window.__woken.add(g); }), 30);
   });
   await game.waitGame(0.5);
   const atOnce = await alerted();

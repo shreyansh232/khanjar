@@ -15,7 +15,7 @@ import { Steps, STEPS, type Step, type StepId } from './objectives';
 import { PigeonBasket } from './pigeon';
 import { GATE_FRONT, insideWalls, onTheRoad, PIGEON_BASKET, wayInAt, WAYS_IN, type Place, type WayIn } from './places';
 import { Ledgerbook } from './record';
-import { helped, Rouse, type Death } from './rouse';
+import { helped, Rouse, searchesAt, type Death } from './rouse';
 import { Talkers } from './talkers';
 
 /** What the mission tells the flow each frame. */
@@ -45,12 +45,10 @@ const WAYS_TO_GO: Record<StepId, readonly Revealed[]> = {
   overlook: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['gate', 'drain', 'wall', 'skylight', 'key'],
   palace: ['skylight', 'key', 'cells'], strike: ['skylight'], getOut: ['gate', 'drain'], home: [],
 };
-/** Every third call of the drum, someone who has lost him is set right. */
+/** Every third call of the drum, someone near is told where he was seen: one man first, then more each time. */
 const DRUMS_PER_HINT = 3;
-const HINTED = 2;
+const MOST_HINTED = 3;
 const HINT_RANGE = 45;
-/** The front of the daftar, where they run when he has gone out by the back. */
-const DAFTAR_FRONT = { x: -150, y: 0, z: 12.5 };
 /** Suspicion above this ends any overhearing, and any quiet moment. */
 const NOTICED = 0.35;
 /** A per-frame jump this long is a teleport, not walking, m. */
@@ -118,6 +116,7 @@ export class Flow {
     this.book.reset();
     this.basket.home = true;
     this.flown = false;
+    this.death = null;
     this.settle();
     if (this.lessons.knows('overlook')) this.sawFromAbove();
   }
@@ -126,7 +125,8 @@ export class Flow {
   resume(checkpoint: Checkpoint): void {
     this.book.restore(checkpoint.tally);
     this.settle();
-    if (checkpoint.state === 'escape' && this.death) this.wake(this.death);
+    if (checkpoint.state === 'stalk') this.death = null;
+    else if (this.death) this.wake(this.death);
   }
 
   /** Rai Mukund is dead. */
@@ -241,23 +241,26 @@ export class Flow {
     if (help) this.deps.toast(help);
   }
 
-  /** Word goes round: whoever has just heard comes looking; the drum keeps on until Arman is home. */
+  /** Word goes round: whoever has just heard starts looking; the drum keeps on, and the net draws in, until Arman is home. */
   private sound(dt: number): void {
     const { hearers, drum } = this.rouse.update(dt);
-    for (const guard of hearers) this.tell(guard);
+    const { death } = this;
+    if (!death) return;
+    for (const guard of hearers) {
+      if (guard.alive && !guard.aware) this.tell(guard, () => guard.searchAround(searchesAt(death, guard.position)));
+    }
     if (!drum) return;
     events.emit('sceneCue', { sound: 'drum', at: { x: GATE_FRONT.x, y: 14, z: 0 } });
     if (++this.drums % DRUMS_PER_HINT !== 0) return;
     const { position } = this.deps.player;
     const distance = (g: Guard): number => Math.hypot(g.position.x - position.x, g.position.z - position.z);
     const lost = this.deps.guards.filter((g) => g.alive && !g.aware && distance(g) < HINT_RANGE).sort((a, b) => distance(a) - distance(b));
-    for (const guard of lost.slice(0, HINTED)) this.tell(guard);
+    const told = Math.min(MOST_HINTED, this.drums / DRUMS_PER_HINT);
+    for (const guard of lost.slice(0, told)) this.tell(guard, () => guard.alert({ ...position }));
   }
 
-  private tell(guard: Guard): void {
-    if (!guard.alive || guard.aware || !this.death) return;
-    const { x, y, z } = this.deps.player.position;
-    guard.alert(this.death.done.has('backDoor') && this.drums < DRUMS_PER_HINT ? DAFTAR_FRONT : { x, y, z });
-    events.emit('alert', { at: { x: guard.position.x, y: guard.position.y + 1.6, z: guard.position.z }, cause: 'shout' });
+  private tell({ position: { x, y, z } }: Guard, act: () => void): void {
+    act();
+    events.emit('alert', { at: { x, y: y + 1.6, z }, cause: 'shout' });
   }
 }

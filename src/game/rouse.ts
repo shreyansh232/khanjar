@@ -2,6 +2,7 @@
 // walls, the bazaar last, with the alarm drum over the gate under all of it. What Arman did on the way in bends it.
 // Pure: it says who hears when, and the mission does the rousing.
 import type { Optional } from './fortRules';
+import { inPalace, type Place } from './places';
 
 /** How fast word travels through the fort, m/s. */
 const WORD_SPEED = 7;
@@ -14,7 +15,7 @@ const DRUM_AFTER = 2.5;
 const DRUM_EVERY = 6.5;
 
 export interface Death {
-  readonly at: { readonly x: number; readonly z: number };
+  readonly at: Place;
   /** Killed from above or behind with nobody to see it. */
   readonly unseen: boolean;
   /** At his desk, with only the munshi there. */
@@ -22,12 +23,24 @@ export interface Death {
   readonly done: ReadonlySet<Optional>;
 }
 
+/** The front of the daftar, where they run when he has gone out by the back. */
+const DAFTAR_FRONT: Place = { x: -150, y: 0, z: 12.5 };
+
 export interface Hearer { readonly position: { readonly x: number; readonly z: number } }
 
 /** Seconds after the death at which someone hears of it. `chasing`: he went after the freed prisoners. */
 export function hearsAfter(death: Death, who: Hearer, chasing: boolean): number {
   const distance = Math.hypot(who.position.x - death.at.x, who.position.z - death.at.z);
   return (death.unseen ? UNHEARD : 0) + distance / WORD_SPEED + (death.done.has('cells') && chasing ? AWAY : 0);
+}
+
+/**
+ * Where someone goes to look when he hears. Men in the palace run to the body. Everyone else shuts his own part of the
+ * fort: if they all came, whoever leaves by the only doors would have to pass the whole garrison.
+ */
+export function searchesAt({ at, done }: Death, position: Place): Place {
+  if (!inPalace(position)) return { x: position.x, y: position.y, z: position.z };
+  return done.has('backDoor') ? DAFTAR_FRONT : at;
 }
 
 /** What Arman notices as the alarm goes up: the thing he did earlier, now working for him. */
