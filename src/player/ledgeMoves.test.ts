@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { ledgeFaceOf } from '../world/ledges';
 import { frameOf, newMove } from './ledgeMoves';
+import { mantlePath } from './ledgePath';
 import { bodyPoint, poseAt, wristTarget } from './ledgePose';
 
 const face = ledgeFaceOf('b11', { x: 1, z: 0 })!;
@@ -10,8 +11,8 @@ const pose = poseAt(last, 0);
 const hands = { L: wristTarget(face, pose.grips.L), R: wristTarget(face, pose.grips.R) };
 const start = bodyPoint(face, pose);
 
-function at(kind: 'mantle' | 'lower', t: number) {
-  const move = newMove(kind, pose, 'R', 1, start, hands);
+function at(kind: 'mantle' | 'lower', t: number, from = kind === 'lower' ? mantlePath(face, 0, 1) : start) {
+  const move = newMove(kind, pose, 'R', 1, from, hands);
   move.t = t;
   return frameOf(face, move);
 }
@@ -28,6 +29,12 @@ describe('parapet moves', () => {
     expect(at('lower', 1).feet.distanceTo(start)).toBeLessThan(1e-6);
     expect(at('lower', 0.1).pin).toBe('none');
     expect(at('lower', 0.9).pin).toBe('all');
+  });
+
+  it('lowering begins where he stands and joins the way over the parapet', () => {
+    const stood = mantlePath(face, 0, 1).add(new Vector3(-0.2, 0, 0.1));
+    expect(at('lower', 0, stood).feet.distanceTo(stood)).toBeLessThan(1e-6);
+    expect(at('lower', 0.4, stood).feet.distanceTo(at('lower', 0.4).feet)).toBeLessThan(1e-6);
   });
 
   it('only a mantle finishes the climb', () => {

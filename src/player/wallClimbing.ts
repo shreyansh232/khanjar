@@ -10,10 +10,10 @@ import { ledgeFaceOf, LEDGE_FACES, type LedgeFace, uOf } from '../world/ledges';
 import { type PlayerBody, RADIUS } from './body';
 import { CLIMB, pushesInto, wallNormal } from './climb';
 import type { WallPlane } from './camera';
-import { LEDGE, LedgeClimb } from './ledgeClimb';
+import { LEDGE, LedgeClimb, type Limbs } from './ledgeClimb';
 import { cornerLanding } from './ledgeWrap';
 import { crenelGap } from './parkour';
-import { type Hand, outAt } from './ledgePose';
+import { outAt } from './ledgePose';
 import { MOVE, type Vec2, yawOf } from './locomotion';
 import { wallAhead } from './parkour';
 
@@ -44,11 +44,11 @@ export interface ClimbFrame {
   targets: LimbTargets | null;
 }
 
-/** The wrists as animated right now (where a catch's reach starts). */
-function wristsOf(root: Object3D): Record<Hand, Vector3> {
+/** The wrists and ankles as animated right now (where a catch's reach starts). */
+function limbsOf(root: Object3D): Limbs {
   root.updateMatrixWorld(true);
-  const wrist = (name: string): Vector3 => root.getObjectByName(name)!.getWorldPosition(new Vector3());
-  return { L: wrist('hand_l'), R: wrist('hand_r') };
+  const at = (name: string): Vector3 => root.getObjectByName(name)!.getWorldPosition(new Vector3());
+  return { hands: { L: at('hand_l'), R: at('hand_r') }, soles: { L: at('foot_l'), R: at('foot_r') } };
 }
 
 /** Input axes (forward, strafe) as held. */
@@ -95,7 +95,7 @@ export class WallClimbing {
     const row = this.rowToCatch(face, body, freeRun);
     if (row < 0) return false;
     const u = clampToRow(face.rows[row], uOf(face, body.position))!;
-    this.climb = new LedgeClimb(face, row, u, body.position, wristsOf(this.root));
+    this.climb = new LedgeClimb(face, row, u, body.position, limbsOf(this.root));
     this.held = { axes: { ...axes }, into: 1, side: 0 };
     if (body.mode === 'ground') events.emit('jump', { at: body.position.clone() });
     body.mode = 'climb';
@@ -173,11 +173,10 @@ export class WallClimbing {
       const out = outAt(face, pos);
       const u = clampToRow(face.rows[face.rows.length - 1], crenelGap(face, uOf(face, pos)));
       if (out > 0.1 || out < -LOWER_REACH || u === null || Math.abs(u - uOf(face, pos)) > GRAB_SLACK) continue;
-      this.climb = new LedgeClimb(face, face.rows.length - 1, u, pos, undefined, 'lower');
+      this.climb = new LedgeClimb(face, face.rows.length - 1, u, pos, limbsOf(this.root), 'lower', body.yaw);
       this.held = null;
       body.mode = 'climb';
       body.velocity.set(0, 0, 0);
-      body.yaw = this.climb.yaw;
       events.emit('jump', { at: pos.clone() });
       return true;
     }
@@ -188,7 +187,7 @@ export class WallClimbing {
   private wrapCorner(climb: LedgeClimb, direction: -1 | 1): LedgeClimb | null {
     const next = cornerLanding(climb.face, climb.bodyRow, climb.bodyU, direction);
     if (!next) return null;
-    return LedgeClimb.wrapped(next.face, climb.bodyRow, next.u, climb.position, climb.wrists, climb.yaw);
+    return LedgeClimb.wrapped(next.face, climb.bodyRow, next.u, climb);
   }
 
   /** Throws himself off the wall along it, with no hold to land on; the air catch can still take a ledge beyond. */

@@ -11,8 +11,16 @@ import { Palm } from './palm';
 const BODY_POSE_IN = 9;
 const BODY_POSE_OUT = 3.5;
 
+/** How fast a limb goes onto its hold and off it again, per second. */
+const HOLD_IN = 9;
+const HOLD_OUT = 6;
+
+/** On a wall his knees point this way from the hip: up, out to the side, and ahead. Straight ahead they would be in the stone. */
+const CLIMBING_KNEE = { up: 0.35, out: 0.8, ahead: 0.35 } as const;
+
 const LIMB_KEYS = ['handL', 'handR', 'footL', 'footR'] as const;
-const LIMB_BONES: Record<(typeof LIMB_KEYS)[number], [string, string, string]> = {
+type LimbKey = (typeof LIMB_KEYS)[number];
+const LIMB_BONES: Record<LimbKey, [string, string, string]> = {
   handL: ['upperarm_l', 'lowerarm_l', 'hand_l'],
   handR: ['upperarm_r', 'lowerarm_r', 'hand_r'],
   footL: ['thigh_l', 'calf_l', 'foot_l'],
@@ -24,14 +32,19 @@ const TARGET = new Vector3();
 const PELVIS = new Vector3();
 const CHEST = new Vector3();
 const POLE = new Vector3();
+const HOLD = new Vector3();
 
 const NOWHERE = [0, 0] as const;
 
+/** One limb on its hold: how much of it, and where that is in the root's frame, for when it lets go. */
+interface Grip { on: number; readonly at: Vector3 }
+
 export class LimbPins {
   targets: LimbTargets | null = null;
-  private readonly limbs: Partial<Record<(typeof LIMB_KEYS)[number], Limb>> = {};
+  private readonly limbs: Partial<Record<LimbKey, Limb>> = {};
+  private readonly grips = Object.fromEntries(LIMB_KEYS.map((key) => [key, { on: 0, at: new Vector3() }])) as Record<LimbKey, Grip>;
   private readonly torso: Torso | null;
-  private readonly palms: Partial<Record<(typeof LIMB_KEYS)[number], Palm>> = {};
+  private readonly palms: Partial<Record<LimbKey, Palm>> = {};
   private readonly sword: BladeArm | null;
   private bodyWeight = 0;
   /** The torso targets last given, in the root's frame. */
@@ -67,7 +80,7 @@ export class LimbPins {
     const rate = goal > this.bodyWeight ? BODY_POSE_IN : BODY_POSE_OUT;
     this.bodyWeight += Math.sign(goal - this.bodyWeight) * Math.min(Math.abs(goal - this.bodyWeight), rate * dt);
     this.hangTorso();
-    if (this.targets) this.pinLimbs(this.targets);
+    this.pinLimbs(dt);
     this.sword?.turn(this.root, aim ?? NOWHERE, this.targets?.aimed ?? 0, dt);
   }
 
@@ -87,21 +100,35 @@ export class LimbPins {
     leanSpine(torso, root.localToWorld(CHEST.copy(this.heldChest)), this.bodyWeight);
   }
 
-  /** Elbows bend back and down, knees toward the wall the character faces. */
-  private pinLimbs(targets: LimbTargets): void {
-    const forward = FORWARD.set(0, 0, 1).applyQuaternion(this.root.quaternion);
-    const ease = targets.ease ?? 1;
+  /** Every limb on its hold, on its way there or on its way off. */
+  private pinLimbs(dt: number): void {
+    const { root, targets } = this;
+    const ahead = FORWARD.set(0, 0, 1).applyQuaternion(root.quaternion);
     for (const key of LIMB_KEYS) {
-      const target = targets[key];
-      const limb = this.limbs[key];
-      if (!target || !limb) continue;
-      limb.mid.getWorldPosition(POLE);
-      const arm = key === 'handL' || key === 'handR';
-      POLE.addScaledVector(forward, arm ? -0.4 : 0.5).y += arm ? -0.3 : 0.1;
-      const on = targets.share?.[key] ?? ease;
-      if (on <= 0) continue;
-      solveTwoBone(limb, limb.end.getWorldPosition(TARGET).lerp(target, on), POLE);
-      if (targets.palm) this.palms[key]?.lay(targets.palm, forward, on);
+      const [grip, limb, target] = [this.grips[key], this.limbs[key], targets?.[key]];
+      const wanted = target ? targets?.share?.[key] ?? targets?.ease ?? 1 : 0;
+      grip.on = wanted > grip.on ? Math.min(wanted, grip.on + HOLD_IN * dt) : Math.max(wanted, grip.on - HOLD_OUT * dt);
+      if (!limb || grip.on <= 0) continue;
+      if (target) root.worldToLocal(grip.at.copy(target));
+      const hold = root.localToWorld(HOLD.copy(grip.at));
+      solveTwoBone(limb, limb.end.getWorldPosition(TARGET).lerp(hold, grip.on), this.bendOf(key, limb, ahead));
+      if (targets?.palm) this.palms[key]?.lay(targets.palm, ahead, grip.on);
     }
+  }
+
+  /** The point its joint bends toward: elbows back and down, knees ahead; on a wall the knees go up and out. */
+  private bendOf(key: LimbKey, limb: Limb, ahead: Vector3): Vector3 {
+    if (key === 'handL' || key === 'handR') {
+      limb.mid.getWorldPosition(POLE).addScaledVector(ahead, -0.4).y -= 0.3;
+    } else if (this.bodyWeight > 0) {
+      const out = key === 'footL' ? CLIMBING_KNEE.out : -CLIMBING_KNEE.out;
+      limb.root.getWorldPosition(POLE).addScaledVector(ahead, CLIMBING_KNEE.ahead);
+      POLE.x += ahead.z * out;
+      POLE.z -= ahead.x * out;
+      POLE.y += CLIMBING_KNEE.up;
+    } else {
+      limb.mid.getWorldPosition(POLE).addScaledVector(ahead, 0.5).y += 0.1;
+    }
+    return POLE;
   }
 }

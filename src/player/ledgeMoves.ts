@@ -45,13 +45,15 @@ const PULL_SAG = 0.07;
 const HANDS: readonly Hand[] = ['L', 'R'];
 const NORMAL = new Vector3();
 
+/** Lowering himself, he has reached the edge this far into the move. */
+const LAST_STEP = 0.3;
 /** Once the body is over the parapet the soles, then the hands, stop being pinned. */
 const OVER = { feet: 0.5, hands: 0.75 } as const;
 
 export function frameOf(face: LedgeFace, m: Move): Frame {
   switch (m.kind) {
     case 'mantle': return parapetFrame(face, m, m.t);
-    case 'lower': return parapetFrame(face, m, 1 - m.t);
+    case 'lower': return lowerFrame(face, m);
     case 'leap': return leapFrame(face, m);
     default: return reachFrame(face, m);
   }
@@ -101,6 +103,13 @@ function leapFrame(face: LedgeFace, m: Move): Frame {
   feet.addScaledVector(NORMAL.set(face.normal.x, 0, face.normal.z), m.arc * swing).y += 0.35 * swing;
   const wrists = handPath(face, m, feet);
   return { feet, wrists, anim: m.t < 0.7 ? 'jump' : 'hang', pin: 'legs-follow', finished: false };
+}
+
+/** Back over the parapet into a hang, after a last step from where he stood to the edge. */
+function lowerFrame(face: LedgeFace, m: Move): Frame {
+  const frame = parapetFrame(face, m, 1 - m.t);
+  frame.feet.addScaledVector(NORMAL.subVectors(m.fromPos, mantlePath(face, m.to.bodyU, 1)), 1 - ramp(m.t, 0, LAST_STEP));
+  return frame;
 }
 
 /** Over the parapet: `t` runs 0 (hanging) to 1 (on the roof); lowering plays it backwards. */

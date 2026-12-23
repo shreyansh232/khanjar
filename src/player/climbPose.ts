@@ -72,22 +72,24 @@ export function footHold(face: LedgeFace, feet: Vector3, u: number, side: -1 | 1
   return wall.lerp(flat, smoothBump(feet.y, SHELF_TOP, 0.35, 0));
 }
 
+export type Soles = Record<'L' | 'R', Vector3>;
 interface Foot { at: Vector3; from: Vector3; to: Vector3; t: number }
 
 /** Two soles that stay where they are put and step to new holds when the body has moved on. */
 export class FootPlant {
   private readonly feet: Record<-1 | 1, Foot>;
 
-  constructor(face: LedgeFace, root: Vector3, u: number) {
+  /** On their holds under a body at `root`; or where they are now (`soles`), to step to their holds from there. */
+  constructor(face: LedgeFace, root: Vector3, u: number, soles?: Soles) {
     const make = (side: -1 | 1): Foot => {
-      const at = footHold(face, root, u, side);
+      const at = soles ? soles[side === -1 ? 'L' : 'R'].clone() : footHold(face, root, u, side);
       return { at, from: at.clone(), to: at.clone(), t: 1 };
     };
     this.feet = { [-1]: make(-1), 1: make(1) };
   }
 
   /** Advances the steps; returns the soles' world points. A foot that steps aims for where the body is heading (`goal`). */
-  update(face: LedgeFace, root: Vector3, u: number, dt: number, goal: Vector3 = root): Record<'L' | 'R', Vector3> {
+  update(face: LedgeFace, root: Vector3, u: number, dt: number, goal: Vector3 = root): Soles {
     for (const side of [-1, 1] as const) this.advance(face, this.feet[side], dt);
     const busy = this.feet[-1].t < 1 || this.feet[1].t < 1;
     if (!busy) {
@@ -96,6 +98,10 @@ export class FootPlant {
         .sort((x, y) => y.gap - x.gap);
       if (gaps[0].gap > STANCE.restep) this.begin(this.feet[gaps[0].side], gaps[0].want);
     }
+    return this.soles;
+  }
+
+  get soles(): Soles {
     return { L: this.feet[-1].at.clone(), R: this.feet[1].at.clone() };
   }
 

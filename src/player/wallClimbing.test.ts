@@ -10,7 +10,7 @@ import { WallClimbing } from './wallClimbing';
 /** A body hanging on the east wall of b13, 1.2 m from its corner, with the camera behind it. */
 function hanging(): { body: PlayerBody; climbing: WallClimbing; cameraYaw: number } {
   const rig = new Object3D();
-  for (const name of ['hand_l', 'hand_r']) {
+  for (const name of ['hand_l', 'hand_r', 'foot_l', 'foot_r']) {
     const hand = new Object3D();
     hand.name = name;
     rig.add(hand);
