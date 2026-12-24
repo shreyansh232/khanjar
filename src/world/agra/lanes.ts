@@ -35,6 +35,8 @@ const KEPT = ['jars', 'firewood', 'baskets', 'bed', 'fuel'] as const;
 const REACH = 0.5;
 /** Clear width kept either side of a line people walk. */
 const WALKWAY = 1.15;
+/** Room left to the house across: less and the path finder cannot get a man past, m. */
+const PASSAGE = 1;
 
 export function addLanes(kit: CityKit): void {
   well(kit, WELL);
@@ -87,8 +89,18 @@ function byTheWall(kit: CityKit, h: House, side: Side): void {
   const at = (lo: number, hi: number): number => (end < 0 ? lo - end : hi - end);
   const [x, z] = out.x !== 0 ? [(out.x > 0 ? x1 : x0) + out.x * REACH, at(z0, z1)] : [at(x0, x1), (out.z > 0 ? z1 : z0) + out.z * REACH];
   const [halfX, halfZ] = out.x !== 0 ? [0.42, 0.8] : [0.8, 0.42];
-  if (!vacant(kit, [x - halfX, z - halfZ, x + halfX, z + halfZ])) return;
+  const taken: Rect = [x - halfX, z - halfZ, x + halfX, z + halfZ];
+  if (!vacant(kit, taken) || narrows(h, taken, out)) return;
   keep(kit, pick(rng, KEPT), x, z, Math.atan2(out.x, out.z), [halfX, halfZ], rng);
+}
+
+/** Whether another house stands within a passage's width of `[x0, z0, x1, z1]`, on the side away from `own`. */
+function narrows(own: House, [x0, z0, x1, z1]: Rect, out: { x: number; z: number }): boolean {
+  const [dx, dz] = [out.x * PASSAGE, out.z * PASSAGE];
+  return AGRA_HOUSES.some((h) => {
+    const [a, b, c, d] = footprint(h);
+    return h !== own && c > x0 + dx && a < x1 + dx && d > z0 + dz && b < z1 + dz;
+  });
 }
 
 /** True when nothing stands in `r` and no path or gathering needs it. */
