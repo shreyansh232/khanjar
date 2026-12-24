@@ -1,5 +1,5 @@
-// Numbers of the climbing clips in animations.glb, printed by the tool that cuts them from a captured climb
-// (tools/clips/build.py): when each hand and foot is on its hold, and how the body rises.
+// Numbers of the climbing clips in animations.glb, printed by the tool that makes them (tools/clips/build.py): when each
+// hand and foot is on its hold, and how the body rises. Planned from the game's ledges (tools/clips/push.py).
 
 export interface ReachTiming {
   /** Seconds the clip lasts. */
@@ -7,7 +7,7 @@ export interface ReachTiming {
   /** Share of the clip (0..1) at which each hand and foot lets go of its hold and lands on the next: */
   lead: readonly [off: number, on: number];
   trail: readonly [off: number, on: number];
-  /** the feet may step more than once */
+  /** the feet may step more than once; a step that starts at 0.8 or later only settles, and may be cut short */
   feet: { L: ReadonlyArray<readonly [off: number, on: number]>; R: ReadonlyArray<readonly [off: number, on: number]> };
   /** How much of the rise is done at evenly spaced moments of the clip, 0 at the first, 1 at the last. */
   rise: readonly number[];
@@ -16,10 +16,14 @@ export interface ReachTiming {
 /** The reach whose right hand leads (Reach_Up_R). */
 const RIGHT: ReachTiming = {
   duration: 1.667,
-  lead: [0.174, 0.44],
-  trail: [0.426, 0.706],
-  feet: { L: [[0.28, 0.589], [0.805, 1]], R: [[0, 0.241], [0.613, 0.819]] },
-  rise: [0, 0.041, 0.121, 0.243, 0.371, 0.499, 0.627, 0.741, 0.803, 0.848, 0.893, 0.935, 0.959, 0.97, 0.981, 0.991, 1],
+  lead: [0.17, 0.58],
+  trail: [0.57, 0.8],
+  feet: { L: [[0.16, 0.38], [0.53, 0.77], [0.805, 1]], R: [[0, 0.16], [0.38, 0.53]] },
+  rise: [
+    0, 0, 0, 0, 0, 0, 0.001, 0.007, 0.019, 0.041, 0.072, 0.112, 0.163, 0.222,
+    0.289, 0.361, 0.438, 0.516, 0.593, 0.668, 0.738, 0.802, 0.858, 0.905, 0.942, 0.969, 0.987, 0.996,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  ],
 };
 
 /** Reach_Up_R and its mirror image, Reach_Up_L. */
