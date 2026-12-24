@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EnemyFighter } from './fighter';
-import { ARCHETYPES, ENEMY, MOVES, PARRY, READ } from './tuning';
+import { ARCHETYPES, CHAIN, ENEMY, MOVES, PARRY, READ } from './tuning';
 
 /** Rolls that never defend (1) or always pick the first defence (0). */
 const never = (): number => 0.999;
@@ -42,6 +42,41 @@ describe('EnemyFighter attack', () => {
     expect(f.counterable).toBe(false);
   });
 
+  it('falls to a counter out of a perfect parry, whether the blow has met the blade or is about to', () => {
+    const parried = new EnemyFighter('regular', never);
+    parried.beginAttack();
+    parried.blocked(true);
+    expect(parried.fallsToCounter(PARRY.window)).toBe(true);
+    const coming = new EnemyFighter('regular', never);
+    coming.beginAttack();
+    stepFor(coming, ARCHETYPES.regular.windup - PARRY.window + 0.05);
+    expect(coming.fallsToCounter(0.02)).toBe(true);
+    expect(coming.fallsToCounter(0.3)).toBe(false);
+  });
+
+  it('survives a counter out of a plain block, reeling long enough for one more cut', () => {
+    const f = new EnemyFighter('regular', never);
+    f.beginAttack();
+    f.blocked();
+    expect(f.fallsToCounter(0.5)).toBe(false);
+    f.seize();
+    expect(f.receive({ weapon: 'sword', damage: MOVES.counter.wound, opens: true })).toBe('hit');
+    expect(f.health).toBe(ARCHETYPES.regular.health - MOVES.counter.wound);
+    stepFor(f, MOVES.counter.duration - MOVES.counter.hitAt + CHAIN.sword[0].hitAt + 0.1);
+    expect(f.state).toBe('stagger');
+    expect(f.fallsToCounter(0.5)).toBe(false);
+  });
+
+  it.each(['regular', 'agile'] as const)('falls to any counter while the first lesson stands (%s)', (kind) => {
+    const f = new EnemyFighter(kind, never);
+    f.beginAttack();
+    f.easeForLesson();
+    expect(f.fallsToCounter(0.5)).toBe(true);
+    const brute = new EnemyFighter('brute', never);
+    brute.easeForLesson();
+    expect(brute.health).toBe(ARCHETYPES.brute.health);
+  });
+
   it('a brute can never be countered', () => {
     const f = new EnemyFighter('brute', never);
     f.beginAttack();
@@ -51,17 +86,17 @@ describe('EnemyFighter attack', () => {
 });
 
 describe('EnemyFighter defence', () => {
-  it('needs more than one plain hit to kill a regular guard', () => {
+  it('takes four to six plain hits in a row to kill a regular guard', () => {
     const f = new EnemyFighter('regular', never);
     expect(f.receive({ weapon: 'sword', damage: 30 })).toBe('hit');
     expect(f.state).toBe('hurt');
-    stepFor(f, ENEMY.hurt + 0.01);
-    f.receive({ weapon: 'sword', damage: 30 });
-    stepFor(f, ENEMY.hurt + 0.01);
-    f.receive({ weapon: 'sword', damage: 30 });
-    stepFor(f, ENEMY.hurt + 0.01);
-    expect(f.receive({ weapon: 'sword', damage: 30 })).toBe('killed');
-    expect(f.alive).toBe(false);
+    let cuts = 1;
+    for (; f.alive && cuts < 10; cuts++) {
+      stepFor(f, ENEMY.hurt + 0.01);
+      f.receive({ weapon: 'sword', damage: 30 });
+    }
+    expect(cuts).toBeGreaterThanOrEqual(4);
+    expect(cuts).toBeLessThanOrEqual(6);
   });
 
   it('blocks when the roll says so, and keeps blocking while the block is held', () => {

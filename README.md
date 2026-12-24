@@ -38,9 +38,9 @@ D-pad up switches blades — a fight draws the talwar on its own.
 
 | Action | Keyboard / mouse | Gamepad |
 | --- | --- | --- |
-| Strike (3-hit chain; mash to buffer) | E / left mouse | X |
+| Strike (3-hit chain; press again during a cut for the next) | E / left mouse | X |
 | Block (hold) | F / right mouse | LB |
-| Counter-kill: strike while blocking as a blow lands | F + E | LB + X |
+| Counter: strike while blocking as a blow lands | F + E | LB + X |
 | Break a guard (shove) — opens blockers and the brute | G | B |
 | Dodge roll (in a fight) | Space (+ direction) | A |
 | Switch khanjar ↔ talwar | Q | Y / D-pad up |
@@ -61,21 +61,24 @@ one throw, an alerted one is badly hurt; knives lie where they land, so walk ove
 back, and knife caches in the fort's outer ward refill the kit. The round **mini-map** (top right) turns with the
 camera: guards are blue (calm), amber (suspicious) or red (hunting), archers are diamonds, the star is your mark.
 
-**Fighting:** Arman faces the man he has locked and steps round him; push toward another man to lock him instead.
-Guards circle, feint and attack one at a time with a readable wind-up (a glint on the blade, the lock ring under him
-turns red). In the last fifth of a second he is committed: step aside and he misses. A block raised early turns a blow
-away; one raised just before it lands (0.2 s) is a **perfect parry** that leaves him reeling and open to a counter for
-longer. You can dodge out of a swing at any time and block once your blade has landed. Guards who keep their blade up
-are battered down by blow after blow, or opened at once with a shove. Weakened guards die to a finisher.
-They also learn: cut after cut without a pause and, when others stand beside him, a man soon blocks nearly all of them and
-answers each block with a quick cut of his own. Strike in short strings, then wait for his blow. Your own guard is not
-endless either: the third blow in a row you merely hold off, without a parry, breaks it.
+**Fighting:** Arman faces the man he has locked and steps round him; push toward another man to lock him instead. Guards
+circle, feint and attack one at a time, turn and turn about, with a readable wind-up (a glint on the blade, the lock
+ring under him turns red). While you cut at one, the blow comes from another. In the last fifth of a second he is
+committed: step aside and he misses. A block raised early turns a blow away; one raised just before it lands (0.2 s) is
+a **perfect parry**: it flashes and rings, leaves him reeling, and a counter out of it kills. A counter out of an early
+block wounds him badly and leaves him open for one more cut. You can dodge out of a swing at any time and block once
+your blade has landed. Guards who keep their blade up are battered down by blow after blow, or opened at once with a
+shove. Weakened guards die to a finisher. They also learn: cut after cut without a pause and, when others stand beside
+him, a man soon blocks nearly all of them and answers each block with a quick cut of his own. Strike in short strings,
+then wait for his blow. Your own guard is not endless either: the third blow in a row you merely hold off, without a
+parry, breaks it.
 
-**Kill streaks are earned:** a counter-kill or a kill nobody saw coming opens one, and then your next two strikes on men
-close by and in front kill outright. It ends after 3 s, when you are hit, or when another guard starts his attack. The
+**Kill streaks are earned:** a counter-kill or a kill nobody saw coming opens one, and then your next strike on a man
+close by and in front kills outright. It ends after 3 s, when you are hit, or when another guard starts his attack. The
 heavy guard in the maroon coat can't be countered — dodge him or break his guard; when he falls, the others hang back
 for a moment. **Falls** beyond about 4 m hurt and buckle your knees, and one from the fort's top kills; land running to
-roll out of it, come down with Shift + C, or land on hay. Run (guards are slower), break their line of sight for ~5 s or blend into a crowd to escape a chase.
+roll out of it, come down with Shift + C, or land on hay. Run (guards are slower), break their line of sight for ~5 s or
+blend into a crowd to escape a chase.
 
 Walls can only be climbed where there are handholds: the stone sunshade and string courses on street and lane
 facades, and the drip course and string courses on the fort's outer walls. Alley walls, outer walls and the

@@ -35,10 +35,10 @@ export interface GameEvents {
   };
   /** A guard raised his blade against the player's strike. */
   block: { at: Point; by: 'guard'; archetype: Archetype };
-  /** The player's raised block turned an enemy blow aside (`broken`: a brute smashed through it anyway). */
-  parry: { at: Point; weapon: Weapon; broken: boolean };
-  /** The player caught a blow and turned it into a killing counter. */
-  counter: { at: Point; weapon: Weapon; archetype: Archetype };
+  /** The player's raised block turned an enemy blow aside (`broken`: a brute smashed through it anyway; `perfect`: raised at the last moment). */
+  parry: { at: Point; weapon: Weapon; broken: boolean; perfect?: boolean };
+  /** The player caught a blow and turned it into a counter, which `kills` or lays the man open. */
+  counter: { at: Point; weapon: Weapon; archetype: Archetype; kills?: boolean };
   /** The player's shove (kick / hilt strike) landed; `staggered` when it broke a guard open. */
   guardBreak: { at: Point; archetype: Archetype; staggered: boolean };
   /** A dodge: the player's evasive roll, or an agile guard sidestepping a strike. */

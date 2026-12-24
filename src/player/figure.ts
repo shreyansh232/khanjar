@@ -45,7 +45,7 @@ export class PlayerFigure {
   }
 
   /** Shows one frame of a scripted move. */
-  act({ anim, clipTime, aimed, limbs }: ActionStep): void {
+  act({ anim, clipTime, aimed, limbs, lunge, face = this.body.yaw }: ActionStep): void {
     if (clipTime === undefined) this.play(anim, { once: true, fade: 0.08 });
     else {
       this.play(anim, { once: true, fade: 0.2 });
@@ -53,6 +53,7 @@ export class PlayerFigure {
     }
     this.aimed = aimed;
     this.held = limbs;
+    if (lunge) this.character.lunge({ x: Math.sin(face) * lunge.metres, z: Math.cos(face) * lunge.metres, left: lunge.left, into: lunge.into });
   }
 
   play(name: AnimName, opts?: { once?: boolean; fade?: number }): void {

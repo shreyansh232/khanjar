@@ -101,6 +101,11 @@ export function approachVec(x: number, z: number, tx: number, tz: number, maxDel
   return { x: x + dx * k, z: z + dz * k };
 }
 
+/** Exponential smoothing factor for a rate over a frame. */
+export function smoothing(rate: number, dt: number): number {
+  return 1 - Math.exp(-rate * dt);
+}
+
 /** Wraps an angle into (-π, π]. */
 export function wrapAngle(a: number): number {
   const twoPi = Math.PI * 2;

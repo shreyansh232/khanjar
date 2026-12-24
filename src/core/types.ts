@@ -37,6 +37,9 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   aimed?: number;
 };
 
+/** A step he throws himself into: the way his body still has to go (world, ground plane) and the seconds until his front foot must be down. */
+export interface LongStep { x: number; z: number; left: number; into: AnimName }
+
 export interface Character {
   /** Root to add to the scene. Feet at local y=0, facing local +Z. */
   readonly root: Object3D;
@@ -58,6 +61,8 @@ export interface Character {
   flinch(push: { x: number; z: number }, force: number): void;
   /** Takes a landing at `impact` m/s in the knees. */
   absorb(impact: number): void;
+  /** Tells his feet of a long step into the move `into`, every frame he is on his way: how far he still goes, and in how long, s. */
+  lunge(step: LongStep): void;
   /** Turns his head and shoulders toward a point while he is free to look about; null: straight ahead. */
   lookAt(point: { x: number; y: number; z: number } | null): void;
   update(dt: number): void;
@@ -79,6 +84,8 @@ export interface Stance {
 
 /** One frame of a scripted player move. */
 export interface ActionStep {
+  /** A long step into the move `into`: metres still to go along `face`, and the seconds until his front foot must be down. */
+  lunge?: { metres: number; left: number; into: AnimName };
   /** Where the body should be now, or null to move under physics (standing moves, rolls). */
   position: { x: number; y: number; z: number } | null;
   /** Horizontal velocity to hold while under physics; standing still when absent. */

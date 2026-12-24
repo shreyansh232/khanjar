@@ -5,6 +5,8 @@ import type { ActionStep, AnimName, PlayerAction } from '../core/types';
 
 /** The front foot is down this long before the blade arrives, s. */
 const PLANTED_BEFORE = 0.03;
+/** A step shorter than this is none to throw himself into, m. */
+export const LONG_STEP = 0.25;
 /** Fastest he gives ground to a man who is too close to cut, m/s. */
 const BACK_STEP = 2.5;
 
@@ -43,6 +45,7 @@ export function strike(spec: StrikeSpec): PlayerAction {
   let time = -runIn;
   let face = spec.face();
   let pending: (() => void) | null = spec.onHit;
+  const lunges = spec.gap() > LONG_STEP;
   return {
     update(dt) {
       time += dt;
@@ -54,7 +57,8 @@ export function strike(spec: StrikeSpec): PlayerAction {
       const running = time < 0;
       const speed = running ? runSpeed : pending ? stepSpeed(spec.gap(), spec.hitAt - time, spec.stepSpeed) : 0;
       const aimed = spec.aimed ? aimedAt(time - spec.hitAt) : 0;
-      return { position: null, drive: along(face, speed), face, anim: running ? 'run' : spec.anim, aimed, done: time >= spec.duration };
+      const lunge = lunges && pending ? { ...stillToGo(spec.gap() - speed * dt, spec.hitAt - time), into: spec.anim } : undefined;
+      return { position: null, drive: along(face, speed), face, anim: running ? 'run' : spec.anim, aimed, lunge, done: time >= spec.duration };
     },
   };
 }
@@ -62,6 +66,11 @@ export function strike(spec: StrikeSpec): PlayerAction {
 /** Speed that covers `gap` just before the blade arrives, `left` s from now. */
 export function stepSpeed(gap: number, left: number, most: number): number {
   return Math.min(most, Math.max(-BACK_STEP, gap / Math.max(left - PLANTED_BEFORE, 1 / 60)));
+}
+
+/** What is left of a step into a blow that lands in `left` s: `gap` m, and the time until the front foot has to be down. */
+export function stillToGo(gap: number, left: number): { metres: number; left: number } {
+  return { metres: Math.max(0, gap), left: left - PLANTED_BEFORE };
 }
 
 /** Holds the block while `held()` is true, turning to face `face()` when it has a value. */

@@ -1,6 +1,7 @@
 import { Box3, PerspectiveCamera, Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CAMERA, SpringArmCamera, clampPitch, firstHitDistance, keepInFront, smoothing } from './camera';
+import { CAMERA, SpringArmCamera, clampPitch, firstHitDistance, keepInFront } from './camera';
+import { smoothing } from './locomotion';
 import { LensPath } from './lensPath';
 
 describe('camera helpers', () => {

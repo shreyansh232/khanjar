@@ -26,6 +26,8 @@ export interface PlayerStrike {
   how: KillKind;
   /** Can't be blocked or dodged (counter, finisher, chain kill, stealth, drop). */
   certain: boolean;
+  /** Goes through any guard and leaves whoever survives it reeling (a counter out of a plain block). */
+  opens?: boolean;
   /** What it does to a body that survives it; see StrikeStep. */
   drive?: number;
   across?: number;
@@ -62,7 +64,7 @@ export class Blows {
     const stealth = ambush && strike.weapon === 'khanjar';
     const damage = ambush ? strike.damage * AMBUSH_DAMAGE : strike.damage;
     const result = victim.fighter.receive({
-      weapon: strike.weapon, damage, certain: strike.certain || stealth, force: strike.force, strain: strike.strain,
+      weapon: strike.weapon, damage, certain: strike.certain || stealth, opens: strike.opens, force: strike.force, strain: strike.strain,
       alone: this.arena.fighters.filter((f) => f.alive).length < 2,
     });
     if (result === 'killed') this.kill(victim, stealth ? 'stealth' : strike.how, strike.weapon);
@@ -81,7 +83,7 @@ export class Blows {
     if (this.arena.blocking && offAim(p, player.yaw, foe.position) <= BLOCK_CONE) {
       const parried = this.arena.blockedFor <= PARRY.window;
       const broken = foe.fighter.stats.breaksBlock || (!parried && !this.arena.holdsOff());
-      events.emit('parry', { at: chest(p, 1.4), weapon: this.arena.weapon, broken });
+      events.emit('parry', { at: chest(p, 1.4), weapon: this.arena.weapon, broken, perfect: parried && !broken });
       if (broken) this.hurtPlayer(foe, damage * BROKEN_BLOCK_DAMAGE);
       else this.turnAside(foe, parried);
       return;
@@ -141,7 +143,7 @@ export class Blows {
     effects.kick(way, hard ? FEEL.kickHard : FEEL.kickHit);
     timeWarp.hitStop(hard ? FEEL.hardHitStop : FEEL.hitStop);
     foe.flinch(way, force);
-    if (foe.fighter.state !== 'hurt') return;
+    if (foe.fighter.state !== 'hurt' && !strike.opens) return;
     foe.animate(hard ? 'stagger' : across < 0 ? 'hitHead' : 'hitChest', { once: true, restart: true });
     this.arena.knock(foe, Math.atan2(way.x, way.z), drive, hard ? 0.45 : 0.24);
     this.cutsBack(foe);
@@ -203,6 +205,7 @@ export class Blows {
   private turnAside(foe: Combatant, perfect: boolean): void {
     foe.fighter.blocked(perfect);
     this.clash(foe, perfect ? FEEL.hardHitStop : FEEL.hitStop);
+    if (perfect) this.arena.effects.flash(toVector(chest(this.arena.player.position, 1.4)), FEEL.parryFlash);
     foe.animate(perfect ? 'stagger' : 'hitChest', { once: true, restart: true });
     foe.flinch(this.wayTo(foe), perfect ? 1.2 : 0.7);
     this.arena.knock(foe, this.arena.yawTo(foe.position), perfect ? 0.7 : 0.35, 0.3);

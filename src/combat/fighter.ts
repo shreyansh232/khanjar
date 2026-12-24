@@ -11,8 +11,10 @@ export type FighterState =
 export interface IncomingStrike {
   weapon: PlayerWeapon;
   damage: number;
-  /** Counters, finishers, chain kills and stealth kills can't be defended against. */
+  /** Killing counters, finishers, chain kills and stealth kills can't be defended against. */
   certain?: boolean;
+  /** A counter that only wounds: it goes through any guard and leaves him reeling. */
+  opens?: boolean;
   /** How hard it rocks him (1 and up staggers), and its strain on a raised guard. */
   force?: number;
   strain?: number;
@@ -32,6 +34,8 @@ export class EnemyFighter {
   health: number;
   private timer = 0;
   private sinceBlocked = Infinity;
+  /** The last block that turned him aside was a perfect parry. */
+  private parried = false;
   /** How long after the last block a counter still catches him, s. */
   private counterFor: number = MOVES.counter.grace;
   /** Strain on his guard so far, 0..1, and how long since the last blow on it. */
@@ -58,6 +62,22 @@ export class EnemyFighter {
   /** Mid-attack: winding up, recovering from the blow, or knocked back by a block. Holds the attack turn. */
   get attacking(): boolean {
     return this.state === 'windup' || this.state === 'recover' || this.state === 'recoil';
+  }
+
+  /** The player is cutting at him right now: he defends himself first, and leaves the next blow to his friends. */
+  get underTheBlade(): boolean {
+    return this.sincePressed <= READ.handsFull;
+  }
+
+  /** A counter begun now would kill him, by a blade that has been up for `blockedFor` s: he is parried, or about to be, or has little left. */
+  fallsToCounter(blockedFor: number): boolean {
+    const perfect = this.state === 'windup' ? blockedFor + this.timer <= PARRY.window : this.parried;
+    return perfect || this.health <= MOVES.counter.wound;
+  }
+
+  /** The first lesson says "Then strike", so while it stands a counter fells him, however early the blade went up. */
+  easeForLesson(): void {
+    if (this.stats.counterable) this.health = Math.min(this.health, MOVES.counter.wound);
   }
 
   /** Seconds until the blow lands while winding up; Infinity otherwise. */
@@ -88,6 +108,7 @@ export class EnemyFighter {
     this.health = this.stats.health;
     this.timer = 0;
     this.strain = this.pressed = 0;
+    this.parried = false;
     this.answering = false;
     this.sinceBlocked = this.sinceStrained = this.sincePressed = Infinity;
   }
@@ -134,6 +155,7 @@ export class EnemyFighter {
   blocked(perfect = false): void {
     if (perfect) this.enter('stagger', PARRY.stagger);
     else this.enter('recoil', ENEMY.recoil);
+    this.parried = perfect;
     this.counterFor = perfect ? PARRY.counter : MOVES.counter.grace;
     this.sinceBlocked = 0;
   }
@@ -141,6 +163,7 @@ export class EnemyFighter {
   receive(strike: IncomingStrike): StrikeResult {
     if (!this.alive) return 'killed';
     if (strike.certain) return this.die();
+    if (strike.opens) return this.laidOpen(strike.damage);
     this.pressed = this.sincePressed > READ.memory ? 1 : this.pressed + (strike.alone ? READ.alone : 1);
     this.sincePressed = 0;
     if (CAN_DEFEND.has(this.state)) {
@@ -152,6 +175,13 @@ export class EnemyFighter {
     const keepsSwinging = this.state === 'windup' && (this.stats.steady || this.answering || this.reads);
     const hard = (strike.force ?? 0) >= HARD_BLOW;
     if (!keepsSwinging && this.state !== 'stagger') this.enter('hurt', hard ? ENEMY.hurtHard : ENEMY.hurt);
+    return 'hit';
+  }
+
+  private laidOpen(damage: number): StrikeResult {
+    this.health -= damage;
+    if (this.health <= 0) return this.die();
+    this.enter('stagger', this.stats.stagger);
     return 'hit';
   }
 

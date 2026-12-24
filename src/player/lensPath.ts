@@ -12,6 +12,7 @@ export interface WallPlane { x: number; z: number; nx: number; nz: number; clear
 export interface ArmChoice { swing: number; lift: number; side: number }
 
 export const PLAIN_ARM: Readonly<ArmChoice> = { swing: 0, lift: 0, side: 1 };
+const PLAIN_LEFT: Readonly<ArmChoice> = { ...PLAIN_ARM, side: -1 };
 /** An option with its score, the length of arm it leaves (m), and whether something would still hide him. */
 interface Judged { choice: ArmChoice; score: number; free: number; hidden: boolean }
 type Judge = (choice: ArmChoice, toBeat?: number) => Judged;
@@ -59,10 +60,10 @@ export function firstHitDistance(ray: Ray, colliders: readonly Collider[], maxDi
   return nearest;
 }
 
-/** The most an option can score: a full arm with nothing in the way. */
+/** The most an option can score: a full arm with nothing in the way; `side` is 1 over the usual shoulder. */
 function bestCase(swing: number, lift: number, side: number): number {
   return 1 - Math.abs(swing) * ARM_COST.swing - Math.abs(lift) * ARM_COST.lift
-    - (side < 0 ? ARM_COST.leftShoulder : side === 0 ? ARM_COST.noShoulder : 0);
+    - (side < 0 ? ARM_COST.otherShoulder : side === 0 ? ARM_COST.noShoulder : 0);
 }
 
 /** He is in view, and not just as a face pressed against the lens. */
@@ -78,6 +79,8 @@ export class LensPath {
   /** He has been out of sight too long: until the usual choice would show him again, seeing him counts above all. */
   lost = false;
   private hidden = false;
+  /** The shoulder the lens looks over unless something is in the way: 1 the right, -1 the left. */
+  over: 1 | -1 = 1;
   /** Length of arm the option last scored would have, m. */
   private free = 0;
   /** The facade he climbs: the lens is pushed out in front of it, wherever the arm would have put it. */
@@ -156,8 +159,8 @@ export class LensPath {
   }
 
   /** Something stands between a lens at `lens` and his chest (the pivot trails behind him, so it is no guide to that). */
-  chestHidden(lens: Vector3): boolean {
-    CHEST.copy(this.feet).setY(this.feet.y + CAMERA.chest);
+  chestHidden(lens: Vector3, feet: Vector3 = this.feet): boolean {
+    CHEST.copy(feet).setY(feet.y + CAMERA.chest);
     const distance = VIEW.subVectors(lens, CHEST).length();
     VIEW.divideScalar(distance);
     RAY.set(CHEST, VIEW);
@@ -174,6 +177,14 @@ export class LensPath {
     return distance;
   }
 
+  /** Share of a plain arm looking along `yaw` that is free, 0 when cloth, an arch or a wall would cover him or his `rival`. */
+  room(pivot: Vector3, yaw: number, pitch: number, length: number, shoulder: number, rival: Vector3): number {
+    const distance = this.toLens(yaw, pitch, length, shoulder, TO_LENS);
+    const free = this.reach(pivot, TO_LENS, distance);
+    this.lensAt(pivot, TO_LENS, free, LENS);
+    return this.veiled || this.chestHidden(LENS) || this.chestHidden(LENS, rival) ? 0 : free / distance;
+  }
+
   /**
    * 1 is a full arm with nothing in the way; see ARM_COST for what is taken off. An option that cannot beat `toBeat`
    * even in plain view is not worth the sight line, which costs most: it gets the score it would have if he were seen.
@@ -186,7 +197,7 @@ export class LensPath {
     const flat = Math.cos(pitch);
     VIEW.set(Math.sin(yaw + choice.swing) * flat, -Math.sin(pitch), Math.cos(yaw + choice.swing) * flat);
     const blocked = 1 - this.ahead(LENS, VIEW, free) / free;
-    const plainly = bestCase(choice.swing, choice.lift, choice.side) - (1 - free / distance);
+    const plainly = bestCase(choice.swing, choice.lift, choice.side * this.over) - (1 - free / distance);
     // Once he is lost, showing him decides (a lens in his face does not); how clean the picture is comes after.
     const clean = this.lost ? plainly - (free < CAMERA.hemmedIn ? ARM_COST.lost : blocked * ARM_COST.lostBlockedView)
       : plainly - (this.veiled ? ARM_COST.veiled : 0) - blocked * ARM_COST.blockedView
@@ -215,7 +226,7 @@ export class LensPath {
   /** The best option as things are judged now; the one in use stays unless another is clearly better. */
   private pick(judge: Judge, current: ArmChoice): Judged {
     const inUse = judge(current);
-    const plain = judge(PLAIN_ARM);
+    const plain = judge(this.over === 1 ? PLAIN_ARM : PLAIN_LEFT);
     if (plain.score > 0.9) return plain;
     let best = this.search(ARM_OPTIONS, judge, plain, inUse.score);
     if (best.free < CAMERA.hemmedIn || (this.lost && best.hidden)) best = this.search(LAST_RESORTS, judge, best, inUse.score);
@@ -227,7 +238,7 @@ export class LensPath {
     for (const [swing, lift] of options) {
       for (const side of SHOULDERS) {
         // Most options cannot win however clear they are: only a real improvement is worth looking at.
-        if (bestCase(swing, lift, side) <= Math.max(best.score, inUse + ARM_COST.hysteresis)) continue;
+        if (bestCase(swing, lift, side * this.over) <= Math.max(best.score, inUse + ARM_COST.hysteresis)) continue;
         const judged = judge({ swing, lift, side }, best.score);
         if (judged.score > best.score) best = judged;
       }

@@ -12,7 +12,7 @@ import type { Ranged } from './ranged';
 import { canBlock, canDodge, dodgeProtects } from './rules';
 import { victimAtHand, victimBelow, victimInReach } from './reach';
 import type { Intent } from './targeting';
-import { CHAIN, FEEL, MOVES, PARRY, PLAYER, STREAK, type PlayerWeapon } from './tuning';
+import { CHAIN, COMBO, FEEL, MOVES, PARRY, PLAYER, STREAK, type PlayerWeapon } from './tuning';
 
 /** When a move's blade lands, how long it takes, and how far apart the bodies are then. */
 interface Timing { hitAt: number; duration: number; contact: number }
@@ -24,8 +24,6 @@ const CHAIN_ANIMS: Record<PlayerWeapon, readonly AnimName[]> = {
 /** Counters reach a little farther than a strike: the attacker is already stepping in. */
 const COUNTER_REACH = 3;
 const KILL_DAMAGE = 1000;
-/** An attack pressed during another move (shove, finisher, flinch) is kept this long and fires when it ends, s. */
-const ATTACK_BUFFER = 0.45;
 /** F, or the right mouse button. */
 const BLOCK_CODES = ['KeyF', 'Mouse2'] as const;
 /** The guard must have been down this long for a tap to hold it up, s. */
@@ -42,12 +40,20 @@ export class PlayerControl {
   private sinceDodge = Infinity;
   /** Seconds the guard has been down. */
   private loweredFor = Infinity;
+  /** Seconds an attack pressed when he could not strike (another move, a fall, a climb) is still remembered. */
   private queuedAttack = 0;
 
   constructor(
     private readonly ctx: GameContext, private readonly arena: Arena, private readonly blows: Blows,
     private readonly ranged: Ranged, private readonly victims: () => Victim[], private readonly marks: () => Victim[],
   ) {}
+
+  /** A new life: no strike under way, and nothing pressed in the last one still waiting to act. */
+  reset(): void {
+    this.striking = this.committed = this.bladeLanded = false;
+    this.sinceDodge = this.loweredFor = Infinity;
+    this.queuedAttack = 0;
+  }
 
   /** Yaw the player is pushing toward (stick / WASD, read as walking reads them), or null without input. */
   aim(): number | null {
@@ -139,8 +145,10 @@ export class PlayerControl {
       chain.press(this.durations());
       return;
     }
-    if (player.mode === 'action') this.queuedAttack = ATTACK_BUFFER;
-    if (player.mode !== 'ground') return;
+    if (player.mode !== 'ground') {
+      this.queuedAttack = COMBO.remembers;
+      return;
+    }
     const target = this.pickTarget(inFight);
     const foe = target && this.arena.isCombatant(target) ? target : null;
     if (foe && this.canChainKill(foe)) this.killingMove(foe, 'streak');
@@ -185,17 +193,21 @@ export class PlayerControl {
     this.emitSwing(1);
   }
 
-  /** Attack while blocking, as a blow is about to land (or was just turned aside): a killing counter. */
+  /** Attack while blocking, as a blow is about to land (or was just turned aside): a counter. It kills out of a perfect parry. */
   private counter(): void {
     const foe = this.arena.fighters
       .filter((f) => f.fighter.counterable && this.arena.distanceTo(f.position) <= COUNTER_REACH)
       .sort((a, b) => a.fighter.windupLeft - b.fighter.windupLeft)[0];
     if (!foe) return;
+    const { wound: damage, force, drive } = MOVES.counter;
+    const { weapon } = this.arena;
+    const kills = foe.fighter.fallsToCounter(this.arena.blockedFor);
+    const cut: PlayerStrike = kills ? this.certain('counter') : { weapon, damage, how: 'strike', certain: false, opens: true, force, drive };
     foe.fighter.seize();
     this.arena.lock = foe;
     this.arena.blocking = false;
-    events.emit('counter', { at: chest(foe.position), weapon: this.arena.weapon, archetype: foe.archetype });
-    this.strikeAt(foe, 'counter', MOVES.counter, () => this.land(foe, this.certain('counter'), Infinity), true);
+    events.emit('counter', { at: chest(foe.position), weapon, archetype: foe.archetype, kills });
+    this.strikeAt(foe, 'counter', MOVES.counter, () => this.land(foe, cut, Infinity), true);
   }
 
   /** G / B: shove or hilt-strike the locked enemy, breaking a raised guard. */

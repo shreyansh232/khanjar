@@ -117,11 +117,12 @@ try {
   await fresh();
   await faceOff(0, { passive: true });
   const fight = await combat();
+  const whole = (await guard(0)).health;
   await page.keyboard.press('KeyE');
   await game.waitGame(0.6);
   const cut = await guard(0);
   check('a fight starts with the talwar drawn and the guard locked', fight.inFight && fight.weapon === 'sword' && fight.lock === 0, fight);
-  check('open fight: one plain hit wounds, does not kill', cut.alive && cut.health < 100, cut);
+  check('open fight: one plain hit wounds, does not kill', cut.alive && cut.health < whole, { whole, ...cut });
   await game.shot('c02-open-fight.png');
 
   // The enemy telegraphs (wind-up), then his blow hurts.
@@ -144,17 +145,35 @@ try {
   await page.keyboard.up('KeyF');
   check('block negates the damage', parried && first.health === 100, first);
 
-  // Counter-kill: attack while blocking as the blow is about to land.
+  // Counter: attack while blocking as the blow is about to land. Out of a block raised early it only lays him open.
   await fresh();
   await faceOff(0, { gap: 2.6 });
   await page.keyboard.down('KeyF');
   await game.waitGame(0.3);
   const due = await tapWhenDue(0, 0.3, 'KeyE');
+  const reeled = await untilGame(async () => (await guard(0)).fight === 'stagger', 1.4);
+  const wounded = await guard(0);
+  await page.keyboard.up('KeyF');
+  check('a counter out of an early block wounds a regular guard and leaves him reeling',
+    due && reeled && wounded.alive && wounded.health < whole && (await events('kill')).length === 0 && (await combat()).health === 100,
+    { due, whole, wounded, kills: await events('kill') });
+  await game.shot('c04-wound.png');
+
+  // The blade up in the last moments is a perfect parry, and a counter out of that kills.
+  await fresh();
+  await faceOff(0, { gap: 2.6 });
+  await run(() => { window.__khanjar.timeScale = 0.2; });
+  const raised = await tapWhenDue(0, 0.12, 'KeyF');
+  const perfect = await untilGame(async () => (await events('parry')).some((e) => e.perfect), 1);
+  await page.keyboard.down('KeyF');
+  await game.waitGame(0.03);
+  await page.keyboard.press('KeyE');
+  await run(() => { window.__khanjar.timeScale = 1; });
   await game.waitGame(1.4);
   await page.keyboard.up('KeyF');
   const countered = (await events('kill')).find((k) => k.how === 'counter');
-  check('counter in the window kills a regular guard', due && !(await guard(0)).alive && countered && (await combat()).health === 100,
-    { due, guard: await guard(0), kills: await events('kill') });
+  check('a counter out of a perfect parry kills him', raised && perfect && !(await guard(0)).alive && countered && (await combat()).health === 100,
+    { raised, perfect, guard: await guard(0), kills: await events('kill') });
   check('a counter triggers slow-motion', (await run(() => window.__slowCalls)) >= 1);
   await game.shot('c04-counter.png');
 
@@ -228,9 +247,10 @@ try {
   const plain = (await events('kill')).map((k) => k.how);
   check('a finisher does not open a chain of kills', plain.join(',') === 'finisher' && (await guard(2)).alive, plain);
 
-  // One clean counter does, and the chain ends after two more.
+  // One killing counter does (he has little left), and the chain ends after one more.
   await fresh();
   await faceOff(0, { gap: 2.6 });
+  await run(() => { window.__khanjar.mission.guards[0].fighter.health = 50; });
   await page.keyboard.down('KeyF');
   await game.waitGame(0.3);
   await tapWhenDue(0, 0.3, 'KeyE', () => {
@@ -248,7 +268,7 @@ try {
     await game.waitGame(0.2);
   }
   const chain = (await events('kill')).map((k) => k.how);
-  check('a counter-kill opens a chain of two more kills, no further', chain.slice(0, 3).join(',') === 'counter,streak,streak' && !chain.slice(3).includes('streak'), chain);
+  check('a counter-kill opens a chain of one more kill, no further', chain.slice(0, 2).join(',') === 'counter,streak' && !chain.slice(2).includes('streak'), chain);
   await game.shot('c06-streak.png');
 
   // Mashing strike is no answer to three guards. Luck lets it win 2 to 4 fights in 100 (600 played without a browser),

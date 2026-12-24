@@ -68,12 +68,14 @@ describe('Vitals', () => {
 });
 
 describe('TimeWarp', () => {
-  it('freezes for the hit-stop, then plays the slow-motion beat, then runs normally', () => {
+  it('freezes for the hit-stop, lets the body start to fall, then plays the slow-motion beat, then runs normally', () => {
     const warp = new TimeWarp();
     warp.hitStop();
     warp.slowMo();
     expect(warp.factor).toBe(FEEL.hitStopScale);
     warp.tick(FEEL.hitStop + 0.001);
+    expect(warp.factor).toBe(1);
+    warp.tick(FEEL.slowMoAfter + 0.001);
     expect(warp.factor).toBe(FEEL.slowMoScale);
     warp.tick(FEEL.slowMo + 0.001);
     expect(warp.factor).toBe(1);

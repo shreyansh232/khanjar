@@ -11,6 +11,7 @@ import { PLAYER } from '../combat/tuning';
 import { buckle, leapStrike, ROLL_IMPACT, ROLL_IMPACT_CONTROLLED, roll, vault } from './actions';
 import { PlayerBody, RADIUS } from './body';
 import { SpringArmCamera } from './camera';
+import { ClimbLook } from './climbLook';
 import { PlayerFigure } from './figure';
 import { type LensGrid, sceneryOf } from './lensGrid';
 import {
@@ -26,10 +27,6 @@ import { WallClimbing } from './wallClimbing';
 /** How fast the camera swings behind a climber, rad/s, once the mouse has been idle for CLIMB_LOOK_IDLE s. */
 const CLIMB_CAMERA_TURN = 4.5;
 const CLIMB_LOOK_IDLE = 0.35;
-/** The camera looks this far above the climber's chest, toward the next hold. */
-const CLIMB_CAMERA_LIFT = { up: 0.6, still: 0.25, down: -0.15 } as const;
-/** Vertical speed (m/s) beyond which a climber counts as going up or down. */
-const CLIMB_SPEED_SENSE = 0.4;
 /** The climbing camera sits a little to the climber's right so both arms and the legs show, not a flat back. */
 const CLIMB_CAMERA_SIDE = 0.3;
 /** Slowest ground speed (m/s) a hard landing still rolls out of. */
@@ -64,9 +61,7 @@ class PlayerController implements Player {
   private turning = 0;
   stance: Stance | null = null;
   reserveSpace = false;
-  private lastY = 0;
-  /** How far above the chest the camera looks while climbing (smoothed): toward the next hold, up or down. */
-  private climbLook = 0;
+  private readonly climbLook = new ClimbLook();
 
   constructor(private readonly ctx: GameContext, spawn: Vector3) {
     this.body = new PlayerBody(spawn.clone(), ctx.collision);
@@ -156,22 +151,15 @@ class PlayerController implements Player {
     this.turning = dt > 0 ? wrapAngle(this.body.yaw - yawBefore) / dt : 0;
     this.figure.move(this.currentGait, this.stance !== null);
     this.figure.update(dt, this.stance);
+    const { forward, strafe } = input.moveAxes();
     this.camera.update(dt, {
-      feet: this.position, running: this.currentGait === 'run', lift: this.climbCameraLift(dt),
+      feet: this.position, running: this.currentGait === 'run', lift: this.climbLook.update(dt, this.position.y, this.body.mode === 'climb'),
       wall: this.climbing.wallFor(this.position) ?? undefined,
       fight: this.stance ? { lock: this.stance.face, threats: this.stance.threats ?? [] } : null,
+      steering: forward !== 0 || strafe !== 0,
     });
     this.camera.viewSide = this.body.mode === 'climb' ? CLIMB_CAMERA_SIDE : 0;
     this.hideWhenLensIsClose();
-  }
-
-  private climbCameraLift(dt: number): number {
-    const vy = dt > 0 ? (this.position.y - this.lastY) / dt : 0;
-    this.lastY = this.position.y;
-    const goal = this.body.mode !== 'climb' ? 0
-      : vy > CLIMB_SPEED_SENSE ? CLIMB_CAMERA_LIFT.up : vy < -CLIMB_SPEED_SENSE ? CLIMB_CAMERA_LIFT.down : CLIMB_CAMERA_LIFT.still;
-    this.climbLook += (goal - this.climbLook) * Math.min(1, dt * 6);
-    return this.climbLook;
   }
 
   /** A lens squeezed against the head by a wall would sit inside the turban: hide the model until it backs off. */
@@ -396,5 +384,4 @@ class PlayerController implements Player {
     this.climbing.release();
     this.character.setLimbTargets(null);
   }
-
 }

@@ -1,13 +1,13 @@
-// The moment a dying man stops being an animation: the death clip starts his fall, then a limp body takes over from
-// the pose on screen and falls the way he was struck, and whatever he held leaves his hand.
+// The moment a dying man stops being an animation: a limp body takes over from the pose the blow found him in and
+// falls the way he was struck, and whatever he held leaves his hand.
 import { type Object3D, Vector3 } from 'three';
 import { Dropped } from './dropped';
 import type { GroundAt } from './motion/feet';
 import { jointsOf, LimpBody, type Push, type SolidAt } from './motion/limp';
 import { BLADE_IN_HAND, SPEAR_IN_HAND, TALWAR_IN_HAND } from './template';
 
-/** The clip has him this long, s: he takes the blow before his legs go. */
-const TAKES_IT = 0.1;
+/** The clip has him this long, s: a frame or two, for how his joints were moving when the blow fell. */
+const TAKES_IT = 0.03;
 /** A blow longer ago than this is not what is killing him, s. */
 const RECENT = 0.4;
 /** With no blow to go by he sinks backward. */
