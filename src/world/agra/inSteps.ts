@@ -1,7 +1,7 @@
 // The still things that are drawn in steps of distance: plots of town, beds of low plants, crops, herds. There are more than
 // a thousand, most of them too far off to show anything of their own, and the renderer visits every object of the scene
 // each frame. So they are entries in one list instead, and it comes upon only what is shown now.
-import { Group, LOD, Vector3, type Camera, type InstancedMesh, type Mesh, type Object3D, type PerspectiveCamera } from 'three';
+import { Group, InstancedMesh, LOD, Vector3, type Camera, type Mesh, type Object3D, type PerspectiveCamera } from 'three';
 import { isSent } from '../lean';
 import { stepAt } from '../treeStand';
 
@@ -99,10 +99,17 @@ export class InSteps extends LOD {
   private byDistance(): Mesh[] {
     const away = ({ at }: Stepped): number => at.distanceToSquared(EYE);
     return [...this.things].sort((a, b) => away(b) - away(a)).flatMap(({ shown }) => shown.flat() as Mesh[])
-      .filter((mesh) => !(mesh as InstancedMesh).isInstancedMesh);
+      .filter((mesh) => !(mesh instanceof InstancedMesh));
   }
 
   private shown(): Object3D[] {
     return this.things.flatMap(({ shown }, i) => shown[this.steps[i]] ?? []);
   }
+}
+
+/** `mesh` shown only within `range` metres of its own middle. */
+export function within(range: number, mesh: Mesh): Stepped {
+  const sphere = mesh instanceof InstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere;
+  if (!sphere) throw new Error(`${mesh.name || 'a mesh'} needs its bounding sphere to be shown within a range`);
+  return { at: sphere.center.clone(), from: [0, range], shown: [[mesh]] };
 }

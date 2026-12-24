@@ -2,26 +2,24 @@
 // props, planks, the safehouse marker, the fort and its road, and the distant city.
 import { Group, type Scene } from 'three';
 import type { CollisionWorld } from '../core/collision';
+import { breaks } from '../loading/frames';
 import { addAtmosphere } from '../render/atmosphere';
 import { addAgra } from './agra';
-import { FadingBatcher } from './agra/fading';
 import type { GlowSource } from '../render/bounceGrid';
 import { gatherStillLight } from '../render/stillLight';
-import { addBuildings } from './buildings';
+import { NoBatch } from './batch';
 import { flameMesh } from './flames';
 import { fountainJets } from './fortCourt';
-import { addFort } from './fort';
 import { fortKit } from './fortModel';
 import { waterJets } from './fountain';
-import { addGround } from './ground';
 import { addFortLights, lampPositions } from './fortLights';
 import { addCellBars } from './fortCellBars';
-import { createMaterials } from './materials';
+import { createMaterials, farTownMaterial } from './materials';
 import { loadPlants } from './plants';
 import { addRoofs } from './roofs';
-import { addSafehouse } from './safehouse';
 import { addStalls } from './stalls';
 import { addStreetLife } from './streetlife';
+import { askForTown, raise } from './town';
 
 /** Strength of the glow a lamp leaves in the air around it, beside its direct light. */
 const LAMP_FILL = 48;
@@ -31,20 +29,17 @@ const LAMP_FILL = 48;
  * colliders for props (stalls, carts).
  */
 export async function buildWorld(scene: Scene, collision: CollisionWorld): Promise<void> {
-  const [atmosphere, materials] = await Promise.all([addAtmosphere(scene), createMaterials(), loadPlants()]);
-  const batch = new FadingBatcher();
-  addGround(batch);
-  addBuildings(batch);
-  addRoofs(batch, collision);
-  addSafehouse(batch);
-  addStalls(batch, collision);
-  addStreetLife(batch, collision);
-  addFort(batch);
+  const pause = breaks();
+  const cut = Promise.all([askForTown('bazaar'), askForTown('city'), askForTown('beyond')]);
+  addSolids(collision);
+  const [atmosphere, materials, far, [bazaar, city, beyond]] = await Promise.all([addAtmosphere(scene), createMaterials(), farTownMaterial(), cut, loadPlants()]);
 
   const world = new Group();
   world.name = 'world';
-  await batch.buildFading(world, materials);
-  await addAgra(world, materials);
+  await raise(world, bazaar, materials, far, pause);
+  await raise(world, city, materials, far, pause);
+  await addAgra(world, beyond.rest, materials, far, pause);
+  await pause();
   world.updateMatrixWorld(true);
   // Nothing in it ever moves: spare the renderer a walk through its thousands of nodes every frame.
   world.updateMatrixWorld = () => undefined;
@@ -53,6 +48,14 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
   addFortLights(scene);
   scene.add(flameMesh(fortKit().flames), waterJets(fountainJets()));
   addCellBars(scene, materials);
+}
+
+/** What stands on roofs and in the bazaar's street and stops him. How it looks comes from the worker, which runs the same makers. */
+function addSolids(collision: CollisionWorld): void {
+  const unseen = new NoBatch();
+  addRoofs(unseen, collision);
+  addStalls(unseen, collision);
+  addStreetLife(unseen, collision);
 }
 
 function lampGlow(): GlowSource[] {

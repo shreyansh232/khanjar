@@ -1,7 +1,7 @@
 // Draws the farmed land: the walkable fields south-west of the city with a mud village, a bullock-worked well and crops
 // that stand waist high; and beyond the walls the same land going on to the haze, laid out in countryside.ts.
-import { BufferAttribute, BufferGeometry, Group, Matrix4, type Material, type Mesh } from 'three';
-import { place, type Batcher } from '../batch';
+import { BufferAttribute, BufferGeometry, Matrix4 } from 'three';
+import { place, type Batcher, type Merged } from '../batch';
 import { colour, cs } from '../fortKit';
 import type { Vec2 } from '../layout';
 import type { MaterialKey } from '../materials';
@@ -154,7 +154,7 @@ export function farPlants(): TreeSpec[] {
 const FAR_WELD = 0.06;
 
 /** Suburbs, fields, tracks and hamlets nobody walks to: no colliders, no shadows cast, lit and hazed like everything else. */
-export function farLand(materials: Record<MaterialKey, Material>): Group {
+export function farLand(): Merged[] {
   const batch = new SceneryBatcher();
   drawSuburbs(batch);
   farFields().forEach((f, i) => drawField(batch, f, 0.12 + (i % 3) * 0.01, 3.2));
@@ -174,10 +174,6 @@ export function farLand(materials: Record<MaterialKey, Material>): Group {
     }
   }
   kit.draw(batch);
-  const group = new Group();
-  group.name = 'world:country';
-  batch.buildOwn(group, FAR_WELD, materials);
-  for (const mesh of group.children as Mesh[]) mesh.receiveShadow = true;
-  return group;
+  return batch.byMaterial(FAR_WELD);
 }
 

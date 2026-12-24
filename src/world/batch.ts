@@ -1,13 +1,14 @@
-// Collects many small transformed pieces per material and merges them into one mesh per material and plot of
-// ground, so a street costs a few dozen draw calls and whatever is out of sight costs nothing.
+// Collects many small transformed pieces per material and merges them into one shape per material and plot of
+// ground, so a street costs a few dozen draw calls and whatever is out of sight costs nothing. A worker runs this as well
+// (town.worker.ts), so nothing here may need materials or meshes: those are in meshes.ts.
 import {
-  BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Mesh, Quaternion, Vector3, type Box3, type Material, type Object3D,
+  BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vector3, type Box3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dressedBox } from './box';
-import { letGoOfLooks, packed } from './lean';
-import { NO_SHADOW, type MaterialKey } from './materials';
-import { plantAll, type Plant } from './plants';
+import { packed } from './lean';
+import type { MaterialKey } from './materials';
+import type { Plant } from './plants';
 import { UNIT_BOX } from './shapes';
 
 const WHITE = new Color(1, 1, 1);
@@ -56,27 +57,36 @@ export class Batcher {
     this.plants.push(plant);
   }
 
-  /** Merges everything into meshes under `parent`. `shadows: false` suits distant scenery. */
-  build(parent: Object3D, materials: Record<MaterialKey, Material>, shadows: boolean): void {
-    for (const [key, list] of this.parts) {
-      for (const plot of byPlot(list, this.plot).values()) parent.add(mergedMesh(key, plot, materials[key], shadows));
-      for (const g of list) g.dispose();
-    }
+  /** Everything in it, merged by material and plot, which leaves the batch empty. meshes.ts puts it up. */
+  rest(): Rest {
+    const merged = [...this.parts].flatMap(([key, list]) => [...byPlot(list, this.plot).values()].map((plot) => ({ key, shape: mergedShape(key, plot) })));
     this.parts.clear();
-    if (this.plants.length) parent.add(plantAll(this.plants.splice(0), materials.bark, shadows));
+    return { merged, plants: this.plants.splice(0) };
   }
 }
 
-/** Pieces of one material as one unmoving mesh. */
-export function mergedMesh(key: MaterialKey, pieces: BufferGeometry[], material: Material, shadows: boolean): Mesh {
+/** Draws nothing: for whoever only wants what a maker makes solid. */
+export class NoBatch extends Batcher {
+  override add(): void {}
+  override plant(): void {}
+}
+
+/** Many pieces of one material as one shape. */
+export interface Merged {
+  readonly key: MaterialKey;
+  readonly shape: BufferGeometry;
+}
+
+/** What looks the same from everywhere. */
+export interface Rest {
+  readonly merged: readonly Merged[];
+  readonly plants: readonly Plant[];
+}
+
+export function mergedShape(key: MaterialKey, pieces: BufferGeometry[]): BufferGeometry {
   const merged = mergeGeometries(pieces);
   if (!merged) throw new Error(`Could not merge geometry for ${key}`);
-  const mesh = new Mesh(letGoOfLooks(packed(merged)), material);
-  mesh.name = `world:${key}`;
-  mesh.castShadow = shadows && !NO_SHADOW.has(key);
-  mesh.receiveShadow = shadows;
-  mesh.matrixAutoUpdate = false;
-  return mesh;
+  return packed(merged);
 }
 
 /** A copy with only the attributes the batch keeps, and no corner shared between triangles that face apart. */

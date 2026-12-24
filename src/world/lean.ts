@@ -48,8 +48,8 @@ export const letGoOfAll = (shape: BufferGeometry): BufferGeometry => letGo(shape
 
 /** Its size is worked out before that, so it can still be left out where it is not in view. */
 function letGo(shape: BufferGeometry, keep: ReadonlySet<string>): BufferGeometry {
-  shape.computeBoundingBox();
-  shape.computeBoundingSphere();
+  if (!shape.boundingBox) shape.computeBoundingBox();
+  if (!shape.boundingSphere) shape.computeBoundingSphere();
   for (const [name, numbers] of [...Object.entries(shape.attributes), ['index', shape.index] as const]) {
     if (numbers instanceof BufferAttribute && !keep.has(name)) numbers.onUpload(empty);
   }

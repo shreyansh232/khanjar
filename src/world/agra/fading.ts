@@ -1,14 +1,12 @@
-// Distance fading on top of the plain Batcher (which merges by material and plot of ground). Each plot is
-// drawn in steps of distance (inSteps.ts): near by a mesh for each material, then the same on plainer shapes, then its part
-// of the far town (farTown.ts). Small pieces are simplified sooner and then not drawn at all. Same `add` as the Batcher, so every existing maker (facades,
-// props, chhatris) can draw into it.
-import { Box3, InstancedMesh, Matrix4, Mesh, Sphere, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
-import { Batcher, byPlot, mergedMesh, type PieceOptions } from '../batch';
-import { letGoOfAll, letGoOfLooks } from '../lean';
-import { farTownMaterial, type MaterialKey } from '../materials';
+// Distance fading on top of the plain Batcher (which merges by material and plot of ground). Each plot is cut into the
+// shapes for its steps of distance: near by one for each material, then the same made plainer, then its part of the far
+// town. Small pieces are simplified sooner and then not drawn at all. Same `add` as the Batcher, so every existing maker
+// (facades, props, chhatris) can draw into it. Nothing here needs the page: a worker does it (town.worker.ts), and
+// town.ts puts up what it cuts.
+import { Box3, Sphere, Vector3, type BufferGeometry, type Matrix4 } from 'three';
+import { Batcher, byPlot, mergedShape, type Merged, type PieceOptions, type Rest } from '../batch';
+import type { MaterialKey } from '../materials';
 import { drawFar, drawOwn, isPicture, NEVER_WELDED, plainer, type FarPiece, type PlainPiece } from './farPlot';
-import { FarTown, type FarPlot } from './farTown';
-import { InSteps, type Stepped } from './inSteps';
 
 /** From how far off (m, to the middle of the plot) a plot is drawn more simply, how close together (m) corners must be to be joined, and which pieces stay. */
 interface Step { readonly from: number; readonly weld: number; readonly longer?: number }
@@ -27,7 +25,6 @@ const ALWAYS: ReadonlySet<MaterialKey> = new Set<MaterialKey>(['dark', 'interior
 
 const SIZE = new Vector3();
 const COLUMN = new Vector3();
-let farTown: Promise<Material> | undefined;
 
 /** Lamps, pools and dust are never welded, but so few triangles that wide plots, m, cost less than many draws. */
 const WIDE_PLOT = 160;
@@ -62,60 +59,64 @@ export class FadingBatcher extends Plots {
     else super.add(key, source, matrix, opts);
   }
 
-  /** Like `build`, once the material for far plots has loaded. */
-  async buildFading(parent: Object3D, materials: Record<MaterialKey, Material>): Promise<void> {
-    const far = await (farTown ??= farTownMaterial());
-    const plots = [
-      ...this.take().map((pieces) => townPlot(pieces, LARGE_STEPS, materials)), ...this.small.take().map((pieces) => townPlot(pieces, SMALL_STEPS, materials)),
-    ];
-    if (plots.length) {
-      const near = new InSteps(plots.map((p) => p.near), 'world:plots');
-      parent.add(near, new FarTown(plots.map((p) => p.far), (plot) => near.stepOf(plot), far));
-    }
-    for (const batch of [this, this.small]) batch.build(parent, materials, true);
+  /** Everything that is drawn in steps, one plot after the other. */
+  *cutPlots(): Generator<Plot> {
+    yield* cutEach(this.take(), LARGE_STEPS);
+    yield* cutEach(this.small.take(), SMALL_STEPS);
   }
+
+  /** What is left after that. */
+  override rest(): Rest {
+    const [own, small] = [super.rest(), this.small.rest()];
+    return { merged: [...own.merged, ...small.merged], plants: [...own.plants, ...small.plants] };
+  }
+}
+
+/** Lets go of the pieces of each plot once it is cut: together they are the largest thing in the worker's memory. */
+function* cutEach(plots: FarPiece[][], steps: Steps): Generator<Plot> {
+  while (plots.length) yield cutPlot(plots.pop()!, steps);
+}
+
+/** A plot in the shapes of all its steps. */
+export interface Plot {
+  /** Its middle, and from how far off (m) each step is drawn: near, plain, each far one and, for small pieces, nothing. */
+  readonly at: Vector3;
+  readonly from: readonly number[];
+  readonly near: readonly Merged[];
+  /** For each of `near` the plainer shape; none where the full one stays, since it carries a picture. */
+  readonly plain: readonly (BufferGeometry | null)[];
+  readonly far: readonly BufferGeometry[];
 }
 
 /** Scenery nobody can reach: simple shapes only, corners nearer than `weld` metres joined. */
 export class SceneryBatcher extends Plots {
-  /** Everything painted into one draw, for what stands across the river. */
-  buildFar(parent: Object3D, weld: number, material: Material): void {
-    parent.add(new Mesh(letGoOfLooks(drawFar(this.plain(weld), weld)), material));
+  /** Everything painted into one shape, for what stands across the river. */
+  painted(weld: number): BufferGeometry {
+    return drawFar(this.plain(weld), weld);
   }
 
-  /** One draw for each material, for land that begins at the city's edge. */
-  buildOwn(parent: Object3D, weld: number, materials: Record<MaterialKey, Material>): void {
+  /** One shape for each material, for land that begins at the city's edge. */
+  byMaterial(weld: number): Merged[] {
     const pieces = this.plain(weld);
-    for (const key of new Set(pieces.map((p) => p.key))) parent.add(new Mesh(letGoOfLooks(drawOwn(key, pieces.filter((p) => p.key === key))), materials[key]));
-    this.build(parent, materials, false);
+    const keys = [...new Set(pieces.map((p) => p.key))];
+    return [...keys.map((key) => ({ key, shape: drawOwn(key, pieces.filter((p) => p.key === key)) })), ...this.rest().merged];
   }
 
   private plain(weld: number): PlainPiece[] {
-    return this.take().flat().map((piece) => {
-      const simple = plainer(piece, weld);
-      piece.geometry.dispose();
-      return simple;
-    });
+    return this.take().flat().map((piece) => plainer(piece, weld));
   }
 }
 
-/** One plot: a mesh for each material near by, the same made plainer, then the simple shapes that the far town draws, and nothing beyond its reach. */
-function townPlot(pieces: readonly FarPiece[], { plain, far, reach }: Steps, materials: Record<MaterialKey, Material>): { near: Stepped; far: FarPlot } {
-  const at = middleOf(pieces);
-  const [near, plainly]: [Mesh[], Mesh[]] = [[], []];
+function cutPlot(pieces: readonly FarPiece[], { plain, far, reach }: Steps): Plot {
   const simple = pieces.map((p) => plainer(p, plain.weld));
-  for (const key of new Set(pieces.map((p) => p.key))) {
-    const mesh = mergedMesh(key, pieces.filter((p) => p.key === key).map((p) => p.geometry), materials[key], true);
-    near.push(mesh);
-    const again = mesh.clone();
-    if (!isPicture(key)) again.geometry = letGoOfAll(drawOwn(key, simple.filter((p) => p.key === key)));
-    plainly.push(again);
-  }
-  const shapes = far.map(({ weld, longer = 0 }) => drawFar(simple.filter((_, i) => longest(pieces[i]) > longer), weld));
-  for (const { geometry } of pieces) geometry.dispose();
-  const from = [0, plain.from, ...far.map((s) => s.from), ...(reach === undefined ? [] : [reach])];
-  // Two things, or whoever keeps the one would hold on to the arrays of the other.
-  return { near: { at, from, shown: [near, plainly] }, far: { firstShape: 2, shapes } };
+  const keys = [...new Set(pieces.map((p) => p.key))];
+  return {
+    at: middleOf(pieces),
+    from: [0, plain.from, ...far.map((s) => s.from), ...(reach === undefined ? [] : [reach])],
+    near: keys.map((key) => ({ key, shape: mergedShape(key, pieces.filter((p) => p.key === key).map((p) => p.geometry)) })),
+    plain: keys.map((key) => (isPicture(key) ? null : drawOwn(key, simple.filter((p) => p.key === key)))),
+    far: far.map(({ weld, longer = 0 }) => drawFar(simple.filter((_, i) => longest(pieces[i]) > longer), weld)),
+  };
 }
 
 function middleOf(pieces: readonly FarPiece[]): Vector3 {
@@ -133,11 +134,4 @@ function longestSide(source: BufferGeometry, matrix: Matrix4): number {
   if (!source.boundingBox) source.computeBoundingBox();
   source.boundingBox!.getSize(SIZE);
   return Math.max(...[0, 1, 2].map((i) => COLUMN.setFromMatrixColumn(matrix, i).length() * SIZE.getComponent(i)));
-}
-
-/** `mesh` shown only within `range` metres of its own middle. */
-export function within(range: number, mesh: Mesh): Stepped {
-  const sphere = mesh instanceof InstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere;
-  if (!sphere) throw new Error(`${mesh.name || 'a mesh'} needs its bounding sphere to be shown within a range`);
-  return { at: sphere.center.clone(), from: [0, range], shown: [[mesh]] };
 }

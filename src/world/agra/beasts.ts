@@ -6,8 +6,7 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useSharedUniforms } from '../../render/shaderGlobals';
 import { createRng, range } from '../rand';
-import { within } from './fading';
-import { InSteps } from './inSteps';
+import { InSteps, within } from './inSteps';
 
 export type Beast = 'camel' | 'elephant' | 'zebu' | 'horse';
 export interface BeastSpec {

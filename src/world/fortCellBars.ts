@@ -5,6 +5,7 @@ import { Batcher, place } from './batch';
 import { CELL_BARS, FITTINGS_SUFFIX, type Piece } from './fortKit';
 import { cellBars, doorFittings } from './fortModel';
 import type { MaterialKey } from './materials';
+import { putUp } from './meshes';
 import { UNIT_BOX } from './shapes';
 
 export { CELL_BARS };
@@ -19,7 +20,7 @@ function group(name: string, pieces: Piece[], materials: Record<MaterialKey, Mat
   }
   const g = new Group();
   g.name = name;
-  batch.build(g, materials, true);
+  putUp(g, batch.rest(), materials, true);
   g.updateMatrixWorld(true);
   return g;
 }

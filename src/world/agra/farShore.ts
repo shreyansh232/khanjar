@@ -1,19 +1,17 @@
 // Across the water: the gardens and tombs that lined the left bank (Koch and Losty), in their order downstream: the
 // Persian gardens, the blue-tiled tomb, the white tomb of I'timad-ud-daula with its red river pavilion, the merchants'
 // inn, and the walled moonlight garden facing the great tomb. Scenery only.
-import { Color, Group, type Material } from 'three';
+import { Color, type BufferGeometry } from 'three';
 import { place, type Batcher } from '../batch';
-import { farTownMaterial } from '../materials';
 import { createRng, range } from '../rand';
 import { chhatri } from '../roofs';
 import { UNIT_BOX, UNIT_CYLINDER, archPanel, domeGeometry, pishtaq } from '../shapes';
 import { SceneryBatcher } from './fading';
-import { thinHaze } from './farMaterials';
 import { bankX, inland } from './river';
 import { FAR_BANK, TAJ } from './sites';
 import { OCTAGON, onionDome } from './forms';
 import { addTaj } from './taj';
-import { plantFar, type Species, type TreeSpec } from './trees';
+import type { Species, TreeSpec } from './trees';
 
 const RED = new Color('#ae5a3e');
 const BUFF = new Color('#dcb890');
@@ -96,7 +94,7 @@ function merchantTown(b: Batcher): void {
   }
 }
 
-function plantBank(): TreeSpec[] {
+export function plantBank(): TreeSpec[] {
   const rng = createRng(1638);
   const trees: TreeSpec[] = [];
   while (trees.length < 190) {
@@ -114,7 +112,7 @@ function plantBank(): TreeSpec[] {
   return trees;
 }
 
-export async function farShore(bark: Material): Promise<Group> {
+export function farShore(): BufferGeometry {
   const batch = new SceneryBatcher();
   addTaj(batch, place(TAJ.x, 0, TAJ.z, 0, TAJ.scale, TAJ.scale, TAJ.scale));
   riverFront(batch, 116, 168, 4, RED);
@@ -126,9 +124,5 @@ export async function farShore(bark: Material): Promise<Group> {
   redPavilion(batch, tomb - 13, 62);
   riverFront(batch, 40, 84, 3, RED);
   merchantTown(batch);
-  const group = new Group();
-  group.name = 'world:far-shore';
-  batch.buildFar(group, SHORE_WELD, thinHaze(await farTownMaterial()));
-  group.add(plantFar(plantBank(), bark, thinHaze));
-  return group;
+  return batch.painted(SHORE_WELD);
 }

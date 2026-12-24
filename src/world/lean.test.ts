@@ -6,6 +6,7 @@ import { terrainMesh } from './agra/terrain';
 import { Batcher } from './batch';
 import { letGoOfAll, letGoOfLooks, packed } from './lean';
 import type { MaterialKey } from './materials';
+import { putUp } from './meshes';
 
 const painted = (): BufferGeometry => {
   const box = new BoxGeometry(1, 2, 3).rotateY(0.4).rotateX(0.2);
@@ -50,7 +51,7 @@ describe('shapes in as little memory as they need', () => {
     const material = new MeshStandardMaterial();
     const batch = new Batcher();
     batch.add('plaster', new BoxGeometry(6, 5, 6), new Matrix4().makeTranslation(3, 2.5, 3));
-    batch.build(world, { plaster: material } as Partial<Record<MaterialKey, Material>> as Record<MaterialKey, Material>, true);
+    putUp(world, batch.rest(), { plaster: material } as Partial<Record<MaterialKey, Material>> as Record<MaterialKey, Material>, true);
     world.add(terrainMesh(material));
     const pieces = piecesOf(world, 1.1, 18);
     expect(pieces.length).toBeGreaterThan(0);

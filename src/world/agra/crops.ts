@@ -6,8 +6,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createRng, range, type Rng } from '../rand';
-import { within } from './fading';
-import { InSteps } from './inSteps';
+import { InSteps, within } from './inSteps';
 
 export type CropSpecies = 'wheat' | 'mustard';
 export interface CropSpec {
