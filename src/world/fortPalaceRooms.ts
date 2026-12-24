@@ -3,8 +3,9 @@
 import { cs, type Kit } from './fortKit';
 import { arcade } from './fortArcade';
 import {
-  bench, bolster, brazier, charpai, chest, dais, desk, hangingLamp, jar, lampStand, rug, scrollShelf, table,
+  bench, bolster, brazier, charpai, chest, dais, desk, jar, rug, scrollShelf, table,
 } from './fortFurnish';
+import { hangingLamp, lampStand } from './fortLamps';
 
 /** The daftar's key spots, as the plan exports them. */
 export const DAFTAR = {

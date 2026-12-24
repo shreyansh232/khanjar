@@ -1,7 +1,7 @@
 // The fort is described once, as a list of box pieces; the same list becomes the visual meshes and the
 // colliders, so what you see is exactly what stops you. Non-box ornament (arches, domes, lamps) is queued
 // as `deco` closures that draw into the batch and never collide.
-import { Color } from 'three';
+import { Color, type BufferGeometry } from 'three';
 import { place, type Batcher } from './batch';
 import type { Flame } from './flames';
 import type { BoxSpec } from './fortLayout';
@@ -19,15 +19,17 @@ export interface Piece {
   readonly hit: Hit;
   readonly tag: string;
   readonly grime: number;
-  /** Drawn as an upright cylinder inside the box (barrels, wells) while colliding as the box. */
-  readonly round: boolean;
+  /** Drawn in place of the box and stretched to it: a shape one metre each way, standing on y = 0. It collides as the box. */
+  readonly shape: BufferGeometry;
 }
 
 export interface PieceOptions {
   hit?: Hit;
   tag?: string;
   grime?: number;
+  /** An upright cylinder: barrels, wells. */
   round?: boolean;
+  shape?: BufferGeometry;
 }
 
 const COLOURS = new Map<string, Color>();
@@ -59,7 +61,8 @@ export class Kit {
   add(box: BoxSpec, mat: MaterialKey | null, color: string | Color, opts: PieceOptions = {}): void {
     const c = typeof color === 'string' ? colour(color) : color;
     this.pieces.push({
-      box, mat, color: c, hit: opts.hit ?? 'none', tag: opts.tag ?? 'fort-prop', grime: opts.grime ?? 0, round: opts.round ?? false,
+      box, mat, color: c, hit: opts.hit ?? 'none', tag: opts.tag ?? 'fort-prop', grime: opts.grime ?? 0,
+      shape: opts.shape ?? (opts.round ? UNIT_CYLINDER : UNIT_BOX),
     });
   }
 
@@ -113,7 +116,7 @@ export class Kit {
       if (!p.mat || OPENABLE_DOORS.has(p.tag) || p.tag === CELL_BARS || p.tag.endsWith(FITTINGS_SUFFIX)) continue;
       const [x0, y0, z0, x1, y1, z1] = p.box;
       const matrix = place((x0 + x1) / 2, y0, (z0 + z1) / 2, 0, x1 - x0, y1 - y0, z1 - z0);
-      batch.add(p.mat, p.round ? UNIT_CYLINDER : UNIT_BOX, matrix, { color: p.color, worldUV: true, grime: p.grime });
+      batch.add(p.mat, p.shape, matrix, { color: p.color, worldUV: true, grime: p.grime });
     }
     for (const d of this.decos) d(batch);
   }
