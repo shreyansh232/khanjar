@@ -48,7 +48,9 @@ export const CAMERA = {
   fightView: 0.6,
   fightTurn: 1.5,
   swingRate: 5,
+  /** Changing shoulders: quickly past a wall, slowly when nothing forces it. */
   shoulderRate: 8,
+  shoulderDrift: 2,
   followRate: 12,
   leanRate: 3,
   armOutRate: 3,
@@ -60,8 +62,8 @@ export const ARM_COST = {
   /** Per radian of swinging round the player and of extra pitch (the view should stay where the mouse put it). */
   swing: 0.2,
   lift: 0.35,
-  /** Looking over the left shoulder, or from straight behind. */
-  leftShoulder: 0.05,
+  /** Looking over the other shoulder than the usual one, or from straight behind. */
+  otherShoulder: 0.05,
   noShoulder: 0.08,
   /** Something in the middle of the view in front of the player (a pillar, a wall face): all of this when it touches the lens. */
   blockedView: 0.9,
