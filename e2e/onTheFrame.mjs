@@ -68,6 +68,19 @@ export const onTheFrame = (run) => ({
     };
   }), [i, lead, code, first && String(first)]),
 
+  /** Asks `condition(arg)` in the page on every frame: after how many of the game's seconds it first held, or null within `seconds`. */
+  seenWithin: (seconds, condition, arg) => run(([seconds, condition, arg]) => new Promise((done) => {
+    const holds = new Function(`return (${condition})`)();
+    const start = window.__gameTime;
+    window.__onFrame = () => {
+      const passed = window.__gameTime - start;
+      const seen = holds(arg);
+      if (!seen && passed < seconds) return;
+      window.__onFrame = undefined;
+      done(seen ? +passed.toFixed(2) : null);
+    };
+  }), [seconds, String(condition), arg]),
+
   /** Taps E every 0.22 s of the game's time until guard 0 is dead, for at most 9 s; returns how long he lasted. */
   mashUntilDead: () => run(() => new Promise((done) => {
     const [guard] = window.__khanjar.mission.guards;

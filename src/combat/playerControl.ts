@@ -12,7 +12,7 @@ import type { Ranged } from './ranged';
 import { canBlock, canDodge, dodgeProtects } from './rules';
 import { victimAtHand, victimBelow, victimInReach } from './reach';
 import type { Intent } from './targeting';
-import { CHAIN, FEEL, MOVES, PLAYER, STREAK, type PlayerWeapon } from './tuning';
+import { CHAIN, FEEL, MOVES, PARRY, PLAYER, STREAK, type PlayerWeapon } from './tuning';
 
 /** When a move's blade lands, how long it takes, and how far apart the bodies are then. */
 interface Timing { hitAt: number; duration: number; contact: number }
@@ -26,6 +26,12 @@ const COUNTER_REACH = 3;
 const KILL_DAMAGE = 1000;
 /** An attack pressed during another move (shove, finisher, flinch) is kept this long and fires when it ends, s. */
 const ATTACK_BUFFER = 0.45;
+/** F, or the right mouse button. */
+const BLOCK_CODES = ['KeyF', 'Mouse2'] as const;
+/** The guard must have been down this long for a tap to hold it up, s. */
+const REST = PARRY.window;
+/** Frame times add up a hair short of a round figure; that must not shift either of the above by a frame, s. */
+const ROUNDING = 1e-6;
 
 export class PlayerControl {
   /** A strike move of ours is playing (the khanjar shows in hand). */
@@ -34,6 +40,8 @@ export class PlayerControl {
   private committed = false;
   private bladeLanded = false;
   private sinceDodge = Infinity;
+  /** Seconds the guard has been down. */
+  private loweredFor = Infinity;
   private queuedAttack = 0;
 
   constructor(
@@ -70,6 +78,7 @@ export class PlayerControl {
   update(dt: number, inFight: boolean): void {
     const { player } = this.arena;
     this.sinceDodge += dt;
+    this.loweredFor = this.arena.blocking ? 0 : this.loweredFor + dt;
     this.arena.blockedFor += dt;
     this.arena.sinceStrained += dt;
     if (player.mode !== 'action' || this.arena.rocked) {
@@ -97,7 +106,9 @@ export class PlayerControl {
     const { input } = this.ctx;
     if (input.wasPressed('KeyQ')) this.switchBlade(inFight);
     const attack = input.wasPressed('KeyE') || input.wasPressed('Mouse0');
-    const blockHeld = input.isDown('KeyF') || input.isDown('Mouse2');
+    // A quick tap is over before the frame that hears of it. One counts when the guard has been down a moment;
+    // mashed taps, coming sooner than that, raise it only for as long as each is seen held.
+    const tapped = this.loweredFor >= REST - ROUNDING && BLOCK_CODES.some((code) => input.wasPressed(code));
     // Under an archer's fire Space rolls too (the player's jump stands aside); V always rolls then.
     const space = (inFight || this.ranged.underFire) && input.wasPressed('Space') && this.arena.player.gait !== 'run';
     const rollPressed = this.ranged.underFire && input.wasPressed('KeyV');
@@ -106,7 +117,11 @@ export class PlayerControl {
     if (attack && this.arena.blocking) this.counter();
     else if (attack) this.attack(inFight);
     else if (input.wasPressed('KeyG')) this.shove();
-    else if (blockHeld && !this.arena.blocking) this.raiseBlock();
+    else if ((tapped || this.blockDown()) && !this.arena.blocking) this.raiseBlock(tapped);
+  }
+
+  private blockDown(): boolean {
+    return BLOCK_CODES.some((code) => this.ctx.input.isDown(code));
   }
 
   /** Q / Y / D-pad up: the other blade. */
@@ -230,22 +245,24 @@ export class PlayerControl {
     return true;
   }
 
-  /** From the stance, or out of a strike whose blade has landed. */
-  private raiseBlock(): void {
-    const { input } = this.ctx;
+  /**
+   * From the stance, or out of a strike whose blade has landed. It stays up while the key is down; `tapped`, at the
+   * least for as long as a blow can still be parried, so that the shortest tap is as good as the parry window.
+   */
+  private raiseBlock(tapped: boolean): void {
     const { player, chain } = this.arena;
     if (!canBlock({ mode: player.mode, striking: this.striking, bladeLanded: this.bladeLanded })) return;
     const held = (): boolean => {
-      const down = input.isDown('KeyF') || input.isDown('Mouse2');
-      if (!down) this.arena.blocking = false;
-      return down;
+      const up = this.blockDown() || (tapped && this.arena.blockedFor < PARRY.window - ROUNDING);
+      if (!up) this.arena.blocking = false;
+      return up;
     };
     const face = (): number | undefined => (this.arena.lock ? this.arena.yawTo(this.arena.lock.position) : undefined);
     if (!player.perform(block(held, face), true)) return;
     if (this.striking) chain.break();
     this.striking = false;
     this.arena.blocking = true;
-    this.arena.blockedFor = 0;
+    this.arena.blockedFor = this.loweredFor = 0;
   }
 
   /** Starts a strike move toward `target` (stepping, or running in, to blade's length) or straight ahead. */

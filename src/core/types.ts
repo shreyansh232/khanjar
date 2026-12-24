@@ -27,10 +27,12 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   /** Where the pelvis goes, and the point the torso leans toward (a climber hugging a wall). */
   pelvis?: Vector3;
   chest?: Vector3;
-  /** Hands are laid flat on a wall that faces this way (unit), fingers up. */
+  /** Hands are laid flat on a wall that faces this way (unit), fingers up; on a top (it faces up), fingers ahead. */
   palm?: Vector3;
   /** How far the limbs are on their way from the animated pose to their targets, 0..1; missing: all the way. */
   ease?: number;
+  /** The same for each limb by itself. */
+  share?: Partial<Record<'handL' | 'handR' | 'footL' | 'footR', number>>;
   /** A cut that lands is turned this much (0..1) onto the man in front of him. */
   aimed?: number;
 };
@@ -39,7 +41,8 @@ export interface Character {
   /** Root to add to the scene. Feet at local y=0, facing local +Z. */
   readonly root: Object3D;
   /** Crossfade to an animation. `once` plays it a single time and holds the last frame. */
-  play(name: AnimName, opts?: { once?: boolean; fade?: number }): void;
+  /** With `at`, given every frame, it shows that moment of the clip (s) instead of running on by itself. */
+  play(name: AnimName, opts?: { once?: boolean; fade?: number; at?: number }): void;
   /** Walks on the spot at this speed, m/s. A body whose root is moved needs no telling: it steps as it travels. */
   matchSpeed(metersPerSecond: number): void;
   /** Pins hands/feet to world points on top of the animation (null releases them). */
@@ -83,6 +86,10 @@ export interface ActionStep {
   /** Facing to hold this frame (strikes turn onto their target). */
   face?: number;
   anim: AnimName;
+  /** The moment of the clip to show, s, for a move whose pose goes with where he is; the clip runs by itself when absent. */
+  clipTime?: number;
+  /** Hands and feet held to the world this frame. */
+  limbs?: LimbTargets;
   /** How much his cut is turned onto the man in front of him (0..1, all the way at contact). */
   aimed?: number;
   /** True once the move is over and normal control resumes. */

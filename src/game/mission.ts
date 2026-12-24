@@ -7,6 +7,7 @@ import { Bystander } from '../ai/bystander';
 import { Crowd } from '../ai/crowd';
 import { BODY_SPACE, keepApart, PLAYER_SPACE } from '../ai/separation';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
+import { p2 } from '../ai/geometry';
 import type { GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
 import { Target, type TargetView } from '../ai/target';
@@ -16,7 +17,7 @@ import { timeWarp } from '../combat/timeWarp';
 import { events } from '../core/events';
 import type { GameContext, Mission, MissionState, Player } from '../core/types';
 import { FORT_PLAN } from '../world/fortPlan';
-import { PLAYER_SPAWN, type Vec2 } from '../world/layout';
+import { PLAYER_SPAWN } from '../world/layout';
 import type { Minimap } from '../ui/minimap';
 import { HoldToRestart } from '../ui/restartHold';
 import { EndScreen } from '../ui/screens';
@@ -86,29 +87,21 @@ const FEEDBACK: Record<string, string> = {
   backDoor: 'Back door unbarred — a quiet way out',
   ledger: 'Ledger taken',
 };
-/** Where Mukund runs when he sees a fight: the inner gate's passage. */
-const REFUGE: readonly Vec2[] = [[-127, 0], [-127, 7]];
 /** The desk waypoint and the fountain waypoint of his loop, where he stops. */
 const PAUSE_AT: ReadonlySet<number> = new Set([0, 5]);
 /** How high on a fallen man a witness must see, m. */
 const BODY_HEIGHT = 0.5;
 /** The munshi stands at his desk, this far to the side, m. */
 const MUNSHI_OFFSET = 1.1;
-/** The prisoners' run: out through the gate and down the road. */
-const BREAKOUT_ROUTE = [
-  { x: FORT_PLAN.gate.x - 2, z: FORT_PLAN.gate.z + 1 },
-  { x: FORT_PLAN.gate.x + 12, z: FORT_PLAN.gate.z + 4 },
-  { x: FORT_PLAN.gate.x + 28, z: FORT_PLAN.gate.z + 8 },
-];
 
 export function createMission(ctx: GameContext, player: Player, titlePage: TitlePage): KhanjarMission {
   const crowd = new Crowd(ctx);
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
-  const target = new Target(ctx, FORT_PLAN.targetRoute, REFUGE, PAUSE_AT);
+  const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', 500);
   const { guards, havildar } = buildGarrison(ctx, ctx.collision);
   const doors = new Doors(ctx.scene);
-  const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, BREAKOUT_ROUTE);
+  const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, FORT_PLAN.breakoutRoute.map(p2));
   const done = new Set<Optional>();
   const opportunities = buildOpportunities({ collision: ctx.collision, doors, prisoners, guards, havildar, done });
   const flow = new Flow({

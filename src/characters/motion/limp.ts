@@ -117,9 +117,11 @@ export class LimpBody {
 
   /** Keeps one part out of the ground and out of walls. */
   private rest(p: Vector3, old: Vector3, radius: number): void {
-    if (this.solid(p.x, p.y, p.z)) {
-      p.x = old.x;
-      p.z = old.z;
+    // Stopped by a wall he slides along it; what was inside it already must be free to fall and to come out.
+    if (this.solid(p.x, p.y, p.z) && !this.solid(old.x, p.y, old.z)) {
+      if (!this.solid(old.x, p.y, p.z)) p.x = old.x;
+      else if (!this.solid(p.x, p.y, old.z)) p.z = old.z;
+      else p.set(old.x, p.y, old.z);
     }
     const floor = this.ground(p.x, p.z, p.y) + radius;
     if (p.y >= floor) return;

@@ -80,14 +80,22 @@ describe('SkipHold', () => {
     expect(skip.progress).toBeLessThan(0.4 / SKIP_HOLD_SECONDS);
   });
 
-  it('the hint fades after a while and reset clears everything', () => {
+  it('the hint fades after a while, and a press of anything else brings it back', () => {
     const skip = new SkipHold();
     skip.update(0.1, true);
     for (let i = 0; i < 4; i++) skip.update(1, false);
     expect(skip.hintVisible).toBe(false);
+    skip.remind();
+    expect(skip.hintVisible).toBe(true);
+    expect(skip.progress).toBe(0);
+  });
+
+  it('a new scene opens with an empty ring and the hint up for a few seconds', () => {
+    const skip = new SkipHold();
     skip.update(0.3, true);
     skip.reset();
-    expect(skip.progress).toBe(0);
+    expect([skip.progress, skip.hintVisible]).toEqual([0, true]);
+    for (let i = 0; i < 6; i++) skip.update(1, false);
     expect(skip.hintVisible).toBe(false);
   });
 });

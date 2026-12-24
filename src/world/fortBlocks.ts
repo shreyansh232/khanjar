@@ -75,7 +75,7 @@ export const DAFTAR_WING: Block = {
 
 export const WEST_BLOCK: Block = {
   ...PALACE, id: 'fp-west', storeys: 1, h: 6, x0: -164, x1: -155, z0: -14, z1: 14,
-  n: BACKED, e: wall(at(-9, 0, 9), 'street'), s: BACKED, w: BACKED,
+  n: BACKED, e: { ...wall(at(-9, 0, 9), 'street'), bare: [10.7, 14] }, s: BACKED, w: BACKED,
   parts: [
     { x0: -164, x1: -155.7, z0: 4.5, z1: 4.5, doors: [{ at: -160 }] },
     { x0: -164, x1: -155.7, z0: -4.5, z1: -4.5, doors: [{ at: -160 }] },

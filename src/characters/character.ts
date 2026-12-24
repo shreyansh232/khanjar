@@ -73,9 +73,10 @@ export class AnimatedCharacter implements Character {
     this.last.copy(root.position);
   }
 
-  play(name: AnimName, opts: { once?: boolean; fade?: number } = {}): void {
+  play(name: AnimName, opts: { once?: boolean; fade?: number; at?: number } = {}): void {
     if (!DEATHS.has(name)) this.collapse.over();
     this.animator.play(name, opts.once ?? false, opts.fade ?? DEFAULT_FADE);
+    if (opts.at !== undefined) this.animator.show(opts.at);
   }
 
   matchSpeed(metersPerSecond: number): void {
@@ -118,7 +119,7 @@ export class AnimatedCharacter implements Character {
     const { animator, shown, root } = this;
     animator.update(dt, this.travel);
     const standing = animator.footing === 'standing' && !this.pins.holdsBody;
-    this.posture.update(dt, this.accel, this.speed, this.gaze(), standing, animator.aboutHisWay);
+    this.posture.update(dt, this.accel, this.speed, this.gaze(), { standing, upright: animator.upright && !this.pins.hangs, headFree: animator.aboutHisWay });
     this.posture.apply(shown.copy(animator.pose));
     this.skeleton.apply(shown);
     root.updateMatrixWorld(true);

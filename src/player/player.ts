@@ -17,8 +17,10 @@ import {
   type Cushion, landingStagger, MOVE, type Vec2, gaitOfSpeed, inputDirection, turnToward, wrapAngle, yawOf,
 } from './locomotion';
 import { driveAccel, Momentum, travelDirection, turnFirst, turnRateAt } from './motion';
-import { edgeAhead, mountLanding, PARKOUR, vaultLanding } from './parkour';
+import { edgeAhead, PARKOUR, vaultLanding } from './parkour';
+import { scramble } from './scramble';
 import { brakeFor, roomToDrop, STOP, stopLength } from './stopping';
+import { edgeToTake } from './topEdge';
 import { WallClimbing } from './wallClimbing';
 
 /** How fast the camera swings behind a climber, rad/s, once the mouse has been idle for CLIMB_LOOK_IDLE s. */
@@ -144,7 +146,7 @@ class PlayerController implements Player {
     const dt = realDt * timeWarp.factor;
     const { input } = this.ctx;
     if (this.body.mode !== 'dead') this.camera.look(input, dt);
-    this.climbing.tick(dt);
+    this.climbing.tick(dt, this.body.mode === 'action');
     const yawBefore = this.body.yaw;
     if (this.body.mode === 'climb') this.updateClimb(dt);
     else if (this.body.mode === 'action') this.updateAction(dt);
@@ -190,9 +192,9 @@ class PlayerController implements Player {
     const dir = inputDirection(this.camera.yaw, forward, strafe);
     const moving = dir.x !== 0 || dir.z !== 0;
     const running = moving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight'));
-    const freeRun = running && input.isDown('Space');
-    // Shift + C: free-run down (lower over a roof edge into a hang, or hop down with a roll).
-    const freeDown = running && !freeRun && input.isDown('KeyC');
+    const freeRun = running && (input.isDown('Space') || input.wasPressed('Space'));
+    // Shift + C: free-run down (lower over a roof edge into a hang, or hop down with a roll). A tap counts for both.
+    const freeDown = running && !freeRun && (input.isDown('KeyC') || input.wasPressed('KeyC'));
     const fighting = this.stance !== null && !running;
     // In a fight he keeps his front to the man he fights and steps round him.
     const circling = fighting && !!this.stance?.face;
@@ -203,11 +205,11 @@ class PlayerController implements Player {
     else if (moving) body.yaw = turnToward(body.yaw, yawOf(dir.x, dir.z), turnRate * dt);
 
     // Mid-fight a dodge toward a facade must not latch onto it (an escape exploit): free-running still can.
+    if ((!fighting || freeRun) && this.tryScramble(dt, moving ? dir : null, running)) return;
     if (moving && (!fighting || freeRun) && this.climbing.tryGrab(body, dir, freeRun, { forward, strafe })) return;
     const grounded = body.mode === 'ground';
     if (grounded && freeDown && this.tryFreeRunDown(dir)) return;
     if (grounded && running && this.tryVault(dir)) return;
-    if (grounded && (running || input.wasPressed('Space')) && this.tryMount(dir)) return;
     if (grounded && freeRun && body.onRoof && this.atEdge(dir)) {
       body.launch({ x: dir.x * PARKOUR.leapSpeed, z: dir.z * PARKOUR.leapSpeed }, PARKOUR.leapLift);
       events.emit('jump', { at: this.position.clone() });
@@ -310,12 +312,18 @@ class PlayerController implements Player {
     return true;
   }
 
-  /** Scrambles up onto a tall prop (a stall against a facade), from where the wall's ledges can be caught. */
-  private tryMount(dir: Vec2): boolean {
-    const top = mountLanding(this.reachable(), this.position, dir, RADIUS);
-    if (!top) return false;
-    this.startAction(vault(this.position.clone(), top, 0.4, PARKOUR.mountTime), true);
-    events.emit('jump', { at: this.position.clone() });
+  /** Gets onto what he runs or jumps at with his hands: goods, a stall, the next roof up. Standing (no `way`), onto what he faces. */
+  private tryScramble(dt: number, way: Vec2 | null, running: boolean): boolean {
+    const { body, ctx: { input } } = this;
+    // A quick tap is over before the frame that hears of it.
+    const jumping = (input.isDown('Space') || input.wasPressed('Space') || this.gathering > 0) && (running || !this.reserveSpace);
+    const asked = body.mode === 'air' ? way && this.climbing.handsFree : running || jumping;
+    const dir = way ?? { x: Math.sin(body.yaw), z: Math.cos(body.yaw) };
+    const edge = asked ? edgeToTake(this.reachable(), body, dir, jumping) : null;
+    if (!edge) return false;
+    this.startAction(scramble(body, edge, dir), true);
+    this.updateAction(dt);
+    events.emit('mantle', { at: this.position.clone() });
     return true;
   }
 
@@ -375,8 +383,7 @@ class PlayerController implements Player {
   private updateAction(dt: number): void {
     const step = this.action?.update(dt);
     if (!step) return;
-    this.figure.play(step.anim, { once: true, fade: 0.08 });
-    this.figure.aim(step.aimed);
+    this.figure.act(step);
     if (step.face !== undefined) this.body.yaw = turnToward(this.body.yaw, step.face, ACTION_TURN * dt);
     if (step.position) this.position.set(step.position.x, step.position.y, step.position.z);
     else this.body.step(dt, step.drive ?? { x: 0, z: 0 }, step.drive ? ACTION_ACCEL : MOVE.brake);

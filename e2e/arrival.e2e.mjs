@@ -49,9 +49,19 @@ try {
     await page.screenshot({ path: join(SHOTS, 'arrival-1-title.png') });
     await page.click('#start');
     check('an early Begin says what it waits for', /ready/.test(await text(page)) && await page.locator('#start').isVisible(), await text(page));
-    await page.waitForTimeout(1500);
-    const share = await page.evaluate(() => Number(document.querySelector('.kh-readying').ariaValueNow));
-    check('and shows how far it is', share > 0 && share < 100, `${share} %`);
+    // Counted by whole files, so on this line the first big ones take a while to show.
+    const moved = await page.evaluate(() => new Promise((done) => {
+      const asked = performance.now();
+      const look = () => {
+        const bar = document.querySelector('.kh-readying');
+        const share = bar ? Number(bar.ariaValueNow) : 100; // no value yet counts as 0
+        const seconds = (performance.now() - asked) / 1000;
+        if (share > 0 || seconds > 6) done({ share, seconds: +seconds.toFixed(1) });
+        else requestAnimationFrame(look);
+      };
+      look();
+    }));
+    check('and shows how far it is', moved.share > 0 && moved.share < 100, moved);
     await page.screenshot({ path: join(SHOTS, 'arrival-2-asked.png') });
     check('then opens by itself', await playing(page));
     check('with its sound on', await page.evaluate(() => window.__khanjar.audio.contextState) === 'running');

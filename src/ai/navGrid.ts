@@ -9,6 +9,8 @@ const BODY_RADIUS = 0.3;
 const BODY_HEIGHT = 1.8;
 /** Footprint a drop is looked for under: ground must be within a step of the feet there. Small, so a body can walk right to an edge. */
 const SUPPORT_RADIUS = 0.1;
+/** A crack no wider than this is strode over: masonry boxes need not meet exactly, m. */
+const CRACK = 0.6;
 /** A straight walk is checked this often, m: close enough that a stair never rises two steps between samples. */
 const SAMPLE = 0.25;
 /** Side of a broadphase bucket, m. */
@@ -75,24 +77,42 @@ export class NavGrid {
   }
 
   /**
-   * The ground a body at `y` stands on at (x, z): under its centre or, over a crack too narrow to fall into
-   * (masonry boxes need not meet exactly), what holds it on both sides. The planner and the body both ask this,
-   * so they agree on what a drop is.
+   * The ground a body at `y` stands on at (x, z): under its centre or, over a crack it can stride, what holds it
+   * on both sides. The planner and the body both ask this, so they agree on what a drop is.
    */
   footing(x: number, z: number, y: number): number {
     const under = this.ground(x, z, y, SUPPORT_RADIUS);
     return y - under <= REACH ? under : Math.max(under, this.across(x, z, y));
   }
 
-  /**
-   * The lower side of a crack the body straddles (up to 0.4 m between two tops), whichever way it runs.
-   * A real edge has one side only, so this finds nothing there.
-   */
+  /** The lower side of a crack under (x, z), whichever way it runs, or 0. A real edge has one side only. */
   private across(x: number, z: number, y: number): number {
-    return Math.max(
-      Math.min(this.ground(x - BODY_RADIUS, z, y, 0), this.ground(x + BODY_RADIUS, z, y, 0)),
-      Math.min(this.ground(x, z - BODY_RADIUS, y, 0), this.ground(x, z + BODY_RADIUS, y, 0)),
-    );
+    return Math.max(this.crack(x, z, y, 'x', 'z'), this.crack(x, z, y, 'z', 'x'));
+  }
+
+  /**
+   * Measured edge to edge, so that a crack is strode over from anywhere above it or not at all: were only part of one
+   * to hold him, the planner's samples could step over the rest and send him where his own short steps cannot go.
+   */
+  private crack(x: number, z: number, y: number, along: 'x' | 'z', side: 'x' | 'z'): number {
+    const at = { x, z };
+    let [near, far, nearTop, farTop] = [-Infinity, Infinity, 0, 0];
+    for (const { min, max } of this.buckets.get(bucketKey(x, z)) ?? []) {
+      if (max.y > y + STEP_HEIGHT || max.y < y - REACH || at[side] <= min[side] || at[side] >= max[side]) continue;
+      if (max[along] <= at[along] && max[along] > near) [near, nearTop] = [max[along], max.y];
+      if (min[along] >= at[along] && min[along] < far) [far, farTop] = [min[along], max.y];
+    }
+    return far - near <= CRACK ? Math.min(nearTop, farTop) : 0;
+  }
+
+  /**
+   * Moving to (x, z) would lift a body at `y` by the edge of its footprint onto something more than a step over the
+   * ground under its centre, as along the side of a stair. `step` refuses such a place, so a walker must too: once
+   * up there he can neither go on nor drop off.
+   */
+  creeps(x: number, z: number, y: number): boolean {
+    const held = this.ground(x, z, y, BODY_RADIUS);
+    return held > y && held - this.footing(x, z, y) > REACH;
   }
 
   /** The height a body standing at `y` has after moving to (x, z), or null: a wall, a low beam or a drop. */
@@ -140,10 +160,10 @@ export class NavGrid {
    * Cells a body could stand in near `at`, nearest ring first: those of the first ring holding any.
    * `reach` accepts a cell centre reached from `at` (a start) rather than merely standable at its height (a goal).
    */
-  near(at: NavPoint, reach: boolean): NavNode[] {
+  near(at: NavPoint, reach: boolean, rings = SNAP_RINGS): NavNode[] {
     const cx = Math.floor(at.x / CELL);
     const cz = Math.floor(at.z / CELL);
-    for (let ring = 1; ring <= SNAP_RINGS; ring++) {
+    for (let ring = 1; ring <= rings; ring++) {
       const found: NavNode[] = [];
       for (let ix = cx - ring; ix <= cx + ring; ix++) {
         for (let iz = cz - ring; iz <= cz + ring; iz++) {
@@ -192,8 +212,9 @@ export class NavGrid {
 
   /** Files a box under every bucket a body footprint inside it could be looked up from. */
   private file(box: Box3): void {
-    for (let x = index(box.min.x - BODY_RADIUS); x <= index(box.max.x + BODY_RADIUS); x++) {
-      for (let z = index(box.min.z - BODY_RADIUS); z <= index(box.max.z + BODY_RADIUS); z++) {
+    // Filed this far out, a point's own bucket knows every box a footprint or a crack there could touch.
+    for (let x = index(box.min.x - CRACK); x <= index(box.max.x + CRACK); x++) {
+      for (let z = index(box.min.z - CRACK); z <= index(box.max.z + CRACK); z++) {
         const key = x * 4096 + z;
         const bucket = this.buckets.get(key);
         if (bucket) bucket.push(box);
