@@ -27,6 +27,7 @@ attack) · C let go · R restart. Xbox / standard gamepads work too (A jump, B l
 - **Free-run down — Shift + C** (gamepad RT + B): walk to a roof edge and lower over the parapet into a hang,
   then keep Shift + C held to climb down fast and drop clear at the bottom. At an edge with no ledges it steps off
   and rolls out of the drop. Drops over ~4 m end in a landing roll (smaller ones too while free-running down).
+- **Goods in front of a wall** are no obstacle: Space takes him up onto them and, still held, on up the wall.
 - **On a wall:** W (into the wall) or Space climbs, A / D shimmy along the ledge and round building corners,
   S (away from the wall) climbs down. **Space while holding A / D leaps** across a gap (past a balcony) to the next
   hold, or throws you off sideways when there is none; **S + Space** kicks off backwards; **C** lets go.
