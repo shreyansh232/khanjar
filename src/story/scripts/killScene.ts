@@ -58,13 +58,8 @@ export function killScene(refs: StoryRefs): Scene {
     { ...mukund(3), lines: [{ at: 0.6, speaker: SPEAKER.mark, text: 'Fifty. He was my friend.' }] },
     arman(1.7),
     { ...mukund(3.6), lines: [{ at: 0.2, speaker: SPEAKER.mark, text: 'Ghazanfar wanted two hundred, for the katar. I thought it dear.' }] },
-    {
-      ...both(4.8), fadeOut: 0.4,
-      lines: [
-        { at: 0.2, speaker: SPEAKER.arman, text: 'Why?' },
-        { at: 1.4, speaker: SPEAKER.mark, text: 'He asked to close his account.' },
-      ],
-    },
+    { ...arman(1.7), lines: [{ at: 0.3, speaker: SPEAKER.arman, text: 'Why?' }] },
+    { ...both(4), fadeOut: 0.4, lines: [{ at: 0.5, speaker: SPEAKER.mark, text: 'He asked to close his account.' }] },
   ];
 
   const mistaken: ShotSource[] = [
@@ -86,13 +81,16 @@ export function killScene(refs: StoryRefs): Scene {
   };
 }
 
-/** The three setups the talk is cut from. Each is framed afresh where they lie. */
+/**
+ * The three setups the talk is cut from, each framed where they lie. Whoever speaks has the picture: Arman has his lines
+ * alone, for beside the dying man he is seen from the side, his mouth behind his shawl.
+ */
 function setups(): Record<'mukund' | 'arman' | 'both', (seconds: number) => Shot> {
   const talk = (seconds: number): Pick<Shot, 'duration' | 'worldSpeed'> => ({ duration: seconds, worldSpeed: SLOW });
   return {
     mukund: (seconds) => ({ ...talk(seconds), focus: 'mark', camera: (op) => op.single('mark', { size: SIZE.close, seconds, with: 'arman' }) }),
     arman: (seconds) => ({ ...talk(seconds), focus: 'arman', camera: (op) => op.single('arman', { size: SIZE.close, seconds, with: 'mark' }) }),
-    both: (seconds) => ({ ...talk(seconds), camera: (op) => op.two('mark', 'arman', { size: SIZE.pair, seconds }) }),
+    both: (seconds) => ({ ...talk(seconds), lit: 'mark', camera: (op) => op.two('mark', 'arman', { size: SIZE.pair, seconds }) }),
   };
 }
 

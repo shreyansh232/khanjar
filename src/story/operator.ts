@@ -11,8 +11,12 @@ import { spaceAround, type Space } from './space';
 /** How far around the actors the set is read, m; and how far they may move before it is read again. */
 const REACH = 6.5;
 const REREAD = 2;
-/** A two-shot scoring less than this hides one of the faces. */
+/** A view of one person scoring less than this hides his face. */
 const HOPELESS = 0.05;
+/** A view of two people that shows less of either face than this is given up for one of them alone. */
+const BOTH_SEEN = 0.8;
+/** A close-up taken again uses the setup it had, unless the face has moved farther than this, m. */
+const SAME_PLACE = 0.12;
 /** Nothing solid for this far, m: that is sky. */
 const HORIZON = 60;
 
@@ -52,6 +56,8 @@ export class Operator {
   private space: Space | null = null;
   private readonly center = new Vector3();
   private readonly sides = new Map<string, number>();
+  /** The close-ups of this scene so far, by whom they show and how large. */
+  private readonly setups = new Map<string, { readonly picked: Picked; readonly at: Vector3 }>();
   private subjects: string[] = [];
   private shaded = 0;
 
@@ -64,6 +70,7 @@ export class Operator {
   reset(): void {
     this.space = null;
     this.sides.clear();
+    this.setups.clear();
     this.subjects = [];
   }
 
@@ -89,15 +96,26 @@ export class Operator {
     const fall = opts.fallsTo && { a: subject.at, b: opts.fallsTo };
     const around = { ...this.surroundings(subject.at, new Map([[id, subject]]), opts.without), fall };
     const line = this.line(id, opts.with);
-    let picked = withRoom(opts.berth, (berth) => pickSingle({ subject, size: opts.size, line }, { ...around, berth }));
+    const setup = `${id} ${opts.size}`;
+    let picked = this.asBefore(setup, subject, around)
+      ?? withRoom(opts.berth, (berth) => pickSingle({ subject, size: opts.size, line }, { ...around, berth }));
     // No such view in a place this tight (a stair): closer up, rather than from behind a wall.
     for (const size of [SIZE.medium, SIZE.close]) {
       if (picked.score < HOPELESS && size > opts.size) picked = pickSingle({ subject, size, line }, around);
     }
+    this.setups.set(setup, { picked, at: subject.at });
     this.subjects = [id];
     this.shaded = picked.shade;
     this.keepSide(id, opts.with, picked.side);
     return move(picked, opts);
+  }
+
+  /** The setup this face had before, if it is still there to be seen from it. */
+  private asBefore(setup: string, subject: Face, around: Surroundings): Picked | undefined {
+    const before = this.setups.get(setup);
+    if (!before || around.fall || before.at.distanceTo(subject.at) > SAME_PLACE) return undefined;
+    const { picked } = before;
+    return framed(subject, picked, around.aspect) && visibility(subject, picked.pos, around) >= picked.seen ? picked : undefined;
   }
 
   /** Two faces in one frame, or `a` alone where no place shows both. */
@@ -108,11 +126,12 @@ export class Operator {
     const line = this.line(a, b);
     const brief = { subjects: faces, size: opts.size, line: line && { ...line, side: line.side || betterSide(faces, line, around) } };
     const picked = withRoom(opts.berth, (berth) => pickTwo(brief, { ...around, berth }));
-    // No room for both (a stair, a doorway): the one who matters, alone, beats two halves.
-    if (picked.score < HOPELESS) return this.single(a, { ...opts, size: SIZE.medium, with: b });
+    // No room for both (a stair, a doorway): the one who matters, alone, and close enough to leave the other out of it.
+    if (picked.seen < BOTH_SEEN) return this.single(a, { ...opts, size: SIZE.close, with: b });
     this.subjects = [a, b];
     this.shaded = picked.shade;
-    this.keepSide(a, b, picked.side);
+    // The close-ups that follow keep to the side that is best for them, even where only the other one had room for both.
+    this.keepSide(a, b, brief.line?.side || picked.side);
     return move(picked, opts);
   }
 

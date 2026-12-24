@@ -37,6 +37,8 @@ export interface Placing {
 export interface Picked extends Placing {
   /** 0..1: how good the setup is; 0 means some face could not be seen at all. */
   readonly score: number;
+  /** 0..1: how much can be seen of the face that shows least, whatever else speaks against the view. */
+  readonly seen: number;
   /** Which side of the line between the two people it stands on (0: no line to keep). */
   readonly side: number;
   /** 0..1: how much of the light is behind the face instead of on it; what a fill lamp has to make up for. */
@@ -82,8 +84,16 @@ export interface TwoBrief {
 
 interface Candidate extends Placing { readonly prior: number }
 
+/** From the middle of a face to the top of the turban, m; and the letterbox bars, as a share of half the screen's height. */
+const CROWN = 0.2;
+const BARS = 0.78;
+/** The pair sits this far above the middle of the frame, as a share of half its height; not where one of them kneels high over the other. */
+const HEADROOM = 0.14;
+
 const LENSES = [[36, 1], [28, 0.95], [46, 0.88]] as const;
 const HEIGHTS = [[2, 1], [-10, 0.95], [-24, 0.85], [-40, 0.7], [14, 0.95], [30, 0.8], [48, 0.7], [68, 0.6]] as const;
+/** A man on his back is looked at from above: a lens near the floor has his chest and his shawl before his mouth. */
+const HEIGHTS_OVER_A_FALLEN_MAN = [[32, 1], [42, 0.95], [24, 0.85], [54, 0.7], [68, 0.5], [14, 0.4], [2, 0.2]] as const;
 const SIZES = [[1, 1], [0.78, 0.9], [1.3, 0.85], [0.58, 0.7], [1.7, 0.6]] as const;
 const TURNS = 24;
 /** Share of the frame kept free for the creep and the hand-held sway. */
@@ -94,11 +104,10 @@ const CREEP = 0.08;
 const SPARE = 0.05;
 /** The edge of a head as the lens sees it, from the middle of the face, m; and what a view is worth with all of it covered. */
 const RIM = 0.1;
-/** A face that looks up this steeply belongs to a man on his back. He is seen from the side of his feet by this much more, degrees. */
+/** A face that looks up this steeply belongs to a man on his back. */
 const TO_THE_SKY = 0.5;
-const FROM_THE_FEET = 20;
 /** What such a view is still worth when the face of the man bending over him is turned away. */
-const BENT_OVER = 0.4;
+const BENT_OVER = 0.15;
 const GRAZED = 0.2;
 
 /** One face, close or medium. */
@@ -109,7 +118,7 @@ export function pickSingle(brief: SingleBrief, around: Surroundings): Picked {
     for (const [scale, sizing] of SIZES) {
       const distance = HEAD / (2 * size * scale * Math.tan(MathUtils.degToRad(fov / 2)));
       if (distance < NEAREST) continue;
-      for (const [height, level] of HEIGHTS) {
+      for (const [height, level] of onHisBack(subject) ? HEIGHTS_OVER_A_FALLEN_MAN : HEIGHTS) {
         for (let i = 0; i < TURNS; i++) {
           const pos = orbit(subject.at, distance, (i / TURNS) * Math.PI * 2, height);
           const prior = lens * sizing * level * facing(subject, pos) * keepsLine(line, pos);
@@ -118,7 +127,7 @@ export function pickSingle(brief: SingleBrief, around: Surroundings): Picked {
       }
     }
   }
-  return best(candidates, [subject], around, line);
+  return best(candidates, [subject], around, line, framed);
 }
 
 /** Both faces in one frame. */
@@ -126,35 +135,37 @@ export function pickTwo(brief: TwoBrief, around: Surroundings): Picked {
   const { subjects, size, line } = brief;
   const [a, b] = subjects;
   const middle = a.at.clone().add(b.at).multiplyScalar(0.5);
+  const fallen = onHisBack(a) || onHisBack(b);
+  const headroom = fallen ? 0 : HEADROOM;
   const candidates: Candidate[] = [];
   for (const [fov, lens] of LENSES) {
     for (const [scale, sizing] of SIZES) {
       const distance = HEAD / (2 * size * scale * Math.tan(MathUtils.degToRad(fov / 2)));
-      for (const [height, level] of HEIGHTS) {
+      for (const [height, level] of fallen ? HEIGHTS_OVER_A_FALLEN_MAN : HEIGHTS) {
         for (let i = 0; i < TURNS; i++) {
           const pos = orbit(middle, distance, (i / TURNS) * Math.PI * 2, height);
           const faces = facingBoth(a, b, pos);
-          // A little headroom: the pair sits just above the middle of the frame.
-          const look = middle.clone().addScaledVector(UP, -distance * Math.tan(MathUtils.degToRad(fov / 2)) * 0.14);
+          const look = middle.clone().addScaledVector(UP, -distance * Math.tan(MathUtils.degToRad(fov / 2)) * headroom);
           candidates.push({ pos, look, fov, prior: lens * sizing * level * faces * keepsLine(line, pos) });
         }
       }
     }
   }
-  return best(candidates, subjects, around, line);
+  return best(candidates, subjects, around, line, framedWhole);
 }
 
 /** Tries candidates best-first and stops as soon as nothing left could beat the one in hand. */
-function best(candidates: Candidate[], subjects: readonly Face[], around: Surroundings, line: Line | undefined): Picked {
+function best(candidates: Candidate[], subjects: readonly Face[], around: Surroundings, line: Line | undefined, fits: typeof framed): Picked {
   candidates.sort((p, q) => q.prior - p.prior);
   const sunlit = subjects.map((s) => !!around.sun && around.space.clear(s.at, s.at.clone().addScaledVector(around.sun, OPEN_AIR)));
   let chosen: Candidate = candidates[0];
   let score = 0;
   let shade = 0;
+  let inView = 0;
   for (const [room, worth] of [[LENS_ROOM, 1], [TIGHT_ROOM, 0.5]] as const) {
     for (const c of candidates) {
       if (c.prior * worth <= score) break;
-      if (c.pos.y < around.floor + 0.2 || !subjects.every((s) => framed(s, c, around.aspect, DRIFT))) continue;
+      if (c.pos.y < around.floor + 0.2 || !subjects.every((s) => fits(s, c, around.aspect, DRIFT))) continue;
       const seen = Math.min(...subjects.map((s) => visibility(s, c.pos, around, SPARE)));
       if (c.prior * worth * seen ** 3 <= score) continue;
       // The camera creeps in during the shot: the view must hold at the end of the move as well.
@@ -167,10 +178,11 @@ function best(candidates: Candidate[], subjects: readonly Face[], around: Surrou
       chosen = c;
       score = worthHere;
       shade = unlit;
+      inView = later;
     }
     if (score >= GOOD) break;
   }
-  return { pos: chosen.pos, look: chosen.look, fov: chosen.fov, score, side: line ? sideOf(line, chosen.pos) : 0, shade };
+  return { pos: chosen.pos, look: chosen.look, fov: chosen.fov, score, seen: inView, side: line ? sideOf(line, chosen.pos) : 0, shade };
 }
 
 /**
@@ -179,8 +191,8 @@ function best(candidates: Candidate[], subjects: readonly Face[], around: Surrou
  */
 export function visibility(face: Face, eye: Vector3, around: Surroundings, spare = 0): number {
   const across = new Vector3().crossVectors(face.up, face.dir).normalize();
-  const points = [[0, 0], [0, 0.08], [0, -0.08], [0.055, 0], [-0.055, 0]]
-    .map(([x, y]) => face.at.clone().addScaledVector(across, x).addScaledVector(face.up, y).addScaledVector(face.dir, 0.03));
+  const points = [[0, 0], [0, 0.045], [0, -0.055], [0.05, 0], [-0.05, 0]]
+    .map(([x, y]) => face.at.clone().addScaledVector(across, x).addScaledVector(face.up, y).addScaledVector(face.dir, 0.02));
   const seen = points.filter((p) => around.space.clear(eye, p) && !blockedByPeople(face, eye, p, around.people, spare));
   return seen.length / points.length;
 }
@@ -223,13 +235,13 @@ function blockedByPeople(face: Face, eye: Vector3, point: Vector3, people: Surro
 }
 
 /**
- * How well a face reads from `eye`: best at three-quarters, fair in profile, nothing from behind; and from level
- * with the mouth or below it rather than from over the brow, where all there is to see is turban.
+ * How well a face reads from `eye`: best at three-quarters, fair in profile, nothing from behind; and from about its own
+ * height rather than from over the brow, where the turban begins to cover the eyes at some forty degrees.
  */
 export function facing(face: Face, eye: Vector3): number {
   const to = TO_EYE.subVectors(eye, face.at).normalize();
   const over = MathUtils.radToDeg(Math.asin(MathUtils.clamp(to.dot(face.up), -1, 1)));
-  return turned(MathUtils.radToDeg(face.dir.angleTo(to))) * brow(over + (onHisBack(face) ? FROM_THE_FEET : 0));
+  return turned(MathUtils.radToDeg(face.dir.angleTo(to))) * brow(over, onHisBack(face) ? -64 : -45);
 }
 
 export const onHisBack = (face: Face): boolean => face.dir.y > TO_THE_SKY;
@@ -249,11 +261,12 @@ function turned(angle: number): number {
   return 0.02;
 }
 
-function brow(over: number): number {
-  if (over < -45) return 0.4;
-  if (over < 6) return 1;
-  if (over < 18) return 0.8;
-  if (over < 32) return 0.35;
+/** `under`: from farther below than this, degrees, there is only chin to see. A man on his back holds his head up, and shows more. */
+function brow(over: number, under: number): number {
+  if (over < under) return 0.4;
+  if (over < 12) return 1;
+  if (over < 25) return 0.8;
+  if (over < 38) return 0.35;
   return 0.05;
 }
 
@@ -264,6 +277,12 @@ function brow(over: number): number {
 export function framed(face: Face, placing: Placing, aspect: number, spare = 0): boolean {
   const { x, y, depth } = project(face.at, placing, aspect);
   return depth > 0 && Math.abs(x) < 0.8 - spare && Math.abs(y) < 0.62 - spare;
+}
+
+/** Framed, turban and all: in a picture of two people a head cut off by the edge is the first thing one sees. */
+function framedWhole(face: Face, placing: Placing, aspect: number, spare = 0): boolean {
+  const { x, y } = project(CROWNED.copy(face.at).addScaledVector(face.up, CROWN), placing, aspect);
+  return framed(face, placing, aspect, spare) && Math.abs(x) < 1 - spare && Math.abs(y) < BARS - spare;
 }
 
 /** Where a point lands in the picture: x and y from -1 to 1, and its distance along the lens. */
@@ -316,6 +335,7 @@ export function segmentDistance(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vecto
 }
 
 const CREPT = new Vector3();
+const CROWNED = new Vector3();
 const D1 = new Vector3();
 const D2 = new Vector3();
 const R = new Vector3();

@@ -144,6 +144,22 @@ describe('pickTwo', () => {
     for (const f of [fallen, bent]) expect(framed(f, picked, 16 / 9)).toBe(true);
   });
 
+  it('leaves room for both turbans when one man bends over the other', () => {
+    const fallen: Face = { at: new Vector3(0, 0.3, 0), dir: new Vector3(0.6, 0.75, 0.25).normalize(), up: new Vector3(0.1, 0.2, -0.97).normalize() };
+    const bent: Face = { at: new Vector3(0.5, 0.95, 0.1), dir: new Vector3(-0.55, -0.7, -0.1).normalize(), up: new Vector3(-0.65, 0.7, 0).normalize() };
+    const picked = pickTwo({ subjects: [fallen, bent], size: 0.13 }, room([box(-5, -1, -5, 5, 0, 5)]));
+    expect(picked.seen).toBeGreaterThanOrEqual(0.8);
+    for (const f of [fallen, bent]) {
+      const { x, y } = project(f.at.clone().addScaledVector(f.up, 0.2), picked, 16 / 9);
+      expect(Math.max(Math.abs(x), Math.abs(y) / 0.78)).toBeLessThan(1);
+    }
+  });
+
+  it('says how little can be seen when a wall hides one of the two', () => {
+    const buried = room([box(-0.4, 1.2, -0.4, 0.4, 2, -0.1), box(-0.4, 1.2, 0.05, 0.4, 2, 0.4), box(-0.4, 1.2, -0.4, -0.2, 2, 0.4), box(0.2, 1.2, -0.4, 0.4, 2, 0.4), box(-0.4, 1.9, -0.4, 0.4, 2, 0.4), box(-0.4, 1.2, -0.4, 0.4, 1.3, 0.4)]);
+    expect(pickTwo({ subjects: [A, B], size: 0.13 }, buried).seen).toBeLessThan(0.8);
+  });
+
   it('gives up honestly when a wall stands between the camera and every view', () => {
     const buried = room([box(-0.05, 1.4, -0.05, 0.05, 1.8, 0.3)]);
     expect(pickTwo({ subjects: [A, B], size: 0.13 }, buried).score).toBeLessThan(0.9);
