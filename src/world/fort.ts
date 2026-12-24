@@ -113,7 +113,7 @@ function addTower(batch: Batcher, t: TowerSpec): void {
   for (const y of [3.14, RAMPART - 0.45]) {
     batch.add('sandstone', TOWER, place(x, y, z, 0, r + 0.1, 0.2, r + 0.1), { color: BUFF, worldUV: true });
   }
-  batch.add('sandstone', TOWER, place(x, 0, z, 0, r + 0.25, 0.8, r + 0.25), { color: BUFF.clone().multiplyScalar(0.8), worldUV: true });
+  batch.add('sandstone', TOWER, place(x, 0, z, 0, r + 0.08, 0.8, r + 0.08), { color: BUFF.clone().multiplyScalar(0.8), worldUV: true });
   const ring = r - 0.2;
   const count = Math.floor((Math.PI * 2 * ring) / KANGURA.spacing);
   for (let i = 0; i < count; i++) {
