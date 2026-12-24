@@ -7,7 +7,7 @@ Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genr
 ## Run / verify
 ```sh
 npm install && npm run dev
-npm run typecheck && npm test          # 655 unit tests
+npm run typecheck && npm test          # 664 unit tests
 npm run test:e2e                       # play 23 · parkour 20 · combat 21 · audio 24 · story 21 · fort 12 (headless Chrome, Mac GPU)
 node e2e/tools/filmstrip.mjs <scenario> # side-camera slow-mo contact sheet → e2e/shots/film-<scenario>.png
 ```
@@ -30,34 +30,37 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## Round 4 (2026-12-23 and 24): update one is in, the new look and the city follow
-**In `v1-browser` since 04:00, Dec 24**: camera, movement and combat, story, first level and sound, a pause that stops the world, and the bugs D16 to
-D27 and E1 (`docs/BUGS.md`). It has the old bodies and the old map. 655 unit tests pass, and 12 of 13 browser suites on the same game code. `cameras`
-passes 22 of 25: in the last words Rai Mukund's turban hides his mouth when he is struck from above at the desk, and Arman's face is partly
-hidden by the chest and the fountain. The story agent is on it. Nothing of this round is pushed; push, merge to `main` and deploy need the user's word.
+## Round 4 (2026-12-23 and 24): updates one and two are in, the new look and the city follow
+**In `v1-browser` since 05:41, Dec 24 (cf1f772)**: update one (camera, movement and combat, story, first level and sound, a pause that stops the world,
+bugs D16 to D27 and E1) and update two (title page at once and Begin remembered, the hint for skipping scenes, turbans off the eyes, Mukund's
+refuges, the freed prisoners' way out, E2 to E4 and E8 to E11). Old bodies, old map. 664 unit tests and 13 of 14 browser suites pass; `cameras` was
+22 of 25 before and has not run since: a face is partly hidden in three shots of Mukund's scenes, cured in the new look. Nothing of this round is
+pushed; push, merge to `main` and deploy need the user's word.
 
-Agents work in worktrees under `/Users/shreyanshpandey/khanjar-worktrees/<name>`; `integration` (new look) and `integration-index` (update) are the lead's.
+Agents work in worktrees under `/Users/shreyanshpandey/khanjar-worktrees/<name>`; `integration` (new look, branch `agent/look`) is the lead's.
 Shared tools and briefs: `/private/tmp/claude-501/s/328198929104/scratchpad` (`bin/slot`, `bin/quiet`, `bin/suites`, `bin/whoalone`, `briefs/`).
 
-| Branch | State at 04:00, Dec 24 |
+| Branch | State at 06:40, Dec 24 |
 |---|---|
-| `agent/joined` 3072082 | New people with the new movement, the camera that knows trees, heads held level. Round one done |
-| `agent/visuals` b40432d | New look. Street holds 60 frames at 88 % of the pixels, fights only at 65 to 76 %. Script per frame being cut |
-| `agent/map` 29f1b64 | Agra 1656, 64 people. The bazaar street was slow from script: 2,811 objects visited each frame, now 398; not measured yet |
-| `agent/browser` | Loading, size, cache, Safari and Firefox. Cold start of the new look: title after 16 s, prologue after 22 s, 37 MB, about 770 MB of graphics memory |
-| `agent/story-desk` | The three shots above, then every scene with the new faces |
-| `agent/bugs` | Playing the update from start to end (D8) |
+| `agent/look` 18cf915 | The next update: new bodies, clothes and light; short taps (E14, E15); lens read in a worker; lowering with weight on something; no freeze after Begin. 829 unit tests; parkour 31, mission 26, camera 11 pass |
+| `agent/visuals` ccad855 | Whole skirts, lying cloth, brass lamps, falling water: seen in pictures, approved. Still to do: the fort fight's speed, then its tip is merged |
+| `agent/story-checks` 8d04d71 | cda907f: scene cameras for the new heads, people cast by description. Merge after visuals, once `cameras` and `story` pass. b994d8c (sacks, the clerk's page) and the pigeon come a round later |
+| `agent/browser` 932b984 | Merged. Open: 1.2 s at the first look into the ward (graphics card), first visit 32 s until play (goal 15), a change of quality builds everything anew, Safari and Firefox |
+| `agent/map` 2444d39 | Agra 1656. Merge last, after visuals and story: keep its `watch` line in `mission.ts` with story's `CLERK`; `lean.test.ts` needs a new import. Open: city cut in workers (6 s otherwise), fuller open grounds |
+| `agent/bugs`, `agent/bugs-map` | Surfaces lying in one plane (they flicker in squares), townspeople stranded on the new map |
+| `agent/mechanics-daftar` 4c454b5 | Merged. Ten fights on film, then the user's oldest complaint: combat feels "off" (dropped early presses are one cause) |
 
-Goals: at most 5 % late frames with the screen's rhythm on, at 80 % of the pixels or more; title in 2 s, play in 8 s on 20 Mbit/s; 30 MB in all; 400 MB
-of graphics memory. The user, Dec 24: "use clever tricks to keep the game a browser game, so that it works perfectly on the browser".
-Next: visuals and map into the new look, all suites, then `v1-browser`. When agent/joined meets this branch, keep its line in `characters/character.ts`
-and the map's `world/plants.ts`. Then the old bazaar is rebuilt with crooked lanes and courtyards (`docs/MAP_PLAN.md` on `agent/map`, decided by the user).
-Waiting for the user: the three bigger ideas from `docs/INSPIRATION.md`, and the fort's ditch, low outer wall and river gate.
+The new look goes to `v1-browser` when every suite passes on one tip and the fort fight has at most 5 % late frames at 80 % of the pixels or more.
+Goals for a first visit (shaders new to the machine, 20 Mbit/s): title in 2 s, play in 15 s; 5 s on the second; 30 MB in all; 400 MB of graphics
+memory. The user, Dec 24: "use clever tricks to keep the game a browser game, so that it works perfectly on the browser".
+After the city the old bazaar is rebuilt with crooked lanes and courtyards (`docs/MAP_PLAN.md` on `agent/map`, decided by the user).
+Waiting for the user: the three bigger ideas from `docs/INSPIRATION.md`; the fort's ditch, low outer wall and river gate; whether Chrome test build
+1234 is put back (an install removed it; tests run on 1228).
 
-Testing: a load above about 20 makes checks fail falsely. Two suites at a time (`JOBS=2 bin/quiet bin/suites <worktree> <out> <suites>`). Time every check on the
-game's clock and press keys in the page (`e2e/onTheFrame.mjs`). Measure speed with the screen's rhythm on, games in turn. `git stash` is shared by
-all worktrees: avoid it. `lineOfSight` ignores boxes the eye is inside: never stage a guard inside a house.
-Vite 8.4 and Vitest 5.1 are installed and tested; `package.json` still says 6 and 2 until `agent/browser` is merged.
+Testing: a load above about 20 makes checks fail falsely; two browsers at a time. Time every check on the game's clock and press keys in the page, to the
+frame (`e2e/onTheFrame.mjs`). Measure speed with the screen's rhythm on, games in turn, and loading with shaders new to the machine
+(`e2e/tools/coldShaders.js`). Mashing beats three guards in 2 to 4 fights of 100. `git stash` is shared by all worktrees: avoid it.
+`lineOfSight` ignores boxes the eye is inside: never stage a guard inside a house.
 
 ## Done (2026-12-06) — mission 1 in the fort
 Plan: `docs/FORT_MISSION.md`. Committed: 6869360 (fort rebuild, archers, knives, mini-map, climbing pose + free-run
