@@ -17,6 +17,15 @@ export interface Lamp {
   readonly color: Color;
 }
 
+/** Lamps that burn for one scene only. */
+const hung: Lamp[] = [];
+
+/** Hangs lamps for a scene; the function returned takes them down again. */
+export function hangLamps(places: readonly Vector3[]): () => void {
+  hung.push(...places.map((at) => ({ at, color: new Color(WARM) })));
+  return () => { hung.length = 0; };
+}
+
 export function lampPositions(): Lamp[] {
   const lamps: Lamp[] = [];
   for (const p of fortKit().pieces) {
@@ -49,7 +58,7 @@ function flicker(at: Vector3): number {
 }
 
 function assign(lights: PointLight[], lamps: Lamp[], eye: Vector3): void {
-  const near = lamps
+  const near = [...lamps, ...hung]
     .map((lamp) => ({ ...lamp, d: lamp.at.distanceTo(eye) }))
     .filter((l) => l.d < REACH)
     .sort((a, b) => a.d - b.d)

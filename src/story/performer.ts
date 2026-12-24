@@ -14,18 +14,23 @@ export interface Face {
 /** A limb or trunk as a thick line, for "is he standing in the way". */
 export interface Limb { readonly a: Vector3; readonly b: Vector3; readonly radius: number; readonly head: boolean }
 
-/** From the head joint (base of the skull) to the middle of the face, in a standing man facing +Z, m. */
-const TO_FACE = new Vector3(0, 0.09, 0.09);
+/**
+ * From the head joint to the middle of the face, in a standing man facing +Z, m. Measured on the twelve people of the
+ * wardrobe, who agree to within a centimetre: the tip of the nose is 0.02 up and 0.12 ahead, the turban begins at 0.075.
+ */
+const TO_FACE = new Vector3(0, 0.02, 0.1);
 const LIMBS: readonly (readonly [from: string, to: string, radius: number])[] = [
-  ['pelvis', 'neck_01', 0.17],
   ['upperarm_l', 'lowerarm_l', 0.07], ['lowerarm_l', 'hand_l', 0.06],
   ['upperarm_r', 'lowerarm_r', 0.07], ['lowerarm_r', 'hand_r', 0.06],
   ['thigh_l', 'calf_l', 0.1], ['calf_l', 'foot_l', 0.09], ['thigh_r', 'calf_r', 0.1], ['calf_r', 'foot_r', 0.09],
 ];
+/** The trunk is this thick, clothes and all, and ends this far below the base of the neck: it reaches the chin and no higher, m. */
+const TRUNK_RADIUS = 0.17;
+const COLLAR = 0.07;
 const HEAD_RADIUS = 0.12;
 /** A wound pagri: this wide, sitting this far above the middle of the head. It hides a face from anyone above it. */
 const PAGRI_RADIUS = 0.135;
-const PAGRI_HEIGHT = 0.17;
+const PAGRI_HEIGHT = 0.13;
 /** A head turns at most this far from where the body points it, rad. */
 const MAX_TURN = 0.95;
 /** How quickly the gaze moves, 1/s. */
@@ -69,6 +74,9 @@ export class Performer {
   limbs(): Limb[] {
     const joint = (name: string): Vector3 | null => this.root.getObjectByName(name)?.getWorldPosition(new Vector3()) ?? null;
     const out: Limb[] = [];
+    const hips = joint('pelvis');
+    const neck = joint('neck_01');
+    if (hips && neck) out.push({ a: hips, b: neck.clone().addScaledVector(hips.clone().sub(neck).normalize(), COLLAR), radius: TRUNK_RADIUS, head: false });
     for (const [from, to, radius] of LIMBS) {
       const a = joint(from);
       const b = joint(to);
@@ -78,7 +86,7 @@ export class Performer {
     const middle = at.clone().addScaledVector(dir, -0.09);
     out.push({ a: middle.clone().addScaledVector(up, 0.06), b: middle.clone().addScaledVector(up, -0.06), radius: HEAD_RADIUS, head: true });
     const pagri = middle.clone().addScaledVector(up, PAGRI_HEIGHT);
-    out.push({ a: pagri, b: pagri.clone().addScaledVector(up, 0.08), radius: PAGRI_RADIUS, head: false });
+    out.push({ a: pagri, b: pagri.clone().addScaledVector(up, 0.04), radius: PAGRI_RADIUS, head: false });
     return out;
   }
 
