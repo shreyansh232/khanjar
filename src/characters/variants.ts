@@ -15,7 +15,8 @@ export type ClipName =
   | 'Walk_Fwd' | 'Jog_Slow_Fwd' | 'Walk_Back' | 'Jog_Back' | 'Walk_Left' | 'Walk_Right' | 'Jog_Left' | 'Jog_Right'
   | 'Jump_Start' | 'Jump_Loop' | 'Jump_Land' | 'Roll' | 'ClimbUp_1m_RM' | 'Death01' | 'Hit_Chest' | 'Hit_Head'
   | 'Hit_Knockback' | 'Sword_Idle' | 'Sword_Block' | 'Idle_Shield_Break' | 'Punch_Jab' | 'Punch_Cross'
-  | 'Cut_A' | 'Cut_B' | 'Cut_C' | 'Cut_Overhead' | 'Counter_Cut' | 'Stab_Hook' | 'Crouch_Idle_Loop' | 'Crouch_Fwd_Loop';
+  | 'Cut_A' | 'Cut_B' | 'Cut_C' | 'Cut_Overhead' | 'Counter_Cut' | 'Stab_Hook' | 'Crouch_Idle_Loop' | 'Crouch_Fwd_Loop'
+  | 'Hang_Loop' | 'Hang_Free_Loop' | 'Reach_Up_R' | 'Reach_Up_L';
 
 export interface Variant {
   readonly person: PersonId;

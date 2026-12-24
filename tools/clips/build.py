@@ -8,11 +8,15 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python3 -I` leaves the script's own folder out
 
+from body import FINGERS
+from climb import TAKES, climb_clips
 from reshape import join, raise_hips, restride, smooth_loop
 from retarget import gait
 from skeleton import Rig
 from write import write_glb
 
+# The hero's model: the climbing clips are fitted to his arms and legs.
+HERO = Path(__file__).resolve().parents[2] / 'public/assets/characters/arman.glb'
 BASE = 'animations.base.glb'
 LIBRARY_2 = 'UAL2_Standard.glb'
 SOURCES = {
@@ -24,10 +28,10 @@ SOURCES = {
     'Neutral_BR.bvh': '5661951058a5ec50e02a6708a5f9d3ccd09ff768051584cac9611aee8402ea13',
     'Neutral_SW.bvh': '07225ded6df11c4eb97a7b42e6121a9e985ae7e8d0f56f9ca971429f9c507ad9',
     'Neutral_SR.bvh': '804046d4d29109515fa3f6268f85873bab1dc3d08b87dabbe644eddbf00aec71',
+    **TAKES,
 }
 
 FPS = 60
-FINGERS = ('thumb', 'index', 'middle', 'ring', 'pinky')
 # The ball of the foot stands this high over the ground, m.
 BALL = .015
 
@@ -134,8 +138,11 @@ def arguments():
 def main():
     args = arguments()
     builder = Builder(args.sources)
-    size, count = write_glb(args.output, builder.rig, DROPPED, builder.clips())
+    climbing, timing = climb_clips(args.sources, HERO, builder.rig)
+    size, count = write_glb(args.output, builder.rig, DROPPED, {**builder.clips(), **climbing})
     print(f'{args.output}: {count} clips, {size} bytes')
+    print('REACH_UP.R in src/characters/motion/climbClips.ts:')
+    print(timing)
 
 
 if __name__ == '__main__':

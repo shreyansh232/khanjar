@@ -37,6 +37,36 @@ def between(a, b):
     return qnorm(np.append(np.cross(a, b), 1 + a @ b))
 
 
+def qaxis(axis, angle):
+    """A turn of `angle` radians (one, or one a frame) about the unit vector `axis`."""
+    half = np.asarray(angle, float)[..., None] / 2
+    return np.concatenate([np.asarray(axis, float) * np.sin(half), np.cos(half) * np.ones_like(half)], -1)
+
+
+def qmix(a, b, k):
+    """`a` turned `k` of the way to `b`, the short way."""
+    b = np.where((a * b).sum(-1, keepdims=True) < 0, -b, b)
+    return qnorm(a + (b - a) * k)
+
+
+def qbasis(x, y):
+    """The turn that takes the X axis onto `x` and the Y axis onto what of `y` is square to it."""
+    x = x / np.linalg.norm(x, axis=-1, keepdims=True)
+    y = y - x * (x * y).sum(-1, keepdims=True)
+    y = y / np.linalg.norm(y, axis=-1, keepdims=True)
+    m = np.stack([x, y, np.cross(x, y)], -1)
+    a, b, c, d, e, f, g, h, i = np.moveaxis(m.reshape(m.shape[:-2] + (9,)), -1, 0)
+    # Four ways to the same quaternion; each is exact where its own leading term is the largest.
+    ways = np.stack([
+        np.stack([1 + a - e - i, b + d, c + g, h - f], -1),
+        np.stack([b + d, 1 - a + e - i, f + h, c - g], -1),
+        np.stack([c + g, f + h, 1 - a - e + i, d - b], -1),
+        np.stack([h - f, c - g, d - b, 1 + a + e + i], -1),
+    ], -2)
+    best = np.stack([a - e - i, e - a - i, i - a - e, a + e + i], -1).argmax(-1)
+    return qnorm(np.take_along_axis(ways, best[..., None, None], -2)[..., 0, :])
+
+
 class Rig:
     """A skeleton at rest (R, T, S per node) and its clips, read from a GLB."""
 
