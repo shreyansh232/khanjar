@@ -332,19 +332,22 @@ try {
     mission.guards.forEach((g) => g.alert({ x: -95, z: -3 }));
   });
   await game.waitGame(0.6);
-  const rings = await run(() => {
-    const { camera, mission } = window.__khanjar;
+  // Looked at on each of twelve frames while he looks round: a ring placed by the last frame's view would trail.
+  const rings = await run(async () => {
+    const { camera, mission, player } = window.__khanjar;
     const V = camera.position.constructor;
-    const heads = mission.guards.filter((g) => g.alive).map((g) => {
-      const p = new V(g.position.x, g.position.y + 2.3, g.position.z).project(camera);
-      return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight, behind: p.z > 1 };
-    });
-    const shown = [...document.querySelectorAll('.kh-guard:not(.kh-hidden)')].map((el) => {
-      const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(el.style.transform);
-      return m ? { x: Number(m[1]), y: Number(m[2]) } : null;
-    });
-    const orphans = shown.filter((r) => r && !heads.some((h) => !h.behind && Math.hypot(h.x - r.x, h.y - r.y) < 30));
-    return { shown: shown.length, orphans: orphans.length };
+    const seen = { shown: 0, orphans: 0 };
+    for (let frame = 0; frame < 12; frame++) {
+      player.camera.yaw += frame < 6 ? 0.06 : -0.06;
+      await new Promise(requestAnimationFrame);
+      const heads = mission.guards.filter((g) => g.alive).map((g) => new V(g.position.x, g.position.y + 2.3, g.position.z).project(camera))
+        .filter((p) => p.z < 1).map((p) => ({ x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight }));
+      const shown = [...document.querySelectorAll('.kh-guard:not(.kh-hidden)')]
+        .map((el) => /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(el.style.transform)).filter(Boolean);
+      seen.shown += shown.length;
+      seen.orphans += shown.filter(([, x, y]) => !heads.some((h) => Math.hypot(h.x - x, h.y - y) < 30)).length;
+    }
+    return seen;
   });
   check('every visible alert ring is on a guard’s head', rings.shown > 0 && rings.orphans === 0, rings);
 

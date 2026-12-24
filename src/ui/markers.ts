@@ -107,6 +107,7 @@ export class Markers {
   }
 
   update(m: MarkerModel): void {
+    m.camera.updateMatrixWorld(); // otherwise drawing does it, and every marker would trail a turning view by a frame
     this.target.place(m.camera, overHead(m.target), true, 'Rai Mukund');
     this.safehouse.place(m.camera, m.safehouse, true, m.safehouseLabel ?? 'Safehouse');
     m.guards.forEach((guard, i) => this.placeGuard(m.camera, guard, i));

@@ -107,7 +107,7 @@ function plankBridge(batch: Batcher, from: readonly [number, number], to: readon
   for (let i = 0; i < PLANK.boards; i++) {
     const x = -PLANK.width / 2 + boardWidth * (i + 0.5);
     const tone = TIMBER.clone().multiplyScalar(0.85 + ((i * 37) % 5) * 0.05);
-    piece(batch, 'wood', UNIT_BOX, base, [x, y - 0.06, 0], [boardWidth - 0.02, 0.06, span - (i % 2) * 0.3], tone, 0, true);
+    piece(batch, 'wood', UNIT_BOX, base, [x, y - 0.055, 0], [boardWidth - 0.02, 0.06, span - (i % 2) * 0.3], tone, 0, true);
   }
   for (const x of [-0.4, 0.4]) {
     piece(batch, 'wood', UNIT_BOX, base, [x, y - PLANK.thickness, 0], [0.12, 0.09, span], TIMBER.clone().multiplyScalar(0.7), 0, true);

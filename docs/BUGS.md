@@ -153,8 +153,9 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   shows a face. The cameras suite fails for a man without a head and for a face behind cloth. Was: the shot answering
   Mukund showed the top of Arman's turban and no face. With the old people Mukund's own turban hid his mouth when he lay
   the other way round (safehouse, culvert); with the new ones it does not in the rehearsal without a browser.
-- [ ] E6 (render) A scene cutting to a view not yet drawn stalls for up to 2 s (measured with the machine loaded at
-  20 to 40; needs a quiet measurement).
+- [x] E6 (render) A scene cutting to a view not yet drawn stalled for up to 2 s, and the kill scene once for 5.9 s.
+  Closed on 826632d, with no other browser job running: in the first 10 s of the kill scene, at a first kill and at
+  one after a restart, no frame over 100 ms and no step of the graphics process over 150 ms.
 - [ ] E7 (design) The gate stands open with its two guards well to the sides: a man alone walks through unchallenged,
   so falling in with the porters buys little.
 - [x] E8 (story) Fixed: the hint is up for 5 s as a scene opens, and a click brings it back. Was: the hint for skipping a scene appears only after Enter, Space or A; a mouse click shows nothing, and
@@ -196,6 +197,23 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 
 - [ ] E19 (small, with the city) Strollers coming back after a fright step straight to their place with no collision
   and clip up to a metre into building corners for a moment. The city has far more corners than the bazaar.
+
+- [x] E20 "Go on from the maidan" opened with a gatehouse pier over the view. It resumes at the maidan, facing the gate.
+
+- [x] E21 (walking the city) Fixed on agent/bugs-map, not yet in the map: one could walk out of the town's south
+  side, pass over the roofs by the north gate, and be caught for good in a slot behind the river tower by the ghat.
+
+- [x] E22 (Node soak) Fixed on agent/bugs-map, not yet in the map: a ring of townsfolk on a terrace never climbed
+  back after a fright, and goods kept by a wall left a passage too narrow to get through.
+
+- [x] E23 (reported from a kill scene) The painted bands of a room hung as brown and red panels across its doorways,
+  where a door upstairs or a band lower than the door was involved. In the daftar one hid Rai Mukund's face.
+
+- [x] E24 (found by searching the drawn fort) Two doorways were painted over by the next building's lining, walls one
+  could walk through; a hanging covered half of one; and a red stripe crossed every palace doorway at 1 m.
+
+- [x] E25 Faces laid in one plane in different paint flickered in blocks. None are left in the fort and bazaar
+  (coplanar.test.ts holds that). The new city's are with the map's owner.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
