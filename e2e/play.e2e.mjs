@@ -214,6 +214,8 @@ try {
   await shot('07-blended.png');
 
   // Detection: stand idle in front of guard 0 on open ground until caught.
+  // He only stands there: with time enough, on a busy machine, the guard would kill him before the last check.
+  await setInvulnerable(true);
   const placeInFront = () => run(() => {
     const { player, mission } = window.__khanjar;
     const g = mission.guards[0];
@@ -257,6 +259,7 @@ try {
     requestAnimationFrame(next);
   }));
   check('a tap of R does not restart', tapped.before && tapped.after, tapped);
+  await setInvulnerable(false);
   await page.waitForTimeout(700);
   await shot('09-fight.png');
 
