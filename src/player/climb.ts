@@ -13,16 +13,18 @@ export const CLIMB = {
   grabAlignment: 0.5,
 } as const;
 
-/** Outward normal of the box face the body at `pos` is pressed against (nearest face in XZ). */
+/**
+ * Outward normal of the box face the body at `pos` is before: the one it stands farthest out from. At a corner that is not
+ * the nearest: level with the end wall he is no distance from its plane, and still in front of the other.
+ */
 export function wallNormal(box: Box3, pos: Vector3): Vec2 {
-  const gaps: Array<[number, Vec2]> = [
-    [Math.abs(pos.x - box.min.x), { x: -1, z: 0 }],
-    [Math.abs(pos.x - box.max.x), { x: 1, z: 0 }],
-    [Math.abs(pos.z - box.min.z), { x: 0, z: -1 }],
-    [Math.abs(pos.z - box.max.z), { x: 0, z: 1 }],
+  const out: Array<[number, Vec2]> = [
+    [box.min.x - pos.x, { x: -1, z: 0 }],
+    [pos.x - box.max.x, { x: 1, z: 0 }],
+    [box.min.z - pos.z, { x: 0, z: -1 }],
+    [pos.z - box.max.z, { x: 0, z: 1 }],
   ];
-  gaps.sort((a, b) => a[0] - b[0]);
-  return gaps[0][1];
+  return out.sort((a, b) => b[0] - a[0])[0][1];
 }
 
 /** True when the movement direction points into the wall firmly enough to grab it. */
