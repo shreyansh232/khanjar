@@ -2,7 +2,7 @@
 // it is worn, and how the weather treats it. The shader is in render/shaders/surface.ts.
 import {
   Color, DataTexture, FrontSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat,
-  SRGBColorSpace, TextureLoader, Vector3, type Side, type Texture,
+  SRGBColorSpace, TextureLoader, Vector2, Vector3, type IUniform, type Side, type Texture,
 } from 'three';
 import { SURFACE_COLOR, SURFACE_NORMAL, SURFACE_PARS, SURFACE_ROUGHNESS } from '../render/shaders/surface';
 import { useSharedUniforms } from '../render/shaderGlobals';
@@ -94,9 +94,10 @@ export async function surfaceMaterial(name: string, s: Surface): Promise<MeshSta
     uMean: { value: new Vector3(...MEAN[s.texture]) },
     uPatchMean: { value: new Vector3(...MEAN[patch.texture]) },
     uPatchTint: { value: new Color(patch.tint) },
+    ...numbers(s, patch),
   };
-  const defines = surfaceDefines(s, patch);
-  material.defines = { ...material.defines, ...defines };
+  // Only what changes the program is a define: every surface with the same switches shares one, and there are few to compile.
+  material.defines = { ...material.defines, ...(s.slabs && { KH_SLABS: 1 }), ...(s.patch && { KH_PATCH: 1 }) };
   material.onBeforeCompile = (shader) => {
     useSharedUniforms(shader);
     Object.assign(shader.uniforms, uniforms);
@@ -111,16 +112,14 @@ export async function surfaceMaterial(name: string, s: Surface): Promise<MeshSta
   return material;
 }
 
-function surfaceDefines(s: Surface, patch: NonNullable<Surface['patch']>): Record<string, string> {
-  const n = (v: number): string => v.toFixed(4);
-  const [scale, base] = s.rough ?? [1, 0];
-  const defines: Record<string, string> = {
-    KH_LEVEL: n(s.level ?? 1), KH_TINT: n(s.tint ?? 0.85), KH_HUE: n(s.hue ?? 0.6), KH_MACRO: n(s.macro ?? 0.6),
-    KH_WEATHER: n(s.weather ?? 0), KH_DUST: n(s.dust ?? 1), KH_BUMP: n(s.bump ?? 1), KH_ROUGH_SCALE: n(scale), KH_ROUGH_BASE: n(base),
+function numbers(s: Surface, patch: NonNullable<Surface['patch']>): Record<string, IUniform> {
+  return {
+    uLevel: { value: s.level ?? 1 }, uTint: { value: s.tint ?? 0.85 }, uHue: { value: s.hue ?? 0.6 }, uMacro: { value: s.macro ?? 0.6 },
+    uWeather: { value: s.weather ?? 0 }, uDust: { value: s.dust ?? 1 }, uBump: { value: s.bump ?? 1 },
+    uRough: { value: new Vector2(...(s.rough ?? [1, 0])) },
+    uSlabs: { value: new Vector3(...(s.slabs ?? [1, 1]), s.tile) },
+    uPatch: { value: new Vector3(patch.from, s.tile / patch.tile, patch.own) },
   };
-  if (s.slabs) Object.assign(defines, { KH_SLABS: `vec2( ${n(s.slabs[0])}, ${n(s.slabs[1])} )`, KH_TILE: n(s.tile) });
-  if (s.patch) Object.assign(defines, { KH_PATCH: n(patch.from), KH_PATCH_SCALE: n(s.tile / patch.tile), KH_PATCH_OWN: n(patch.own) });
-  return defines;
 }
 
 let noise: DataTexture | undefined;
