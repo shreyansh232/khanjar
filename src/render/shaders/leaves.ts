@@ -48,11 +48,28 @@ export const WOOD_VERTEX = /* glsl */`
 	vBough = bough;
 `;
 
-/** Smaller pictures of leaves average towards nothing; keep as much of them as there is close up. */
+/**
+ * Smaller pictures of leaves average towards nothing; keep as much of them as there is close up. A crown takes its sprig
+ * (one square of the picture) four times over a card, mirrored so that the edges meet: leaves of the size of a hand
+ * instead of a forearm, for no more cards. Midsummer dust takes some of the green out of them.
+ */
 export const LEAF_ALPHA = /* glsl */`
-	#include <map_fragment>
+	vec2 khLeafUv = vMapUv;
+	#ifdef KH_CROWN
 	{
-		vec2 khTexels = vMapUv * vec2( textureSize( map, 0 ) );
+		vec2 khAside = vec2( vMapUv.y > 2.0 / 3.0 ? 0.5 : 0.0, 0.0 );
+		vec2 khSquare = vMapUv * vec2( 2.0, 3.0 ) + khAside;
+		vec2 khCell = floor( khSquare );
+		// The palm's frond and the cypress stand in the left half below the first row, and stay whole.
+		if ( khCell.y == 0.0 || khCell.x == 1.0 ) khLeafUv = ( khCell + 1.0 - abs( 1.0 - 2.0 * ( khSquare - khCell ) ) - khAside ) / vec2( 2.0, 3.0 );
+	}
+	#endif
+	diffuseColor *= texture2D( map, khLeafUv );
+	#ifdef KH_CROWN
+		diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) ) ) * vec3( 1.04, 1.0, 0.82 ), diffuseColor.rgb, 0.76 );
+	#endif
+	{
+		vec2 khTexels = khLeafUv * vec2( textureSize( map, 0 ) );
 		float khLevel = max( 0.0, 0.5 * log2( max( dot( dFdx( khTexels ), dFdx( khTexels ) ), dot( dFdy( khTexels ), dFdy( khTexels ) ) ) ) );
 		diffuseColor.a *= 1.0 + khLevel * 0.28;
 	}

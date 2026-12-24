@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { dressedBox } from './box';
 import { packed } from './lean';
 import type { MaterialKey } from './materials';
+import { isOpening, measureOpening } from './openings';
 import type { Plant } from './plants';
 import { UNIT_BOX } from './shapes';
 
@@ -44,9 +45,18 @@ export class Batcher {
   add(key: MaterialKey, source: BufferGeometry, matrix: Matrix4, opts: PieceOptions = {}): void {
     const metric = !PICTURES.has(key);
     const geom = metric && source === UNIT_BOX ? dressed(matrix) : unshared(source).applyMatrix4(matrix);
+    if ((key === 'dark' || key === 'interior') && isOpening(geom)) {
+      measureOpening(geom);
+      this.keep('opening', geom);
+      return;
+    }
     if (!opts.ownUV && (metric || opts.worldUV || !geom.getAttribute('uv'))) boxProjectUV(geom, GRAINED.has(key));
-    if (!geom.index) geom.setIndex(Array.from({ length: geom.getAttribute('position').count }, (_, i) => i));
     paint(geom, opts.color ?? WHITE, opts.grime ?? 0);
+    this.keep(key, geom);
+  }
+
+  private keep(key: MaterialKey, geom: BufferGeometry): void {
+    if (!geom.index) geom.setIndex(Array.from({ length: geom.getAttribute('position').count }, (_, i) => i));
     const list = this.parts.get(key) ?? [];
     list.push(geom);
     this.parts.set(key, list);
