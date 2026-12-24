@@ -180,6 +180,19 @@ describe('Posture', () => {
     expect(posed(still, (p) => p.land(9)).pelvis[1]).toBeLessThan(posed(still).pelvis[1] - 0.12);
   });
 
+  it('keeps his hips down while he steps about on guard, and lets him run upright', () => {
+    const hips = (speed: number): number => {
+      const posture = new Posture(new Quaternion(), 1, SPINE, AHEAD);
+      const pose = new Pose();
+      pose.pelvis[1] = 1;
+      for (let t = 0; t < 0.5; t += DT) posture.update(DT, new Vector3(), speed, null, { standing: true, upright: true, headFree: false, crouch: 0.2 });
+      posture.apply(pose);
+      return pose.pelvis[1];
+    };
+    expect(hips(1.2)).toBeCloseTo(1 - 0.2 * POSTURE.stanceKept, 2);
+    expect(hips(5)).toBeCloseTo(1, 2);
+  });
+
   it('tips the way a blow drives him, and is himself again soon after', () => {
     const spine = boneIndex('spine_02') * 4;
     const after = (seconds: number): number => posed(new Vector3(), (p) => p.strike(new Vector3(0, 0, -1), 1), seconds).rotations[spine];

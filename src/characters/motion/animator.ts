@@ -51,9 +51,11 @@ export class Animator {
   private time = 0;
   private once = false;
   private moment: number | null = null;
-  /** The stance asked for while a blow's recovery still plays. */
   /** How fast he rises (or drops) as his pose in the air shows it, m/s; null before he is in the air. */
   private rise: number | null = null;
+  /** How far the stride stands above the fighting stance laid over it, in the pose's own unit. */
+  private above = 0;
+  /** The stance asked for while a blow's recovery still plays. */
   private waiting: { name: AnimName; fade: number } | null = null;
   /** Seconds the change made since the last frame blends over; null when nothing changed. */
   private change: number | null = 0;
@@ -80,6 +82,9 @@ export class Animator {
 
   /** Driven by a blow: where he goes is not his own doing. */
   get reeling(): boolean { return PLAYBACK[this.current]?.reels === true; }
+
+  /** How far his hips should sink so that he steps about in his fighting stance, in the pose's own unit. */
+  get crouch(): number { return this.above; }
 
   /** How far the move's cut turns onto a man, if it does. */
   get aim(): Playback['aim'] { return PLAYBACK[this.current]?.aim; }
@@ -133,6 +138,7 @@ export class Animator {
 
   private compose(dt: number, travel: Travel): void {
     const { next, layer } = this;
+    this.above = 0;
     if (AIRBORNE.has(this.current)) {
       this.fly(travel, dt);
       return;
@@ -154,7 +160,10 @@ export class Animator {
     }
     this.gait.apply(next, travel.left, travel.ahead, dt, this.footfall);
     if (overLegs) next.blend(layer, 1, UPPER_BODY);
-    else if (this.current === 'guard') next.blend(layer, 1, STANCE);
+    else if (this.current === 'guard') {
+      this.above = Math.max(0, next.pelvis[2] - layer.pelvis[2]);
+      next.blend(layer, 1, STANCE);
+    }
   }
 
   /** The jump clip read by how fast he rises or drops: gathered at the push, tucked at the top, reaching for the ground. */

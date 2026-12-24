@@ -128,7 +128,7 @@ export class AnimatedCharacter implements Character {
     animator.update(dt, this.travel);
     const standing = animator.footing === 'standing' && !this.pins.holdsBody;
     // He leans into a start or a stop of his own, not into a blow that drives him.
-    this.posture.update(dt, animator.reeling ? NO_ACCEL : this.accel, this.speed, this.gaze(), { standing, upright: animator.upright && !this.pins.hangs, headFree: animator.aboutHisWay });
+    this.posture.update(dt, animator.reeling ? NO_ACCEL : this.accel, this.speed, this.gaze(), { standing, upright: animator.upright && !this.pins.hangs, headFree: animator.aboutHisWay, crouch: animator.crouch });
     this.posture.apply(shown.copy(animator.pose));
     this.skeleton.apply(shown);
     root.updateMatrixWorld(true);

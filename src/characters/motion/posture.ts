@@ -28,6 +28,9 @@ export const POSTURE = {
   /** The knees give this much per m/s of landing speed, m, and at most this. */
   givePerImpact: 0.031,
   maxGive: 0.36,
+  /** Stepping about on guard he keeps this share of his stance's depth, up to the first speed; from the second on he runs upright, m/s. */
+  stanceKept: 0.8,
+  stanceUntil: [1.8, 4],
   /** Springs: how quickly he straightens after a landing and after a blow, 1/s, and how much the latter rebounds. */
   giveSpring: 10,
   flinchSpring: 15,
@@ -75,7 +78,13 @@ const FACE = new Vector3();
 const SHOULDERS = new Quaternion();
 const [NECK, HEAD] = [boneIndex('neck_01'), boneIndex('Head')];
 
-export interface Bearing { standing: boolean; upright: boolean; headFree: boolean }
+export interface Bearing {
+  standing: boolean;
+  upright: boolean;
+  headFree: boolean;
+  /** How much lower than the clip his stance has him, in the pose's unit. */
+  crouch?: number;
+}
 
 /** All vectors are in the character's own frame: +Z ahead, +X to his left, +Y up. */
 export class Posture {
@@ -86,6 +95,7 @@ export class Posture {
   private weight = 1;
   /** How far his back is kept from bowing as the clip has it, 0..1. */
   private straight = 1;
+  private crouch = 0;
   private give = 0;
   private giveRate = 0;
   private lookYaw = 0;
@@ -132,10 +142,13 @@ export class Posture {
    * not carrying its own weight (falling, rolling, dead), `upright` for a back that may bow as deep as the clip has it;
    * `headFree` while no move or blow has his head.
    */
-  update(dt: number, accel: Vector3, speed: number, look: Vector3 | null, { standing, upright, headFree }: Bearing): void {
+  update(dt: number, accel: Vector3, speed: number, look: Vector3 | null, { standing, upright, headFree, crouch = 0 }: Bearing): void {
     this.attention += ((headFree ? 1 : 0) - this.attention) * (1 - Math.exp(-POSTURE.lookFollow * dt));
     this.weight += ((standing ? 1 : 0) - this.weight) * (1 - Math.exp(-POSTURE.settle * dt));
     this.straight += ((upright ? 1 : 0) - this.straight) * (1 - Math.exp(-POSTURE.settle * dt));
+    const [walks, runs] = POSTURE.stanceUntil;
+    const kept = POSTURE.stanceKept * Math.min(1, Math.max(0, (runs - speed) / (runs - walks)));
+    this.crouch += (crouch * kept - this.crouch) * (1 - Math.exp(-POSTURE.settle * dt));
     this.accel.lerp(accel, 1 - Math.exp(-POSTURE.accelFollow * dt));
     this.turnHead(dt, look);
     // Small fixed steps keep the stiff springs steady through long frames.
@@ -200,7 +213,7 @@ export class Posture {
     const { pelvis, rotations } = pose;
     const at = AXIS.fromArray(pelvis).applyQuaternion(this.frame).applyQuaternion(LEAN);
     const sink = Math.min(0.08, flat * mix([POSTURE.sinkPerAccel, POSTURE.brakeSink], back)) - Math.max(-POSTURE.maxGive, this.give);
-    at.y -= (sink * this.weight) / this.unit;
+    at.y -= (sink / this.unit + this.crouch) * this.weight;
     at.applyQuaternion(this.frameInverse).toArray(pelvis);
     OWN.fromArray(rotations, 0);
     DELTA.copy(this.frameInverse).multiply(LEAN).multiply(this.frame).multiply(OWN).toArray(rotations, 0);
