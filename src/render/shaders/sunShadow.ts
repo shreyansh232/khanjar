@@ -4,6 +4,8 @@
 export const SUN_SHADOW_PARS = /* glsl */`
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 3
 
+	/** The depth seen from the sun: near map, far map, and the map of what moves. */
+	uniform sampler2D uSunMaps[ 3 ];
 	/** Depth range (m) and width (m) of each shadow camera: x, y near map; z, w far map. */
 	uniform vec4 uSunRange;
 	/** The same for the map of what moves. */
@@ -27,7 +29,7 @@ export const SUN_SHADOW_PARS = /* glsl */`
 		for ( int i = 0; i < 6; i ++ ) {
 			// The first looks straight at the sun: whatever is there must not be missed, however thin.
 			vec2 off = i == 0 ? vec2( 0.0 ) : khVogel( i, 6, spin ) * search;
-			float d = unpackRGBAToDepth( texture2D( map, c.xy + off ) );
+			float d = texture2D( map, c.xy + off ).r;
 			if ( d < z ) { blockers += 1.0; depthSum += d; }
 		}
 		if ( blockers < 0.5 ) return 1.0;
@@ -37,7 +39,7 @@ export const SUN_SHADOW_PARS = /* glsl */`
 		float radius = clamp( gap * 0.024, minTexels * width / mapSize, 0.36 ) / width;
 		float lit = 0.0;
 		for ( int i = 0; i < 12; i ++ ) {
-			lit += step( z, unpackRGBAToDepth( texture2D( map, c.xy + khVogel( i, 12, spin ) * radius ) ) );
+			lit += step( z, texture2D( map, c.xy + khVogel( i, 12, spin ) * radius ).r );
 		}
 		return lit / 12.0;
 	}
@@ -48,17 +50,17 @@ export const SUN_SHADOW_PARS = /* glsl */`
 		float outside = smoothstep( 0.86, 0.98, max( edge.x, edge.y ) );
 		if ( near.z > 1.0 ) outside = 1.0;
 		float lit = 0.0;
-		if ( outside < 1.0 ) lit += ( 1.0 - outside ) * khSunMap( directionalShadowMap[ 0 ], near, uSunRange.x, uSunRange.y,
+		if ( outside < 1.0 ) lit += ( 1.0 - outside ) * khSunMap( uSunMaps[ 0 ], near, uSunRange.x, uSunRange.y,
 			directionalLightShadows[ 0 ].shadowBias, 1.2, directionalLightShadows[ 0 ].shadowMapSize.x, 0.45 );
 		if ( outside > 0.0 ) {
 			vec3 far = vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w;
 			bool inside = all( lessThan( abs( far * 2.0 - 1.0 ), vec3( 1.0 ) ) );
-			lit += outside * ( inside ? khSunMap( directionalShadowMap[ 1 ], far, uSunRange.z, uSunRange.w,
+			lit += outside * ( inside ? khSunMap( uSunMaps[ 1 ], far, uSunRange.z, uSunRange.w,
 				directionalLightShadows[ 1 ].shadowBias, 1.2, directionalLightShadows[ 1 ].shadowMapSize.x, 0.45 ) : 1.0 );
 		}
 		if ( lit <= 0.0 ) return 0.0;
 		vec3 moving = vDirectionalShadowCoord[ 2 ].xyz / vDirectionalShadowCoord[ 2 ].w;
-		if ( all( lessThan( abs( moving * 2.0 - 1.0 ), vec3( 0.99 ) ) ) ) lit *= khSunMap( directionalShadowMap[ 2 ], moving, uMovingRange.x,
+		if ( all( lessThan( abs( moving * 2.0 - 1.0 ), vec3( 0.99 ) ) ) ) lit *= khSunMap( uSunMaps[ 2 ], moving, uMovingRange.x,
 			uMovingRange.y, directionalLightShadows[ 2 ].shadowBias, 1.2, directionalLightShadows[ 2 ].shadowMapSize.x, 0.18 );
 		return lit;
 	}

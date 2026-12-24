@@ -34,7 +34,6 @@ float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056
 `;
 
 const FRAGMENT = /* glsl */`
-#include <packing>
 ${DEPTH_COMMON}
 uniform mat4 toWorld;
 uniform vec2 texel;
@@ -101,7 +100,7 @@ float shaft( vec3 world, float noise ) {
 		vec3 p = eye + ray * ( ( float( i ) + noise ) / float( SHAFT_STEPS ) );
 		vec3 c = ( toSun * vec4( p, 1.0 ) ).xyz;
 		float dust = exp( - max( 0.0, p.y ) * 0.09 );
-		lit += step( c.z - 0.0008, unpackRGBAToDepth( texture( sunMap, c.xy ) ) ) * dust;
+		lit += step( c.z - 0.0008, texture( sunMap, c.xy ).r ) * dust;
 	}
 	return lit / float( SHAFT_STEPS ) * reach;
 }
@@ -172,7 +171,7 @@ export class SurroundPass {
     u.spread.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);
     u.toWorld.value.copy(camera.matrixWorld);
     u.focal.value = camera.projectionMatrix.elements[5] / 2;
-    u.sunMap.value = sun.near.shadow.map?.texture ?? null;
+    u.sunMap.value = sun.near.shadow.map?.depthTexture ?? null;
     u.toSun.value.copy(sun.near.shadow.matrix);
     u.eye.value.setFromMatrixPosition(camera.matrixWorld);
     u.people.value = contacts.people;

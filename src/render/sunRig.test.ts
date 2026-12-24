@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BoxGeometry, Frustum, Group, Matrix4, Mesh, PerspectiveCamera, Scene, Sphere, Vector3, type Camera, type Object3D, type WebGLRenderer } from 'three';
+import { sharedUniforms } from './shaderGlobals';
 import { SunRig } from './sunRig';
 
 describe('drawing the shadows of the still world', () => {
@@ -22,5 +23,16 @@ describe('drawing the shadows of the still world', () => {
     const sun = new SunRig(scene);
     for (let frame = 0; frame < 2; frame++) sun.follow(renderer as unknown as WebGLRenderer, scene, player, world);
     expect(drawn).toEqual([{ from: player.position, seen: false }, { from: player.position, seen: false }]);
+  });
+});
+
+describe('the maps the shaders read', () => {
+  it('are always the ones drawn last, whatever the quality', () => {
+    const sun = new SunRig(new Scene());
+    const sizes = (): (number | undefined)[] => sharedUniforms.uSunMaps.value.map((map) => map?.image.width);
+    expect(sizes()).toEqual([4096, 2048, 2048]);
+    sun.setQuality(1024);
+    expect(sizes()).toEqual([1024, 2048, 512]);
+    expect(sharedUniforms.uSunMaps.value[0]).toBe(sun.near.shadow.map?.depthTexture);
   });
 });

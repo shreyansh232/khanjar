@@ -2,7 +2,7 @@
 // unmoving world sharply round the camera, `far` the same world to the haze, and `moving` everything that moves. Only
 // the last is drawn every frame. See shaders/sunShadow.ts.
 import {
-  DepthTexture, DirectionalLight, Matrix4, NearestFilter, OrthographicCamera, UnsignedShortType, Vector3, WebGLRenderTarget, type Object3D,
+  DepthTexture, DirectionalLight, Matrix4, NearestFilter, OrthographicCamera, RedFormat, UnsignedShortType, Vector3, WebGLRenderTarget, type Object3D,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
 import { sharedUniforms } from './shaderGlobals';
@@ -27,11 +27,6 @@ export class SunRig {
   private readonly nearCentre = new Vector3(Infinity, 0, 0);
   private readonly farCentre = new Vector3(Infinity, 0, 0);
   private readonly focus = new Vector3();
-  /**
-   * Depth buffers by size. A map needs one only while it is drawn, so maps of one size share it: at 4096 that saves 96 MB.
-   * It only sorts; what the shaders read is the finer depth kept in the map's colours, so 16 bits do.
-   */
-  private readonly depths = new Map<number, DepthTexture>();
   private readonly nothing = new WebGLRenderTarget(1, 1);
   /**
    * Sees nothing, so drawing with it fills shadow maps and no picture. It stands where the player's camera does, because
@@ -59,15 +54,16 @@ export class SunRig {
     this.nearCentre.x = Infinity;
   }
 
+  /**
+   * The shaders read the depth buffer itself. Its steps are at most 6 mm, finer than any bias, and three's own maps, which
+   * keep the depth a second time in their colours, would take twice the memory. A target must have colours; these are the smallest.
+   */
   private resize({ shadow }: DirectionalLight, size: number): void {
-    if (shadow.map) {
-      shadow.map.depthTexture = null; // others may be drawn with it
-      shadow.map.dispose();
-    }
-    let depthTexture = this.depths.get(size);
-    if (!depthTexture) this.depths.set(size, (depthTexture = new DepthTexture(size, size, UnsignedShortType)));
+    shadow.map?.dispose();
+    const depthTexture = new DepthTexture(size, size, UnsignedShortType);
     shadow.mapSize.setScalar(size);
-    shadow.map = new WebGLRenderTarget(size, size, { minFilter: NearestFilter, magFilter: NearestFilter, depthTexture });
+    shadow.map = new WebGLRenderTarget(size, size, { format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthTexture });
+    sharedUniforms.uSunMaps.value = [this.near, this.far, this.moving].map((light) => light.shadow.map?.depthTexture ?? null);
   }
 
   /** Aims the moving map, and draws a still map again if the camera has left the middle of it. Call when everything is in place. */
