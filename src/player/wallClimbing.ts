@@ -23,8 +23,8 @@ const GRAB_BUFFER = 0.35;
 const JUMP_REACH = 1.75;
 /** While airborne, a ledge this close to the hands is caught. */
 const AIR_CATCH = 0.5;
-/** A ledge end this close to where the player meets the wall can still be caught (he is moved onto it), m. */
-const GRAB_SLACK = 0.5;
+/** A hold this far to the side of where he meets the wall can still be caught: he jumps across to it, m. */
+const GRAB_ASIDE = 0.8;
 /**
  * The lens stands this far off the wall plane while climbing: clear of the balconies and panels that project up to
  * 1.3 m, and far enough back that it sees the climber, not just stone.
@@ -32,6 +32,8 @@ const GRAB_SLACK = 0.5;
 const CLIMB_STAND_OFF = 2.3;
 /** A roof edge is within this far of the player (inside the parapet) to be lowered over, m. */
 const LOWER_REACH = 0.9;
+/** And a gap in it this far to the side, m. */
+const LOWER_ASIDE = 0.5;
 /** Leaving the wall sideways (no hold to leap to): speed along the wall and away from it, m/s. */
 const SIDE_EJECT = { along: 5.2, out: 1.5, up: 0.7 } as const;
 /** Facades are looked for within this far of the body, m. */
@@ -114,7 +116,7 @@ export class WallClimbing {
     const u = uOf(face, body.position);
     const usable = (i: number) => {
       const nearest = clampToRow(face.rows[i], u);
-      return nearest !== null && Math.abs(nearest - u) <= GRAB_SLACK;
+      return nearest !== null && Math.abs(nearest - u) <= GRAB_ASIDE;
     };
     if (body.mode === 'air') {
       return face.rows.findIndex((r, i) => Math.abs(r.y - hands) <= AIR_CATCH && usable(i));
@@ -177,7 +179,7 @@ export class WallClimbing {
       if (Math.abs(face.top - pos.y) > 0.05 || dir.x * face.normal.x + dir.z * face.normal.z < 0.5) continue;
       const out = outAt(face, pos);
       const u = clampToRow(face.rows[face.rows.length - 1], crenelGap(face, uOf(face, pos)));
-      if (out > 0.1 || out < -LOWER_REACH || u === null || Math.abs(u - uOf(face, pos)) > GRAB_SLACK) continue;
+      if (out > 0.1 || out < -LOWER_REACH || u === null || Math.abs(u - uOf(face, pos)) > LOWER_ASIDE) continue;
       this.climb = new LedgeClimb(face, face.rows.length - 1, u, pos, limbsOf(this.root), 'lower', body.yaw);
       this.held = null;
       body.mode = 'climb';

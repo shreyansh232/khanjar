@@ -14,6 +14,14 @@ describe('wallNormal', () => {
   it('finds the north face (min z)', () => {
     expect(wallNormal(b11, new Vector3(-9, 2, -26.3))).toEqual({ x: 0, z: -1 });
   });
+
+  it('is the wall he stands in front of at a corner, not the one he is level with', () => {
+    for (const z of [-26, -26.2, -14]) expect(wallNormal(b11, new Vector3(-3.3, 2, z))).toEqual({ x: 1, z: 0 });
+  });
+
+  it('is the nearest one when he is pressed a little into it', () => {
+    expect(wallNormal(b11, new Vector3(-4.05, 0, -20))).toEqual({ x: 1, z: 0 });
+  });
 });
 
 describe('pushesInto', () => {

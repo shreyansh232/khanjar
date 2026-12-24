@@ -1,6 +1,6 @@
 // The materials people are made of: one for everything worn (cloth, leather, steel), one for skin and eyes, one for
 // hair. They are shared by every character; dye and wear come from the geometry.
-import { DoubleSide, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Side, type Texture } from 'three';
+import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Side, type Texture } from 'three';
 import {
   GARMENT_COLOR, GARMENT_LIGHT, GARMENT_METALNESS, GARMENT_NORMAL, GARMENT_ROUGHNESS, HAIR_COLOR, HAIR_LIGHT, PERSON_FRAGMENT_PARS,
   PERSON_VERTEX, PERSON_VERTEX_DEPTH, PERSON_VERTEX_PARS, SKIN_COLOR, SKIN_LIGHT, SKIN_ROUGHNESS,
@@ -19,7 +19,7 @@ export interface Fabric {
   readonly arms: MeshStandardMaterial;
   readonly hair: MeshStandardMaterial;
   /** Draws nothing but still casts: distant-detail bodies stand in for detailed ones in the shadow map. */
-  readonly shadowOnly: MeshStandardMaterial;
+  readonly shadowOnly: MeshBasicMaterial;
   skin(name: string): MeshStandardMaterial;
 }
 
@@ -50,7 +50,7 @@ export async function loadFabric(skins: readonly string[]): Promise<Fabric> {
     '#include <map_fragment>': SKIN_COLOR, '#include <color_fragment>': '', '#include <roughnessmap_fragment>': SKIN_ROUGHNESS,
     '#include <lights_fragment_end>': `#include <lights_fragment_end>\n${SKIN_LIGHT}`,
   }, { map: faces[i], defines: { KH_THROUGH: 1 } })]));
-  const shadowOnly = new MeshStandardMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+  const shadowOnly = new MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
   return {
     garment: garment(), arms: garment(), hair, shadowOnly,
     skin(name) {

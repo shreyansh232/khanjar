@@ -58,6 +58,22 @@ const guard = (i) => run((i) => {
   return { alive: g.alive, state: g.state, fight: g.fighter.state, health: g.fighter.health, windupLeft: g.fighter.windupLeft };
 }, i);
 
+/** Presses strike and nothing else against three guards for 12 s, or until he falls: how it ended. */
+async function mashAgainstThree() {
+  await fresh();
+  await faceOff(0, { gap: 2.4 });
+  await faceOff(2, { gap: 2.6, x: -2 });
+  await faceOff(3, { gap: 2.6, x: 2 });
+  await run(() => { for (const g of window.__khanjar.mission.guards) g.fighter.rand = Math.random; });
+  const end = (await game.gameTime()) + 12;
+  while ((await game.gameTime()) < end && (await combat()).health > 0) {
+    await page.keyboard.press('KeyE');
+    await game.waitGame(0.15);
+  }
+  const standing = await run(() => [0, 2, 3].filter((i) => window.__khanjar.mission.guards[i].alive).length);
+  return { standing, health: (await combat()).health, kills: (await events('kill')).map((k) => k.how) };
+}
+
 async function untilGame(pred, seconds) {
   const end = (await game.gameTime()) + seconds;
   while ((await game.gameTime()) < end) {
@@ -235,19 +251,11 @@ try {
   check('a counter-kill opens a chain of two more kills, no further', chain.slice(0, 3).join(',') === 'counter,streak,streak' && !chain.slice(3).includes('streak'), chain);
   await game.shot('c06-streak.png');
 
-  // Mashing strike is no answer to three guards.
-  await fresh();
-  await faceOff(0, { gap: 2.4 });
-  await faceOff(2, { gap: 2.6, x: -2 });
-  await faceOff(3, { gap: 2.6, x: 2 });
-  await run(() => { for (const g of window.__khanjar.mission.guards) g.fighter.rand = Math.random; });
-  const mashEnd = (await game.gameTime()) + 12;
-  while ((await game.gameTime()) < mashEnd && (await combat()).health > 0) {
-    await page.keyboard.press('KeyE');
-    await game.waitGame(0.15);
-  }
-  const standing = await run(() => [0, 2, 3].filter((i) => window.__khanjar.mission.guards[i].alive).length);
-  check('mashing strike does not clear three guards', standing > 0, { standing, health: (await combat()).health, kills: (await events('kill')).map((k) => k.how) });
+  // Mashing strike is no answer to three guards. Luck lets it win 2 to 4 fights in 100 (600 played without a browser),
+  // so one win proves nothing and a second one running does.
+  let mash = await mashAgainstThree();
+  if (mash.standing === 0) mash = { first: mash, ...(await mashAgainstThree()) };
+  check('mashing strike does not clear three guards', mash.standing > 0, mash);
 
   // Civilians flee after a kill.
   await fresh();

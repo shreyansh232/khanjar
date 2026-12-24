@@ -21,6 +21,8 @@ import { PLAYER_SPAWN } from './world/layout';
 
 /** Caps a frame's step so a stalled tab doesn't tunnel the player through walls. */
 const MAX_DT = 1 / 20;
+/** Of the wait behind the title page, how much is fetching; the rest is the first drawing. On a first visit they take about as long. */
+const FETCHING = 0.5;
 
 export async function startGame(titlePage: TitlePage): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
@@ -32,7 +34,7 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
   const collision = new CollisionWorld();
   addLayoutColliders(collision);
 
-  DefaultLoadingManager.onProgress = (_, done, asked) => titlePage.progress(done / asked);
+  DefaultLoadingManager.onProgress = (_, done, asked) => titlePage.progress((done / asked) * FETCHING);
   const [characters] = await Promise.all([loadCharacters(), buildWorld(scene, collision)]);
   const ctx: GameContext = { scene, camera, collision, input: new Input(canvas), characters };
   const player = createPlayer(ctx, new Vector3(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]));
@@ -59,6 +61,9 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
     cutscene: () => story.playing !== null,
     restart: () => mission.restart(),
   });
+
+  titlePage.tell('Preparing the graphics. This takes longest the first time.');
+  await view.rehearse(scene, camera, (share) => titlePage.progress(FETCHING + (1 - FETCHING) * share));
 
   const pathfinder = pathfinderFor(collision);
   let last = frameTime();

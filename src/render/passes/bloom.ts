@@ -53,6 +53,10 @@ export class BloomPass {
     this.up.forEach((t, i) => t.setSize(...size(i)));
   }
 
+  compile(renderer: WebGLRenderer): Promise<unknown>[] {
+    return [this.shrink.compile(renderer), this.grow.compile(renderer)];
+  }
+
   render(renderer: WebGLRenderer, scene: WebGLRenderTarget): void {
     let from = scene;
     for (const [i, to] of this.down.entries()) {
