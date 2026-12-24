@@ -2,7 +2,9 @@
 // the stairs to the walk, the palace courtyard with its fountain, and the shade trees.
 import type { Matrix4 } from 'three';
 import { place, type Batcher } from './batch';
+import { slabRects, type Rect } from './fortBuild';
 import { cs, colour, type Kit } from './fortKit';
+import { ringOfJets, type Jet } from './fountain';
 import { FORT_BOUNDS, GATE, INNER_WALL, TREES } from './fortLayout';
 import { hedge, lawn } from './fortGarden';
 import { addNorthStair } from './fortStair';
@@ -12,7 +14,6 @@ import { UNIT_BOX, UNIT_GROUND } from './shapes';
 
 const WHITE = '#f4ede2';
 const WATER = '#3f5f63';
-const JET = '#a9bfc4';
 const LAWN = '#7c8146';
 const PAVING = '#f2cca4';
 const TRUNK = 0.5;
@@ -43,6 +44,17 @@ function ground(batch: Batcher, key: 'paving' | 'plain' | 'marble' | 'dirt', cx:
   batch.add(key, UNIT_GROUND, place(cx, y, cz, 0, w, 1, d), { color: colour(color), worldUV: true });
 }
 
+const around = (cx: number, cz: number, w: number, d: number): Rect => ({ x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2 });
+
+/** Sheets of paving in one plane, each cut away under those that follow it: laid over one another they flicker. */
+function pave(batch: Batcher, sheets: readonly (readonly [Rect, string])[]): void {
+  sheets.forEach(([sheet, color], i) => {
+    for (const { x0, x1, z0, z1 } of slabRects(sheet, sheets.slice(i + 1).map(([over]) => over))) {
+      ground(batch, 'paving', (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, color, 0.009);
+    }
+  });
+}
+
 /** Sandstone paving from the bazaar to the gate, a forecourt before it, and a walk through the passage. */
 function addRoad(batch: Batcher): void {
   const east = FORT_BOUNDS.east;
@@ -54,12 +66,14 @@ function addRoad(batch: Batcher): void {
 /** Paved lanes through the ward, the plaza round the hall, the garden's surround and a worn earth stable yard. */
 function addGardenAndPaving(batch: Batcher): void {
   const lane = 7.2;
-  ground(batch, 'paving', (-78 + INNER_WALL.x1) / 2, 0, -78 - INNER_WALL.x1, lane, PAVING, 0.008);
-  ground(batch, 'paving', -113, 0, 20, 17.5, '#eebf94', 0.009);
-  ground(batch, 'paving', GARDEN.x, 0, GARDEN.length + 3, GARDEN.across + 3, '#e6b88c', 0.009);
-  ground(batch, 'dirt', -93, -16, 22, 6, '#9c7650', 0.011);
-  ground(batch, 'dirt', -104.5, -21.5, 7, 9, '#9c7650', 0.011);
-  ground(batch, 'paving', -93, 17.5, 16, 9, '#ecc49c', 0.009);
+  pave(batch, [
+    [around((-78 + INNER_WALL.x1) / 2, 0, -78 - INNER_WALL.x1, lane), PAVING],
+    [around(-113, 0, 20, 17.5), '#eebf94'],
+    [around(GARDEN.x, 0, GARDEN.length + 3, GARDEN.across + 3), '#e6b88c'],
+    [around(-93, 17.5, 16, 9), '#ecc49c'],
+  ]);
+  ground(batch, 'dirt', -93, -16, 22, 6, '#9c7650', 0.014);
+  ground(batch, 'dirt', -104.5, -21.5, 7, 9, '#9c7650', 0.014);
   addGarden(batch);
 }
 
@@ -85,7 +99,8 @@ function addGarden(batch: Batcher): void {
 function channel(batch: Batcher, base: Matrix4, length: number, width: number): void {
   piece(batch, 'water', UNIT_BOX, base, [0, 0.012, 0], [length, 0.05, width], colour(WATER));
   for (const side of [-1, 1]) {
-    piece(batch, 'marble', UNIT_BOX, base, [0, 0, side * (width / 2 + 0.15)], [length, 0.18, 0.3], colour(WHITE));
+    // Just under the fountain's first step, which it runs beneath.
+    piece(batch, 'marble', UNIT_BOX, base, [0, 0, side * (width / 2 + 0.15)], [length, 0.175, 0.3], colour(WHITE));
   }
 }
 
@@ -111,7 +126,7 @@ function bedKerb(batch: Batcher, x: number, z: number, w: number, d: number): vo
   }
 }
 
-/** The courtyard fountain: two round steps, a marble basin with a rim and water, a tiered pedestal and a jet. */
+/** The courtyard fountain: two round steps, a marble basin with a rim and water, a tiered pedestal and a spout. */
 function addFountain(kit: Kit): void {
   const cx = (COURT.x0 + COURT.x1) / 2;
   const ring = (d: number, y: number, h: number, mat: 'marble' | 'water' | 'plain' | 'brass', color: string, solid = true): void => {
@@ -126,11 +141,11 @@ function addFountain(kit: Kit): void {
   ring(1.9, 1.9, 0.18, 'marble', WHITE, false);
   ring(1.6, 2.08, 0.1, 'water', WATER, false);
   ring(0.4, 2.0, 0.9, 'marble', WHITE, false);
-  ring(0.09, 2.9, 1.5, 'water', JET, false);
-  ring(0.26, 4.4, 0.12, 'brass', '#ffffff', false);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    kit.skin(cs(cx + Math.cos(a) * 1.15, 1.7, Math.sin(a) * 1.15, 0.06, 0.5, 0.06), 'water', JET, { round: true });
-    kit.skin(cs(cx + Math.cos(a) * 0.55, 2.7, Math.sin(a) * 0.55, 0.05, 0.7, 0.05), 'water', JET, { round: true });
-  }
+  ring(0.24, 2.9, 0.08, 'brass', '#ffffff', false);
+}
+
+/** Water rising from the spout into the upper bowl, and spilling from the bowl's rim into the basin. */
+export function fountainJets(): Jet[] {
+  const cx = (COURT.x0 + COURT.x1) / 2;
+  return [...ringOfJets(6, [cx, 2.98, 0], 0.03, 0.55, 2.9, 2.18), ...ringOfJets(10, [cx, 2.1, 0], 0.95, 0.42, 0.35, 0.88, 0.2)];
 }

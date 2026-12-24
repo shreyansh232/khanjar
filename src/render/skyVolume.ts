@@ -1,13 +1,14 @@
 // How much sky every cubic metre of the world can see, worked out on the graphics card at load: the world's depth is
 // drawn from a few dozen directions across the sky, and each cell counts the directions that reach it.
 import {
-  CustomBlending, Data3DTexture, DepthTexture, DoubleSide, HalfFloatType, LinearFilter, Matrix4, MeshBasicMaterial, OneFactor,
-  OrthographicCamera, Scene, UnsignedByteType, UnsignedIntType, Vector3, WebGL3DRenderTarget, WebGLRenderTarget,
+  CustomBlending, Data3DTexture, DepthTexture, HalfFloatType, LinearFilter, Matrix4, OneFactor, OrthographicCamera, Scene,
+  UnsignedByteType, UnsignedIntType, Vector3, WebGL3DRenderTarget, WebGLRenderTarget,
   type Object3D, type Texture, type WebGLRenderer,
 } from 'three';
 import type { BounceVolume } from './bounce.worker';
 import { ScreenPass } from './fullscreen';
 import { sharedUniforms } from './shaderGlobals';
+import { Silhouettes } from './silhouettes';
 
 const DIRECTIONS = 48;
 const DEPTH_SIZE = 1024;
@@ -65,8 +66,8 @@ void main() {
 
 type VolumeUniforms = { volumeMin: { value: Vector3 }; volumeSize: { value: Vector3 } };
 
-/** Bakes the volume for `world` and hands it, with the bounced light, to every material. */
-export function bakeSkyVolume(renderer: WebGLRenderer, world: Object3D, light: BounceVolume): void {
+/** Bakes the volume for `world` and hands it, with the bounced light, to every material. May pause at every yield, if nothing else is drawn meanwhile, and wait for what it yields. */
+export function* bakeSkyVolume(renderer: WebGLRenderer, world: Object3D, light: BounceVolume): Generator<unknown> {
   const { cells, size, min } = light.spec;
   const volume: VolumeUniforms = {
     volumeMin: { value: new Vector3(...min) },
@@ -78,13 +79,14 @@ export function bakeSkyVolume(renderer: WebGLRenderer, world: Object3D, light: B
   const bounce = bounceTexture(light);
   const directions = skyDirections();
   const counts = volumeTarget(...across);
-  countOpenDirections(renderer, world, directions, counts, volume);
+  yield* countOpenDirections(renderer, world, directions, counts, volume);
   const settled = volumeTarget(...across);
   const mean = directions.reduce((sum, d) => sum.add(d), new Vector3()).divideScalar(directions.length);
   const layer = { value: 0 };
   const settle = new ScreenPass({
     counts: { value: counts.texture }, solid: { value: bounce }, meanDirection: { value: mean }, ...volume, layer,
   }, SETTLE_FRAGMENT);
+  yield settle.compile(renderer);
   for (layer.value = 0; layer.value < layers; layer.value++) settle.render(renderer, settled as unknown as WebGLRenderTarget, layer.value);
   renderer.setRenderTarget(null);
   counts.dispose();
@@ -96,14 +98,13 @@ export function bakeSkyVolume(renderer: WebGLRenderer, world: Object3D, light: B
   sharedUniforms.uVolumeSize.value.copy(volume.volumeSize.value);
 }
 
-function countOpenDirections(
+function* countOpenDirections(
   renderer: WebGLRenderer, world: Object3D, directions: Vector3[], counts: WebGL3DRenderTarget, volume: VolumeUniforms,
-): void {
+): Generator<unknown> {
   const map = new WebGLRenderTarget(DEPTH_SIZE, DEPTH_SIZE, { depthTexture: new DepthTexture(DEPTH_SIZE, DEPTH_SIZE, UnsignedIntType) });
   const scene = new Scene();
   scene.children.push(world); // borrowed, not re-parented
-  const silhouette = new MeshBasicMaterial({ side: DoubleSide, colorWrite: false });
-  scene.overrideMaterial = silhouette;
+  const silhouettes = new Silhouettes(world);
   const reach = volume.volumeSize.value.length() / 2 + 4;
   const camera = new OrthographicCamera(-reach, reach, reach, -reach, 1, reach * 2.4);
   const centre = volume.volumeMin.value.clone().addScaledVector(volume.volumeSize.value, 0.5);
@@ -112,6 +113,7 @@ function countOpenDirections(
     depthMap: { value: map.depthTexture as Texture }, toMap: { value: new Matrix4() }, direction: { value: new Vector3() }, ...volume, layer,
   };
   const count = new ScreenPass(uniforms, COUNT_FRAGMENT);
+  yield count.compile(renderer);
   Object.assign(count.material, { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, transparent: true });
   const autoClear = renderer.autoClear;
   for (const [i, direction] of directions.entries()) {
@@ -120,17 +122,18 @@ function countOpenDirections(
     camera.updateMatrixWorld();
     renderer.setRenderTarget(map);
     renderer.autoClear = true;
-    renderer.render(scene, camera);
+    silhouettes.during(() => renderer.render(scene, camera));
     renderer.autoClear = i === 0; // the first direction clears the counts, the rest add to them
     uniforms.toMap.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     uniforms.direction.value.copy(direction);
     for (layer.value = 0; layer.value < volume.volumeSize.value.y; layer.value++) {
       count.render(renderer, counts as unknown as WebGLRenderTarget, layer.value);
     }
+    renderer.autoClear = autoClear;
+    yield;
   }
-  renderer.autoClear = autoClear;
   scene.children.length = 0;
-  silhouette.dispose();
+  silhouettes.dispose();
   count.material.dispose();
   map.dispose();
 }

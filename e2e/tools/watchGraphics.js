@@ -21,6 +21,15 @@
     t.about = about;
     watch.textures.set(texture, t);
   };
+  /** Pictures handed over. The page keeps each one decoded beside the card's copy until it is closed or nobody holds it. */
+  const pictures = [];
+  const handed = new WeakSet();
+  const hand = (...args) => {
+    const picture = args.at(-1);
+    if (!picture?.width || picture instanceof ImageData || handed.has(picture)) return;
+    handed.add(picture);
+    pictures.push(new WeakRef(picture));
+  };
   const chain = (w, h, d, levels, bytes, deep) => {
     let sum = 0;
     for (let i = 0; i < levels; i++) sum += Math.max(1, w >> i) * Math.max(1, h >> i) * (deep ? Math.max(1, d >> i) : d) * bytes;
@@ -49,7 +58,9 @@
     texImage2D(target, level, f, ...rest) {
       const [w, h] = rest.length >= 6 ? rest : [rest.at(-1)?.width, rest.at(-1)?.height];
       note(textureAt(target), `${target}:${level}`, w * h * bytesOf(f), { w, h, levels: 1, f });
+      hand(...rest);
     },
+    texSubImage2D: hand,
     texImage3D(target, level, f, w, h, d) { note(textureAt(target), level, w * h * d * bytesOf(f), { w, h, d, levels: 1, f }); },
     compressedTexImage2D(target, level, f, w, h) { note(textureAt(target), `${target}:${level}`, blocks(w, h, 1, 1, f), { w, h, levels: level + 1, f }); },
     generateMipmap(target) {
@@ -100,6 +111,16 @@
     };
   };
 
+  /** MB of decoded pictures still in the page, by kind. */
+  watch.decoded = () => {
+    const kinds = {};
+    for (const ref of pictures) {
+      const p = ref.deref();
+      if (p?.width) kinds[p.constructor.name] = (kinds[p.constructor.name] ?? 0) + p.width * p.height * 4 / 2 ** 20;
+    }
+    return Object.fromEntries(Object.entries(kinds).map(([kind, mb]) => [kind, Math.round(mb)]));
+  };
+
   /** The first moment each of these holds. */
   const moments = {
     title: () => document.querySelector('#start')?.getClientRects().length > 0,
@@ -108,10 +129,17 @@
     prologue: () => window.__khanjar?.story?.playing === 'prologue',
     play: () => window.__khanjar?.mission?.state === 'stalk' && watch.marks.prologue !== undefined && !window.__khanjar.story.playing,
   };
+  /** Every step of the title page's bar, and what the page said then: a player only sees that it lives by these. */
+  watch.bar = [];
+  const noteBar = () => {
+    const share = Number(document.querySelector('.kh-readying')?.ariaValueNow ?? NaN);
+    if (!Number.isNaN(share) && share !== watch.bar.at(-1)?.share) watch.bar.push({ at: Math.round(performance.now()), share, words: document.querySelector('.kh-status').textContent });
+  };
   let last = performance.now();
   const tick = (now) => {
     requestAnimationFrame(tick);
     for (const [name, holds] of Object.entries(moments)) if (watch.marks[name] === undefined && holds()) watch.marks[name] = Math.round(performance.now());
+    noteBar();
     const ms = now - last;
     last = now;
     if (ms > 34 && watch.marks.title !== undefined) {

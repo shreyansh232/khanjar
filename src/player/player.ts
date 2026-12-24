@@ -192,9 +192,9 @@ class PlayerController implements Player {
     const dir = inputDirection(this.camera.yaw, forward, strafe);
     const moving = dir.x !== 0 || dir.z !== 0;
     const running = moving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight'));
-    const freeRun = running && input.isDown('Space');
-    // Shift + C: free-run down (lower over a roof edge into a hang, or hop down with a roll).
-    const freeDown = running && !freeRun && input.isDown('KeyC');
+    const freeRun = running && (input.isDown('Space') || input.wasPressed('Space'));
+    // Shift + C: free-run down (lower over a roof edge into a hang, or hop down with a roll). A tap counts for both.
+    const freeDown = running && !freeRun && (input.isDown('KeyC') || input.wasPressed('KeyC'));
     const fighting = this.stance !== null && !running;
     // In a fight he keeps his front to the man he fights and steps round him.
     const circling = fighting && !!this.stance?.face;

@@ -11,6 +11,10 @@ import type { ActorCue, Vec2 } from './types';
 export interface Borrowed { readonly arman: Character; readonly mark: Character }
 /** At a cut everyone takes up his new pose in one short step, s: in no time at all nobody would move. */
 const AT_THE_CUT = 1 / 120;
+/** Someone who takes up a new pose behind a cut comes to rest in it, balance and head included, within this, s: the lens
+ *  is placed for where he will be, not for where he was. */
+const COMES_TO_REST = 1.5;
+const STEP = 1 / 30;
 /** Long enough for any one-shot clip to finish. */
 const SETTLE_SECONDS = 10;
 
@@ -41,6 +45,11 @@ export class Stage {
   /** Everyone on the set, by cue id. */
   readonly cast = (): ReadonlyMap<string, Performer> => new Map([...this.actors].map(([id, a]) => [id, a.performer]));
 
+  /** Whether this body plays a part in the scene. */
+  has(body: Object3D): boolean {
+    return [...this.actors.values()].some((actor) => actor.character.root === body);
+  }
+
   /** Brings on this shot's cast; actors from earlier shots stay unless `clear` is set. */
   enter(cues: readonly ActorCue[], clear: boolean): void {
     if (clear) this.clear();
@@ -57,6 +66,7 @@ export class Stage {
       if (cue.facing !== undefined) root.rotation.y = cue.facing;
       if (cue.held) holdEndPose(actor.character, cue.held);
       this.startAnims(actor, cue, 0, 0);
+      if (takesUpAPose(cue)) for (let t = 0; t < COMES_TO_REST; t += STEP) actor.character.update(STEP);
     }
     // The cut hides everyone taking up his pose; the operator then frames them as they will be seen.
     this.pose(AT_THE_CUT, 0);
@@ -126,6 +136,12 @@ export class Stage {
       actor.started += 1;
     }
   }
+}
+
+/** He begins the shot in a stance he will keep, rather than in the middle of a move or a walk. */
+function takesUpAPose({ anims = [], walkTo }: ActorCue): boolean {
+  const first = anims.find((a) => a.t <= 0);
+  return first !== undefined && !first.once && !walkTo;
 }
 
 /** Plays a one-shot animation through to its last frame at once. */

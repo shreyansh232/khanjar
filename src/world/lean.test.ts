@@ -1,6 +1,7 @@
 import { BoxGeometry, BufferAttribute, Group, type Material, Matrix4, type Mesh, MeshStandardMaterial, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { piecesOf, readCorners } from '../player/scenery';
+import { piecesOf, shapeOf } from '../player/scenery';
+import { readCorners } from '../player/shape';
 import { terrainMesh } from './agra/terrain';
 import { Batcher } from './batch';
 import { letGoOfAll, letGoOfLooks, packed } from './lean';
@@ -57,7 +58,7 @@ describe('shapes in as little memory as they need', () => {
     const corners = new Float64Array(9);
     for (const piece of pieces) {
       upload(piece.geometry);
-      readCorners(piece, piece.triangles - 1, corners);
+      readCorners(shapeOf(piece), piece.triangles - 1, corners);
       expect([...corners].every(Number.isFinite)).toBe(true);
     }
   });

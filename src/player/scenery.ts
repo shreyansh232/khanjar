@@ -1,6 +1,7 @@
 // The drawn scenery as the lens cares about it: one piece for each mesh, or each copy of an instanced one, with the
-// place it takes up. Listing them is quick; their triangles are read later, a few at a time (lensGrid.ts).
-import { type BatchedMesh, Box3, type BufferGeometry, type InstancedMesh, type LOD, Matrix4, type Mesh, type Object3D } from 'three';
+// place it takes up. Listing them is quick; their triangles are read later, as he comes near (lensGrid.ts).
+import { type BatchedMesh, Box3, type BufferGeometry, type InstancedMesh, InterleavedBufferAttribute, type LOD, Matrix4, type Mesh, type Object3D } from 'three';
+import type { Shape } from './shape';
 
 export interface Piece {
   readonly geometry: BufferGeometry;
@@ -9,8 +10,10 @@ export interface Piece {
   readonly triangles: number;
   /** Number of its first triangle, counted through all the pieces. */
   readonly first: number;
-  /** How many of its triangles have been read. */
+  /** How many of its triangles have been read here, and not by the worker. */
   read: number;
+  /** Its triangles as plain numbers, once they have been asked for. */
+  shape?: Shape;
 }
 
 /** Every piece drawn under `world` that reaches into the heights from `low` to `high`. */
@@ -53,18 +56,15 @@ function thinsOut({ material }: Mesh): boolean {
   return [material].flat().some((m) => m.userData.thinsOut === true);
 }
 
-/** Writes the corners of the piece's `triangle` into `out`, nine numbers, world space. */
-export function readCorners({ geometry, matrix }: Piece, triangle: number, out: Float64Array): void {
+/** The piece's triangles. They are the geometry's own numbers, not a copy, wherever those are plain ones. */
+export function shapeOf({ geometry, matrix }: Piece): Shape {
   const position = geometry.getAttribute('position');
-  const index = geometry.getIndex();
-  const m = matrix.elements;
-  for (let v = 0; v < 3; v++) {
-    const at = index ? index.getX(triangle * 3 + v) : triangle * 3 + v;
-    const x = position.getX(at);
-    const y = position.getY(at);
-    const z = position.getZ(at);
-    out[v * 3] = m[0] * x + m[4] * y + m[8] * z + m[12];
-    out[v * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
-    out[v * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
-  }
+  const index = (geometry.getIndex()?.array ?? null) as Shape['index'];
+  const place = matrix.toArray();
+  const [array, offset, stride] = position instanceof InterleavedBufferAttribute
+    ? [position.data.array, position.offset, position.data.stride] : [position.array, 0, position.itemSize];
+  if (array instanceof Float32Array) return { positions: array, offset, stride, index, matrix: place };
+  const positions = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) positions.set([position.getX(i), position.getY(i), position.getZ(i)], i * 3);
+  return { positions, offset: 0, stride: 3, index, matrix: place };
 }

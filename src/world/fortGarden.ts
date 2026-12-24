@@ -42,7 +42,8 @@ const GROUND: Array<[number, number, number, number, string]> = [
 
 function ground(batch: Batcher, x: number, z: number, w: number, d: number, c: string): void {
   const puddle = c === '#4d6670';
-  batch.add(puddle ? 'water' : 'dirt', UNIT_GROUND, place(x, 0.02 + (puddle ? 0.004 : 0), z, 0, w, 1, d), { color: colour(c), worldUV: true });
+  // Over the court's paving and lawns, under the parterre beds, which a walk ends against.
+  batch.add(puddle ? 'water' : 'dirt', UNIT_GROUND, place(x, puddle ? 0.024 : 0.017, z, 0, w, 1, d), { color: colour(c), worldUV: true });
 }
 
 /** A lawn's border: a clipped hedge round the edge and rows of flowers just inside it. */

@@ -20,6 +20,8 @@ const [FLAME, SMOKE, EMBER] = [0, 1, 2];
 const TONGUES = 2;
 const PUFFS = 9;
 const EMBERS = 7;
+/** A flame no higher than this (m) burns on a wick, and oil throws no sparks. */
+const OIL = 0.15;
 
 export function flameMesh(flames: readonly Flame[]): Mesh {
   const sites: number[] = [];
@@ -35,7 +37,7 @@ export function flameMesh(flames: readonly Flame[]): Mesh {
   for (const f of flames) {
     if (f.smokes) add(f, SMOKE, PUFFS, f.height * 0.1);
     add(f, FLAME, TONGUES, f.height * 0.12);
-    add(f, EMBER, f.smokes ? EMBERS : 2, f.height * 0.1);
+    if (f.height > OIL) add(f, EMBER, f.smokes ? EMBERS : 2, f.height * 0.1);
   }
   const quad = new PlaneGeometry(2, 2);
   const geometry = new InstancedBufferGeometry();

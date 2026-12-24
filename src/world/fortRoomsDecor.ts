@@ -88,7 +88,7 @@ function palace(kit: Kit): void {
   kit.skin(cs(-160.9, 0.03, -1.8, 1.0, 0.01, 1.0), 'cloth', '#d8c9a8');
   for (const [dx, dz] of [[0, 0.35], [0, -0.35], [0.35, 0], [-0.35, 0]]) kit.skin(cs(-160.9 + dx, 0.04, -1.8 + dz, 0.25, 0.01, 0.25), 'cloth', '#a3302a');
   ledger(kit, -159.4, 0.38, -9.2);
-  wallHanging(kit, -158, -14.7, 's', 1.2, 1.8, 1.3, '#2f7048');
+  wallHanging(kit, -160.2, -14.7, 's', 1.2, 1.8, 1.3, '#2f7048');
   wallHanging(kit, -146, -25.95, 'n', 1.6, 1.6, 2.6, '#a3302a', 'cloth');
   wallHanging(kit, -136, -25.95, 'n', 1.6, 1.6, 2.6, '#a3302a', 'cloth');
   hookah(kit, -139.3, 0.47, -23.9);

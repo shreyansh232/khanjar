@@ -145,6 +145,8 @@ export interface Renderer {
   readonly renderer: WebGLRenderer;
   /** Fewer pixels have not been enough: the scene itself is too much for this machine. */
   readonly strained: boolean;
+  /** Does everything that is slow the first time, a little at a time, and tells `progress` how far it is (0..1). Call once, before `render`. */
+  rehearse(scene: Scene, camera: PerspectiveCamera, progress: (share: number) => void): Promise<void>;
   render(scene: Scene, camera: PerspectiveCamera): void;
   resize(width: number, height: number): void;
 }

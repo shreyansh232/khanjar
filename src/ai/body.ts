@@ -113,8 +113,10 @@ export class Body {
     this.path.reset();
   }
 
-  /** Applies facing to the scene graph and advances the character's animation. */
+  /** Once a frame: brings him down if nothing holds him, applies facing and advances the character's animation. */
   update(dt: number): void {
+    // Whoever ran off a step or a ledge would hang there and walk on the air.
+    this.fall(this.world, dt);
     this.character.root.rotation.y = this.facing;
     const priority = this.priority || !this.living;
     const distance = this.position.distanceTo(this.camera.position);

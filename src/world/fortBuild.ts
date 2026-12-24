@@ -120,8 +120,13 @@ export function wallRun(
   let cursor = u0;
   for (const cut of cuts(doors)) {
     if (cut.u0 > cursor) out.push(box(cursor, cut.u0, y0, y1));
-    if (cut.y0 > y0) out.push(box(cut.u0, cut.u1, y0, cut.y0));
-    out.push(box(cut.u0, cut.u1, cut.y1, y1));
+    // The opening as far as it crosses this run: a door wholly over or under it leaves the run whole.
+    const [sill, head] = [Math.max(y0, cut.y0), Math.min(y1, cut.y1)];
+    if (sill >= head) out.push(box(cut.u0, cut.u1, y0, y1));
+    else {
+      if (sill > y0) out.push(box(cut.u0, cut.u1, y0, sill));
+      if (head < y1) out.push(box(cut.u0, cut.u1, head, y1));
+    }
     cursor = cut.u1;
   }
   if (u1 > cursor) out.push(box(cursor, u1, y0, y1));
@@ -189,7 +194,8 @@ export function buildBlock(kit: Kit, b: Block): void {
 function addPartition(kit: Kit, b: Block, p: Part): void {
   const level = p.level ?? 0;
   const y0 = level === 0 ? 0 : UPPER_FLOOR;
-  const y1 = level === 0 && b.storeys === 2 ? UPPER_FLOOR : ceilingOf(b, level);
+  // Stopped 5 mm short, so its top never lies in one plane with a floor's or a wall's.
+  const y1 = (level === 0 && b.storeys === 2 ? UPPER_FLOOR : ceilingOf(b, level)) - 0.005;
   const alongX = p.z1 - p.z0 < p.x1 - p.x0;
   const half = PART_THICK / 2;
   const runs = alongX

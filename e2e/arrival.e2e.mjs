@@ -63,6 +63,11 @@ try {
     }));
     check('and shows how far it is', moved.share > 0 && moved.share < 100, moved);
     await page.screenshot({ path: join(SHOTS, 'arrival-2-asked.png') });
+    const told = page.waitForFunction(() => /graphics/.test(document.querySelector('.kh-status')?.textContent), null, { timeout: 90_000 });
+    check('then says that it prepares the graphics', await told.then(() => true, () => false));
+    const early = await page.locator('.kh-marker:not(.kh-hidden)').count();
+    check('with no marker about that has no place yet', early === 0, `${early} seen`);
+    await page.screenshot({ path: join(SHOTS, 'arrival-2b-graphics.png') });
     check('then opens by itself', await playing(page));
     check('with its sound on', await page.evaluate(() => window.__khanjar.audio.contextState) === 'running');
     await page.waitForTimeout(500);
@@ -78,6 +83,23 @@ try {
     await page.keyboard.press('Enter');
     check('Enter begins early too', /ready/.test(await text(page)));
     check('and opens once', await playing(page) && await page.evaluate(() => window.__khanjar.story.seen.length) === 1);
+    await leave();
+  }
+  {
+    const { site, page, errors, leave } = await visit(0);
+    const warnings = [];
+    page.on('console', (m) => m.type() === 'warning' && warnings.push(m.text()));
+    await page.addInitScript(() => {
+      WebGL2RenderingContext.prototype.fenceSync = () => { throw new Error('no fences here'); };
+      window.Worker = class { constructor() { throw new Error('no workers here'); } };
+    });
+    await page.goto(site.url, { waitUntil: 'commit' });
+    await page.waitForSelector('#start');
+    await page.click('#start');
+    check('a browser that cannot prepare the graphics and has no workers still gets the game', await playing(page) && errors.length === 0, errors);
+    check('and says so only in its console', warnings.filter((w) => /beforehand|bounced light|without a worker/.test(w)).length === 3, warnings);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: join(SHOTS, 'arrival-5-without.png') });
     await leave();
   }
   {

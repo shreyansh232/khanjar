@@ -9,8 +9,10 @@ import type { GlowSource } from '../render/bounceGrid';
 import { gatherStillLight } from '../render/stillLight';
 import { addBuildings } from './buildings';
 import { flameMesh } from './flames';
+import { fountainJets } from './fortCourt';
 import { addFort } from './fort';
 import { fortKit } from './fortModel';
+import { waterJets } from './fountain';
 import { addGround } from './ground';
 import { addFortLights, lampPositions } from './fortLights';
 import { addCellBars } from './fortCellBars';
@@ -49,7 +51,7 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
   scene.add(world);
   atmosphere.still = gatherStillLight(world, collision.colliders, lampGlow());
   addFortLights(scene);
-  scene.add(flameMesh(fortKit().flames));
+  scene.add(flameMesh(fortKit().flames), waterJets(fountainJets()));
   addCellBars(scene, materials);
 }
 

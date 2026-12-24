@@ -82,6 +82,8 @@ export const FORT_PLAN = {
   /** The freed prisoners' run: out through the gate and down the road. */
   breakoutRoute: [[GATE.x - 2, 1], [GATE.x + 12, 4], [GATE.x + 28, 0]] as readonly Vec2[],
   /** Porters carry sacks from the maidan through the gate to the magazine door and back. */
-  porterRoute: [[-62, 1.4], [-76, 1.4], [-88, 1.4], [-100, 9.5], [-116, 9.8], [-116, 12.5]] as readonly Vec2[],
+  // Two abreast and a body wide: clear of the cart and the lamp post. It ends in front of the magazine, not in its door:
+  // those behind a turning group stand beyond the end of the road, which the door has no room for.
+  porterRoute: [[-62, 1.4], [-76, 1.4], [-88, 1.4], [-98, 1.6], [-103, 8.3], [-116, 8.3]] as readonly Vec2[],
   safeExits: [[GATE.x + 8, 0], [POSTERN.x, N + 3], [CULVERT.x, S - 3], [W - 4, 10], [-100, N + 4], [-100, S - 4]] as readonly Vec2[],
 };

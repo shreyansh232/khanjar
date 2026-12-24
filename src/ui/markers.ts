@@ -2,7 +2,7 @@
 // awareness rings over guards who have noticed the player.
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { GuardState } from '../ai/guardBrain';
-import { distanceScale, hintStrength, overlapping, toScreen } from './project';
+import { distanceScale, hintStrength, overlapping, toScreen, trailStrength } from './project';
 import { element } from './theme';
 
 /** Keeps edge-pinned markers and their labels fully on screen. */
@@ -49,7 +49,7 @@ class Marker {
   private readonly label: HTMLElement | null;
 
   constructor(parent: HTMLElement, className: string, inner: string, label?: string) {
-    this.el = element('div', `kh-marker ${className}`, inner);
+    this.el = element('div', `kh-marker kh-hidden ${className}`, inner); // until it has a place
     this.label = label === undefined ? null : element('div', 'kh-marker-label', label);
     if (this.label) this.el.append(this.label);
     parent.append(this.el);
@@ -107,14 +107,14 @@ export class Markers {
   }
 
   update(m: MarkerModel): void {
+    m.camera.updateMatrixWorld(); // otherwise drawing does it, and every marker would trail a turning view by a frame
     this.target.place(m.camera, overHead(m.target), true, 'Rai Mukund');
     this.safehouse.place(m.camera, m.safehouse, true, m.safehouseLabel ?? 'Safehouse');
     m.guards.forEach((guard, i) => this.placeGuard(m.camera, guard, i));
     // Unused pool entries must be hidden, or they stay where the last guard left them.
     for (let i = m.guards.length; i < this.guards.length; i++) this.guards[i].place(m.camera, null, false);
     this.placeWatcher(m);
-    const at = m.lastSeen;
-    this.lastSeen.place(m.camera, at ? new Vector3(at.x, (at.y ?? 0) + 1, at.z) : null, true, 'Last seen');
+    this.placeLastSeen(m);
     const shooters = m.shooters ?? [];
     shooters.forEach((p, i) => {
       const marker = (this.shooters[i] ??= new Marker(this.root, 'kh-shooter', '<div class="kh-bowmark"></div>', ''));
@@ -123,6 +123,13 @@ export class Markers {
     for (let i = shooters.length; i < this.shooters.length; i++) this.shooters[i].place(m.camera, null, false);
     this.placePoints(m);
     this.declutter();
+  }
+
+  private placeLastSeen(m: MarkerModel): void {
+    const at = m.lastSeen ? new Vector3(m.lastSeen.x, m.lastSeen.y ?? 0, m.lastSeen.z) : null;
+    const strength = at ? trailStrength(m.viewer, at) : 0;
+    this.lastSeen.place(m.camera, at && strength > 0 ? at.setY(at.y + 1) : null, true, 'Last seen');
+    this.lastSeen.el.style.opacity = strength.toFixed(2);
   }
 
   /** Opportunities close by, nearest first, fading out towards the limit. */

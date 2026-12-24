@@ -3,6 +3,7 @@
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
+from scipy.spatial import cKDTree
 
 from makehuman import fit, proxy
 from mesh import Part, normals
@@ -73,24 +74,21 @@ def dark_iris(im):
     )
 
 
-def paint_stubble(F, mask, strength=0.62, root=(0.030, 0.021, 0.016)):
-    """Shadow of the shaven or short hair under a beard, painted on the skin so its edge fades into the cheek hair by hair."""
-    name, O = PAINTED[0]
-    S = O.width
-    a = (np.asarray(O, np.float32) / 255) ** 2.2
-    M = np.zeros((S, S), np.float32)
+def on_sheet(F, mask, size, blur):
+    """A value per vertex of the body, spread over the skin sheet."""
+    M = np.zeros((size, size), np.float32)
     for q, t in zip(F.body_f, F.body_ft):
         if mask[q].max() < 0.02:
             continue
-        U = atlas_uv(F.B.vt[t]) * [S, S]
-        U[:, 1] = S - U[:, 1]
+        U = atlas_uv(F.B.vt[t]) * [size, size]
+        U[:, 1] = size - U[:, 1]
         for tri in ((0, 1, 2), (0, 2, 3)) if len(q) == 4 else ((0, 1, 2),):
             p = U[list(tri)]
             m = mask[np.array(q)[list(tri)]]
             x0, y0 = np.floor(p.min(0) - 1).astype(int)
             x1, y1 = np.ceil(p.max(0) + 1).astype(int)
             x0, y0 = max(x0, 0), max(y0, 0)
-            x1, y1 = min(x1, S - 1), min(y1, S - 1)
+            x1, y1 = min(x1, size - 1), min(y1, size - 1)
             X, Y = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
             d = (p[1, 0] - p[0, 0]) * (p[2, 1] - p[0, 1]) - (p[2, 0] - p[0, 0]) * (p[1, 1] - p[0, 1])
             if abs(d) < 1e-6:
@@ -101,16 +99,55 @@ def paint_stubble(F, mask, strength=0.62, root=(0.030, 0.021, 0.016)):
             v = m[0] * (1 - b - c) + m[1] * b + m[2] * c
             w = M[y0 : y1 + 1, x0 : x1 + 1]
             w[k] = np.maximum(w[k], v[k])
+    return gaussian_filter(M, blur)
+
+
+def repaint(change):
+    """Changes the sheet painted last; `change` gets it in linear light."""
+    name, O = PAINTED[0]
+    a = change((np.asarray(O, np.float32) / 255) ** 2.2)
+    O = Image.fromarray((np.clip(a, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
+    O.save(result(f"{name}_skin.webp"), quality=88, method=6)
+    PAINTED[0] = (name, O)
+
+
+def paint_stubble(F, mask, strength=0.62, root=(0.030, 0.021, 0.016)):
+    """Shadow of the shaven or short hair under a beard, painted on the skin so its edge fades into the cheek hair by hair."""
+    S = PAINTED[0][1].width
+    M = on_sheet(F, mask, S, 2.2)
     r = np.random.default_rng(7)
-    M = gaussian_filter(M, 2.2)
     hairs = gaussian_filter(r.random((S, S)), (1.5, 0.5))
     hairs = (hairs - hairs.min()) / (hairs.max() - hairs.min())
     rank = np.argsort(np.argsort(hairs.ravel())).reshape(S, S) / S**2
     k = np.clip(M * strength + np.clip((M * 1.05 - rank) * 4, 0, 1) * 0.38 * M**0.5, 0, 0.94)[..., None]
-    a = a * (1 - k) + np.array(root) * k
-    O = Image.fromarray((np.clip(a, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
-    O.save(result(f"{name}_skin.webp"), quality=88, method=6)
-    PAINTED[0] = (name, O)
+    repaint(lambda a: a * (1 - k) + np.array(root) * k)
+
+
+def lips(F, nose):
+    """Height and depth of where the lips meet, and how far either reaches: from the two fullest points below the nose."""
+    v = F.v[:13380]
+    middle = v[(np.abs(v[:, 0]) < 0.0006) & (v[:, 2] > nose[2] - 0.035)]
+
+    def fullest(most, least):
+        p = middle[(middle[:, 1] < nose[1] - least) & (middle[:, 1] > nose[1] - most)]
+        return p[np.argmax(p[:, 2])]
+
+    upper, lower = fullest(0.025, 0.016), fullest(0.042, 0.030)
+    return (upper[1] + lower[1]) / 2, min(upper[2], lower[2]), (upper[1] - lower[1]) / 2 + 0.005
+
+
+def paint_kohl_and_lips(F, lids, nose):
+    """Kohl along the lids (`lids`: points on their edge) and lips red from betel, both in fashion at every age."""
+    v = F.v[:13380]
+    S = PAINTED[0][1].width
+    d, _ = cKDTree(lids).query(v)
+    kohl = on_sheet(F, np.clip(1.5 - d / 0.0024, 0, 1), S, 0.8)[..., None] * 0.8
+    height, depth, half = lips(F, nose)
+    front = v[:, 2] > depth - 0.022
+    away = np.hypot(v[:, 0] / 0.028, (v[:, 1] - height) / half)
+    red = on_sheet(F, np.clip((1.0 - away) * 3.5, 0, 1) * front, S, 1.2)[..., None] * 0.75
+    coal = np.array([0.012, 0.010, 0.010])
+    repaint(lambda a: a * (1 - red + red * [1.02, 0.50, 0.48]) * (1 - kohl) + coal * kohl)
 
 
 def _inside(uv):

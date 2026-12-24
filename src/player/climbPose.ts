@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { facePoint, type LedgeFace, uOf } from '../world/ledges';
 import { SHELF_TOP } from '../world/ledgeRows';
 import { RIG, outAt, smoothBump, type Hand } from './ledgePose';
+import { smooth } from './ledgePath';
 
 export const STANCE = {
   /** Pelvis height above the (straight-legged) root, and how far it sits out behind the root's wall distance. */
@@ -35,21 +36,24 @@ const SHOULDER = { along: 0.56, drop: 0.03, half: 0.18 } as const;
 const NORMAL = new Vector3();
 const vec = (p: { x: number; y: number; z: number }): Vector3 => new Vector3(p.x, p.y, p.z);
 
-/** World pelvis point and the point the torso leans toward, for a root (soles) at `feet` hanging from `row`. */
-export function torsoTargets(face: LedgeFace, feet: Vector3, u: number): { pelvis: Vector3; chest: Vector3 } {
+/** How far his trunk leans, radians, and how much lower than standing his hips are, m. */
+export interface Bend { lean: number; sink: number }
+
+/** World pelvis point and the point the torso leans toward, for a root (soles) at `feet`; bent as a climber hangs, or as `bend` says. */
+export function torsoTargets(face: LedgeFace, feet: Vector3, u: number, bend?: Bend): { pelvis: Vector3; chest: Vector3 } {
   const out = outAt(face, feet);
   // Hanging free off the chhajja the body stretches long instead of folding toward a wall it is not touching.
-  const lean = STANCE.lean * (1 - 0.8 * freeHang(out + STANCE.pelvisBack));
+  const lean = bend?.lean ?? STANCE.lean * (1 - 0.8 * freeHang(out + STANCE.pelvisBack));
   // Standing on the chhajja the knees bend; hanging on the stone the hips ride higher with the soles up the wall.
-  const up = STANCE.pelvisUp - STANCE.crouch * smoothBump(feet.y, SHELF_TOP, 0.35, 0);
+  const up = STANCE.pelvisUp - (bend?.sink ?? STANCE.crouch * smoothBump(feet.y, SHELF_TOP, 0.35, 0));
   const pelvis = vec(facePoint(face, u, feet.y + up, out + STANCE.pelvisBack));
   const chest = vec(facePoint(face, u, pelvis.y + Math.cos(lean), out + STANCE.pelvisBack - Math.sin(lean)));
   return { pelvis, chest };
 }
 
 /** The shoulder as posed by `torsoTargets` (for keeping reaches within arm's length). */
-export function leanedShoulder(face: LedgeFace, feet: Vector3, u: number, hand: Hand): Vector3 {
-  const { pelvis, chest } = torsoTargets(face, feet, u);
+export function leanedShoulder(face: LedgeFace, feet: Vector3, u: number, hand: Hand, bend?: Bend): Vector3 {
+  const { pelvis, chest } = torsoTargets(face, feet, u, bend);
   const side = hand === 'L' ? -1 : 1;
   const base = pelvis.clone().addScaledVector(chest.sub(pelvis), SHOULDER.along);
   return base.add(new Vector3(face.along.x * side * SHOULDER.half, -SHOULDER.drop, face.along.z * side * SHOULDER.half));
@@ -90,10 +94,16 @@ export class FootPlant {
     this.feet = { [-1]: make(-1), 1: make(1) };
   }
 
-  /** Advances the steps; returns the soles' world points. A foot that steps aims for where the body is heading (`goal`). */
-  update(face: LedgeFace, root: Vector3, u: number, dt: number, goal: Vector3 = root): Soles {
+  /**
+   * Advances the steps; returns the soles' world points. A foot that steps aims for where the body is heading (`goal`);
+   * those `placed` on something else stay there.
+   */
+  update(face: LedgeFace, root: Vector3, u: number, dt: number, goal: Vector3 = root, placed: Partial<Soles> = {}): Soles {
+    if (placed.L) this.stand(-1, placed.L);
+    if (placed.R) this.stand(1, placed.R);
     for (const side of [-1, 1] as const) this.advance(face, this.feet[side], dt);
-    const behind = ([-1, 1] as const).map((side) => ({ side, gap: footHold(face, root, u, side).distanceTo(this.feet[side].at) }))
+    const loose = ([-1, 1] as const).filter((side) => !placed[side === -1 ? 'L' : 'R']);
+    const behind = loose.map((side) => ({ side, gap: footHold(face, root, u, side).distanceTo(this.feet[side].at) }))
       .sort((x, y) => y.gap - x.gap);
     for (const { side, gap } of behind) {
       const [foot, other] = [this.feet[side], this.feet[side === 1 ? -1 : 1]];
@@ -104,7 +114,7 @@ export class FootPlant {
     return this.soles;
   }
 
-  /** Its sole is at `at`, on something else than a hold: its next step sets out from there. */
+  /** Its sole is at `at`: its next step sets out from there. */
   stand(side: -1 | 1, at: Vector3): void {
     this.feet[side] = { at: at.clone(), from: at.clone(), to: at.clone(), t: 1 };
   }
@@ -122,7 +132,7 @@ export class FootPlant {
   private advance(face: LedgeFace, foot: Foot, dt: number): void {
     if (foot.t >= 1) return;
     foot.t = Math.min(1, foot.t + dt / STANCE.stepTime);
-    foot.at.lerpVectors(foot.from, foot.to, foot.t);
+    foot.at.lerpVectors(foot.from, foot.to, smooth(foot.t));
     foot.at.addScaledVector(NORMAL.set(face.normal.x, 0, face.normal.z), STANCE.stepLift * Math.sin(Math.PI * foot.t));
   }
 }

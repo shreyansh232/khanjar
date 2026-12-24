@@ -8,8 +8,8 @@ import { inputDirection } from './locomotion';
 import { outAt } from './ledgePose';
 import { WallClimbing } from './wallClimbing';
 
-/** A body hanging on the east wall of b13, 1.2 m from its corner, with the camera behind it. */
-function hanging(): { body: PlayerBody; climbing: WallClimbing; cameraYaw: number } {
+/** A body hanging on the east wall of b13, 1.2 m from its corner, with the camera behind it. `pressed`: keys just tapped. */
+function hanging(pressed: (code: string) => boolean = () => false): { body: PlayerBody; climbing: WallClimbing; cameraYaw: number } {
   const rig = new Object3D();
   for (const name of ['hand_l', 'hand_r', 'foot_l', 'foot_r']) {
     const hand = new Object3D();
@@ -17,7 +17,7 @@ function hanging(): { body: PlayerBody; climbing: WallClimbing; cameraYaw: numbe
     rig.add(hand);
   }
   const collision = new CollisionWorld();
-  const input = { wasPressed: () => false, isDown: () => false } as unknown as Input;
+  const input = { wasPressed: pressed, isDown: () => false } as unknown as Input;
   const face = ledgeFaceOf('b13', { x: 1, z: 0 })!;
   const at = facePoint(face, face.width / 2 - 1.2, face.rows[1].feet, 0.35);
   const body = new PlayerBody(new Vector3(at.x, at.y, at.z), collision);
@@ -81,5 +81,34 @@ describe('jumping at a wall with goods in front of it', () => {
     const late = onGoods(() => false, () => false);
     late.climbing.tick(1 / 60);
     expect(grabs(late)).toBe(false);
+  });
+});
+
+describe('a tap on Space shorter than a frame, on a wall', () => {
+  /** Hangs him still, taps Space on one frame with `forward` held, and lets a second go by. */
+  function tap(forward: number): { body: PlayerBody; from: Vector3 } {
+    let tapped = false;
+    const { body, climbing, cameraYaw } = hanging((code) => tapped && code === 'Space');
+    const step = (ahead: number): void => {
+      climbing.update(body, 1 / 60, inputDirection(cameraYaw, ahead, 0), { forward: ahead, strafe: 0 });
+    };
+    for (let i = 0; i < 90; i++) step(0);
+    const from = body.position.clone();
+    tapped = true;
+    step(forward);
+    tapped = false;
+    for (let i = 0; i < 60 && body.mode === 'climb'; i++) step(0);
+    return { body, from };
+  }
+
+  it('climbs him on up', () => {
+    const { body, from } = tap(0);
+    expect(body.mode).toBe('climb');
+    expect(body.position.y).toBeGreaterThan(from.y + 0.3);
+  });
+
+  it('with S held, kicks him off the wall', () => {
+    const { body } = tap(-1);
+    expect(body.mode).toBe('air');
   });
 });

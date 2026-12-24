@@ -7,6 +7,16 @@ import {
 export const UNIT_BOX = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0); // base at y = 0
 export const UNIT_PLANE = new PlaneGeometry(1, 1); // faces +Z
 export const UNIT_CYLINDER = new CylinderGeometry(0.5, 0.5, 1, 10).translate(0, 0.5, 0);
+/** The same, with its texture laid round it in metres. Laid by the axis each corner faces, it smears where that axis changes. */
+export function roundPillar(across: number, height: number): BufferGeometry {
+  const pillar = UNIT_CYLINDER.clone();
+  const [normal, uv] = [pillar.getAttribute('normal'), pillar.getAttribute('uv')];
+  for (let i = 0; i < uv.count; i++) {
+    const end = Math.abs(normal.getY(i)) > 0.5;
+    uv.setXY(i, uv.getX(i) * across * (end ? 1 : Math.PI), uv.getY(i) * (end ? across : height));
+  }
+  return pillar;
+}
 export const UNIT_SPHERE = new SphereGeometry(0.5, 12, 8);
 export const UNIT_GROUND = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2); // faces +Y
 

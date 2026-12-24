@@ -1,11 +1,13 @@
 // A person across a square is forty pixels tall: the stand-in's own corners, joined where they lie close together, are
 // enough. Only the list of triangles is new; positions, dye and bone weights are the stand-in's, already on the card.
-import { BufferGeometry, type BufferAttribute } from 'three';
+import { BufferGeometry, Uint16BufferAttribute, type BufferAttribute } from 'three';
 
 /** Corners closer than this share of the person's height are joined: about 7 cm. */
 const JOIN = 0.04;
 
 const made = new WeakMap<BufferGeometry, BufferGeometry>();
+/** People of one model differ only in their dye: by the positions they share, the triangles all of them are drawn with. */
+const triangles = new WeakMap<object, BufferAttribute>();
 
 /** `source` with a fraction of its triangles. Made once for each geometry. */
 export function thinned(source: BufferGeometry): BufferGeometry {
@@ -13,10 +15,17 @@ export function thinned(source: BufferGeometry): BufferGeometry {
   if (thin) return thin;
   thin = new BufferGeometry();
   for (const [name, attribute] of Object.entries(source.attributes)) thin.setAttribute(name, attribute);
-  thin.setIndex(joined(source));
+  thin.setIndex(trianglesFor(source));
   thin.boundingSphere = source.boundingSphere;
   made.set(source, thin);
   return thin;
+}
+
+function trianglesFor(source: BufferGeometry): BufferAttribute {
+  const model = source.getAttribute('position');
+  let index = triangles.get(model);
+  if (!index) triangles.set(model, (index = new Uint16BufferAttribute(joined(source), 1)));
+  return index;
 }
 
 /** Triangles between the first corners of the cells their own corners fall in, without the ones that vanish. */

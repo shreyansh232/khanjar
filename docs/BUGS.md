@@ -152,7 +152,10 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 
 - [x] E4 (visuals) Fixed for the old heads: headwear sits higher and tips back; the new people have their own. Was: turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
   the last words. The rebuilt people were not yet in the build played; not checked against them.
-- [ ] E5 (story, visuals) Last words: the shot answering Mukund shows the top of Arman's turban and no face.
+- [x] E5 (story, visuals) Fixed for the new people: both men are in the first and last of the talk, and each close-up
+  shows a face. The cameras suite fails for a man without a head and for a face behind cloth. Was: the shot answering
+  Mukund showed the top of Arman's turban and no face. With the old people Mukund's own turban hid his mouth when he lay
+  the other way round (safehouse, culvert); with the new ones it does not in the rehearsal without a browser.
 - [ ] E6 (render) A scene cutting to a view not yet drawn stalls for up to 2 s (measured with the machine loaded at
   20 to 40; needs a quiet measurement).
 - [ ] E7 (design) The gate stands open with its two guards well to the sides: a man alone walks through unchallenged,
@@ -177,6 +180,25 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 
 - [x] E13 A townsman running from trouble into a wall ran there on the spot until he calmed down (about one in
   seven of those scared in the streets). He now turns along it.
+
+- [x] E14 (found by mechanics) A tap on F or the right button that was over before the next frame raised no block.
+  A tap now holds the guard up for the parry window. Taps mashed faster than the guard can rest for that long raise
+  it only while the key is seen down, as before.
+
+- [x] E15 (found by mechanics) A quick tap was also lost on a wall (Space to climb on, S + Space to jump off) and at a
+  roof's edge (Shift + Space gave a plain jump instead of the long leap; Shift + C did not lower him).
+
+- [x] E16 The last-seen footprints lay over his back while he still stood on the spot (seen as two black ovals after
+  a kill). The mark now stays off within 3 m of the place and fades in as he leaves.
+
+- [x] E17 (Node soak) The porters walked on the spot against the cart in the outer ward and the crate at the magazine
+  door: their road ran through both. It goes round the cart now and ends in front of the magazine.
+
+- [x] E18 (Node soak) Townsfolk who ran off a step or ledge in a fright hung in the air and walked there: only guards
+  were ever brought down. Every body now falls when nothing holds it.
+
+- [ ] E19 (small, with the city) Strollers coming back after a fright step straight to their place with no collision
+  and clip up to a metre into building corners for a moment. The city has far more corners than the bazaar.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.

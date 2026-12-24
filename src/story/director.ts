@@ -85,7 +85,7 @@ export class Director {
     this.armed = false;
     this.operator.reset();
     this.overlay.open();
-    if (scene.clearSet) this.set.open(this.ctx.scene, scene.clearSet.keep);
+    if (scene.clearSet) this.set.open(this.ctx.scene, (person) => this.stage.has(person) || !!scene.clearSet?.keep.includes(person));
     events.emit('cutsceneStart', { scene: scene.id });
     this.show(0);
   }
