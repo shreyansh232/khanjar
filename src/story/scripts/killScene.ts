@@ -37,6 +37,7 @@ export function killScene(refs: StoryRefs): Scene {
   const fall: Shot = {
     duration: 2,
     worldSpeed: 0.6,
+    lit: 'mark',
     cast: [{ id: 'mark' }, { id: 'arman', look: 'mark' }],
     camera: (op) => op.single('mark', { size: SIZE.wide, seconds: 2, push: 0.1, berth: FALLING_ROOM, fallsTo: landing(refs), with: 'arman' }),
     follow: 'mark',
@@ -47,7 +48,7 @@ export function killScene(refs: StoryRefs): Scene {
     const cast = layOut(refs);
     return {
       ...both(3.4), cast, sounds: [{ t: 0, sound: 'cloth', at: mark.root.position.toArray() }],
-      lines: [{ at: 0.9, speaker: SPEAKER.mark, text: refs.unseen ? 'Munshi-ji? … Is that you? Bring the book.' : 'The chest is under the desk. … Take it. Go.' }],
+      lines: [{ at: 0.9, speaker: SPEAKER.mark, text: refs.unseen ? 'Munshi-ji? … Is that you? Bring the book.' : 'The chest is in the corner, by the scrolls. … Take it. Go.' }],
     };
   };
 

@@ -2,6 +2,7 @@
 // camera operator would (three-quarter face, eye level, long lens, same side of the line as the shot before), then
 // takes the best that really has a clear view of every face. Pure geometry: tested without a browser.
 import { MathUtils, Vector3 } from 'three';
+import { facing, facingBoth, onHisBack } from './likeness';
 import type { Face, Limb } from './performer';
 import type { Space } from './space';
 
@@ -106,12 +107,6 @@ const CREEP = 0.08;
 const SPARE = 0.05;
 /** The edge of a head as the lens sees it, from the middle of the face, m; and what a view is worth with all of it covered. */
 const RIM = 0.1;
-/** Farther round than this, degrees, is behind him. */
-const PROFILE = 90;
-/** A face that looks up this steeply belongs to a man on his back. */
-const TO_THE_SKY = 0.5;
-/** What such a view is still worth when the face of the man bending over him is turned away. */
-const BENT_OVER = 0.04;
 const GRAZED = 0.2;
 
 /** One face, close or medium. */
@@ -126,7 +121,9 @@ export function pickSingle(brief: SingleBrief, around: Surroundings): Picked {
         for (let i = 0; i < TURNS; i++) {
           const pos = orbit(subject.at, distance, (i / TURNS) * Math.PI * 2, height);
           const prior = lens * sizing * level * facing(subject, pos, helmet) * keepsLine(line, pos);
-          candidates.push({ pos, look: leadRoom(subject, pos, fov, around.aspect), fov, prior });
+          // Somebody about to go down is looking nowhere: he has the middle of the picture, whichever way he falls.
+          const look = around.fall ? subject.at.clone() : leadRoom(subject, pos, fov, around.aspect);
+          candidates.push({ pos, look, fov, prior });
         }
       }
     }
@@ -236,53 +233,6 @@ function blockedByPeople(face: Face, eye: Vector3, point: Vector3, people: Surro
     }
   }
   return false;
-}
-
-/**
- * How well a face reads from `eye`: best at three-quarters, fair in profile, nothing from behind; and from about its own
- * height rather than from over the brow, where the turban begins to cover the eyes at some forty degrees.
- */
-export function facing(face: Face, eye: Vector3, helmet = false): number {
-  const to = TO_EYE.subVectors(eye, face.at).normalize();
-  const over = MathUtils.radToDeg(Math.asin(MathUtils.clamp(to.dot(face.up), -1, 1)));
-  const angle = MathUtils.radToDeg(face.dir.angleTo(to));
-  return (helmet ? pastTheMail(angle) : turned(angle)) * brow(over, onHisBack(face) ? -64 : -45);
-}
-
-/** Whether there is more of his cheek and turban to see from `eye` than of his face. */
-export const turnedFrom = (face: Face, eye: Vector3): boolean => MathUtils.radToDeg(face.dir.angleTo(TO_EYE.subVectors(eye, face.at))) >= PROFILE;
-
-export const onHisBack = (face: Face): boolean => face.dir.y > TO_THE_SKY;
-
-/** Whoever bends over a man on the floor looks away from any lens that sees that man's face: the picture is the fallen man's. */
-function facingBoth(a: Face, b: Face, eye: Vector3): number {
-  const [first, second] = onHisBack(b) ? [b, a] : [a, b];
-  if (!onHisBack(first)) return Math.sqrt(facing(a, eye) * facing(b, eye));
-  return facing(first, eye) * MathUtils.lerp(BENT_OVER, 1, facing(second, eye));
-}
-
-function turned(angle: number): number {
-  if (angle < 14) return 0.75;
-  if (angle < 50) return 1;
-  if (angle < 78) return 0.8;
-  if (angle < PROFILE) return 0.4;
-  return 0.02;
-}
-
-/** Between the two sides of a mail curtain, which covers the cheeks. */
-function pastTheMail(angle: number): number {
-  if (angle < 38) return 1;
-  if (angle < 55) return 0.6;
-  return 0.05;
-}
-
-/** `under`: from farther below than this, degrees, there is only chin to see. A man on his back holds his head up, and shows more. */
-function brow(over: number, under: number): number {
-  if (over < under) return 0.4;
-  if (over < 12) return 1;
-  if (over < 25) return 0.8;
-  if (over < 38) return 0.35;
-  return 0.05;
 }
 
 /**

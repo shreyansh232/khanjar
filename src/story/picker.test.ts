@@ -34,6 +34,12 @@ describe('pickSingle', () => {
     expect(picked.score).toBeGreaterThan(0.9);
   });
 
+  it('keeps a man who is about to fall in the middle, for he looks nowhere', () => {
+    const fall = { a: A.at, b: new Vector3(0, 0, 1.5) };
+    const picked = pickSingle({ subject: A, size: 0.2 }, { ...room([]), fall });
+    expect(project(A.at, picked, 16 / 9).x).toBeCloseTo(0, 5);
+  });
+
   it('looks a man in a helmet in the face, for from the side there is only mail to see', () => {
     const picked = pickSingle({ subject: A, size: 0.3, helmet: true }, room([], new Map([[B, []]])));
     expect(A.dir.angleTo(picked.pos.clone().sub(A.at)) * (180 / Math.PI)).toBeLessThan(38);

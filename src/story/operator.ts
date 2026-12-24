@@ -4,8 +4,9 @@ import { Vector3, type DirectionalLight, type Object3D } from 'three';
 import type { CollisionWorld } from '../core/collision';
 import { SUN_NAME } from '../render/atmosphere';
 import type { CameraKey } from './keyframes';
+import { onHisBack, turnedFrom } from './likeness';
 import type { Face, Performer } from './performer';
-import { ELBOW_ROOM, framed, onHisBack, pickSingle, pickTwo, project, turnedFrom, visibility, type Line, type Picked, type Surroundings } from './picker';
+import { ELBOW_ROOM, framed, pickSingle, pickTwo, project, visibility, type Line, type Picked, type Surroundings } from './picker';
 import { spaceAround, type Space } from './space';
 
 /** How far around the actors the set is read, m; and how far they may move before it is read again. */
