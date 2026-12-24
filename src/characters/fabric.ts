@@ -1,6 +1,8 @@
 // The materials people are made of: one for everything worn (cloth, leather, steel), one for skin and eyes, one for
 // hair. They are shared by every character; dye and wear come from the geometry.
-import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, type Side, type Texture } from 'three';
+import { DoubleSide, MeshBasicMaterial, MeshStandardMaterial, type Side, type Texture } from 'three';
+import { NEED } from '../loading/line';
+import { picture } from '../loading/pictures';
 import {
   GARMENT_COLOR, GARMENT_LIGHT, GARMENT_METALNESS, GARMENT_NORMAL, GARMENT_ROUGHNESS, HAIR_COLOR, HAIR_LIGHT, PERSON_FRAGMENT_PARS,
   PERSON_VERTEX, PERSON_VERTEX_DEPTH, PERSON_VERTEX_PARS, SKIN_COLOR, SKIN_LIGHT, SKIN_ROUGHNESS,
@@ -8,7 +10,8 @@ import {
 import { useSharedUniforms } from '../render/shaderGlobals';
 import { noiseTexture } from '../world/surfaces';
 
-const url = (path: string): string => `${import.meta.env.BASE_URL}assets/${path}`;
+/** What a face shows until its picture has come: about the average of the painted skins. */
+const PLAIN_SKIN = [151, 110, 83] as const;
 
 export interface Fabric {
   readonly garment: MeshStandardMaterial;
@@ -24,19 +27,11 @@ export interface Fabric {
 }
 
 export async function loadFabric(skins: readonly string[]): Promise<Fabric> {
-  const loader = new TextureLoader();
-  const picture = async (path: string, srgb: boolean): Promise<Texture> => {
-    const t = await loader.loadAsync(url(path));
-    t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
-    t.anisotropy = 4;
-    t.flipY = false; // pictures here follow the GLBs' convention, top row first
-    return t;
-  };
-  const [weave, strands, ...faces] = await Promise.all([
-    picture('characters/weave.webp', false), picture('characters/hair.webp', true), ...skins.map((s) => picture(`characters/${s}_skin.webp`, true)),
-  ]);
-  weave.wrapS = weave.wrapT = RepeatWrapping;
-  strands.wrapS = strands.wrapT = RepeatWrapping;
+  // Pictures here follow the GLBs' convention, top row first.
+  const worn = { topRowFirst: true, need: NEED.opening } as const;
+  const weave = picture('characters/weave.webp', { ...worn, repeat: true });
+  const strands = picture('characters/hair.webp', { ...worn, srgb: true, repeat: true });
+  const faces = skins.map((s) => picture(`characters/${s}_skin.webp`, { ...worn, srgb: true, standIn: PLAIN_SKIN }));
   const garment = (): MeshStandardMaterial => personMaterial('garment', weave, {
     '#include <color_fragment>': GARMENT_COLOR, '#include <roughnessmap_fragment>': GARMENT_ROUGHNESS,
     '#include <metalnessmap_fragment>': GARMENT_METALNESS, '#include <normal_fragment_maps>': GARMENT_NORMAL,

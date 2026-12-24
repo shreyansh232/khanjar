@@ -1,6 +1,8 @@
 // Web Audio engine: loads and decodes the sound banks, and plays one-shots placed in the world with random variation,
 // a voice limit per bank, and what distance, walls and the room do to them. Silent until `unlock`.
 import type { Point } from '../core/events';
+import { assetUrl } from '../loading/files';
+import { fetchFile, NEED } from '../loading/line';
 import { airCutoff, OPEN_AIR, throughWall, wetness, type Space } from './acoustics';
 import { soundContext } from './context';
 import { type Bank, BANKS, type BankName } from './banks';
@@ -52,7 +54,8 @@ export interface AudioDebug {
   readonly taps: Readonly<Record<'mix' | Bus, AudioNode>>;
 }
 
-const AUDIO_URL = `${import.meta.env.BASE_URL}assets/audio/`;
+/** Heard in the first seconds of the first scene. */
+const AT_CURTAIN: readonly BankName[] = ['quill', 'stamp'];
 const RECENT_LIMIT = 24;
 /** Silence an MP3 encoder puts before the first sample, s; present only where the browser has not already cut it. */
 const ENCODER_DELAY = 1105 / 44_100;
@@ -97,11 +100,10 @@ export class AudioEngine {
     return this.loading;
   }
 
-  /** Decodes `path` (under assets/audio, without its extension) under `name`. */
-  async decode(name: string, path: string): Promise<AudioBuffer | null> {
+  /** Decodes `path` (under assets/audio, without its extension) under `name`; `need` says how soon it is wanted (loading/line.ts). */
+  async decode(name: string, path: string, need: number = NEED.sounds): Promise<AudioBuffer | null> {
     try {
-      const response = await fetch(this.url(path));
-      const buffer = await this.context.decodeAudioData(await response.arrayBuffer());
+      const buffer = await this.context.decodeAudioData(await fetchFile(soundFile(path), need));
       this.buffers.set(name, buffer);
       this.debug.durations[name] = buffer.duration;
       return buffer;
@@ -113,7 +115,7 @@ export class AudioEngine {
 
   /** Where the sound file `path` (under assets/audio, without its extension) is served. */
   url(path: string): string {
-    return `${AUDIO_URL}${path}.mp3`;
+    return assetUrl(soundFile(path));
   }
 
   /** Follows the listener into another room. Call every frame. */
@@ -222,7 +224,8 @@ export class AudioEngine {
   private async loadBanks(): Promise<void> {
     const banks: Bank[] = Object.values(BANKS);
     for (const file of banks.filter((bank) => bank.synth).flatMap((bank) => bank.files)) this.render(file);
-    await Promise.all(banks.filter((bank) => !bank.synth).flatMap((bank) => bank.files).map((file) => this.decode(file, `sfx/${file}`)));
+    const need = (bank: Bank): number => (AT_CURTAIN.some((name) => BANKS[name] === bank) ? NEED.opening : NEED.sounds);
+    await Promise.all(banks.filter((bank) => !bank.synth).flatMap((bank) => bank.files.map((file) => this.decode(file, `sfx/${file}`, need(bank)))));
   }
 
   /** Renders a code-made sound into a buffer under the file's name. */
@@ -238,6 +241,8 @@ export class AudioEngine {
     this.debug.durations[file] = buffer.duration;
   }
 }
+
+const soundFile = (path: string): string => `audio/${path}.mp3`;
 
 /** A sound that never stops, and the three things about it that change: how loud, how muffled, from which side. */
 export interface Loop { readonly fader: GainNode; readonly air: BiquadFilterNode; readonly panner: StereoPannerNode }

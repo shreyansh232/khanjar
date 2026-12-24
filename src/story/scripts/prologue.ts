@@ -12,14 +12,15 @@ const ROOF_Y = 7;
 const ELDER: Vec2 = [23.7, 34.3];
 const ARMAN: Vec2 = [22.1, 33.6];
 
-const sealed: Shot = {
+const sealed = (refs: StoryRefs): Shot => ({
   duration: 5.6,
+  waitFor: refs.cityDrawn, // the paper covers the city until then
   fadeIn: 0.8,
   camera: [{ t: 0, pos: [42, 26, -14], look: [-30, 4, 4], fov: 50 }],
   sheets: [{ at: 0, name: 'pass', sealed: 1.7 }],
   sounds: [{ t: 0.3, sound: 'music:calm_1' }, { t: 0.4, sound: 'quill', gain: 0.6 }, { t: 1.7, sound: 'stamp' }],
   lines: [{ at: 2.5, speaker: SPEAKER.arman, text: 'I learned my letters from my father’s seal.' }],
-};
+});
 
 const city: Shot = {
   duration: 6.4,
@@ -113,7 +114,7 @@ function intoPlay(refs: StoryRefs): Shot {
 export function prologue(refs: StoryRefs): Scene {
   return {
     id: 'prologue',
-    shots: [sealed, city, ...nightWalk(), title, ...loft(), qila, () => intoPlay(refs)],
+    shots: [sealed(refs), city, ...nightWalk(), title, ...loft(), qila, () => intoPlay(refs)],
     clearSet: { around: () => [0, 0, 0], radius: 0, keep: [refs.player.character.root] },
     finish: refs.restorePlayer,
   };

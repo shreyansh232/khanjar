@@ -2,8 +2,9 @@
 // it is worn, and how the weather treats it. The shader is in render/shaders/surface.ts.
 import {
   Color, DataTexture, FrontSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat,
-  SRGBColorSpace, TextureLoader, Vector2, Vector3, type IUniform, type Side, type Texture,
+  Vector2, Vector3, type IUniform, type Side, type Texture,
 } from 'three';
+import { alsoDraws, laidAt, picture } from '../loading/pictures';
 import { SURFACE_COLOR, SURFACE_NORMAL, SURFACE_PARS, SURFACE_ROUGHNESS } from '../render/shaders/surface';
 import { useSharedUniforms } from '../render/shaderGlobals';
 import { createRng } from './rand';
@@ -57,36 +58,27 @@ export interface Surface {
   patch?: { texture: TextureName; tile: number; from: number; tint: string; own: number };
 }
 
-const BASE = `${import.meta.env.BASE_URL}assets/world/`;
-const loader = new TextureLoader();
-const loaded = new Map<string, Promise<Texture>>();
+/** Until its file has come, a surface shows its own average colour and lies flat and rough. */
+const FLAT = [128, 128, 200] as const;
 
-function load(file: string, srgb: boolean): Promise<Texture> {
-  let texture = loaded.get(file);
-  if (!texture) {
-    texture = loader.loadAsync(`${BASE}${file}.webp`).then((t) => {
-      t.wrapS = t.wrapT = RepeatWrapping;
-      t.anisotropy = 4;
-      if (srgb) t.colorSpace = SRGBColorSpace;
-      return t;
-    });
-    loaded.set(file, texture);
-  }
-  return texture;
+function colorOf(name: TextureName): Texture {
+  const [r, g, b] = new Color(...MEAN[name]).convertLinearToSRGB().toArray().map((v) => Math.round(v * 255));
+  return picture(`world/${name}_c.webp`, { srgb: true, repeat: true, standIn: [r, g, b] });
+}
+
+function detailOf(name: TextureName): Texture {
+  return picture(`world/${name}_n.webp`, { repeat: true, standIn: FLAT });
 }
 
 export async function surfaceMaterial(name: string, s: Surface): Promise<MeshStandardMaterial> {
   const patch = s.patch ?? { texture: s.texture, tile: s.tile, from: 1, tint: '#ffffff', own: 0 };
-  const [color, detail, patchColor, patchDetail] = await Promise.all([
-    load(`${s.texture}_c`, true), load(`${s.texture}_n`, false), load(`${patch.texture}_c`, true), load(`${patch.texture}_n`, false),
-  ]);
-  // Clones share the image but carry their own scale.
-  const map = color.clone();
-  map.repeat.setScalar(1 / s.tile);
+  const [detail, patchColor, patchDetail] = [detailOf(s.texture), colorOf(patch.texture), detailOf(patch.texture)];
+  const map = laidAt(colorOf(s.texture), 1 / s.tile);
   const material = new MeshStandardMaterial({
     map, normalMap: detail, vertexColors: true, metalness: s.metalness ?? 0, side: s.side ?? FrontSide,
   });
   material.name = name;
+  alsoDraws(material, [patchColor, patchDetail]);
   const uniforms = {
     uNoise: { value: noiseTexture() },
     uPatchMap: { value: patchColor },

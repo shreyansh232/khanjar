@@ -49,7 +49,6 @@ try {
     await page.screenshot({ path: join(SHOTS, 'arrival-1-title.png') });
     await page.click('#start');
     check('an early Begin says what it waits for', /ready/.test(await text(page)) && await page.locator('#start').isVisible(), await text(page));
-    // Counted by whole files, so on this line the first big ones take a while to show.
     const moved = await page.evaluate(() => new Promise((done) => {
       const asked = performance.now();
       const look = () => {
@@ -61,7 +60,7 @@ try {
       };
       look();
     }));
-    check('and shows how far it is', moved.share > 0 && moved.share < 100, moved);
+    check('and shows how far it is, from the first second on', moved.share > 0 && moved.share < 100 && moved.seconds <= 1, moved);
     await page.screenshot({ path: join(SHOTS, 'arrival-2-asked.png') });
     const told = page.waitForFunction(() => /graphics/.test(document.querySelector('.kh-status')?.textContent), null, { timeout: 90_000 });
     check('then says that it prepares the graphics', await told.then(() => true, () => false));
@@ -97,7 +96,7 @@ try {
     await page.waitForSelector('#start');
     await page.click('#start');
     check('a browser that cannot prepare the graphics and has no workers still gets the game', await playing(page) && errors.length === 0, errors);
-    check('and says so only in its console', warnings.filter((w) => /beforehand|bounced light|without a worker/.test(w)).length === 3, warnings);
+    check('and says so only in its console', warnings.filter((w) => /beforehand|bounced light|without a worker/.test(w)).length === 4, warnings);
     await page.waitForTimeout(500);
     await page.screenshot({ path: join(SHOTS, 'arrival-5-without.png') });
     await leave();

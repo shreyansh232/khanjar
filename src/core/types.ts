@@ -143,8 +143,13 @@ export interface Player {
 
 export interface Renderer {
   readonly renderer: WebGLRenderer;
-  /** Does everything that is slow the first time, a little at a time, and tells `progress` how far it is (0..1). Call once, before `render`. */
-  rehearse(scene: Scene, camera: PerspectiveCamera, progress: (share: number) => void): Promise<void>;
+  /**
+   * Begins, in the background, with what is slow the first time for all that stands in `scene` so far, and tells `progress`
+   * how far it is (0..1). Every light has to be there already. Call once.
+   */
+  prepare(scene: Scene, camera: PerspectiveCamera, progress: (share: number) => void): void;
+  /** Does the same for what has come since, and draws everything once, a little at a time. Call once, before `render`. */
+  rehearse(): Promise<void>;
   render(scene: Scene, camera: PerspectiveCamera): void;
   resize(width: number, height: number): void;
 }

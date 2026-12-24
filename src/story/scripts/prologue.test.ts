@@ -3,7 +3,7 @@ import type { Shot } from '../types';
 import { prologue } from './prologue';
 import type { StoryRefs } from './refs';
 
-const refs = { player: { character: { root: null }, position: { x: 0, y: 0, z: -38 } }, followView: { pos: [0, 2, -42], look: [0, 1.5, 0] }, restorePlayer: () => undefined };
+const refs = { player: { character: { root: null }, position: { x: 0, y: 0, z: -38 } }, followView: { pos: [0, 2, -42], look: [0, 1.5, 0] }, restorePlayer: () => undefined, cityDrawn: () => true };
 const shots: Shot[] = prologue(refs as unknown as StoryRefs).shots.map((s) => (typeof s === 'function' ? s() : s));
 
 describe('prologue', () => {
