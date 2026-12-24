@@ -8,6 +8,7 @@ import { Input } from './core/input';
 import type { GameContext } from './core/types';
 import { exposeDebug } from './debug';
 import { createMission } from './game/mission';
+import { breaks } from './loading/frames';
 import { openView } from './player/openView';
 import { createPlayer } from './player/player';
 import { createRenderer } from './render/renderer';
@@ -36,11 +37,17 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
   DefaultLoadingManager.onProgress = (_, done, asked) => titlePage.progress((done / asked) * FETCHING);
   const [characters] = await Promise.all([loadCharacters(), buildWorld(scene, collision)]);
   const ctx: GameContext = { scene, camera, collision, input: new Input(canvas), characters };
+  // Each of these takes long enough to be felt, so the title page gets its turn in between.
+  const breather = breaks();
+  await breather();
   const player = createPlayer(ctx, new Vector3(PLAYER_SPAWN[0], 0, PLAYER_SPAWN[1]));
+  await breather();
   const mission = createMission(ctx, player, titlePage);
   const debug = exposeDebug({ player, mission, collision, camera });
+  await breather();
   debug.audio = createAudio({ player, mission, camera, collision });
   debug.renderer = view.renderer;
+  await breather();
   const story = (debug.story = createStory(ctx, player, mission));
 
   const resize = (): void => {
@@ -62,7 +69,9 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
   });
 
   titlePage.tell('Preparing the graphics. This takes longest the first time.');
-  await view.rehearse(scene, camera, (share) => titlePage.progress(FETCHING + (1 - FETCHING) * share));
+  await view.rehearse(scene, camera, (share) => titlePage.progress(FETCHING + (1 - FETCHING) * share)).catch((err: unknown) => {
+    console.warn('not everything was drawn beforehand, so play may stutter at first:', err);
+  });
 
   const pathfinder = pathfinderFor(collision);
   const clock = new Clock();

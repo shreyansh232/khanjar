@@ -5,7 +5,7 @@ import {
   BackSide, DoubleSide, FrontSide, MeshDepthMaterial, RGBADepthPacking, Scene, type Camera, type Light, type LOD, type Mesh, type MeshStandardMaterial,
   type Object3D, type WebGLProgram, type WebGLRenderer, type WebGLRenderTarget,
 } from 'three';
-import { inPieces, wait } from './frames';
+import { breath, inPieces } from './frames';
 
 /** Shapes drawn together once their shaders are known: every drawing walks the whole scene, but too many new shapes at once take too long. */
 const TOGETHER = 8;
@@ -61,7 +61,7 @@ export async function cardIdle(renderer: WebGLRenderer): Promise<void> {
   const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   if (!fence) return; // the context is lost
   gl.flush();
-  do await wait(0); while (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED);
+  do await breath(); while (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED);
   gl.deleteSync(fence);
 }
 
@@ -80,9 +80,11 @@ function shadowScene(scene: Scene) {
       const { map, alphaMap, alphaTest, side, shadowSide } = [material].flat()[0] as MeshStandardMaterial;
       shape.material = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map, alphaMap, alphaTest, side: shadowSide ?? SHADOW_SIDE[side] });
       made.push(shape.material as MeshDepthMaterial);
-      const compiled = renderer.compileAsync(shape, camera, lights);
-      shape.material = material;
-      return compiled;
+      try {
+        return renderer.compileAsync(shape, camera, lights);
+      } finally {
+        shape.material = material;
+      }
     },
     /** Not before three has drawn its own: a shader goes with the last material that uses it. */
     dispose(): void {
