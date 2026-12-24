@@ -18,17 +18,22 @@ const CATCH_UP_SPEED = 1;
 const FLEE_SECONDS = 5;
 const FLEE_SPEED = 3.6;
 const FLEE_LOOKAHEAD = 4;
-/** A runner covering less than this share of his stride is up against something, and turns this much, rad. */
+/** A runner covering less than this share of his stride is up against something. */
 const HELD = 0.3;
-const SWERVE = Math.PI / 2;
+/** The ways he tries then, as turns from straight away: along it one way, then the other, never back toward the trouble. */
+const WAYS = [0, Math.PI / 2, -Math.PI / 2];
 /** Back from fleeing, civilians farther than this from their place walk back around obstacles. */
 const RETURN_DISTANCE = 1.5;
 
-/**
- * Who is running, from where, for how much longer, and how far round from straight away he has had to turn.
- * Shared by every group in the crowd.
- */
-type Flights = Map<Body, { from: P2; left: number; swerve: number }>;
+/** Who is running, from where, for how much longer, and which of the WAYS he is on; past the last of them he cowers. */
+interface Flight {
+  from: P2;
+  left: number;
+  way: number;
+}
+
+/** Shared by every group in the crowd. */
+type Flights = Map<Body, Flight>;
 
 interface Member {
   body: Body;
@@ -169,7 +174,8 @@ export class Crowd {
       const distance = distanceXZ(body.position, at);
       if (distance > radius) continue;
       if (!nearest || distance < distanceXZ(nearest.position, at)) nearest = body;
-      this.flights.set(body, { from: { x: at.x, z: at.z }, left: FLEE_SECONDS, swerve: this.flights.get(body)?.swerve ?? 0 });
+      // Every alarm sends him straight away again: the trouble moves, and what blocked him may not now.
+      this.flights.set(body, { from: { x: at.x, z: at.z }, left: FLEE_SECONDS, way: 0 });
     }
     if (!nearest || !this.scares.startles(at)) return;
     const p = nearest.position;
@@ -205,12 +211,25 @@ export class Crowd {
         this.flights.delete(body);
         continue;
       }
-      const { x, z } = body.position;
-      const heading = Math.atan2(x - flight.from.x, z - flight.from.z) + flight.swerve;
-      body.dash(this.ctx.collision, { x: x + Math.sin(heading) * FLEE_LOOKAHEAD, z: z + Math.cos(heading) * FLEE_LOOKAHEAD }, FLEE_SPEED, dt);
-      // Up against something: try one side, then the other, then farther round, rather than run on the spot.
-      if (distanceXZ(body.position, { x, z }) < FLEE_SPEED * dt * HELD) flight.swerve = flight.swerve > 0 ? -flight.swerve : SWERVE - flight.swerve;
-      body.animate('run');
+      if (flight.way < WAYS.length) this.run(body, flight, dt);
+      else this.cower(body, flight, dt);
     }
+  }
+
+  private run(body: Body, flight: Flight, dt: number): void {
+    const { x, z } = body.position;
+    const before = distanceXZ(body.position, flight.from);
+    const heading = Math.atan2(x - flight.from.x, z - flight.from.z) + WAYS[flight.way];
+    body.dash(this.ctx.collision, { x: x + Math.sin(heading) * FLEE_LOOKAHEAD, z: z + Math.cos(heading) * FLEE_LOOKAHEAD }, FLEE_SPEED, dt);
+    // Sliding along a wall must not carry him back toward what he flees.
+    if (distanceXZ(body.position, flight.from) < before) body.position.set(x, body.position.y, z);
+    if (distanceXZ(body.position, { x, z }) < FLEE_SPEED * dt * HELD) flight.way++;
+    else body.animate('run');
+  }
+
+  /** Nowhere left to go but back: down against whatever stopped him, watching the trouble. */
+  private cower(body: Body, flight: Flight, dt: number): void {
+    body.turnTo(headingTo(body.position, flight.from), dt);
+    body.animate('kneel');
   }
 }
