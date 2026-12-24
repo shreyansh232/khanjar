@@ -1,6 +1,7 @@
 // What a production build does with public/: puts a hash of its content in the name of every file the game fetches, and
 // tells the game each name and size. A name then stands for one content for ever, so browsers may keep it, and an old
-// game can never be handed a new game's file. While developing, the originals are served as they are.
+// game can never be handed a new game's file. It also writes the service worker that keeps them all for the next visit.
+// While developing, the originals are served as they are, and nothing is kept.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -19,6 +20,7 @@ export function gameAssets(): Plugin {
   let packed: Packed | undefined;
   return {
     name: 'game-assets',
+    enforce: 'post', // so that everything the game is made of is there to be listed
     config: (_, { command }) => (command === 'build' ? { build: { copyPublicDir: false } } : undefined),
     configResolved(resolved) { config = resolved; },
     resolveId: (id) => (id === TABLE ? `\0${TABLE}` : undefined),
@@ -28,11 +30,25 @@ export function gameAssets(): Plugin {
       packed ??= pack(config.publicDir);
       return `export default ${JSON.stringify(packed.table)};`;
     },
-    generateBundle() {
-      // A worker is a bundle of its own, and has none of this.
-      for (const [fileName, source] of packed?.contents ?? []) this.emitFile({ type: 'asset', fileName, source });
+    generateBundle(_, bundle) {
+      if (!packed) return; // a worker is a bundle of its own, and has none of this
+      const { table, contents } = packed;
+      for (const [fileName, source] of contents) this.emitFile({ type: 'asset', fileName, source });
+      const code = Object.keys(bundle).filter((name) => name.startsWith(FETCHED) && !contents.has(name));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorker([...code, ...Object.values(table).map(([name]) => FETCHED + name)]) });
     },
   };
+}
+
+/** The keeper of the game (serviceWorker.js) with the list of what it keeps. A new list makes a new version. */
+function serviceWorker(files: readonly string[]): string {
+  const list = JSON.stringify([...files].sort());
+  const version = hashOf(Buffer.from(list));
+  return `const VERSION = '${version}';\nconst FILES = ${list};\n${readFileSync(new URL('./serviceWorker.js', import.meta.url), 'utf8')}`;
+}
+
+function hashOf(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('base64url').slice(0, 10);
 }
 
 function pack(folder: string): Packed {
@@ -47,8 +63,7 @@ function pack(folder: string): Packed {
       contents.set(path, bytes);
       continue;
     }
-    const hash = createHash('sha256').update(bytes).digest('base64url').slice(0, 10);
-    const hashed = `${path.slice(0, -kind.length)}-${hash}${kind}`;
+    const hashed = `${path.slice(0, -kind.length)}-${hashOf(bytes)}${kind}`;
     table[path.slice(FETCHED.length)] = [hashed.slice(FETCHED.length), bytes.length];
     contents.set(hashed, bytes);
   }

@@ -12,6 +12,7 @@ import { createMission } from './game/mission';
 import { breaks } from './loading/frames';
 import { NEED, watchOpening } from './loading/line';
 import { fetchNearestFirst } from './loading/nearness';
+import { keepForNextTime } from './loading/offline';
 import { hangWith, hungWithin } from './loading/pictures';
 import { openView } from './player/openView';
 import { createPlayer } from './player/player';
@@ -119,5 +120,6 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
   });
   titlePage.ready();
   await hungWithin(Infinity);
+  keepForNextTime();
   document.body.dataset.ready = 'true'; // for the browser checks: from here on nothing changes by itself
 }
