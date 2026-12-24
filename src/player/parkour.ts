@@ -12,10 +12,7 @@ export const PARKOUR = {
   /** Obstacles whose top is between these heights above the feet are vaulted. */
   vaultMin: 0.45,
   vaultMax: 1.35,
-  /** Props up to this high are scrambled onto (stalls against a facade), m, taking mountTime. */
-  mountMax: 2.6,
-  mountTime: 0.8,
-  /** Obstacles deeper than this are climbed onto instead of vaulted, m. */
+  /** Obstacles deeper than this he gets onto instead of over, m. */
   vaultMaxDepth: 2.6,
   vaultTime: 0.42,
   /** A roof edge counts once the ground just ahead drops by at least this much, m. */
@@ -69,9 +66,8 @@ export function wallAhead(colliders: readonly Collider[], pos: Vec3, dir: Vec2, 
 }
 
 /**
- * Where a vault over the low obstacle ahead lands, or null: feet on the far side, or on top when
- * it is too long to clear (a cart taken lengthwise) or backs onto a wall. Only non-climbable props
- * (stalls, carts, goods) are vaulted; buildings are climbed.
+ * Where a vault over the low obstacle ahead lands: on its far side. Null when there is none, or it is too long to
+ * clear (a cart taken lengthwise) or backs onto a wall: he gets onto those (topEdge.ts). Only props are vaulted.
  */
 export function vaultLanding(colliders: readonly Collider[], pos: Vec3, dir: Vec2, radius: number): Vec3 | null {
   for (const c of colliders) {
@@ -82,24 +78,6 @@ export function vaultLanding(colliders: readonly Collider[], pos: Vec3, dir: Vec
     const beyond = ahead(pos, dir, depth + radius * 2 + 0.25);
     const blocked = colliders.some((o) => o !== c && containsXZ(o.box, beyond) && o.box.max.y > pos.y + 0.3);
     if (depth <= PARKOUR.vaultMaxDepth && !blocked) return { x: beyond.x, y: pos.y, z: beyond.z };
-    // Too long to clear, or a wall right behind it (goods piled against a house): hop up onto it.
-    const onTop = ahead(pos, dir, Math.min(depth * 0.5, radius + PARKOUR.probe));
-    return { x: onTop.x, y: c.box.max.y, z: onTop.z };
-  }
-  return null;
-}
-
-/**
- * Where scrambling onto the tall prop ahead (a stall against a facade) lands: on top, over its middle.
- * Null when nothing in reach is between vaulting height and `mountMax`.
- */
-export function mountLanding(colliders: readonly Collider[], pos: Vec3, dir: Vec2, radius: number): Vec3 | null {
-  for (const c of colliders) {
-    if (c.climbable || !bodyWidthHits(c.box, pos, dir, radius + PARKOUR.probe, radius)) continue;
-    const rise = c.box.max.y - pos.y;
-    if (rise <= PARKOUR.vaultMax || rise > PARKOUR.mountMax) continue;
-    const onTop = ahead(pos, dir, Math.min(depthAlong(c.box, pos, dir, radius) * 0.5, radius + PARKOUR.probe + 0.2));
-    return { x: onTop.x, y: c.box.max.y, z: onTop.z };
   }
   return null;
 }

@@ -50,6 +50,12 @@ async function holdRestart() {
   await page.keyboard.up('KeyR');
 }
 /** Guards can't end the movement checks early while this is on: the player can't die and guards ignore him. */
+/** Blows land but cost him nothing; guards still see him, unlike with `setInvulnerable`. */
+const setPainless = (on) => run((on) => {
+  const { vitals } = window.__khanjar.mission.combat.arena;
+  if (on) vitals.hurt = () => vitals.health;
+  else delete vitals.hurt;
+}, on);
 const setInvulnerable = (on) => run((on) => {
   const { player: p, mission } = window.__khanjar;
   if (on) { window.__realKill = p.kill.bind(p); p.kill = () => undefined; } else p.kill = window.__realKill;
@@ -214,6 +220,8 @@ try {
   await shot('07-blended.png');
 
   // Detection: stand idle in front of guard 0 on open ground until caught.
+  // He only stands there: with time enough, on a busy machine, the guard would kill him before the last check.
+  await setPainless(true);
   const placeInFront = () => run(() => {
     const { player, mission } = window.__khanjar;
     const g = mission.guards[0];
@@ -241,12 +249,26 @@ try {
   });
   check('an alerted guard closes in and fights instead of arresting', engaged.fight && engaged.guard && engaged.state === 'stalk',
     engaged);
+  // Tapped in the page, three frames long: sent from here it can last as long as a hold on a busy machine.
+  const tapped = await run(() => new Promise((done) => {
+    const { mission } = window.__khanjar;
+    const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyR' }));
+    const before = mission.combat.inFight;
+    let frames = 0;
+    const next = () => {
+      frames += 1;
+      if (frames === 3) key('keyup');
+      if (frames < 20) requestAnimationFrame(next);
+      else done({ before, after: mission.combat.inFight });
+    };
+    key('keydown');
+    requestAnimationFrame(next);
+  }));
+  check('a tap of R does not restart', tapped.before && tapped.after, tapped);
+  await setPainless(false);
   await page.waitForTimeout(700);
   await shot('09-fight.png');
 
-  await page.keyboard.press('KeyR');
-  await advance(0.3);
-  check('a tap of R does not restart', (await run(() => window.__khanjar.mission.combat.inFight)));
   await holdRestart();
   check('held R restarts and ends the fight', await waitState('stalk', 5000) && !(await run(() => window.__khanjar.mission.combat.inFight)));
 

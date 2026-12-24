@@ -70,6 +70,8 @@ const FACE = new Vector3();
 const SHOULDERS = new Quaternion();
 const [NECK, HEAD] = [boneIndex('neck_01'), boneIndex('Head')];
 
+export interface Bearing { standing: boolean; upright: boolean; headFree: boolean }
+
 /** All vectors are in the character's own frame: +Z ahead, +X to his left, +Y up. */
 export class Posture {
   private readonly accel = new Vector3();
@@ -77,6 +79,8 @@ export class Posture {
   private readonly flinchRate = new Vector3();
   /** How much of him his feet carry, 0..1. */
   private weight = 1;
+  /** How far his back is kept from bowing as the clip has it, 0..1. */
+  private straight = 1;
   private give = 0;
   private giveRate = 0;
   private lookYaw = 0;
@@ -113,11 +117,13 @@ export class Posture {
 
   /**
    * `accel` in m/s² and `look` (null: straight ahead), both in his own frame. `standing` is false for a body that is
-   * not carrying its own weight (falling, rolling, dead); `headFree` while no move or blow has his head.
+   * not carrying its own weight (falling, rolling, dead), `upright` for a back that may bow as deep as the clip has it;
+   * `headFree` while no move or blow has his head.
    */
-  update(dt: number, accel: Vector3, speed: number, look: Vector3 | null, standing: boolean, headFree: boolean): void {
+  update(dt: number, accel: Vector3, speed: number, look: Vector3 | null, { standing, upright, headFree }: Bearing): void {
     this.attention += ((headFree ? 1 : 0) - this.attention) * (1 - Math.exp(-POSTURE.lookFollow * dt));
     this.weight += ((standing ? 1 : 0) - this.weight) * (1 - Math.exp(-POSTURE.settle * dt));
+    this.straight += ((upright ? 1 : 0) - this.straight) * (1 - Math.exp(-POSTURE.settle * dt));
     this.accel.lerp(accel, 1 - Math.exp(-POSTURE.accelFollow * dt));
     this.turnHead(dt, look);
     // Small fixed steps keep the stiff springs steady through long frames.
@@ -168,7 +174,7 @@ export class Posture {
     const flat = Math.hypot(TRUNK.x, TRUNK.z);
     const over = Math.atan2(flat, TRUNK.y) - POSTURE.upright;
     if (over <= 0 || flat < 1e-6) RISE.set(0, 0, 0);
-    else RISE.set(-TRUNK.z / flat, 0, TRUNK.x / flat).multiplyScalar(over * (1 - POSTURE.bowKept) * this.weight);
+    else RISE.set(-TRUNK.z / flat, 0, TRUNK.x / flat).multiplyScalar(over * (1 - POSTURE.bowKept) * this.straight);
   }
 
   /** Tips the whole body about its feet into the acceleration, and lowers the hips under a landing. */

@@ -34,7 +34,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] A15 **Drop attack pressed mid-action**: phantom swing + yaw snap. performLeapStrike returns success.
 - [x] A16 Visible ledge ends run 0.25–0.4 m past grabbable spans near corners/balconies — align drawn bands with spans.
 - [x] A17 (hang-drop, small push; no lowering anim) Climb down from row 0 is a plain 1.35 m drop — hang-drop with a small landing.
-- [ ] A18 (feature) drop-to-hang from roof edges; corner wrap; climb-leap (up/side/back).
+- [x] A18 (feature) drop-to-hang from roof edges (Shift + C); corner wrap; climb-leap (side, back). A leap straight up is not
+  there: Shift + Space climbs hand over hand without a stop.
 
 ## B. Combat / AI / audio (owner: combat fixer)
 - [x] B1 **Late dodge (last ~0.1 s) ignored or doesn't avoid the blow** (playerControl.ts:176 mode/striking gate; i-frame
@@ -146,7 +147,7 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] E3 The last page of a man killed in the bazaar or on the maidan said he lay "in the dust of the fort". It now
   says only that he lies in the dust.
 
-- [ ] E4 (visuals) Turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
+- [x] E4 (visuals) Fixed for the old heads: headwear sits higher and tips back; the new people have their own. Was: turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
   the last words. The rebuilt people were not yet in the build played; not checked against them.
 - [ ] E5 (story, visuals) Last words: the shot answering Mukund shows the top of Arman's turban and no face.
 - [ ] E6 (render) A scene cutting to a view not yet drawn stalls for up to 2 s (measured with the machine loaded at
@@ -166,6 +167,23 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   the floor beside it, at the walker's own height.
 - [x] E11 (found by the check of every fixed destination) Two of the three freed prisoners were sent into houses
   beside the road. They never got there, and ran on the spot outside the gate for the rest of the mission.
+
+- [x] E12 (found by sending the garrison all over the fort) A guard sent after a man could be left walking to and fro
+  for the rest of the mission: at the slot between two roofs of the east range, and at the head of the north stair. A
+  crack is now strode over or not at all, and a corner of his path is not given up until the next leg is clear.
+
+- [x] E13 A townsman running from trouble into a wall ran there on the spot until he calmed down (about one in
+  seven of those scared in the streets). He now turns along it.
+
+- [x] E14 (found by mechanics) A tap on F or the right button that was over before the next frame raised no block.
+  A tap now holds the guard up for the parry window. Taps mashed faster than the guard can rest for that long raise
+  it only while the key is seen down, as before.
+
+- [x] E15 (found by mechanics) A quick tap was also lost on a wall (Space to climb on, S + Space to jump off) and at a
+  roof's edge (Shift + Space gave a plain jump instead of the long leap; Shift + C did not lower him).
+
+- [x] E16 The last-seen footprints lay over his back while he still stood on the spot (seen as two black ovals after
+  a kill). The mark now stays off within 3 m of the place and fades in as he leaves.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.

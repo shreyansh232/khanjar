@@ -18,6 +18,8 @@ export interface BuildingSpec {
   /** Roof height. */
   readonly h: number;
   readonly style: BuildingStyle;
+  /** Where something is built against its climbable wall, so that it has no handholds: from, to along the wall (world X or Z). */
+  readonly bare?: readonly [from: number, to: number];
 }
 
 /** Wooden planks spanning streets at roof height — the rooftop escape route. */

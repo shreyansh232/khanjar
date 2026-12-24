@@ -19,12 +19,15 @@ npm run dev        # open the printed URL
 attack) · C let go · R restart. Xbox / standard gamepads work too (A jump, B let go, RT run, X strike).
 
 **Parkour** (modelled on the genre's free-run split, mechanics only; see `docs/PARKOUR_RESEARCH.md`):
+- **Shift alone** is enough for what his hands can reach at a run: a cart, a stall by the lip of its awning, a roof up to
+  1.9 m higher. He takes the edge, pulls, plants a foot on top and runs on.
 - **Free-run up — Shift + Space** (gamepad RT + A): run at anything and flow over it. Vaults carts and stalls,
   scrambles up facades hand over hand without stopping (the next reach starts before the last one settles),
   mantles the parapet and walks on across the roof, leaps roof gaps, catches ledges in mid-air.
 - **Free-run down — Shift + C** (gamepad RT + B): walk to a roof edge and lower over the parapet into a hang,
   then keep Shift + C held to climb down fast and drop clear at the bottom. At an edge with no ledges it steps off
   and rolls out of the drop. Drops over ~4 m end in a landing roll (smaller ones too while free-running down).
+- **Goods in front of a wall** are no obstacle: Space takes him up onto them and, still held, on up the wall.
 - **On a wall:** W (into the wall) or Space climbs, A / D shimmy along the ledge and round building corners,
   S (away from the wall) climbs down. **Space while holding A / D leaps** across a gap (past a balcony) to the next
   hold, or throws you off sideways when there is none; **S + Space** kicks off backwards; **C** lets go.

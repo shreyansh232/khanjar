@@ -52,6 +52,15 @@ export function hintStrength(from: { x: number; y: number; z: number }, at: { x:
   return clamp((HINT.range - distance) / (HINT.range - HINT.full), 0, 1);
 }
 
+/** The last-seen mark tells him nothing while he is still there: none within `near` m of the place, full from `far`. */
+const TRAIL = { near: 3, far: 6 } as const;
+
+/** How strongly to show where he was last seen, for someone at `from`: 0 (not at all) to 1. */
+export function trailStrength(from: { x: number; y: number; z: number }, at: { x: number; y: number; z: number }): number {
+  const distance = Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z);
+  return clamp((distance - TRAIL.near) / (TRAIL.far - TRAIL.near), 0, 1);
+}
+
 /** Room a marker's label takes, px. */
 const LABEL = { width: 170, height: 34 };
 

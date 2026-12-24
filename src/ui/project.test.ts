@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanceScale, hintStrength, overlapping, toScreen } from './project';
+import { distanceScale, hintStrength, overlapping, toScreen, trailStrength } from './project';
 
 describe('toScreen', () => {
   it('maps the centre of NDC to the centre of the screen', () => {
@@ -43,6 +43,24 @@ describe('hintStrength', () => {
   it('keeps quiet about another storey', () => {
     expect(hintStrength(here, { x: 5, y: 14, z: 0 })).toBe(0);
     expect(hintStrength(here, { x: 5, y: 2, z: 0 })).toBe(1);
+  });
+});
+
+describe('trailStrength', () => {
+  const place = { x: 4, y: 0, z: -2 };
+  const at = (metres: number) => trailStrength({ x: place.x + metres, y: 0, z: place.z }, place);
+
+  it('keeps the last-seen mark off him while he is still at the place', () => {
+    expect([at(0), at(1.5), at(3)]).toEqual([0, 0, 0]);
+  });
+
+  it('fades it in as he leaves', () => {
+    expect(at(4.5)).toBeCloseTo(0.5);
+    expect([at(6), at(40)]).toEqual([1, 1]);
+  });
+
+  it('shows it from a roof above the place', () => {
+    expect(trailStrength({ x: place.x, y: 7, z: place.z }, place)).toBe(1);
   });
 });
 
