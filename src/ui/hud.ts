@@ -4,7 +4,7 @@ import type { CombatView } from '../combat/director';
 import { RANGED } from '../combat/tuning';
 import { type AlertReason, events } from '../core/events';
 import type { MissionState } from '../core/types';
-import { element, loadTheme } from './theme';
+import { element } from './theme';
 
 export interface HudModel {
   state: MissionState;
@@ -88,7 +88,6 @@ export class Hud {
   private readonly shown = new Map<string, string | boolean>();
 
   constructor() {
-    loadTheme();
     const card = element('div', 'kh-objective', '<h2>Contract</h2>');
     card.append(this.objective, this.notes);
     const bar = element('div', 'kh-gaze-bar');

@@ -1,6 +1,5 @@
-// Rai Mukund, the mark: strolls his loop through the bazaar, pausing at stalls,
-// and bolts for the edge of the block if he sees a chase. Someone standing in his way gets a look, then
-// he steps round.
+// Rai Mukund, the mark: strolls his round, pausing where he has business, and bolts for a refuge if he sees a
+// chase. Someone standing in his way gets a look, then he steps round.
 import { Vector3 } from 'three';
 import type { Character, GameContext, Player } from '../core/types';
 import type { Vec2 } from '../world/layout';
@@ -30,6 +29,8 @@ export interface TargetView {
   readonly character: Character;
   /** After a cutscene borrowed his body: back to what he was doing. */
   resume(): void;
+  /** A scene laid him down with his feet pointing this way: he stays so. */
+  lieFacing(yaw: number): void;
 }
 
 export class Target implements TargetView {
@@ -73,6 +74,11 @@ export class Target implements TargetView {
     this.body.flinch(push, force);
   }
 
+  lieFacing(yaw: number): void {
+    this.body.facing = yaw;
+    this.character.root.rotation.y = yaw;
+  }
+
   resume(): void {
     if (this.body.alive) this.body.animate(this.pause > 0 ? 'idle' : 'walk', false, true);
   }
@@ -86,7 +92,7 @@ export class Target implements TargetView {
         { position: player.position, space: PLAYER_SPACE },
         ...guards.filter((g) => g.alive).map((g) => ({ position: g.position, space: BODY_SPACE })),
       ];
-      if (goal) this.flee(goal, dt);
+      if (goal) this.flee(goal, dt, others);
       else if (wasFleeing || this.returning) this.returnToRoute(dt);
       else this.stroll(dt, others);
       keepApart([this.shoved], others, dt);
@@ -135,8 +141,10 @@ export class Target implements TargetView {
       && (p.x - x) * (waypoint.x - x) + (p.z - z) * (waypoint.z - z) > 0);
   }
 
-  private flee(goal: P2, dt: number): void {
-    this.fleeArrived = this.body.navigate(this.ctx.collision, goal, FLEE_SPEED, dt);
+  private flee(goal: P2, dt: number, others: readonly Fixed[]): void {
+    // Someone standing on the spot itself: near enough will do, or he would run against him for good.
+    const taken = distanceXZ(this.position, goal) < IN_WAY && this.inWay(goal, others) !== undefined;
+    this.fleeArrived = taken || this.body.navigate(this.ctx.collision, { ...goal, y: 0 }, FLEE_SPEED, dt);
     this.body.animate(this.fleeArrived ? 'idle' : 'run');
   }
 

@@ -2,10 +2,12 @@
 // soft-lock, pickup, caches, HUD count) and the mini-map. Staged on the open street south of the bazaar:
 // the player at (0, -36) facing north (+Z). Run: node e2e/weapons.e2e.mjs
 import { bootGame } from './harness.mjs';
+import { onTheFrame } from './onTheFrame.mjs';
 import { reactingWith } from './reactToLoose.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
+const { seenWithin } = onTheFrame(run);
 const reactToLoose = reactingWith(run);
 let failed = 1;
 
@@ -110,15 +112,16 @@ try {
   await park([a0]);
   await place(a0, 0, -8, [0, -36]);
   await watch('mission.guards[' + a0 + '].position', [3.4, 1.0, -2.2]);
+  // Watched from before he is roused: a draw is over in a second, and a look from here can come after it.
+  const drawn = seenWithin(3, (i) => window.__khanjar.mission.guards[i].archery.phase === 'draw' && window.__khanjar.mission.combat.ranged.underFire, a0);
   await hunt(a0);
-  await game.waitGame(0.55);
-  const drawing = await run((i) => ({ phase: window.__khanjar.mission.guards[i].archery.phase, under: window.__khanjar.mission.combat.ranged.underFire }), a0);
+  const drawing = await drawn;
   await game.shot('w01-archer-draws.png');
   const hit = await untilGame(async () => (await events('playerHurt')).length > 0, 4);
   const [start] = await events('arrowDraw');
   const [loose] = await events('arrowLoose');
   const [hurt] = await events('playerHurt');
-  check('an archer draws his bow (draw phase, under-fire flag)', drawing.phase === 'draw' && drawing.under, drawing);
+  check('an archer draws his bow (draw phase, under-fire flag)', drawing !== null, `after ${drawing} s`);
   check('the draw is a ~1 s telegraph: draw event, then loose', start && loose && loose.t - start.t > 0.85 && loose.t - start.t < 1.4, { start: start?.t, loose: loose?.t });
   check('the arrow is a real projectile that hits the player for damage', hit && hurt?.damage === 16 && hurt.health === 84, hurt);
   check('the arrow travels (flight takes time)', hurt && loose && hurt.t - loose.t > 0.4, { flight: hurt?.t - loose?.t });
@@ -170,8 +173,10 @@ try {
   const rolled = await state();
   const sidestep = await game.player();
   const rolls = (await events('dodge')).length;
+  // Every loose since the reset: an earlier one than `loose` means the listener came too late for it.
+  const shots = (await events('arrowLoose')).map((e) => e.t);
   check('a roll under fire dodges the arrow', rolls >= 1 && rolled.hp === 100 && Math.abs(sidestep.x) > 1.5,
-    { rolls, ...rollTimes, x: sidestep.x, z: sidestep.z, rolled });
+    { rolls, ...rollTimes, shots, x: sidestep.x, z: sidestep.z, rolled });
   await game.waitGame(0.6);
 
   // --- Space rolls too while an archer draws (the jump stands aside) ----------------------------------------------------

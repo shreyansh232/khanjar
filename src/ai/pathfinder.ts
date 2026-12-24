@@ -17,6 +17,8 @@ const STALL_SECONDS = 0.7;
 const BALK_SECONDS = 2;
 /** A corner this close has been reached, m. */
 const WAYPOINT_REACHED = 0.25;
+/** And this close he is on it, m. */
+const ON_THE_CORNER = 0.02;
 /** Farther than this, do not bother checking for a clear straight line every frame, m. */
 const SIGHTLINE = 40;
 
@@ -102,7 +104,7 @@ export class PathFollower {
       this.version = finder.grid.version;
       finder.request(this);
     }
-    while (this.points.length && distanceXZ(this.position, this.points[0]) < WAYPOINT_REACHED) this.points.shift();
+    while (this.points.length && this.passed(finder.grid)) this.points.shift();
     if (this.points.length) {
       this.vouched = true;
       return this.points[0];
@@ -113,6 +115,17 @@ export class PathFollower {
     // As near as he can get: standing here is not being stuck.
     this.stalledFor = 0;
     return null;
+  }
+
+  /**
+   * The next corner is done with: he is near enough, and the leg after it is clear from where he stands. The
+   * planner only vouched for that leg from the corner itself, so short of a clear one he walks right up to it.
+   */
+  private passed(grid: NavGrid): boolean {
+    const [corner, after] = this.points;
+    const gap = distanceXZ(this.position, corner);
+    if (gap >= WAYPOINT_REACHED) return false;
+    return gap < ON_THE_CORNER || !after || grid.walk(grid.settle(this.position), after.x, after.z) !== null;
   }
 
   /** Call after each step along `steer`'s heading; true once the body has refused a sound one for too long. */

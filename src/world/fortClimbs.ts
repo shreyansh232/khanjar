@@ -1,7 +1,7 @@
 // Every climbable face of the fort, as plain data the ledge system (ledges.ts) turns into holds: the curtain
 // walls' outer faces and the inner wall, and the sides of the buildings marked `climb`. Each face is keyed
 // by the tag its wall colliders carry, so the climber only grabs the face it actually stands at.
-import { SIDES, NORMALS, blockSpec, sideTag, type Block } from './fortBuild';
+import { SIDES, NORMALS, sideSpec, type Block } from './fortBuild';
 import { BLOCKS } from './fortBlocks';
 import { WALLS } from './fortLayout';
 import type { BuildingSpec } from './layout';
@@ -18,7 +18,7 @@ function blockFaces(b: Block): ClimbFace[] {
     const climb = b[side].climb;
     if (!b[side].wall || !climb) return [];
     const width = side === 'n' || side === 's' ? b.x1 - b.x0 : b.z1 - b.z0;
-    return [{ spec: blockSpec(b, sideTag(b, side)), normal: NORMALS[side], width, kind: climb }];
+    return [{ spec: sideSpec(b, side), normal: NORMALS[side], width, kind: climb }];
   });
 }
 

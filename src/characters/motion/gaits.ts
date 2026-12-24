@@ -49,6 +49,8 @@ const STEPPING = 0.6;
 const FLOW_FOLLOW = 13;
 /** Even when a wall stops him dead, his legs change pace no faster than this, m/s²: they swing in, they do not jump. */
 const FLOW_MOST = 30;
+/** He stands with his left foot a little ahead, so the right one takes the first step: where in the cycle the feet are like that. */
+const FIRST_STEP = 0.16;
 /** Shortest time from standing to a full step, or back, s. */
 const STEP_IN = 0.16;
 /**
@@ -120,8 +122,7 @@ export class GaitBlend {
     const lost = dt > 0 && !this.resting ? (Math.hypot(this.left, this.ahead) - speed) * FLOW_FOLLOW : 0;
     this.checking = smoothstep((lost - CHECK.from) / (CHECK.full - CHECK.from));
     const goal = Math.min(1, Math.max(0, (speed - STANDING) / (STEPPING - STANDING)));
-    // He stands with his left foot forward, so the right one takes the first step: the cycle at the left's contact.
-    if (this.stepping <= 0) this.phase = 0;
+    if (this.stepping <= 0) this.phase = FIRST_STEP;
     const change = Math.hypot(left - this.left, ahead - this.ahead);
     const k = this.resting || this.stepping <= 0 ? 1
       : Math.min(1 - Math.exp(-FLOW_FOLLOW * dt), change > 0 ? (FLOW_MOST * dt) / change : 1);

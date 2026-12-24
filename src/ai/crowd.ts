@@ -16,6 +16,9 @@ const CROWD_SEED = 1656;
 const FLEE_SECONDS = 5;
 const FLEE_SPEED = 3.6;
 const FLEE_LOOKAHEAD = 4;
+/** A runner covering less than this share of his stride is up against something, and turns this much, rad. */
+const HELD = 0.3;
+const SWERVE = Math.PI / 2;
 
 export class Crowd {
   /** The bazaar's own groups. */
@@ -63,7 +66,7 @@ export class Crowd {
       const distance = distanceXZ(body.position, at);
       if (distance > radius) continue;
       if (!nearest || distance < distanceXZ(nearest.position, at)) nearest = body;
-      this.flights.set(body, { from: { x: at.x, z: at.z }, left: FLEE_SECONDS });
+      this.flights.set(body, { from: { x: at.x, z: at.z }, left: FLEE_SECONDS, swerve: this.flights.get(body)?.swerve ?? 0 });
     }
     if (!nearest || !this.scares.startles(at)) return;
     const p = nearest.position;
@@ -100,12 +103,11 @@ export class Crowd {
         this.flights.delete(body);
         continue;
       }
-      const away = Math.atan2(body.position.x - flight.from.x, body.position.z - flight.from.z);
-      const goal = {
-        x: body.position.x + Math.sin(away) * FLEE_LOOKAHEAD,
-        z: body.position.z + Math.cos(away) * FLEE_LOOKAHEAD,
-      };
-      body.dash(this.ctx.collision, goal, FLEE_SPEED, dt);
+      const { x, z } = body.position;
+      const heading = Math.atan2(x - flight.from.x, z - flight.from.z) + flight.swerve;
+      body.dash(this.ctx.collision, { x: x + Math.sin(heading) * FLEE_LOOKAHEAD, z: z + Math.cos(heading) * FLEE_LOOKAHEAD }, FLEE_SPEED, dt);
+      // Up against something: try one side, then the other, then farther round, rather than run on the spot.
+      if (distanceXZ(body.position, { x, z }) < FLEE_SPEED * dt * HELD) flight.swerve = flight.swerve > 0 ? -flight.swerve : SWERVE - flight.swerve;
       body.animate('run');
     }
   }

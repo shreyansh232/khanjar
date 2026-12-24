@@ -56,9 +56,11 @@ export interface RowParams {
   readonly shelfDepth: number;
   readonly full: Span;
   readonly balconyU: number | null;
+  /** A stretch of the wall without any handholds. */
+  readonly bare?: Span;
 }
 
-export function buildRows({ top, shelfDepth, full, balconyU }: RowParams): LedgeRow[] {
+export function buildRows({ top, shelfDepth, full, balconyU, bare }: RowParams): LedgeRow[] {
   const cornice = top - 0.12;
   const row = (y: number, feet: number): LedgeRow => ({
     y, out: BAND_DEPTH, feet, shelf: false, spans: spansAround(full, feet, balconyU),
@@ -73,15 +75,19 @@ export function buildRows({ top, shelfDepth, full, balconyU }: RowParams): Ledge
     rows.push(row(y, y - CLIMBER.hang));
   }
   rows.push(row(cornice, cornice - CLIMBER.hang));
-  return rows;
+  return bare ? rows.map((r) => ({ ...r, spans: r.spans.flatMap((span) => without(span, bare)) })) : rows;
 }
 
 /** Full-width runs, minus the balcony when the climber's body (feet to head) would pass through it. */
 function spansAround(full: Span, feet: number, balconyU: number | null): Span[] {
   const overlaps = feet + CLIMBER.standingHeight > BALCONY_Y.bottom && feet < BALCONY_Y.top;
   if (balconyU === null || !overlaps) return [full];
-  const gap: Span = [balconyU - BALCONY_HALF_WIDTH, balconyU + BALCONY_HALF_WIDTH];
-  return ([[full[0], gap[0]], [gap[1], full[1]]] as Span[]).filter(([a, c]) => c - a >= CLIMBER.handSpacing);
+  return without(full, [balconyU - BALCONY_HALF_WIDTH, balconyU + BALCONY_HALF_WIDTH]);
+}
+
+/** What `gap` leaves of `span` that a climber has room to hang from. */
+function without([from, to]: Span, gap: Span): Span[] {
+  return ([[from, Math.min(to, gap[0])], [Math.max(from, gap[1]), to]] as Span[]).filter(([a, c]) => c - a >= CLIMBER.handSpacing);
 }
 
 /** Intervals the body centre may occupy on `row`: each span shrunk by half the hand spacing. */

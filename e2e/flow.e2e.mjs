@@ -125,10 +125,22 @@ try {
   const drums = await run(() => window.__drums);
   check('word spreads until the whole garrison is looking, under the drum', wave.at(-1) === atOnce.live && wave[0] < wave.at(-1) && drums >= 3, { atOnce, wave, drums });
   await game.shot('f04-roused.png');
-  const pinned = await run(() => [...document.querySelectorAll('.kh-opportunity')].map((el) => el.textContent).filter((text) => /quiet/.test(text)));
+  // A mark is written only while it is in view, so he looks all the way round and each view is read by itself.
+  const views = await run(async () => {
+    const { player } = window.__khanjar;
+    const seen = [];
+    for (let i = 0; i < 8; i++) {
+      player.camera.yaw = (i * Math.PI) / 4;
+      player.camera.snap(player.position);
+      for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+      seen.push([...document.querySelectorAll('.kh-opportunity:not(.kh-hidden)')].map((el) => el.textContent.replace(/[\d.]+ ?m\b/, '').trim()));
+    }
+    return seen;
+  });
+  const pinned = [...new Set(views.flat().filter((text) => /quiet/.test(text)))];
   check('the pigeon he sent up marks the quietest way out, and only one', pinned.length === 1 && /The (gate|drain), quiet/.test(pinned[0]), pinned);
-  const drains = await run(() => [...document.querySelectorAll('.kh-opportunity:not(.kh-hidden)')].map((el) => el.textContent).filter((text) => /drain/i.test(text)));
-  check('the drain is marked once, not twice over itself', drains.length === 1, drains);
+  const drains = Math.max(...views.map((view) => view.filter((text) => /drain/i.test(text)).length));
+  check('the drain is marked once, not twice over itself', drains === 1, views);
 
   // --- Falling, and going on ----------------------------------------------------------------------------------------------
   await run(() => { window.__khanjar.player.kill = window.__realKill; window.__khanjar.player.kill(); });

@@ -5,7 +5,7 @@ import type { CollisionWorld } from '../core/collision';
 import { SUN_DIRECTION } from '../render/sun';
 import type { CameraKey } from './keyframes';
 import type { Face, Performer } from './performer';
-import { ELBOW_ROOM, framed, pickSingle, pickTwo, project, visibility, type Line, type Picked, type Surroundings } from './picker';
+import { ELBOW_ROOM, framed, onHisBack, pickSingle, pickTwo, project, visibility, type Line, type Picked, type Surroundings } from './picker';
 import { spaceAround, type Space } from './space';
 
 /** How far around the actors the set is read, m; and how far they may move before it is read again. */
@@ -29,6 +29,8 @@ export interface FrameOpts {
   readonly push?: number;
   /** Keeps the camera this far from everyone, m, where there is room to: someone is about to fall. */
   readonly berth?: number;
+  /** The floor where the subject is about to come down: the camera keeps its berth from the whole way there. */
+  readonly fallsTo?: Vector3;
   /** Who should not be seen in this shot, by id. */
   readonly without?: readonly string[];
 }
@@ -84,8 +86,14 @@ export class Operator {
   /** One face. */
   single(id: string, opts: FrameOpts): CameraKey[] {
     const subject = this.performer(id).face();
-    const around = this.surroundings(subject.at, new Map([[id, subject]]), opts.without);
-    const picked = pickSingle({ subject, size: opts.size, line: this.line(id, opts.with) }, around);
+    const fall = opts.fallsTo && { a: subject.at, b: opts.fallsTo };
+    const around = { ...this.surroundings(subject.at, new Map([[id, subject]]), opts.without), fall };
+    const line = this.line(id, opts.with);
+    let picked = withRoom(opts.berth, (berth) => pickSingle({ subject, size: opts.size, line }, { ...around, berth }));
+    // No such view in a place this tight (a stair): closer up, rather than from behind a wall.
+    for (const size of [SIZE.medium, SIZE.close]) {
+      if (picked.score < HOPELESS && size > opts.size) picked = pickSingle({ subject, size, line }, around);
+    }
     this.subjects = [id];
     this.shaded = picked.shade;
     this.keepSide(id, opts.with, picked.side);
@@ -99,9 +107,7 @@ export class Operator {
     const around = this.surroundings(middle, new Map([[a, faces[0]], [b, faces[1]]]), opts.without);
     const line = this.line(a, b);
     const brief = { subjects: faces, size: opts.size, line: line && { ...line, side: line.side || betterSide(faces, line, around) } };
-    let picked = pickTwo(brief, { ...around, berth: opts.berth });
-    // Tighter than asked is still better than losing a face.
-    for (let berth = (opts.berth ?? 0) * 0.7; picked.score < HOPELESS && berth > ELBOW_ROOM; berth *= 0.7) picked = pickTwo(brief, { ...around, berth });
+    const picked = withRoom(opts.berth, (berth) => pickTwo(brief, { ...around, berth }));
     // No room for both (a stair, a doorway): the one who matters, alone, beats two halves.
     if (picked.score < HOPELESS) return this.single(a, { ...opts, size: SIZE.medium, with: b });
     this.subjects = [a, b];
@@ -172,9 +178,17 @@ export class Operator {
   }
 }
 
-/** The side of the line from which both close-ups that will follow look best. */
+/** Picks with the room asked for, then with less: tighter than asked is still better than losing a face. */
+function withRoom(asked: number | undefined, pick: (berth: number | undefined) => Picked): Picked {
+  let picked = pick(asked);
+  for (let berth = (asked ?? 0) * 0.7; picked.score < HOPELESS && berth > ELBOW_ROOM; berth *= 0.7) picked = pick(berth);
+  return picked;
+}
+
+/** The side of the line from which both close-ups that will follow look best; a man on his back has only one good side. */
 function betterSide(faces: readonly [Face, Face], line: Line, around: Surroundings): number {
-  const worst = (side: number): number => Math.min(...faces.map((subject) => pickSingle({ subject, size: SIZE.close, line: { ...line, side } }, around).score));
+  const fallen = faces.filter(onHisBack);
+  const worst = (side: number): number => Math.min(...(fallen.length ? fallen : faces).map((subject) => pickSingle({ subject, size: SIZE.close, line: { ...line, side } }, around).score));
   return worst(1) >= worst(-1) ? 1 : -1;
 }
 

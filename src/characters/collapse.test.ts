@@ -70,6 +70,17 @@ describe('LimpBody', () => {
     const { joints } = fall(man(), { x: 0, z: -1, force: 2.2 }, FLAT, (_x, _y, z) => z < -0.35);
     for (const [name, at] of joints) expect(at.z, name).toBeGreaterThan(-0.45);
   });
+
+  it.each<[string, SolidAt]>([
+    ['where everything about him is solid', () => true],
+    ['in a passage as wide as his shoulders', (x) => Math.abs(x) > 0.4],
+    ['in a corner', (x, _y, z) => x > 0.35 || z < -0.3],
+  ])('does not stay on his feet %s', (_where, solid) => {
+    for (const [x, z] of [[0, -1], [1, 0], [0.7, -0.7]]) {
+      const { joints } = fall(man(), { x, z, force: 1.5 }, FLAT, solid);
+      expect(joints.get('Head')!.y, `struck toward ${x}, ${z}`).toBeLessThan(0.6);
+    }
+  });
 });
 
 describe('Dropped', () => {

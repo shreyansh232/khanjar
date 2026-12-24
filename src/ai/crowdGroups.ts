@@ -17,8 +17,11 @@ const RETURN_DISTANCE = 1.5;
 const RETURN_SPEED = 1.4;
 const DRIFT_SPEED = 0.8;
 
-/** Who is running from what, and for how much longer. Shared by every group in the crowd. */
-export type Flights = Map<Body, { from: P2; left: number }>;
+/**
+ * Who is running, from where, for how much longer, and how far round from straight away he has had to turn.
+ * Shared by every group in the crowd.
+ */
+export type Flights = Map<Body, { from: P2; left: number; swerve: number }>;
 
 export interface CrowdGroup {
   /** Where the group is now, whether or not anyone is standing there. */

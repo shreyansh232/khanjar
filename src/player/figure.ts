@@ -23,6 +23,8 @@ export class PlayerFigure {
   private readonly wallHand: WallHand;
   /** How much this frame of a blow is turned onto its man. */
   private aimed: ActionStep['aimed'];
+  /** Hands and feet this frame's move holds to the world. */
+  private held: ActionStep['limbs'];
 
   constructor(private readonly ctx: GameContext, private readonly body: PlayerBody) {
     this.character = ctx.characters.create('player', 0);
@@ -40,6 +42,17 @@ export class PlayerFigure {
       const { x, y, z } = this.body.position;
       events.emit('footstep', { at: { x, y, z }, surface: this.body.surface, speed, by: 'player' });
     });
+  }
+
+  /** Shows one frame of a scripted move. */
+  act({ anim, clipTime, aimed, limbs }: ActionStep): void {
+    if (clipTime === undefined) this.play(anim, { once: true, fade: 0.08 });
+    else {
+      this.play(anim, { once: true, fade: 0.2 });
+      this.character.play(anim, { at: clipTime });
+    }
+    this.aimed = aimed;
+    this.held = limbs;
   }
 
   play(name: AnimName, opts?: { once?: boolean; fade?: number }): void {
@@ -68,15 +81,11 @@ export class PlayerFigure {
     // On a climb his hands belong to the ledges.
     if (this.body.mode !== 'climb') {
       const hand = this.wallHand.update(dt, this.body, stance === null);
-      this.character.setLimbTargets(this.aimed ? { ...hand, aimed: this.aimed } : hand);
+      this.character.setLimbTargets(this.held ?? (this.aimed ? { ...hand, aimed: this.aimed } : hand));
     }
     this.aimed = undefined;
+    this.held = undefined;
     this.character.update(dt);
-  }
-
-  /** For the coming frame only: a blow is turned onto the man it is meant for. */
-  aim(aimed: ActionStep['aimed']): void {
-    this.aimed = aimed;
   }
 
   follow(): void {

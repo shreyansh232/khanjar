@@ -64,7 +64,7 @@ export function rows(t: Tally): Row[] {
   ];
 }
 
-const FALLEN = 'The qiladar’s men leave you in the dust of the fort. By morning someone will write that a Rajput did it.';
+const FALLEN = 'The qiladar’s men leave you in the dust. By morning someone will write that a Rajput did it.';
 
 /** The last page's own words: who has the book now, and who has seen his face. */
 export function closing(complete: boolean, { seen }: Tally, book: boolean): string {

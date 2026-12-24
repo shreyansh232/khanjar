@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { chromium } from 'playwright-core';
+import * as playwright from 'playwright-core';
 import { createServer } from 'vite';
 
 /** Newest Chrome-for-Testing build already in the Playwright cache. */
@@ -34,13 +34,18 @@ const GPU_ARGS = process.platform === 'darwin' && !process.env.SOFTWARE_GL
   ? ['--use-angle=metal', '--ignore-gpu-blocklist']
   : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
+/** Starts Chromium (the build found above), or Playwright's own WebKit or Firefox. */
+function launch(name) {
+  return name === 'chromium' ? playwright.chromium.launch({ executablePath: findChromium(), args: GPU_ARGS }) : playwright[name].launch();
+}
+
 /**
  * A browser with one empty page. Now and then, when several start at once, the page's process never comes up and
  * Playwright would wait for ever: after 30 s that browser is given up and a second one tried.
  */
-async function openPage(viewport) {
+export async function openPage(viewport, name = 'chromium') {
   for (const last of [false, true]) {
-    const browser = await chromium.launch({ executablePath: findChromium(), args: GPU_ARGS });
+    const browser = await launch(name);
     const page = await Promise.race([browser.newPage({ viewport }), sleep(30_000, null, { ref: false })]);
     if (page) return { browser, page };
     console.log(`the browser opened no page within 30 s${last ? '' : ', trying another'}`);

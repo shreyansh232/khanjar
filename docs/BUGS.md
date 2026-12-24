@@ -34,7 +34,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] A15 **Drop attack pressed mid-action**: phantom swing + yaw snap. performLeapStrike returns success.
 - [x] A16 Visible ledge ends run 0.25–0.4 m past grabbable spans near corners/balconies — align drawn bands with spans.
 - [x] A17 (hang-drop, small push; no lowering anim) Climb down from row 0 is a plain 1.35 m drop — hang-drop with a small landing.
-- [ ] A18 (feature) drop-to-hang from roof edges; corner wrap; climb-leap (up/side/back).
+- [x] A18 (feature) drop-to-hang from roof edges (Shift + C); corner wrap; climb-leap (side, back). A leap straight up is not
+  there: Shift + Space climbs hand over hand without a stop.
 
 ## B. Combat / AI / audio (owner: combat fixer)
 - [x] B1 **Late dodge (last ~0.1 s) ignored or doesn't avoid the blow** (playerControl.ts:176 mode/striking gate; i-frame
@@ -122,6 +123,60 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   twice, and the second report read as a new loss. Only the loss of a held lock pauses now.
 - [x] D22 A roll took its direction from the drawn lens, walking from the mouse's yaw: with the lens swung round to see
   past scenery, a roll pressed sideways went forward or back, into the arrow. Both now read `Player.controlYaw`.
+- [x] D23 The lock, the strike and the thrown knife also read the drawn lens: swung aside, they chose whoever it
+  happened to face. All read `Player.controlYaw`. The minimap and markers stay with the lens, being about the screen.
+- [x] D24 In a fight, a guard within 3.4 m took every strike from the mark at arm's length: the prompt was lost and E
+  hit the guard. The mark is now chosen like one more man (`meansMark`); ring, prompt and blade name the same one.
+  Known consequence: during a streak, a nearer mark is chosen before a guard a chain kill would have felled.
 
-Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity, volume and
-quality are set in the pause menu but applied by the camera, mixer and renderer owners' branches.
+- [x] D25 E beside the clerk killed him and not Rai Mukund: outside a fight the strike took whoever was nearest, and
+  the prompt used a different rule (so E could also kill a man it had not named, behind or beside). One choice now
+  (`victimAtHand`) drives strike, ring and prompt; a passer-by is struck only when faced, within 1.3 m.
+- [x] D26 A guard who left a fight kept his half-swung blow, which landed with little or no warning when he returned
+  (after the last words, say). He drops it (`EnemyFighter.standDown`).
+- [x] D27 After the last words a guard a step away had forgotten him: the scene's time ran out the clock of his chase.
+  A scene now takes no time from a hunt: hunting guards stand through it (`PlayerSighting.scene`), and arrows in the
+  air are taken away as it starts. The 1.5 s grace after it stays.
+
+## E. Play-through of the combined build (owner: bug fixer)
+
+- [x] E1 In the first street, a passer-by at arm's length set off the lesson "Behind him, unseen: one strike is
+  enough." The lesson now needs a foe at hand (`Combat.foeAtHand`); the prompt still names him.
+
+- [x] E2 A guard coming down the ward's north stair after a man below could walk on the spot against its side for
+  good: following the path loosely, the edge of his feet carried him up the flight, where he could neither go on nor
+  step down. A walker now refuses what the planner refuses (`NavGrid.creeps`).
+
+- [x] E3 The last page of a man killed in the bazaar or on the maidan said he lay "in the dust of the fort". It now
+  says only that he lies in the dust.
+
+- [x] E4 (visuals) Fixed for the old heads: headwear sits higher and tips back; the new people have their own. Was: turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
+  the last words. The rebuilt people were not yet in the build played; not checked against them.
+- [ ] E5 (story, visuals) Last words: the shot answering Mukund shows the top of Arman's turban and no face.
+- [ ] E6 (render) A scene cutting to a view not yet drawn stalls for up to 2 s (measured with the machine loaded at
+  20 to 40; needs a quiet measurement).
+- [ ] E7 (design) The gate stands open with its two guards well to the sides: a man alone walks through unchallenged,
+  so falling in with the porters buys little.
+- [x] E8 (story) Fixed: the hint is up for 5 s as a scene opens, and a click brings it back. Was: the hint for skipping a scene appears only after Enter, Space or A; a mouse click shows nothing, and
+  the prologue runs two minutes.
+
+- [x] E9 (found by mechanics) One of Mukund's two refuges was inside the inner wall's stone. With no height asked
+  for, the path finder found a floor there: the top of the wall. Seeing a fight he ran out of the palace, up the north
+  stair and along the ramparts. His refuges are now the inner gate and his desk, he stays on the ground, and a man
+  waiting on the spot no longer leaves him running against him.
+
+- [x] E10 (asked after E9) A goal inside stone with no height asked for was still found a place on top of the stone:
+  a man circling the player in a fight, or anyone sent to such a spot, could set off for the wall walk. It now means
+  the floor beside it, at the walker's own height.
+- [x] E11 (found by the check of every fixed destination) Two of the three freed prisoners were sent into houses
+  beside the road. They never got there, and ran on the spot outside the gate for the rest of the mission.
+
+- [x] E12 (found by sending the garrison all over the fort) A guard sent after a man could be left walking to and fro
+  for the rest of the mission: at the slot between two roofs of the east range, and at the head of the north stair. A
+  crack is now strode over or not at all, and a corner of his path is not given up until the next leg is clear.
+
+- [x] E13 A townsman running from trouble into a wall ran there on the spot until he calmed down (about one in
+  seven of those scared in the streets). He now turns along it.
+
+Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
+apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.

@@ -7,6 +7,7 @@ import { Bystander } from '../ai/bystander';
 import { Crowd } from '../ai/crowd';
 import { BODY_SPACE, keepApart, PLAYER_SPACE } from '../ai/separation';
 import { countWithin, DETECTION, isBlended } from '../ai/detection';
+import { p2 } from '../ai/geometry';
 import type { GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
 import { Target, type TargetView } from '../ai/target';
@@ -16,10 +17,11 @@ import { timeWarp } from '../combat/timeWarp';
 import { events } from '../core/events';
 import type { GameContext, Mission, MissionState, Player } from '../core/types';
 import { FORT_PLAN } from '../world/fortPlan';
-import { PLAYER_SPAWN, type Vec2 } from '../world/layout';
+import { PLAYER_SPAWN } from '../world/layout';
 import type { Minimap } from '../ui/minimap';
 import { HoldToRestart } from '../ui/restartHold';
-import { EndScreen, TitleScreen } from '../ui/screens';
+import { EndScreen } from '../ui/screens';
+import type { TitlePage } from '../ui/titlePage';
 import { Alarms } from './alarms';
 import { Doors } from './doors';
 import { Flow } from './flow';
@@ -90,30 +92,22 @@ const FEEDBACK: Record<string, string> = {
   backDoor: 'Back door unbarred — a quiet way out',
   ledger: 'Ledger taken',
 };
-/** Where Mukund runs when he sees a fight: the inner gate's passage. */
-const REFUGE: readonly Vec2[] = [[-127, 0], [-127, 7]];
 /** The desk waypoint and the fountain waypoint of his loop, where he stops. */
 const PAUSE_AT: ReadonlySet<number> = new Set([0, 5]);
 /** How high on a fallen man a witness must see, m. */
 const BODY_HEIGHT = 0.5;
 /** The munshi stands at his desk, this far to the side, m. */
 const MUNSHI_OFFSET = 1.1;
-/** The prisoners' run: out through the gate and down the road. */
-const BREAKOUT_ROUTE = [
-  { x: FORT_PLAN.gate.x - 2, z: FORT_PLAN.gate.z + 1 },
-  { x: FORT_PLAN.gate.x + 12, z: FORT_PLAN.gate.z + 4 },
-  { x: FORT_PLAN.gate.x + 28, z: FORT_PLAN.gate.z + 8 },
-];
 
-export function createMission(ctx: GameContext, player: Player): KhanjarMission {
+export function createMission(ctx: GameContext, player: Player, titlePage: TitlePage): KhanjarMission {
   const crowd = new Crowd(ctx);
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
-  const target = new Target(ctx, FORT_PLAN.targetRoute, REFUGE, PAUSE_AT);
+  const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', 500);
   const { guards: garrison, watch, havildar } = buildGarrison(ctx, ctx.collision);
   const guards = [...garrison, ...watch];
   const doors = new Doors(ctx.scene);
-  const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, BREAKOUT_ROUTE);
+  const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, FORT_PLAN.breakoutRoute.map(p2));
   const done = new Set<Optional>();
   const opportunities = buildOpportunities({ collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done });
   const flow = new Flow({
@@ -144,7 +138,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   let blindTime = 0;
   placeMunshi();
 
-  const titleScreen = new TitleScreen(() => {
+  titlePage.whenBegun(() => {
     ctx.input.lockPointer();
     flow.begin();
     dispatch('begin');
@@ -165,7 +159,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
   function handleScreens(dt: number): void {
     const over = state === 'complete' || state === 'failed';
     const held = restartHold.update(dt, ctx.input.isDown('KeyR'), isLive(state));
-    if (state === 'title' && confirmPressed()) titleScreen.begin();
+    if (state === 'title' && confirmPressed()) titlePage.begin();
     else if (state === 'failed' && flow.checkpoint && confirmPressed()) resume();
     else if (held || (over && (confirmPressed() || ctx.input.wasPressed('KeyR')))) restart();
   }
@@ -242,7 +236,7 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     return isBlended({ mode: player.mode, gait: player.gait, onRoof: player.onRoof, neighbours });
   }
 
-  function updateActors(dt: number, watching: boolean, markHeld = false): void {
+  function updateActors(dt: number, watching: boolean, scene?: { markHeld: boolean }): void {
     const obstacles = [player.position, target.position, ...guards.map((g) => g.position)];
     crowd.update(dt, obstacles);
     porters.update(dt, [
@@ -252,10 +246,10 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
     prisoners.update(dt);
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
-    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale });
+    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale, scene: !!scene });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
-    if (!markHeld) target.update(dt, guards, player);
+    if (!scene?.markHeld) target.update(dt, guards, player);
     clerk.update(dt);
     munshi.update(dt);
   }
@@ -313,13 +307,13 @@ export function createMission(ctx: GameContext, player: Player): KhanjarMission 
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');
-      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: mostAlert(guards), inFight: combat.inFight, strikeReady: combat.strikeReady() });
+      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: mostAlert(guards), inFight: combat.inFight, strikeReady: combat.foeAtHand() });
       updateOverlay(realDt);
       timeWarp.tick(realDt);
     },
     ambient(dt: number, markHeld = false) {
       blindTime = WATCH_GRACE;
-      updateActors(dt, false, markHeld);
+      updateActors(dt, false, { markHeld });
     },
     restart,
   };

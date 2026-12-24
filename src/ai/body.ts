@@ -93,10 +93,10 @@ export class Body {
     collision.move(this.position, STEP.set(dx, -0.02, dz), BODY_RADIUS, BODY_HEIGHT);
   }
 
-  /** Gives way to another body: through the world, but never over an edge. */
+  /** Gives way to another body: through the world, but never where he would not walk. */
   nudge(dx: number, dz: number): void {
     pathfinderFor(this.world).grid.refresh();
-    if (!this.dropsAt(this.world, { x: this.position.x + dx, z: this.position.z + dz })) this.push(this.world, dx, dz);
+    if (!this.forbids(this.world, { x: this.position.x + dx, z: this.position.z + dz })) this.push(this.world, dx, dz);
   }
 
   turnTo(heading: number, dt: number): void {
@@ -194,10 +194,15 @@ export class Body {
     this.turnTo(headingTo(this.position, watch), dt);
     const { x, z } = this.position;
     let to: P2 = next;
-    if (this.dropsAt(collision, to)) to = { x: next.x, z };
-    if (this.dropsAt(collision, to)) to = { x, z: next.z };
-    if (this.dropsAt(collision, to)) return;
+    if (this.forbids(collision, to)) to = { x: next.x, z };
+    if (this.forbids(collision, to)) to = { x, z: next.z };
+    if (this.forbids(collision, to)) return;
     collision.move(this.position, STEP.set(to.x - x, -0.5 * dt, to.z - z), BODY_RADIUS, BODY_HEIGHT);
+  }
+
+  /** Somewhere his own legs may not take him: off an edge, or up the side of a stair. */
+  private forbids(collision: CollisionWorld, next: P2): boolean {
+    return this.dropsAt(collision, next) || pathfinderFor(collision).grid.creeps(next.x, next.z, this.position.y);
   }
 
   private dropsAt(collision: CollisionWorld, next: P2): boolean {

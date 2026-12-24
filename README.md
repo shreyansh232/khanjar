@@ -19,6 +19,8 @@ npm run dev        # open the printed URL
 attack) · C let go · R restart. Xbox / standard gamepads work too (A jump, B let go, RT run, X strike).
 
 **Parkour** (modelled on the genre's free-run split, mechanics only; see `docs/PARKOUR_RESEARCH.md`):
+- **Shift alone** is enough for what his hands can reach at a run: a cart, a stall by the lip of its awning, a roof up to
+  1.9 m higher. He takes the edge, pulls, plants a foot on top and runs on.
 - **Free-run up — Shift + Space** (gamepad RT + A): run at anything and flow over it. Vaults carts and stalls,
   scrambles up facades hand over hand without stopping (the next reach starts before the last one settles),
   mantles the parapet and walks on across the roof, leaps roof gaps, catches ledges in mid-air.
@@ -84,13 +86,15 @@ bastions are bare.
 npm run typecheck  # TypeScript
 npm test           # unit tests (Vitest)
 npm run test:e2e   # full game loop in headless Chromium (Playwright), screenshots in e2e/shots/
+node e2e/arrival.e2e.mjs               # a first visit to a production build over a slow line, and one whose line breaks
 node e2e/combat.e2e.mjs                # melee checks
 node e2e/fort.e2e.mjs                  # the fort road, walls, rampart, stairs and garrison
 node e2e/tools/tour.mjs [outDir]       # fixed-camera screenshots of the world for visual review
 node e2e/tools/filmstrip.mjs fight-counter 24 0.08   # slow-motion contact sheet of a move (see scenarios.mjs)
+node e2e/tools/coldstart.mjs dist      # what a first visit over 20 Mbit/s fetches, how long it waits, and what the graphics card holds
 npm run build      # static build in dist/ — deploy anywhere (Vercel, Netlify, itch.io)
 ```
 
-Code map: `src/core` (contracts, collision, input) · `src/world` (map layout + visuals) ·
+Code map: `src/open.ts` (the way in: title page first, then the game) · `src/core` (contracts, collision, input) · `src/world` (map layout + visuals) ·
 `src/render` · `src/characters` · `src/player` · `src/ai` · `src/game` · `src/ui`.
-Design: [DESIGN.md](DESIGN.md). Asset licenses: `public/assets/*/ATTRIBUTION.md`.
+Design: [DESIGN.md](DESIGN.md). Asset licenses: `public/assets/*/ATTRIBUTION.md`, `src/ui/fonts/ATTRIBUTION.md`.
