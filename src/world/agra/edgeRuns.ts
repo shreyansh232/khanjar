@@ -12,6 +12,9 @@ import { OUTWARD, type Side } from './types';
 /** Height of the unseen walls: no jump from any roof clears it. */
 export const GUARD = 30;
 const WALL = 0.8;
+const THICK = 1.4;
+/** How far behind a run's face its unseen wall starts: a house is its own stop, so there only a leaper needs one. */
+const behind = (run: Run): number => (run.deep ? 0.25 : WALL);
 
 /** Trees in the plots behind the walls, seen over them. */
 export const PLOT_TREES: readonly TreeSpec[] = [
@@ -28,11 +31,19 @@ export function addEdgeRuns(kit: CityKit): void {
       const lofty = LOFTY.find((h) => h.id === `edge-${side}${i}`);
       if (lofty) loftyHouse(kit, lofty, OPPOSITE[side]);
       else gardenWall(kit, side, run);
-      const back = lofty ? 0.25 : WALL;
-      kit.collide(strip(side, run.from, run.to, run.at, back, back + 1.4, lofty ? run.h : 0, GUARD), 'bounds');
+      kit.collide(strip(side, run.from, run.to, run.at, behind(run), behind(run) + THICK, lofty ? run.h : 0, GUARD), 'bounds');
     });
-    for (let i = 1; i < runs.length; i++) if (runs[i - 1].to === runs[i].from) link(kit, side, runs[i - 1], runs[i]);
+    // By place, not by the order they are written in: the south side is listed from the far end back.
+    const along = [...runs].sort((a, b) => a.from - b.from);
+    for (let i = 1; i < along.length; i++) if (along[i - 1].to === along[i].from) link(kit, side, along[i - 1], along[i]);
   }
+  corner(kit);
+}
+
+/** Where the north side meets the west one, each unseen wall stops at its own run's end: this is the piece between. */
+function corner(kit: CityKit): void {
+  const [north, west] = (['n', 'w'] as const).map((side) => EDGE_RUNS.find(([s]) => s === side)![1].at(-1)!);
+  kit.collide([north.to, 0, west.to, west.at + behind(west) + THICK, GUARD, north.at + behind(north) + THICK], 'bounds');
 }
 
 const OPPOSITE: Record<EdgeSide, Side> = { n: 's', w: 'e', s: 'n' };
@@ -45,11 +56,12 @@ function link(kit: CityKit, side: EdgeSide, a: Run, b: Run): void {
   const u = a.to;
   // The wall stands on the inner run's side of the corner, so the outer yard keeps its full width.
   const [u0, u1] = inner === a ? [u - WALL, u] : [u, u + WALL];
-  const across = (from: number, y0: number, y1: number): BoxSpec => strip(side, u0, u1, from, 0, (outer.at - from) * out, y0, y1);
+  const across = (from: number, to: number, y0: number, y1: number): BoxSpec => strip(side, u0, u1, from, 0, (to - from) * out, y0, y1);
   // Built from the back of the inner wall, which stands already: two coats of lime in one plane would flicker.
   const back = inner.at + out * WALL;
-  if (!inner.deep && (outer.at - back) * out > 0) kit.solid(across(back, 0, Math.max(inner.h, outer.deep ? 0 : outer.h)), 'plaster', '#d2b184', { tag: 'garden-wall', grime: 1 });
-  kit.collide(across(inner.at, inner.deep ? inner.h : 0, GUARD), 'bounds');
+  if (!inner.deep && (outer.at - back) * out > 0) kit.solid(across(back, outer.at, 0, Math.max(inner.h, outer.deep ? 0 : outer.h)), 'plaster', '#d2b184', { tag: 'garden-wall', grime: 1 });
+  // The unseen wall runs on to the outer run's: ending at its face it left a slot over that wall's coping.
+  kit.collide(across(inner.at, outer.at + out * (behind(outer) + THICK), inner.deep ? inner.h : 0, GUARD), 'bounds');
 }
 
 /** Brick and mud wall, plastered long ago: piers, a sloping cap, breaks in the coping, bare patches. */

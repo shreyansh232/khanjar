@@ -12,7 +12,7 @@ import { STONE, type CityKit } from './cityKit';
 import { OCTAGON } from './forms';
 import { archRow, floor, steps } from './parts';
 import { WATER_LEVEL } from './river';
-import { GHAT } from './sites';
+import { CITY, GHAT } from './sites';
 import { pitch, treeSeat } from './square';
 import { roofKiosk } from './toppings';
 import type { TreeSpec } from './trees';
@@ -32,8 +32,9 @@ export function addGhat(kit: CityKit): void {
   archRow(kit, { side: 'w', line: TOP.west, from: S + 0.5, to: S + 5.5, y: 0.2, bay: 2.5, open: 1.5, spring: 1, color: STONE.red, trim: STONE.buff, shade: ['door', 'niche'] });
   archRow(kit, { side: 's', line: S, from: TOP.east + 1, to: TOP.west - 1, y: 0.2, bay: 2.6, open: 1.5, spring: 1, color: STONE.red, trim: STONE.buff, shade: ['door', 'niche'] });
   steps(kit, { up: 'e', rect: [TOP.west, S + 6, STREET, N - 4], y0: 0, y1: TOP.y });
-  // Down into the river: long low steps, broken by three platforms that stay above the water.
-  steps(kit, { up: 'w', rect: [WATER - 1.5, S, TOP.east, N], y0: 0, y1: TOP.y, color: '#bd7d5c' }, 'ghat');
+  // Down into the river: long low steps, broken by three platforms that stay above the water. At the north they run on
+  // to the city wall: stopped at the terrace they left a slot behind the river tower that nobody could be led out of.
+  steps(kit, { up: 'w', rect: [WATER - 1.5, S, TOP.east, CITY[3]], y0: 0, y1: TOP.y, color: '#bd7d5c' }, 'ghat');
   for (const z of [S + 1.8, (S + N) / 2, N - 1.8]) {
     kit.solid(cs(TOP.east - 5.5, 0, z, 3.4, 1.55, 3.2), 'sandstone', STONE.red, { tag: 'ghat' });
     kit.skin(cs(TOP.east - 5.5, 1.55, z, 3.7, 0.12, 3.5), 'sandstone', STONE.buff);

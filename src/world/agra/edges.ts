@@ -60,6 +60,8 @@ function northGate(kit: CityKit): void {
   greatGate(kit, NORTH_GATE);
   gateLeaves(kit, NORTH_GATE, true);
   kit.collide([NORTH_ROAD.from, 0, NORTH + 1.6, NORTH_ROAD.to, GUARD, NORTH + 3], 'bounds');
+  // Over the roofs of the houses either side there was a way round that wall: from the top of the gate up it meets theirs.
+  for (const x of [NORTH_ROAD.from - 0.8, NORTH_ROAD.to]) kit.collide([x, 9, NORTH - 1.6, x + 0.8, GUARD, NORTH + 3], 'bounds');
   octTower(kit, 'river-tower', -187, NORTH, 3, 8.5, STONE.red);
 }
 
