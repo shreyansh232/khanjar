@@ -64,7 +64,7 @@ await at(-87.5, 0, 22.2, WEST);
 await game.waitGame(0.3);
 const landing = await game.holdUntil(['KeyW'], (s) => s.x < -99.4, 14);
 check('flight A of the north stair climbs to the landing', landing.x < -99.4 && Math.abs(landing.y - 7.2) < 0.05, landing);
-await at(-100.0, 7.6, 24.2, EAST);
+await at(-98.0, 7.2, 24.2, EAST);
 await game.waitGame(0.3);
 const climbedStairs = await game.holdUntil(['KeyW'], (s) => s.y > RAMPART - 0.05, 18);
 check('flight B of the north stair climbs to the wall walk', climbedStairs.y > RAMPART - 0.05 && climbedStairs.mode === 'ground', climbedStairs);

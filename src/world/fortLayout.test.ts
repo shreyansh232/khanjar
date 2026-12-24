@@ -42,7 +42,7 @@ describe('the fort shell', () => {
     const path: Array<[number, number]> = [];
     for (let x = NORTH_STAIR.startX + 0.5; x > landing.x1 - 0.2; x -= 0.25) path.push([x, (a.z0 + a.z1) / 2]);
     for (let z = (a.z0 + a.z1) / 2; z < (b.z0 + b.z1) / 2; z += 0.25) path.push([landing.x0 + 0.2, z]);
-    for (let x = landing.x0 + 0.2; x < landing.x0 + 0.5 * 17 - 0.1; x += 0.25) path.push([x, (b.z0 + b.z1) / 2]);
+    for (let x = landing.x0 + 0.2; x < landing.x1 + 0.5 * 17 - 0.1; x += 0.25) path.push([x, (b.z0 + b.z1) / 2]);
     let y = 0;
     for (const [x, z] of path) {
       const next = w.groundAt(x, z, y, 0.1);
