@@ -120,8 +120,13 @@ export function wallRun(
   let cursor = u0;
   for (const cut of cuts(doors)) {
     if (cut.u0 > cursor) out.push(box(cursor, cut.u0, y0, y1));
-    if (cut.y0 > y0) out.push(box(cut.u0, cut.u1, y0, cut.y0));
-    out.push(box(cut.u0, cut.u1, cut.y1, y1));
+    // The opening as far as it crosses this run: a door wholly over or under it leaves the run whole.
+    const [sill, head] = [Math.max(y0, cut.y0), Math.min(y1, cut.y1)];
+    if (sill >= head) out.push(box(cut.u0, cut.u1, y0, y1));
+    else {
+      if (sill > y0) out.push(box(cut.u0, cut.u1, y0, sill));
+      if (head < y1) out.push(box(cut.u0, cut.u1, head, y1));
+    }
     cursor = cut.u1;
   }
   if (u1 > cursor) out.push(box(cursor, u1, y0, y1));
