@@ -43,6 +43,24 @@ const advance = (seconds) => run((seconds) => {
   const { player, mission } = window.__khanjar;
   for (let t = 0; t < seconds; t += 1 / 30) { player.update(1 / 30); mission.update(1 / 30); }
 }, seconds);
+/** From the south end of the street, how far north he comes with `codes` held for 1.5 s of the game, to the frame: a busy machine would hold them longer. */
+async function movedNorth(codes) {
+  await teleport(0, 0, -36);
+  await waitGame(0.3);
+  return run((codes) => new Promise((resolve) => {
+    const { position } = window.__khanjar.player;
+    const from = position.z;
+    const due = window.__gameTime + 1.5;
+    const send = (type) => { for (const code of codes) window.dispatchEvent(new KeyboardEvent(type, { code })); };
+    const look = () => {
+      if (window.__gameTime < due) return requestAnimationFrame(look);
+      send('keyup');
+      return resolve(position.z - from);
+    };
+    send('keydown');
+    look();
+  }), codes);
+}
 /** Restarting in play takes a held R. */
 async function holdRestart() {
   await page.keyboard.down('KeyR');
@@ -82,14 +100,8 @@ try {
   await shot('02-street.png');
 
   // Movement (camera yaw starts at 0: W = +Z, D = -X).
-  await teleport(0, 0, -36); await waitGame(0.3);
-  await page.keyboard.down('KeyW'); await waitGame(1.5); await page.keyboard.up('KeyW');
-  const walked = (await player()).z + 36;
-  await teleport(0, 0, -36); await waitGame(0.3);
-  await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW');
-  await waitGame(1.5);
-  await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
-  const ran = (await player()).z + 36;
+  const walked = await movedNorth(['KeyW']);
+  const ran = await movedNorth(['ShiftLeft', 'KeyW']);
   check('W walks forward', walked > 1.5, `${walked.toFixed(2)} m`);
   check('Shift runs faster', ran > walked * 2, `${ran.toFixed(2)} m`);
 

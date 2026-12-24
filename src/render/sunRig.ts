@@ -2,8 +2,8 @@
 // unmoving world sharply round the camera, `far` the same world to the haze, and `moving` everything that moves. Only
 // the last is drawn every frame. See shaders/sunShadow.ts.
 import {
-  DepthTexture, DirectionalLight, Matrix4, NearestFilter, PerspectiveCamera, UnsignedShortType, Vector3, WebGLRenderTarget, type Object3D,
-  type Scene, type WebGLRenderer,
+  DepthTexture, DirectionalLight, Matrix4, NearestFilter, OrthographicCamera, UnsignedShortType, Vector3, WebGLRenderTarget, type Object3D,
+  type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
 import { sharedUniforms } from './shaderGlobals';
 import { SUN_DIRECTION } from './sun';
@@ -14,6 +14,8 @@ const SUN_INTENSITY = 6.8;
 const NEAR = { half: 33, lead: 17, stray: 6, distance: 95, depth: 190 };
 const FAR = { half: 125, lead: 0, stray: 24, distance: 190, depth: 380, size: 4096 };
 const MOVING = { half: 20, lead: 13, distance: 60, depth: 120 };
+/** So far (m) to the side there is no world. */
+const NOWHERE = 1e6;
 /** Rotation into the sun's view space (and back), for texel snapping. */
 const LIGHT_BASIS = new Matrix4().lookAt(SUN_DIRECTION, new Vector3(), new Vector3(0, 1, 0));
 const LIGHT_INVERSE = LIGHT_BASIS.clone().invert();
@@ -31,8 +33,12 @@ export class SunRig {
    */
   private readonly depths = new Map<number, DepthTexture>();
   private readonly nothing = new WebGLRenderTarget(1, 1);
-  /** Sees nothing, so drawing with it fills shadow maps and no picture. */
-  private readonly blind = new PerspectiveCamera(1, 1, 0.01, 0.02);
+  /**
+   * Sees nothing, so drawing with it fills shadow maps and no picture. It stands where the player's camera does, because
+   * the world picks its detail by that, but looks at a spot far outside the world: whatever it stood in would be drawn,
+   * and as this target is of another kind than the picture, the card would build every shader once more for it.
+   */
+  private readonly blind = new OrthographicCamera(NOWHERE, NOWHERE + 1, 1, 0, 0, 1);
   /** Meshes of the still world that cast. They are marked as casting only while a still map is drawn. */
   private readonly stillCasters = new Set<Object3D>();
 
