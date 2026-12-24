@@ -50,6 +50,12 @@ async function holdRestart() {
   await page.keyboard.up('KeyR');
 }
 /** Guards can't end the movement checks early while this is on: the player can't die and guards ignore him. */
+/** Blows land but cost him nothing; guards still see him, unlike with `setInvulnerable`. */
+const setPainless = (on) => run((on) => {
+  const { vitals } = window.__khanjar.mission.combat.arena;
+  if (on) vitals.hurt = () => vitals.health;
+  else delete vitals.hurt;
+}, on);
 const setInvulnerable = (on) => run((on) => {
   const { player: p, mission } = window.__khanjar;
   if (on) { window.__realKill = p.kill.bind(p); p.kill = () => undefined; } else p.kill = window.__realKill;
@@ -215,7 +221,7 @@ try {
 
   // Detection: stand idle in front of guard 0 on open ground until caught.
   // He only stands there: with time enough, on a busy machine, the guard would kill him before the last check.
-  await setInvulnerable(true);
+  await setPainless(true);
   const placeInFront = () => run(() => {
     const { player, mission } = window.__khanjar;
     const g = mission.guards[0];
@@ -259,7 +265,7 @@ try {
     requestAnimationFrame(next);
   }));
   check('a tap of R does not restart', tapped.before && tapped.after, tapped);
-  await setInvulnerable(false);
+  await setPainless(false);
   await page.waitForTimeout(700);
   await shot('09-fight.png');
 

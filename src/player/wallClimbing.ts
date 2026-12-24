@@ -135,7 +135,8 @@ export class WallClimbing {
     if (this.held && (axes.forward !== this.held.axes.forward || axes.strafe !== this.held.axes.strafe)) this.held = null;
     const into = this.held ? this.held.into : -(dir.x * normal.x + dir.z * normal.z);
     const side = this.held ? this.held.side : dir.x * along.x + dir.z * along.z;
-    const jumpHeld = this.input.isDown('Space');
+    // Held, or tapped and up again before this frame.
+    const jumpHeld = this.input.isDown('Space') || this.input.wasPressed('Space');
     const shift = this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight');
     // Shift + C is the free-run down: climb down fast and drop clear at the bottom. C alone lets go.
     const freeDown = shift && this.input.isDown('KeyC');

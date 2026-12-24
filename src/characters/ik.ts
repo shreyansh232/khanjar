@@ -8,6 +8,12 @@ export interface Limb {
   readonly end: Object3D;
 }
 
+/**
+ * The last of a limb's length, as a share of it, is given up ever more slowly. Near straight a finger's breadth of reach is a
+ * large turn of the knee: without this it snaps straight, and bends again, from one frame to the next.
+ */
+const SOFT = 0.02;
+
 const a = new Vector3();
 const b = new Vector3();
 const c = new Vector3();
@@ -20,9 +26,16 @@ const delta = new Quaternion();
 const world = new Quaternion();
 const parentWorld = new Quaternion();
 
+/** How far a limb of `length` stretches toward something `distance` away. */
+export function stretch(length: number, distance: number): number {
+  const soft = length * SOFT;
+  const free = length - soft;
+  return distance <= free ? distance : length - soft * Math.exp((free - distance) / soft);
+}
+
 /**
  * Bends `limb` so its end reaches `target` (world space), keeping the joint on the side of `pole`
- * (world point the elbow / knee should point toward). Targets out of reach are approached in a line.
+ * (world point the elbow / knee should point toward). It stays a little short of what it can only just reach.
  */
 export function solveTwoBone(limb: Limb, target: Vector3, pole: Vector3): void {
   limb.root.getWorldPosition(a);
@@ -31,7 +44,7 @@ export function solveTwoBone(limb: Limb, target: Vector3, pole: Vector3): void {
   const upper = a.distanceTo(b);
   const lower = b.distanceTo(c);
   toTarget.subVectors(target, a);
-  const reach = Math.min(Math.max(toTarget.length(), 1e-4), upper + lower - 1e-4);
+  const reach = stretch(upper + lower, Math.max(toTarget.length(), 1e-4));
   toTarget.normalize();
 
   // Joint direction: the pole, made perpendicular to the root→target line.

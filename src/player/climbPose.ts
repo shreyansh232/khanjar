@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { facePoint, type LedgeFace, uOf } from '../world/ledges';
 import { SHELF_TOP } from '../world/ledgeRows';
 import { RIG, outAt, smoothBump, type Hand } from './ledgePose';
+import { smooth } from './ledgePath';
 
 export const STANCE = {
   /** Pelvis height above the (straight-legged) root, and how far it sits out behind the root's wall distance. */
@@ -122,7 +123,7 @@ export class FootPlant {
   private advance(face: LedgeFace, foot: Foot, dt: number): void {
     if (foot.t >= 1) return;
     foot.t = Math.min(1, foot.t + dt / STANCE.stepTime);
-    foot.at.lerpVectors(foot.from, foot.to, foot.t);
+    foot.at.lerpVectors(foot.from, foot.to, smooth(foot.t));
     foot.at.addScaledVector(NORMAL.set(face.normal.x, 0, face.normal.z), STANCE.stepLift * Math.sin(Math.PI * foot.t));
   }
 }

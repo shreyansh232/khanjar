@@ -175,5 +175,15 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] E13 A townsman running from trouble into a wall ran there on the spot until he calmed down (about one in
   seven of those scared in the streets). He now turns along it.
 
+- [x] E14 (found by mechanics) A tap on F or the right button that was over before the next frame raised no block.
+  A tap now holds the guard up for the parry window. Taps mashed faster than the guard can rest for that long raise
+  it only while the key is seen down, as before.
+
+- [x] E15 (found by mechanics) A quick tap was also lost on a wall (Space to climb on, S + Space to jump off) and at a
+  roof's edge (Shift + Space gave a plain jump instead of the long leap; Shift + C did not lower him).
+
+- [x] E16 The last-seen footprints lay over his back while he still stood on the spot (seen as two black ovals after
+  a kill). The mark now stays off within 3 m of the place and fades in as he leaves.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.

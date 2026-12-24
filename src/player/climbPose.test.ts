@@ -101,4 +101,14 @@ describe('FootPlant', () => {
     steps.slice(1).forEach((at, i) => expect(at.distanceTo(steps[i])).toBeLessThan(0.12));
     expect(steps[29].y).toBeLessThan(feet.y + STANCE.footHigh + 0.01);
   });
+
+  it('lifts a foot off gently and sets it down gently', () => {
+    const feet = feetAt(2);
+    const plant = new FootPlant(face, feet, 0);
+    plant.stand(1, plant.soles.R.setY(feet.y + 1.2));
+    const heights = Array.from({ length: 20 }, () => plant.update(face, feet, 0, 1 / 60).R.y);
+    const drops = heights.slice(1).map((y, i) => heights[i] - y);
+    drops.slice(1).forEach((drop, i) => expect(Math.abs(drop - drops[i])).toBeLessThan(0.015));
+    expect(Math.max(...drops)).toBeGreaterThan(0.03);
+  });
 });
