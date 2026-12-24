@@ -1,14 +1,15 @@
 // The moves a climber makes between holds, as pure frames: where the body and wrists are at progress t.
 // A reach moves one hand then the other up (or along) the wall; the mantle pulls over the parapet, and
-// lowering is the same path run backwards; a leap crosses a gap in a row; a wrap goes round a corner.
+// lowering goes the other way (lowerMove.ts); a leap crosses a gap in a row; a wrap goes round a corner.
 import { Vector3 } from 'three';
 import { events } from '../core/events';
-import type { AnimName } from '../core/types';
+import type { AnimName, LimbTargets } from '../core/types';
 import { CLIMBER } from '../world/ledgeRows';
 import { type LedgeFace, facePoint, uOf } from '../world/ledges';
-import { leanedShoulder } from './climbPose';
-import { bodyPath, mantlePath, PARAPET_CLEARANCE, PARAPET_GRIP, ramp, smooth } from './ledgePath';
-import { type Hand, type Pose, RIG, bodyPoint, withinReach, wristTarget } from './ledgePose';
+import { type Bend, leanedShoulder } from './climbPose';
+import { bodyPath, mantlePath, PARAPET_GRIP, ramp, smooth } from './ledgePath';
+import { lowerFrame } from './lowerMove';
+import { type Hand, type Pose, bodyPoint, withinReach, wristTarget } from './ledgePose';
 
 export type MoveKind = 'catch' | 'reach' | 'mantle' | 'lower' | 'leap' | 'wrap';
 
@@ -38,8 +39,12 @@ export interface Frame {
   wrists: Record<Hand, Vector3>;
   anim: AnimName;
   pin: Pin;
-  /** Where his right ankle stands on the parapet as he steps over it. */
-  step?: Vector3;
+  /** Where his ankles are when they are on something else than a hold, or on their way there. */
+  soles?: Partial<Record<Hand, Vector3>>;
+  /** How far each limb belongs to its place yet; altogether, when left out. */
+  share?: LimbTargets['share'];
+  /** How he bends, when not as a climber hangs. */
+  bend?: Bend;
   /** The move is over (mantled onto the roof). */
   finished: boolean;
 }
@@ -49,16 +54,12 @@ const PULL_SAG = 0.07;
 const HANDS: readonly Hand[] = ['L', 'R'];
 const NORMAL = new Vector3();
 
-/** Lowering himself, he has reached the edge this far into the move. */
-const LAST_STEP = 0.3;
-/** His right foot goes up onto the parapet, his body with it, and off it again; how far to the side it stands, m. */
-const STEP_UP = { from: 0.24, over: 0.4, off: 0.5, aside: 0.12 } as const;
 /** Once the body is over the parapet the soles, then the hands, stop being pinned. */
 const OVER = { feet: 0.5, hands: 0.75 } as const;
 
 export function frameOf(face: LedgeFace, m: Move): Frame {
   switch (m.kind) {
-    case 'mantle': return parapetFrame(face, m, m.t);
+    case 'mantle': return mantleFrame(face, m);
     case 'lower': return lowerFrame(face, m);
     case 'leap': return leapFrame(face, m);
     default: return reachFrame(face, m);
@@ -111,38 +112,22 @@ function leapFrame(face: LedgeFace, m: Move): Frame {
   return { feet, wrists, anim: m.t < 0.7 ? 'jump' : 'hang', pin: 'legs-follow', finished: false };
 }
 
-/** Back over the parapet into a hang, after a last step from where he stood to the edge. */
-function lowerFrame(face: LedgeFace, m: Move): Frame {
-  const u = m.to.bodyU;
-  const frame = parapetFrame(face, m, 1 - m.t);
-  frame.feet.addScaledVector(NORMAL.subVectors(m.fromPos, mantlePath(face, u, 1)), 1 - ramp(m.t, 0, LAST_STEP));
-  // He turns with his feet on the roof, and only then steps up.
-  frame.feet.y = Math.min(frame.feet.y, face.top + PARAPET_CLEARANCE * ramp(m.t, STEP_UP.from, STEP_UP.over));
-  if (m.t > STEP_UP.from && m.t < STEP_UP.off) {
-    const on = facePoint(face, u + STEP_UP.aside, face.top + PARAPET_GRIP.rise + RIG.ankle, PARAPET_GRIP.out);
-    frame.step = new Vector3(on.x, on.y, on.z);
-  }
-  return frame;
-}
-
-/** Over the parapet: `t` runs 0 (hanging) to 1 (on the roof); lowering plays it backwards. */
-function parapetFrame(face: LedgeFace, m: Move, t: number): Frame {
-  const u = m.to.bodyU;
+/** Up over the parapet, from a hang onto the roof. */
+function mantleFrame(face: LedgeFace, m: Move): Frame {
+  const { t, to: { bodyU: u } } = m;
   const feet = mantlePath(face, u, t).add(m.carry);
   const half = CLIMBER.handSpacing / 2;
   const top = face.top + PARAPET_GRIP.rise;
-  // Up from wherever his hands are by then, down into the hang.
-  const below = m.kind === 'mantle' ? m.fromHands : wristsHanging(face, m.to);
   const settle = ramp(t, 0, 0.25);
   const wrists = {} as Record<Hand, Vector3>;
   HANDS.forEach((hand, i) => {
     const grip = facePoint(face, u + (i === 0 ? -half : half), top, PARAPET_GRIP.out);
-    const target = below[hand].clone().lerp(new Vector3(grip.x, grip.y, grip.z), settle);
+    const target = m.fromHands[hand].clone().lerp(new Vector3(grip.x, grip.y, grip.z), settle);
     wrists[hand] = withinReach(target, leanedShoulder(face, feet, uOf(face, feet), hand));
   });
   const pin: Pin = t < OVER.feet ? 'all' : t < OVER.hands ? 'hands' : 'none';
   const anim: AnimName = t < OVER.feet ? 'hang' : 'idle';
-  return { feet, wrists, anim, pin, finished: m.kind === 'mantle' && m.t >= 1 };
+  return { feet, wrists, anim, pin, finished: t >= 1 };
 }
 
 export function wristsHanging(face: LedgeFace, pose: Pose): Record<Hand, Vector3> {

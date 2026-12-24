@@ -27,7 +27,7 @@ export const LEDGE = {
   mountTime: 0.95,
   mantleTime: 0.95,
   /** Lowering himself over a roof's edge; he has turned to face the wall this far into it. */
-  lowerTime: 1.1,
+  lowerTime: 1.2,
   lowerTurn: 0.36,
   catchTime: 0.5,
   /** The next move starts once the current one is this far along (continuous climbing). */
@@ -238,20 +238,19 @@ export class LedgeClimb {
 
   /** `turning`: how far he is still turned away from this wall, radians; his trunk turns with him. */
   private targets(frame: Frame, turning: number): LimbTargets | null {
-    const { feet, wrists, pin, step } = frame;
-    if (step) this.plant.stand(1, step);
-    if (pin === 'none') return step ? { footR: step } : null;
+    const { feet, wrists, pin, share, soles: placed } = frame;
+    if (pin === 'none') return placed ? { footL: placed.L, footR: placed.R, share } : null;
     const u = uOf(this.face, feet);
     const hands = { handL: wrists.L, handR: wrists.R };
-    if (pin === 'hands') return { ...hands, footR: step };
-    const torso = torsoTargets(this.face, feet, u);
+    if (pin === 'hands') return hands;
+    const torso = torsoTargets(this.face, feet, u, frame.bend);
     for (const point of [torso.pelvis, torso.chest]) point.sub(feet).applyAxisAngle(UP, turning).add(feet);
     if (pin === 'legs-follow') {
       return { ...hands, ...torso, footL: footHold(this.face, feet, u, -1), footR: footHold(this.face, feet, u, 1) };
     }
     const goal = this.move ? bodyPoint(this.face, this.move.to) : feet;
-    const soles = this.plant.update(this.face, feet, u, this.dt, goal);
-    return { ...hands, ...torso, footL: soles.L, footR: soles.R };
+    const soles = this.plant.update(this.face, feet, u, this.dt, goal, placed);
+    return { ...hands, ...torso, footL: soles.L, footR: soles.R, share };
   }
 
   private overheadHands(feet: Vector3): Record<Hand, Vector3> {
