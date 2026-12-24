@@ -151,10 +151,14 @@ export class Ring implements CrowdGroup {
 
   reset(): void {
     this.bodies.forEach((body, i) => {
-      const { x, z, facing, level = 0 } = this.places[i];
-      // Below the street there is only the river, and a bather stands as deep in it as he likes.
-      body.place(x, z, facing, level > 0 ? this.ctx.collision.groundAt(x, z, level + STEP_HEIGHT) : level);
+      const { x, z, facing } = this.places[i];
+      body.place(x, z, facing, this.floorAt(this.places[i]));
     });
+  }
+
+  /** Below the street there is only the river, and a bather stands as deep in it as he likes. */
+  private floorAt({ x, z, level = 0 }: ChatterPlan): number {
+    return level > 0 ? this.ctx.collision.groundAt(x, z, level + STEP_HEIGHT) : level;
   }
 
   /** Each drifts back to their place after being jostled, and walks back after fleeing. */
@@ -162,8 +166,10 @@ export class Ring implements CrowdGroup {
     this.bodies.forEach((body, i) => {
       if (!body.alive || this.flights.has(body)) return;
       const place = this.places[i];
-      if (distanceXZ(body.position, place) > RETURN_DISTANCE) {
-        body.navigate(this.ctx.collision, place, RETURN_SPEED, dt);
+      const y = this.floorAt(place);
+      // Under or over his place he is not at it: stepping straight there would take him through what it stands on.
+      if (distanceXZ(body.position, place) > RETURN_DISTANCE || Math.abs(body.position.y - y) > STEP_HEIGHT) {
+        body.navigate(this.ctx.collision, { x: place.x, y, z: place.z }, RETURN_SPEED, dt);
         body.animate('walk');
         return;
       }
