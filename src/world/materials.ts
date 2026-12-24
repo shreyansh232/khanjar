@@ -5,11 +5,10 @@ import {
   type Material, type Texture,
 } from 'three';
 import { carpetTexture, dustTexture, jaliTexture, lanternTexture } from './canvasTextures';
-import { openingMaterial } from './openingMaterial';
 import { surfaceMaterial, type Surface } from './surfaces';
 import { waterMaterial } from './water';
 
-export type MaterialKey = keyof typeof SURFACES | 'water' | 'interior' | 'dark' | 'opening' | 'glow' | 'jali' | 'carpet' | 'dust';
+export type MaterialKey = keyof typeof SURFACES | 'water' | 'interior' | 'dark' | 'glow' | 'jali' | 'carpet' | 'dust';
 
 /** Pieces that should not cast shadows (flat decals, light sources). */
 export const NO_SHADOW: ReadonlySet<MaterialKey> = new Set<MaterialKey>(['dust', 'glow']);
@@ -78,7 +77,6 @@ export async function createMaterials(): Promise<Record<MaterialKey, Material>> 
     ...surfaces,
     water,
     dark: new MeshStandardMaterial({ color: 0x140d0a, roughness: 1, vertexColors: true }),
-    opening: openingMaterial(),
     interior: new MeshStandardMaterial({ color: 0x2a1a12, emissive: 0x1c0c04, roughness: 1, vertexColors: true }),
     glow: new MeshBasicMaterial({ map: lanternTexture(), color: new Color(9.0, 4.3, 1.5), vertexColors: true }),
     jali: new MeshStandardMaterial({

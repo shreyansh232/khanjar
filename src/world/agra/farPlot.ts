@@ -16,7 +16,7 @@ export interface PlainPiece {
 }
 
 /** Brightness of the materials that are not photographed surfaces. */
-const FLAT_TONES: Partial<Record<MaterialKey, number>> = { dark: 0.006, interior: 0.02, jali: 0.5, carpet: 0.35, opening: 0.035 };
+const FLAT_TONES: Partial<Record<MaterialKey, number>> = { dark: 0.006, interior: 0.02, jali: 0.5, carpet: 0.35 };
 /** Lamps and pools are kept as they are, whatever the distance. */
 export const NEVER_WELDED: ReadonlySet<MaterialKey> = new Set<MaterialKey>(['glow', 'water', 'dust']);
 /** Whether a material carries a picture of its own, which plainer shapes would tear. */
@@ -40,10 +40,6 @@ export function drawFar(pieces: readonly PlainPiece[], weld: number): BufferGeom
 /** Repaints the corners as the piece's own material would show their tint. */
 function tone(key: MaterialKey, corners: Float32Array): void {
   const flat = FLAT_TONES[key];
-  if (key === 'opening') { // it keeps its measures where others keep their colour
-    for (let c = COLOR; c < corners.length; c += STRIDE) corners.fill(flat!, c, c + 3);
-    return;
-  }
   const { level, tint } = flat === undefined ? toneOf(key as Parameters<typeof toneOf>[0]) : { level: flat, tint: 1 };
   for (let c = COLOR; c < corners.length; c += STRIDE) {
     const grey = corners[c] * 0.2126 + corners[c + 1] * 0.7152 + corners[c + 2] * 0.0722;

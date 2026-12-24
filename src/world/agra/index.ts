@@ -5,7 +5,6 @@ import type { Remainder } from '../cutTown';
 import { letGoOfLooks } from '../lean';
 import type { MaterialKey } from '../materials';
 import { herd } from './beasts';
-import { birds } from './birds';
 import { PLOT_TREES } from './edgeRuns';
 import { edgeTrees } from './edges';
 import { plantCrops } from './crops';
@@ -25,7 +24,7 @@ export async function addAgra(parent: Object3D, beyond: Remainder, materials: Re
   const { beasts, plants } = agraKit();
   const trees = [...plants, ...edgeTrees(), ...PLOT_TREES];
   const makers: readonly (() => Object3D | Promise<Object3D>)[] = [
-    () => terrainMesh(materials.dirt), riverMesh, () => new Mesh(letGoOfLooks(beyond.painted!), thinHaze(far)), () => plantFar(plantBank(), materials.bark, thinHaze), () => country(beyond, materials), () => herd(beasts), birds,
+    () => terrainMesh(materials.dirt), riverMesh, () => new Mesh(letGoOfLooks(beyond.painted!), thinHaze(far)), () => plantFar(plantBank(), materials.bark, thinHaze), () => country(beyond, materials), () => herd(beasts),
     () => plantTrees([...trees, ...undergrowth(trees)], materials.bark), () => plantFar([...farPlants(), ...suburbTrees()], materials.bark), () => plantCrops(fieldCrops()),
   ];
   for (const make of makers) {
