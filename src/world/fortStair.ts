@@ -3,6 +3,7 @@
 // (an undercroft you can walk into), instead of a solid wedge; balustrades and lamps edge the open sides.
 import { place } from './batch';
 import { archHeight, archPanel, pishtaq } from './shapes';
+import { banner } from './fortDetail';
 import { colour, cs, type Kit } from './fortKit';
 import { FORT_BOUNDS, RAMPART, THICK } from './fortLayout';
 
@@ -51,7 +52,7 @@ export function addNorthStair(kit: Kit): void {
   balustrade(kit, [landing.x0 - 0.1, a.z0, landing.x0 + 0.1, b.z1], landing.y);
   lamp(kit, landing.x0 + 0.5, a.z0 + 0.3, landing.y);
   lamp(kit, landing.x1 - 0.5, a.z0 + 0.3, landing.y);
-  banner(kit, landing.x0 + 0.2, b.z1 - 0.04);
+  banner(kit, landing.x0 + 0.9, landing.y + 1.6, b.z1, 0, -1, 1.4, 3.4, '#2c4a7a');
 }
 
 /** One flight: bays of `BAY.steps` steps, each led by a pier and carried over an arched opening once it is high enough. */
@@ -94,8 +95,4 @@ function balustrade(kit: Kit, box: [number, number, number, number], y: number):
 function lamp(kit: Kit, x: number, z: number, y: number): void {
   kit.skin(cs(x, y, z, 0.4, 1.3, 0.4), 'sandstone', TRIM);
   kit.skin(cs(x, y + 1.3, z, 0.3, 0.3, 0.3), 'glow', '#ffffff');
-}
-
-function banner(kit: Kit, x: number, z: number): void {
-  kit.skin([x, NORTH_STAIR.landing.y + 1.6, z - 0.06, x + 1.4, NORTH_STAIR.landing.y + 5, z], 'cloth', '#2c4a7a');
 }

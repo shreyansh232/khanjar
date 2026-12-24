@@ -1,7 +1,7 @@
 // Cloth that hangs and swings: skirts, sash ends, turban tails. The tailor's models carry chains of bones for them
 // (`skirt3_0`, `skirt3_1`...); each joint below the first is a small weight on a string that falls, lags behind the
 // body, springs back towards how it was cut, and is pushed aside by the legs.
-import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
+import { MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 
 const CHAIN = /^(skirt|sash|tail)(\d*)_(\d)$/;
 const GRAVITY = -9.8;
@@ -13,22 +13,29 @@ const JUMP = 1.5;
  * By kind of cloth: pull back to the cut shape (1/s²); share of its motion against the body kept per step; share of the
  * body's own speed lost to the air per step; and how far it may swing from how it was cut, rad (a lifted leg may carry it
  * further). A turban's tail hangs behind him: `ahead` is how far it may come forward of where it is sewn on, m (to the ear).
+ * `over`: how high it lies on a leg, m, because between two joints it hangs lower than at them; `carried`: the farthest a
+ * lifted leg takes it from how it was cut, rad. A sash's end lies on the skirt and goes all the way over a bent thigh.
  */
 const NATURE = {
-  skirt: { spring: 95, keep: 0.93, air: 0.03, swing: 0.6, ahead: Infinity },
-  sash: { spring: 40, keep: 0.94, air: 0.02, swing: 0.7, ahead: Infinity },
-  tail: { spring: 45, keep: 0.93, air: 0.025, swing: 0.65, ahead: 0.08 },
+  skirt: { spring: 95, keep: 0.93, air: 0.03, swing: 0.6, ahead: Infinity, over: 0.03, carried: 1.7 },
+  sash: { spring: 40, keep: 0.94, air: 0.02, swing: 0.7, ahead: Infinity, over: 0.045, carried: 2.2 },
+  tail: { spring: 45, keep: 0.93, air: 0.025, swing: 0.65, ahead: 0.08, over: 0, carried: 0 },
 } as const;
 /** Legs in their cloth, metres, and how far down each skirt panel they are felt. */
 const THIGH = 0.105;
 const SHIN = 0.085;
 /** Panels this much wider than the leg still feel it: cloth stretches across from one to the next. */
-const SPAN = 1.6;
+const SPAN = 1.8;
 const FELT_AT = [0.35, 0.7, 1] as const;
 /** A leg felt nearer the belt than this moves the hem no more than one felt here, or a thigh would flip the whole panel. */
 const LEVER = 0.6;
-/** The farthest a lifted leg carries cloth from how it was cut, rad. */
-const CARRIED_BY_LEG = 1.2;
+
+/** Standing, cloth falls the way it was cut. Once the trunk's rise (1 upright, 0 flat) drops through this, it sinks to the ground. */
+const LAID = [0.55, 0.25] as const;
+/** What is left of the pull to the cut shape on a body that lies, how much farther the cloth may fall, rad, and how thick it lies, m. */
+const LIMP = 0.06;
+const SLUMP = 1.4;
+const LAYER = 0.015;
 
 interface Link {
   readonly bone: Object3D;
@@ -75,10 +82,14 @@ export class HangingCloth {
   private readonly legs: { from: Object3D; to: Object3D; radius: number }[] = [];
   private readonly origin = new Vector3(Infinity, 0, 0);
   private readonly root: Object3D;
+  private readonly trunk: readonly Object3D[];
+  /** 0 on his feet, 1 on the ground. */
+  private laid = 0;
   private owed = 0;
 
   constructor(root: Object3D) {
     this.root = root;
+    this.trunk = ['pelvis', 'neck_01'].map((b) => root.getObjectByName(b)).filter((b) => b !== undefined);
     const joints = new Map<string, Object3D[]>();
     root.traverse((o) => {
       const m = CHAIN.exec(o.name);
@@ -101,14 +112,24 @@ export class HangingCloth {
     ANCHOR.setFromMatrixPosition(this.root.matrixWorld);
     const fresh = ANCHOR.distanceTo(this.origin) > JUMP;
     this.origin.copy(ANCHOR);
+    this.laid = this.howFlat();
     this.owed = fresh ? 0 : Math.min(this.owed + dt, STEP * MAX_STEPS);
     const steps = Math.floor(this.owed / STEP);
     this.owed -= steps * STEP;
     for (const chain of this.chains) this.swing(chain, steps, fresh, dt);
   }
 
+  private howFlat(): number {
+    if (this.trunk.length < 2) return 0;
+    const [hips, neck] = this.trunk;
+    const rise = TIP.setFromMatrixPosition(neck.matrixWorld).sub(FROM.setFromMatrixPosition(hips.matrixWorld)).normalize().y;
+    return 1 - MathUtils.smoothstep(Math.abs(rise), LAID[1], LAID[0]);
+  }
+
   private swing({ kind, links, outward }: Chain, steps: number, fresh: boolean, dt: number): void {
     const nature = NATURE[kind];
+    const spring = nature.spring * MathUtils.lerp(1, LIMP, this.laid);
+    const slump = SLUMP * this.laid;
     const parent = links[0].bone.parent!;
     WORLD.copy(parent.matrixWorld);
     CUT.copy(WORLD);
@@ -130,19 +151,20 @@ export class HangingCloth {
         KEPT.copy(l.at);
         TIP.subVectors(l.at, l.before).sub(CARRIED);
         l.at.addScaledVector(TIP, nature.keep).addScaledVector(CARRIED, 1 - nature.air);
-        l.at.addScaledVector(TIP.subVectors(TARGET, l.at), Math.min(1, nature.spring * STEP * STEP));
+        l.at.addScaledVector(TIP.subVectors(TARGET, l.at), spring * STEP * STEP);
         l.at.y += GRAVITY * STEP * STEP;
         l.before.copy(KEPT);
-        holdBack(l.at, ANCHOR, CUT_WAY, nature.swing);
+        holdBack(l.at, ANCHOR, CUT_WAY, nature.swing + slump);
         const ahead = -TIP.subVectors(l.at, top).dot(BACK) - nature.ahead;
         if (ahead > 0) l.at.addScaledVector(BACK, ahead);
         if (kind !== 'tail') {
           KEPT.copy(l.at);
-          this.layOverLegs(ANCHOR, l.at);
+          this.layOverLegs(ANCHOR, l.at, nature.over);
           // A leg carries cloth, it does not throw it.
-          holdBack(l.at, ANCHOR, CUT_WAY, CARRIED_BY_LEG);
+          holdBack(l.at, ANCHOR, CUT_WAY, nature.carried + slump);
           l.before.add(KEPT.subVectors(l.at, KEPT));
         }
+        if (this.laid > 0) l.at.y = Math.max(l.at.y, this.origin.y + LAYER);
         l.at.sub(ANCHOR).setLength(length).add(ANCHOR);
       }
       FROM.subVectors(TARGET, ANCHOR).normalize();
@@ -159,8 +181,9 @@ export class HangingCloth {
    * Cloth lies over a leg on the side it hangs from, however high the knee comes: in front of a standing leg, on top
    * of a lifted one. Each felt point is moved to that side of the leg and the joint below follows in proportion.
    */
-  private layOverLegs(anchor: Vector3, joint: Vector3): void {
-    for (const { from, to, radius } of this.legs) {
+  private layOverLegs(anchor: Vector3, joint: Vector3, over: number): void {
+    for (const { from, to, radius: leg } of this.legs) {
+      const radius = leg + over;
       FROM.setFromMatrixPosition(from.matrixWorld);
       AXIS.setFromMatrixPosition(to.matrixWorld).sub(FROM);
       const length = AXIS.length();

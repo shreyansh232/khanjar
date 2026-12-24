@@ -1,8 +1,9 @@
 // Furnishing of the outer ward's buildings: guardroom, cells, magazine, barracks and stable.
 import { CELL_BARS, cs, type Kit } from './fortKit';
 import {
-  bench, brazier, charpai, chest, crate, hangingLamp, hayHeap, jar, keg, lampStand, rug, sacks, scrollShelf, table, weaponRack,
+  bench, brazier, charpai, chest, crate, hayHeap, jar, keg, rug, sacks, scrollShelf, table, weaponRack,
 } from './fortFurnish';
+import { hangingLamp, lampStand } from './fortLamps';
 import { GUARDROOM } from './fortBlocks';
 import { arcade } from './fortArcade';
 

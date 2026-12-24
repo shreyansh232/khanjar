@@ -12,7 +12,7 @@ const SUN_COLOR = 0xffd3a1;
 const SUN_INTENSITY = 6.8;
 /** Half-width (m) of each map, how far ahead of the camera it is centred, and how far that point may stray before the map is drawn again. */
 const NEAR = { half: 33, lead: 17, stray: 6, distance: 95, depth: 190 };
-const FAR = { half: 125, lead: 0, stray: 24, distance: 190, depth: 380, size: 4096 };
+const FAR = { half: 125, lead: 0, stray: 24, distance: 190, depth: 380, size: 2048 };
 const MOVING = { half: 20, lead: 13, distance: 60, depth: 120 };
 /** So far (m) to the side there is no world. */
 const NOWHERE = 1e6;

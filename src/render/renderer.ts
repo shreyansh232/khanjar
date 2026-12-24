@@ -5,6 +5,7 @@ import {
   WebGLRenderer, WebGLRenderTarget, type Object3D, type PerspectiveCamera,
 } from 'three';
 import { attend, rests } from '../characters/onStage';
+import { frameTime } from '../core/frameTime';
 import { settings } from '../core/settings';
 import type { Renderer } from '../core/types';
 import { wait } from '../loading/frames';
@@ -93,7 +94,7 @@ class FrameRenderer implements Renderer {
   private* draw(scene: Scene, camera: PerspectiveCamera, atmosphere: Atmosphere): Generator<unknown> {
     this.renderer.info.reset();
     this.governResolution();
-    sharedUniforms.uTime.value = performance.now() / 1000;
+    sharedUniforms.uTime.value = frameTime() / 1000;
     yield* this.bakeVolume(atmosphere);
     atmosphere.dome.position.copy(camera.position);
     atmosphere.sun.setQuality(this.level.shadowMap);
@@ -143,7 +144,7 @@ class FrameRenderer implements Renderer {
   }
 
   private governResolution(): void {
-    const now = performance.now();
+    const now = frameTime();
     if (this.lastFrame && this.governor.frame(now - this.lastFrame)) this.applySize();
     this.lastFrame = now;
   }

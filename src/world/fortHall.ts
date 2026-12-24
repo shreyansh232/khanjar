@@ -2,7 +2,8 @@
 // arches and a frieze, a flat roof with corner chhatris, a throne dais — and a stair up inside to the roof.
 import { place } from './batch';
 import { pavilion, banner } from './fortDetail';
-import { bolster, brazier, dais, hangingLamp, lampStand, rug } from './fortFurnish';
+import { bolster, brazier, dais, rug } from './fortFurnish';
+import { hangingLamp, lampStand } from './fortLamps';
 import { colour, cs, type Kit } from './fortKit';
 import { stairRun } from './fortBuild';
 import { cuspedArch } from './arches';

@@ -163,8 +163,12 @@ def shawl(
     seed=4,
     edge=0.05,
     sides=1.0,
+    scoop=0.0,
 ):
-    """A cloth laid round the shoulders: cut as a deep collar, longer behind, and left to fall."""
+    """A cloth laid round the shoulders: cut as a deep collar, longer behind, and left to fall.
+
+    `scoop`: how much lower it lies at the throat than at the nape, so that it never comes up over a chin that sinks.
+    """
     ny = F.j["neck_01"][1]
     q = F.tv[(np.abs(F.tv[:, 1] - ny) < 0.02) & (np.abs(F.tv[:, 0]) < 0.12)]
     cz = (q[:, 2].min() + q[:, 2].max()) / 2
@@ -179,7 +183,8 @@ def shawl(
         s = t * (drop + 0.18)
         rx = neck + np.minimum(s, sh - neck + 0.03) + np.maximum(0, s - (sh - neck + 0.03)) * 0.25
         rz = neck * 0.95 + np.minimum(s, 0.13) + np.maximum(0, s - 0.13) * 0.22
-        y = ny + 0.055 - np.minimum(s, 0.16) * 0.42 * (1 - 0.0 * np.abs(np.sin(g))) - np.maximum(0, s - 0.16) * 0.95
+        throat = scoop * np.maximum(np.cos(g), 0) ** 1.5 * (1 - t) ** 2
+        y = ny + 0.055 - throat - np.minimum(s, 0.16) * 0.42 * (1 - 0.0 * np.abs(np.sin(g))) - np.maximum(0, s - 0.16) * 0.95
         fold = 0.012 * t * np.sin(g * 13 + 2 * np.sin(g * 3 + seed))
         rings.append(
             np.stack(
