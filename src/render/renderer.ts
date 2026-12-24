@@ -58,7 +58,10 @@ class FrameRenderer implements Renderer {
     const nowhere = pictureTarget(this.level.samples);
     const passes = [this.surround, this.bloom, this.develop].flatMap((pass) => pass.compile(this.renderer));
     const compiled = compileAll(this.renderer, scene, camera, nowhere, (share) => progress(share * 0.4));
-    await Promise.all([compiled, this.settleLight(atmosphere), ...passes]);
+    // If one fails, the others still finish first: the game goes on without a rehearsal then, and has to be alone with the card.
+    const parts = [compiled, this.settleLight(atmosphere), ...passes];
+    await Promise.allSettled(parts);
+    await Promise.all(parts);
     await drawAll(this.renderer, scene, camera, nowhere, (share) => progress(0.4 + share * 0.5));
     (await compiled).dispose();
     nowhere.dispose();

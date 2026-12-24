@@ -10,7 +10,7 @@ class StandIn {
   static last: StandIn;
   static handle: (event: { data: unknown }) => void;
   onmessage: ((event: { data: unknown }) => void) | null = null;
-  onerror: ((event: { message: string }) => void) | null = null;
+  onerror: ((event: Pick<ErrorEvent, 'message' | 'preventDefault'>) => void) | null = null;
   private readonly mail: unknown[] = [];
 
   constructor() { StandIn.last = this; }
@@ -103,7 +103,7 @@ describe('LensReader', () => {
     const grid = sceneryOf(scene, collision)!;
     grid.readOn(0, 0, FRAME);
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    StandIn.last.onerror!({ message: 'no module workers' });
+    StandIn.last.onerror!({ message: 'no module workers', preventDefault: () => undefined });
     for (let i = 0; i < 200; i++) grid.readOn(0, 0, FRAME);
     expect(grid.hit(new Vector3(0, 1.8, 1), new Vector3(0, 1, 0), 3)).toBeLessThan(1);
     expect(warned).toHaveBeenCalledOnce();
