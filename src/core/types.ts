@@ -159,6 +159,8 @@ export interface Renderer {
   prepare(scene: Scene, camera: PerspectiveCamera, progress: (share: number) => void): void;
   /** Does the same for what has come since, and draws everything once, a little at a time. Call once, before `render`. */
   rehearse(): Promise<void>;
+  /** While another picture quality is made ready, which takes seconds, nothing may be drawn and nothing in the scene may change. */
+  readonly changingQuality: boolean;
   render(scene: Scene, camera: PerspectiveCamera): void;
   resize(width: number, height: number): void;
 }

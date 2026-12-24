@@ -92,7 +92,14 @@ try {
     { first, second, volume, sensitivity, quality });
 
   // A controller: Menu opens and closes it, the D-pad chooses, A presses.
-  await page.locator('.kh-pause [data-act="resume"]').click();
+  const resume = page.locator('.kh-pause [data-act="resume"]');
+  await resume.click();
+  await page.waitForTimeout(100);
+  const told = await resume.textContent();
+  await game.shot('p03-picture.png');
+  const waits = await paused() && await frozen(200);
+  await page.waitForFunction(() => document.querySelector('.kh-pause').classList.contains('kh-hidden'), null, { timeout: 60_000 }).catch(() => undefined);
+  check('another picture is made ready before play goes on', /Preparing/.test(told) && waits && !(await paused()), { told, waits });
   await run(() => {
     const button = () => ({ pressed: false, value: 0 });
     window.__pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, button) };
