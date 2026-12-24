@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pickVariant } from '../../characters/variants';
+import { PRISONER_LOOKS } from '../../game/prisoners';
 import { SEED } from './shared';
 
 const MADDER = 0x8a2f26;
@@ -15,8 +16,13 @@ describe('the people of the story', () => {
     expect(look(SEED.father)).toMatchObject({ person: 'man_jama', dyes: { main: MADDER, turban: OFF_WHITE } });
   });
 
-  it('makes Dayaram an old man in the colours of the safehouse', () => {
-    expect(look(SEED.elder)).toMatchObject({ person: 'man_old', dyes: { main: OFF_WHITE, turban: INDIGO } });
+  it('makes Dayaram an old man in white, not in the blue that Arman wears', () => {
+    expect(look(SEED.elder)).toMatchObject({ person: 'man_old', dyes: { main: INDIGO, turban: OFF_WHITE } });
+  });
+
+  it('puts working men in the cells, and the same mason on the roof afterwards', () => {
+    for (const seed of PRISONER_LOOKS) expect(look(seed).person).toBe('man_dhoti');
+    expect(PRISONER_LOOKS.at(-1)).toBe(SEED.mason);
   });
 
   it('gives the clerk the coat he wears at the desk', () => {

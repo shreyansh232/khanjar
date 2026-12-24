@@ -19,8 +19,8 @@ export const SPEAKER = {
 export const SEED = {
   /** Madder-red coat, white turban and sash: Mirza Jafar Beg, the murdered subahdar. */
   father: 490,
-  /** An old man in off-white with an indigo turban, like the safehouse banner: Dayaram, elder of the Qasid. */
-  elder: 731,
+  /** An old man in an indigo coat, white turban and shawl, so that nobody takes him for Arman: Dayaram, elder of the Qasid. */
+  elder: 400,
   killerA: 3,
   killerB: 8,
   deputy: 1,
@@ -28,7 +28,7 @@ export const SEED = {
   /** Turmeric coat: the clerk who keeps Rai Mukund's book, the same man as at his desk (game/mission.ts). */
   clerk: 500,
   /** The mason from the cells who asked too much: the same face as there (game/prisoners.ts). */
-  mason: 402,
+  mason: 79,
 } as const;
 
 /** Facing (rotation about Y) from `from` toward `to`; 0 faces +Z. */

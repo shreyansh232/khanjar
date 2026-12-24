@@ -13,6 +13,9 @@ const ARRIVE = 4.2;
 /** How much faster one runs who has seen violence. */
 const PANIC_PACE = 1.3;
 
+/** Working men, by seed (characters/variants.ts); the last is the mason who asked what was under the marble. */
+export const PRISONER_LOOKS = [2, 19, 79];
+
 interface Prisoner {
   body: Body;
   /** While he is still locked up. */
@@ -39,7 +42,7 @@ export class Prisoners {
   /** `cells` are where each stands; `escape` is the run: the gate, then the road beyond it. */
   constructor(private readonly ctx: GameContext, private readonly cells: readonly Vec2[], private readonly escape: readonly P2[]) {
     this.prisoners = cells.map((_, i) => {
-      const body = new Body(ctx, 'civilian', 400 + i);
+      const body = new Body(ctx, 'civilian', PRISONER_LOOKS[i % PRISONER_LOOKS.length]);
       return { body, caged: new Bystander(ctx, body), leg: 0, panic: 0 };
     });
     this.reset();
