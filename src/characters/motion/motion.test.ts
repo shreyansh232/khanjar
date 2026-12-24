@@ -99,6 +99,20 @@ describe('Animator', () => {
     }
   });
 
+  it('keeps a struck man down in his fighting stance, however the hit clip or a walk would stand him up', () => {
+    const clips = moves();
+    const heights: Record<string, number> = { guard: 0.75, hitChest: 0.95, 'Walk_Fwd': 0.9 };
+    const at = new Map(Object.entries(heights).map(([name, height]) => [name, clip(name, 1, 0, height)]));
+    const a = new Animator({ ...clips, clip: (name) => at.get(name) ?? clips.clip(name) }, 1, () => undefined);
+    a.play('guard', false, 0);
+    for (let i = 0; i < 3; i++) a.update(DT, STILL);
+    a.play('hitChest', true, 0.1);
+    for (let t = 0; t < 0.4; t += DT) {
+      a.update(DT, { ...STILL, ahead: -1.2 });
+      expect(a.pose.pelvis[1]).toBeCloseTo(0.75, 2);
+    }
+  });
+
   it('does not snap from falling to tucked when a hand on a ledge stops his fall', () => {
     const clips = moves();
     const arc = clip('jump', 1, 1);
@@ -146,12 +160,12 @@ describe('Animator', () => {
 });
 
 describe('Posture', () => {
-  const posed = (accel: Vector3, before: (p: Posture) => void = () => undefined): Pose => {
+  const posed = (accel: Vector3, before: (p: Posture) => void = () => undefined, seconds = 0.2): Pose => {
     const posture = new Posture(new Quaternion(), 1, SPINE, AHEAD);
     const pose = new Pose();
     pose.pelvis[1] = 1;
     before(posture);
-    for (let i = 0; i < 6; i++) posture.update(DT * 2, accel, 0, null, { standing: true, upright: true, headFree: false });
+    for (let t = 0; t < seconds - 1e-6; t += DT * 2) posture.update(DT * 2, accel, 0, null, { standing: true, upright: true, headFree: false });
     posture.apply(pose);
     return pose;
   };
@@ -166,10 +180,26 @@ describe('Posture', () => {
     expect(posed(still, (p) => p.land(9)).pelvis[1]).toBeLessThan(posed(still).pelvis[1] - 0.12);
   });
 
-  it('tips the way a blow drives him', () => {
+  it('tips the way a blow drives him, and is himself again soon after', () => {
     const spine = boneIndex('spine_02') * 4;
-    const pushed = posed(new Vector3(), (p) => p.strike(new Vector3(0, 0, -1), 1));
-    expect(pushed.rotations[spine]).toBeLessThan(-0.01);
+    const after = (seconds: number): number => posed(new Vector3(), (p) => p.strike(new Vector3(0, 0, -1), 1), seconds).rotations[spine];
+    expect(after(0.1)).toBeLessThan(-0.03);
+    expect(Math.abs(after(0.6))).toBeLessThan(0.01);
+  });
+
+  it('gives under a blow at once: the very frame of contact shows it', () => {
+    const struck = (blow: boolean): Pose => {
+      const posture = new Posture(new Quaternion(), 1, SPINE, AHEAD);
+      const pose = new Pose();
+      pose.pelvis[1] = 1;
+      if (blow) posture.strike(new Vector3(0, 0, -1), 1);
+      // The game all but stands still on that frame.
+      posture.update(DT * 0.04, new Vector3(), 0, null, { standing: true, upright: true, headFree: false });
+      posture.apply(pose);
+      return pose;
+    };
+    expect(struck(true).rotations[boneIndex('spine_02') * 4]).toBeLessThan(-0.015);
+    expect(struck(true).pelvis[1]).toBeLessThan(struck(false).pelvis[1] - 0.01);
   });
 
   it('brings a trunk the clip bows too deeply back up, and leaves a slight lean alone', () => {

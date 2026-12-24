@@ -32,9 +32,14 @@ export const POSTURE = {
   giveSpring: 10,
   flinchSpring: 15,
   flinchDamping: 0.45,
-  /** Turning speed a blow of force 1 gives the chest, rad/s, and the most it may bend, rad. */
+  /** A blow of force 1 bends the chest by this at once, rad, so that the frame of contact shows it, and gives it this turning speed, rad/s. */
+  flinchJolt: 0.12,
   flinchKick: 7,
   maxFlinch: 0.6,
+  /** The knees give this much under a blow of force 1, m, and at most that; a part of it at once. */
+  flinchGive: 0.05,
+  maxFlinchGive: 0.08,
+  giveJolt: 0.25,
   /** Running faster than this tires him, m/s; seconds to be winded, and to get his breath back. */
   tiringSpeed: 4,
   windedAfter: 6,
@@ -104,14 +109,21 @@ export class Posture {
   /** A blow of `force` (1: a solid cut) pushing toward `push` (unit, own frame). */
   strike(push: Vector3, force: number): void {
     // Tipping toward the push, and a twist when it comes from the side.
-    this.flinchRate.x += push.z * force * POSTURE.flinchKick;
-    this.flinchRate.z -= push.x * force * POSTURE.flinchKick;
-    this.flinchRate.y += push.x * force * POSTURE.flinchKick * 0.6;
+    TURN.set(push.z, push.x * 0.6, -push.x).multiplyScalar(force);
+    this.flinch.addScaledVector(TURN, POSTURE.flinchJolt);
+    this.flinchRate.addScaledVector(TURN, POSTURE.flinchKick);
+    const depth = Math.min(POSTURE.maxFlinchGive, POSTURE.flinchGive * force);
+    this.give -= depth * POSTURE.giveJolt;
+    this.bend(depth);
   }
 
   /** Lands at `impact` m/s. */
   land(impact: number): void {
-    const depth = Math.min(POSTURE.maxGive, impact * POSTURE.givePerImpact);
+    this.bend(Math.min(POSTURE.maxGive, impact * POSTURE.givePerImpact));
+  }
+
+  /** His knees give by `depth` m and straighten again. */
+  private bend(depth: number): void {
     this.giveRate -= depth * POSTURE.giveSpring * Math.E;
   }
 

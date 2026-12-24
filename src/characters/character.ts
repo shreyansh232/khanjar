@@ -38,6 +38,7 @@ const TURN = new Quaternion();
 const ONE = new Vector3(1, 1, 1);
 const LOOK = new Vector3();
 const PUSH = new Vector3();
+const NO_ACCEL = new Vector3();
 
 export class AnimatedCharacter implements Character {
   private readonly animator: Animator;
@@ -119,7 +120,8 @@ export class AnimatedCharacter implements Character {
     const { animator, shown, root } = this;
     animator.update(dt, this.travel);
     const standing = animator.footing === 'standing' && !this.pins.holdsBody;
-    this.posture.update(dt, this.accel, this.speed, this.gaze(), { standing, upright: animator.upright && !this.pins.hangs, headFree: animator.aboutHisWay });
+    // He leans into a start or a stop of his own, not into a blow that drives him.
+    this.posture.update(dt, animator.reeling ? NO_ACCEL : this.accel, this.speed, this.gaze(), { standing, upright: animator.upright && !this.pins.hangs, headFree: animator.aboutHisWay });
     this.posture.apply(shown.copy(animator.pose));
     this.skeleton.apply(shown);
     root.updateMatrixWorld(true);

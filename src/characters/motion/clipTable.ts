@@ -9,8 +9,10 @@ export interface Playback {
   to?: number;
   /** Playback speed; or steps of [up to this clip time, at this speed] for a slow wind-up and a fast blow. */
   rate?: number | ReadonlyArray<readonly [until: number, rate: number]>;
-  /** The legs step on underneath when he is moving: a raised guard, a flinch. */
+  /** The legs step on underneath when he is moving: a raised guard. */
   overLegs?: boolean;
+  /** Struck, he stays low in his fighting stance: the clip has him from the waist up, and his feet step back under him as he is driven. */
+  reels?: boolean;
   /** Turned this far at the shoulder as it lands, a cut meets a man at blade's length, rad: to his left, downward. */
   aim?: readonly [left: number, down: number];
   /** Once the move is over and he stands still, the clip's own recovery plays out instead of snapping to the stance. */
@@ -35,9 +37,9 @@ export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
   finisher: { from: 0.3, rate: [[0.55, 0.75], [Infinity, 1]], aim: [0.24, 0.17], recovers: true },
   shove: { rate: 1.2, recovers: true },
   block: { from: 0.06, to: 0.4, rate: 1.4, overLegs: true },
-  hitChest: { overLegs: true },
-  hitHead: { overLegs: true },
-  stagger: { rate: 0.75, overLegs: true },
+  hitChest: { reels: true },
+  hitHead: { reels: true },
+  stagger: { rate: 0.75, reels: true },
   dodge: { from: 0.12, to: 1.2, rate: 1.9 },
   roll: { from: 0.36, to: 1.3, rate: 1.2 },
   land: { from: 0.05, rate: 1.15, recovers: true },

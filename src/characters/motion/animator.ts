@@ -73,7 +73,13 @@ export class Animator {
   /** Standing or going about, with no move or blow that has his head. */
   get aboutHisWay(): boolean { return GAITS.has(this.current); }
   /** Free to look about: he is not in the middle of a move that needs his whole body. */
-  get atEase(): boolean { return GAITS.has(this.current) || PLAYBACK[this.current]?.overLegs === true; }
+  get atEase(): boolean {
+    const { overLegs, reels } = PLAYBACK[this.current] ?? {};
+    return GAITS.has(this.current) || !!overLegs || !!reels;
+  }
+
+  /** Driven by a blow: where he goes is not his own doing. */
+  get reeling(): boolean { return PLAYBACK[this.current]?.reels === true; }
 
   /** How far the move's cut turns onto a man, if it does. */
   get aim(): Playback['aim'] { return PLAYBACK[this.current]?.aim; }
@@ -131,15 +137,21 @@ export class Animator {
       this.fly(travel, dt);
       return;
     }
-    const overLegs = PLAYBACK[this.current]?.overLegs;
+    const { overLegs, reels } = PLAYBACK[this.current] ?? {};
     const held = Math.min(this.time, PLAYBACK[this.current]?.to ?? Infinity);
     const base = STRIDE.has(this.current) ? this.moves.clip(this.moves.of('idle')) : this.clip;
     base.sample(held, !this.once, next);
-    if (!GAITS.has(this.current) && !overLegs) {
+    if (!GAITS.has(this.current) && !overLegs && !reels) {
       this.gait.rest();
       return;
     }
     layer.copy(next);
+    if (reels) {
+      this.gait.rest();
+      this.moves.clip(this.moves.of('guard')).sample(this.time, true, next);
+      next.blend(layer, 1, UPPER_BODY);
+      return;
+    }
     this.gait.apply(next, travel.left, travel.ahead, dt, this.footfall);
     if (overLegs) next.blend(layer, 1, UPPER_BODY);
     else if (this.current === 'guard') next.blend(layer, 1, STANCE);
