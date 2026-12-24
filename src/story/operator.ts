@@ -14,6 +14,8 @@ const REACH = 6.5;
 const REREAD = 2;
 /** A view of one person scoring less than this hides his face. */
 const HOPELESS = 0.05;
+/** Where no view of him shows even this much of his face, there is none worth cutting to. */
+const HIDDEN = 0.5;
 /** A view of two people that shows less of either face than this is given up for one of them alone. */
 const BOTH_SEEN = 0.8;
 /** A close-up taken again uses the setup it had, unless the face has moved farther than this, m. */
@@ -106,11 +108,20 @@ export class Operator {
     for (const size of [SIZE.medium, SIZE.close]) {
       if (picked.score < HOPELESS && size > opts.size) picked = pickSingle({ subject, size, line, helmet: opts.helmet }, around);
     }
-    this.setups.set(setup, { picked, at: subject.at });
     this.subjects = [id];
+    if (picked.seen < HIDDEN) return this.hold(opts.seconds);
+    this.setups.set(setup, { picked, at: subject.at });
     this.shaded = picked.shade;
     this.keepSide(id, opts.with, picked.side);
     return move(picked, opts);
+  }
+
+  /** The picture stays as it is, at the start of a scene as play left it: whoever is hidden speaks over that rather than from behind a wall. */
+  private hold(seconds: number): CameraKey[] {
+    const { position, fov } = this.lens;
+    const view = { pos: position.toArray(), look: this.lens.getWorldDirection(new Vector3()).add(position).toArray(), fov };
+    this.shaded = 0;
+    return [{ t: 0, ...view }, { t: seconds, ...view }];
   }
 
   /** The setup this face had before, if it is still there to be seen from it. */
