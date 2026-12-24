@@ -28,8 +28,10 @@ top of `climb.py` with the span cut out of each take; credits for the shipped fi
 `public/assets/characters/ATTRIBUTION.md`.
 
 The climbing clips are fitted to the hero's arms and legs, read from `public/assets/characters/arman.glb`, and to the holds
-of the game, in `holds.py`: rebuild them when either changes. From the capture come the order and timing of hands and feet
-and the movement of hips, trunk and head; where the hands and feet come to rest is the game's.
+of the game, in `holds.py`: rebuild them when either changes. The two hangs are the captured man's poses, with his hands
+and feet put on the game's holds. The reach is only partly his: the rise, and when and where each hand and foot goes, are
+planned in `push.py`; from the capture come the turning of trunk and head, its time stretched to that plan, and a share of
+the sway of his hips.
 
 To check the tool, write to another file and compare: from these sources the result is the shipped file, byte for byte
 (`cmp new.glb public/assets/characters/animations.glb`).

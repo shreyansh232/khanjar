@@ -33,8 +33,9 @@ def climb_clips(sources, hero_path, clip_rig):
     name, *cut = FREE
     bodies['Hang_Free_Loop'] = hang.free(hero, takes[name], loose, *cut)
     name, *cut = REACH
-    right, timing = reach.reach_up(hero, takes[name], braced, bodies['Hang_Loop'], *cut)
-    left = right.mirrored()
-    reach.join_ends(left, bodies['Hang_Loop'])
-    bodies.update(Reach_Up_R=right, Reach_Up_L=left)
+    right, timing = reach.reach_up(hero, takes[name], braced, *cut)
+    # Mirrored before either is joined to the hang: a pose blended twice is no longer the other's image.
+    for clip, body in (('Reach_Up_R', right), ('Reach_Up_L', right.mirrored())):
+        reach.join_ends(body, bodies['Hang_Loop'])
+        bodies[clip] = body
     return {clip: (*body.on(clip_rig), 1 / hang.FPS) for clip, body in bodies.items()}, timing
