@@ -130,6 +130,10 @@ export class DevelopPass {
     this.finish.uniforms.texel.value.set(1 / w, 1 / h);
   }
 
+  compile(renderer: WebGLRenderer): Promise<unknown>[] {
+    return [this.develop.compile(renderer), this.finish.compile(renderer, true)];
+  }
+
   render(renderer: WebGLRenderer, input: DevelopInput): void {
     const u = this.develop.uniforms;
     u.scene.value = input.scene;

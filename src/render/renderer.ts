@@ -7,6 +7,8 @@ import {
 import { attend, rests } from '../characters/onStage';
 import { settings } from '../core/settings';
 import type { Renderer } from '../core/types';
+import { wait } from '../loading/frames';
+import { cardIdle, compileAll, drawAll } from '../loading/rehearsal';
 import { atmosphereOf, type Atmosphere } from './atmosphere';
 import { wholeFirst } from './drawOrder';
 import { BloomPass } from './passes/bloom';
@@ -18,6 +20,10 @@ import { bakeSkyVolume } from './skyVolume';
 
 /** Brightness of the photographed sky as a light, against the sun's: by this hour open shade gets about a tenth of what sunlit ground does. */
 const SKY_LIGHT = 1.7;
+/** Longest wait (ms) for the bounced light: without it the world is flatter, but complete. */
+const LIGHT_PATIENCE = 4000;
+/** Frames until everything that is drawn once and kept has been: the sharp still shadows in the first, the wide ones in the second. */
+const FIRST_FRAMES = 2;
 
 class FrameRenderer implements Renderer {
   readonly renderer: WebGLRenderer;
@@ -38,17 +44,54 @@ class FrameRenderer implements Renderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.setOpaqueSort(wholeFirst);
+    // To ask whether a shader compiled is to wait for it, and players cannot do anything about the answer.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.info.autoReset = false; // one frame is several draws; the counters should show their sum
     settings.onChange(({ quality }) => this.setLevel(QUALITY[quality]));
+  }
+
+  async rehearse(scene: Scene, camera: PerspectiveCamera, progress: (share: number) => void): Promise<void> {
+    const atmosphere = atmosphereOf(scene);
+    if (!atmosphere) return;
+    this.reflectSky(scene, atmosphere);
+    const nowhere = pictureTarget(this.level.samples);
+    const passes = [this.surround, this.bloom, this.develop].flatMap((pass) => pass.compile(this.renderer));
+    const compiled = compileAll(this.renderer, scene, camera, nowhere, (share) => progress(share * 0.4));
+    await Promise.all([compiled, this.settleLight(atmosphere), ...passes]);
+    await drawAll(this.renderer, scene, camera, nowhere, (share) => progress(0.4 + share * 0.5));
+    (await compiled).dispose();
+    nowhere.dispose();
+    for (let frame = 0; frame < FIRST_FRAMES; frame++) await this.inSteps(this.draw(scene, camera, atmosphere));
+    progress(1);
+  }
+
+  /** The light that never changes, worked out while the shaders compile: the graphics card has little else to do then. */
+  private async settleLight(atmosphere: Atmosphere): Promise<void> {
+    await Promise.race([atmosphere.still?.answered, wait(LIGHT_PATIENCE)]);
+    await this.inSteps(this.bakeVolume(atmosphere));
+  }
+
+  /** Runs `drawing` with a pause at every yield, until the graphics card has caught up. */
+  private async inSteps(drawing: Generator<unknown>): Promise<void> {
+    for (const step of drawing) {
+      await step;
+      await cardIdle(this.renderer);
+    }
   }
 
   render(scene: Scene, camera: PerspectiveCamera): void {
     const atmosphere = atmosphereOf(scene);
     if (!atmosphere) return;
+    const drawing = this.draw(scene, camera, atmosphere);
+    while (!drawing.next().done);
+  }
+
+  /** One frame. It may pause at every yield, if nothing changes meanwhile, and wait for what is yielded: the first one takes too long to do at a stretch. */
+  private* draw(scene: Scene, camera: PerspectiveCamera, atmosphere: Atmosphere): Generator<unknown> {
     this.renderer.info.reset();
     this.governResolution();
     sharedUniforms.uTime.value = performance.now() / 1000;
-    this.bakeStillLight(scene, atmosphere);
+    yield* this.bakeVolume(atmosphere);
     atmosphere.dome.position.copy(camera.position);
     atmosphere.sun.setQuality(this.level.shadowMap);
     // Cloth swings from where the bodies have got to, so everything is placed first and once.
@@ -57,12 +100,16 @@ class FrameRenderer implements Renderer {
     scene.matrixWorldAutoUpdate = false; // or every drawing below would place everything again
     attend(camera, this.governor.reach);
     atmosphere.sun.follow(this.renderer, scene, camera, atmosphere.still?.world);
+    yield;
     this.renderer.setRenderTarget(this.picture);
     this.renderer.render(scene, camera);
     scene.matrixWorldAutoUpdate = true;
+    yield;
     const depth = this.picture.depthTexture as DepthTexture;
     if (this.level.occlusion) this.surround.render(this.renderer, depth, camera, atmosphere.sun);
+    yield;
     this.bloom.render(this.renderer, this.picture);
+    yield;
     this.develop.render(this.renderer, {
       scene: this.picture.texture, depth, surround: this.level.occlusion ? this.surround.texture : null, bloom: this.bloom.texture,
       near: camera.near, far: camera.far,
@@ -74,19 +121,21 @@ class FrameRenderer implements Renderer {
     this.applySize();
   }
 
-  /** Sky reflections at once; how much sky and bounced light reaches every corner as soon as it is worked out. */
-  private bakeStillLight(scene: Scene, atmosphere: Atmosphere): void {
-    if (!scene.environment) {
-      const pmrem = new PMREMGenerator(this.renderer);
-      const sky = new Scene();
-      sky.add(atmosphere.domeForLight);
-      scene.environment = pmrem.fromScene(sky, 0, 1, 1000).texture;
-      scene.environmentIntensity = SKY_LIGHT;
-      pmrem.dispose();
-    }
+  /** Sky reflections. Every shader is compiled for a world that has them, so nothing may be drawn before. */
+  private reflectSky(scene: Scene, atmosphere: Atmosphere): void {
+    const pmrem = new PMREMGenerator(this.renderer);
+    const sky = new Scene();
+    sky.add(atmosphere.domeForLight);
+    scene.environment = pmrem.fromScene(sky, 0, 1, 1000).texture;
+    scene.environmentIntensity = SKY_LIGHT;
+    pmrem.dispose();
+  }
+
+  /** How much sky and bounced light reaches every corner, as soon as it is worked out. */
+  private* bakeVolume(atmosphere: Atmosphere): Generator<unknown> {
     const still = atmosphere.still;
     if (!still?.bounce) return;
-    bakeSkyVolume(this.renderer, still.world, still.bounce);
+    yield* bakeSkyVolume(this.renderer, still.world, still.bounce);
     still.bounce = null; // it lives on the graphics card now
   }
 

@@ -35,6 +35,8 @@ export class TitlePage {
   private readonly bar: HTMLElement;
   private readonly status: HTMLElement;
   private state: State = 'preparing';
+  /** What the page is busy with. */
+  private doing = 'Fetching the city. It opens as soon as it is ready.';
   private opened: () => void = () => undefined;
 
   /** `onEarly` runs inside an early press, for what a browser only allows there (sound, holding the pointer). */
@@ -62,6 +64,12 @@ export class TitlePage {
     this.bar.style.setProperty('--ready', String(percent / 100));
   }
 
+  /** Says from now on that it is `doing` this. */
+  tell(doing: string): void {
+    this.doing = doing;
+    if (this.state === 'asked') this.status.textContent = doing;
+  }
+
   /** The game can start: opens it at once if that was already asked for. */
   ready(): void {
     const asked = this.state === 'asked';
@@ -78,7 +86,7 @@ export class TitlePage {
     if (this.state === 'preparing') {
       this.state = 'asked';
       this.root.classList.add('kh-is-asked');
-      this.status.textContent = 'Making the city ready';
+      this.status.textContent = this.doing;
       this.onEarly();
     }
     if (this.state !== 'ready') return;
