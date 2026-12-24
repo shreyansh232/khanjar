@@ -6,7 +6,7 @@ import { place, type Batcher } from './batch';
 import type { Flame } from './flames';
 import type { BoxSpec } from './fortLayout';
 import type { MaterialKey } from './materials';
-import { UNIT_BOX, UNIT_CYLINDER } from './shapes';
+import { roundPillar, UNIT_BOX, UNIT_CYLINDER } from './shapes';
 
 /** Collision role of a piece: none (ornament), prop (blocks; low tops are stepped onto) or roof (climbable mass). */
 export type Hit = 'none' | 'prop' | 'roof';
@@ -116,7 +116,8 @@ export class Kit {
       if (!p.mat || OPENABLE_DOORS.has(p.tag) || p.tag === CELL_BARS || p.tag.endsWith(FITTINGS_SUFFIX)) continue;
       const [x0, y0, z0, x1, y1, z1] = p.box;
       const matrix = place((x0 + x1) / 2, y0, (z0 + z1) / 2, 0, x1 - x0, y1 - y0, z1 - z0);
-      batch.add(p.mat, p.shape, matrix, { color: p.color, worldUV: true, grime: p.grime });
+      const round = p.shape === UNIT_CYLINDER && p.mat !== 'wood'; // wood is laid along its grain
+      batch.add(p.mat, round ? roundPillar(x1 - x0, y1 - y0) : p.shape, matrix, { color: p.color, worldUV: !round, ownUV: round, grime: p.grime });
     }
     for (const d of this.decos) d(batch);
   }

@@ -44,8 +44,11 @@ export const SURFACE_COLOR = /* glsl */`
 		vec2 khCell = floor( khGrid );
 		vec2 khLot = khHash2( khCell + 7.0 );
 		vec2 khEdge = ( 0.5 - abs( fract( khGrid ) - 0.5 ) ) * vec2( KH_SLABS );
-		float khBlur = 0.0012 * khFar + 0.0016;
-		khJoint = ( 1.0 - smoothstep( 0.002, 0.002 + khBlur, min( khEdge.x, khEdge.y ) ) ) * clamp( 6.0 / khFar, 0.0, 1.0 );
+		// Seen from far or at a slant a joint is thinner than a pixel. It is drawn a pixel wide then, and as much paler:
+		// drawn as it is, it would come and go from pixel to pixel as a row of dots.
+		vec2 khHalf = max( vec2( 0.003 ), 0.75 * fwidth( khGrid ) * vec2( KH_SLABS ) );
+		vec2 khLines = ( 1.0 - smoothstep( 0.4 * khHalf, 1.6 * khHalf, khEdge ) ) * 0.003 / khHalf;
+		khJoint = max( khLines.x, khLines.y );
 		khUv += khLot * 3.7;
 		vec3 khTexel = textureGrad( map, khUv, khDx, khDy ).rgb;
 		vec3 khDetail = textureGrad( normalMap, khUv, khDx, khDy ).rgb;
