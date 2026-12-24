@@ -9,9 +9,12 @@ export const LEDGE = {
   shimmyStep: 0.5,
   shimmySpeed: 1.2,
   reachTime: 0.55,
-  /** A captured reach up one hold, climbing and free-running. */
-  reachUpTime: 0.85,
-  quickReachUpTime: 0.6,
+  /**
+   * A captured reach up one hold, climbing and free-running. With the way up held, the next takes over before the last
+   * step (reachUp.ts), so a course takes about 0.85 s, or 0.6 s.
+   */
+  reachUpTime: 1.05,
+  quickReachUpTime: 0.75,
   /** Coming to rest after a reach his weight sinks this far, m, and comes back, over this long, s. */
   settle: { sag: 0.035, time: 0.5 },
   /** Free-running (run + jump held) climbs this much faster. */

@@ -15,7 +15,7 @@ import { type Frame, type Move, frameOf, newMove, wristsHanging } from './ledgeM
 import { crossesShelf } from './ledgePath';
 import { type Hand, type Pose, bodyPoint, outAt, poseAt } from './ledgePose';
 import { LEDGE } from './ledgeTuning';
-import { CHAIN_AT } from './reachUp';
+import { CHAIN_AT, setOffVelocity } from './reachUp';
 
 export interface ClimbInput { up: boolean; down: boolean; side: number; fast: boolean }
 
@@ -113,7 +113,7 @@ export class LedgeClimb {
       const next = this.chooseMove(this.pose);
       if (next === 'drop') return 'drop';
       if (!next) return this.hanging(dt);
-      this.take(next);
+      this.setOut(next);
     }
     return this.advance(this.move!, dt);
   }
@@ -224,18 +224,26 @@ export class LedgeClimb {
     }
     const step = this.output(frame, m);
     const due = m.kind === 'reachUp' ? CHAIN_AT[m.lead] : m.kind === 'reach' ? LEDGE.chainAt : 1;
-    if (m.t >= due && m.t < 1) this.chain(m);
+    if (m.t >= due && m.t < 1) this.chain(m, m.t - dt / m.duration < due);
     return step;
   }
 
-  /** Starts the next move before this one settles, from where the limbs are now and at the speed he has. */
-  private chain(m: Move): void {
+  /** Starts the next move before this one settles. */
+  private chain(m: Move, justDue: boolean): void {
     const next = this.chooseMove(m.to);
-    // A captured reach sets out with his hands on their holds, so it waits for a move that leaves them there.
-    if (!next || next === 'drop' || (next.kind === 'reachUp' && m.kind !== 'reachUp')) return;
+    if (!next || next === 'drop') return;
+    // A captured reach sets out with his hands on their holds, so it waits for a move that leaves them there, and
+    // takes over only before the last step has begun: asked for later, it follows when that foot is down.
+    if (next.kind === 'reachUp' && (m.kind !== 'reachUp' || !justDue)) return;
     this.pose = m.to;
+    this.setOut(next);
+  }
+
+  /** Takes `next` from where he is and at the speed he has. */
+  private setOut(next: Move): void {
     this.take(next);
-    this.carry.start(frameOf(this.face, next).feet.multiplyScalar(-1).add(this.bodyNow), this.velocity);
+    const speed = next.kind === 'reachUp' ? this.velocity.sub(setOffVelocity(this.face, next)) : this.velocity;
+    this.carry.start(frameOf(this.face, next).feet.multiplyScalar(-1).add(this.bodyNow), speed);
   }
 
   private output(frame: Frame, move?: Move): LedgeStep {

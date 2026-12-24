@@ -22,8 +22,9 @@ export class Planted {
 
   /** The foot's hold this frame, for a clip that has its ankle at `ankle` and a move that has it `share` on. */
   hold(wall: Wall, ankle: Vector3, share: number, dt: number): Vector3 {
-    // In flight or coming down it goes where the clip takes it; once down, and while it leaves, the hold stays put.
-    if (this.settled < 1 || (this.share < 1 && share >= this.share)) wall.foothold(ankle, this.spot);
+    // In flight or coming down it goes where the clip takes it; once down, and while it leaves, the hold stays put. A
+    // move that takes over while the foot is all but down has it down: the spot stays.
+    if (this.settled < 1 || (share < 1 && share >= this.share)) wall.foothold(ankle, this.spot);
     this.share = share;
     if (this.settled >= 1) return this.spot;
     this.settled = Math.min(1, this.settled + dt / SETTLE.time);

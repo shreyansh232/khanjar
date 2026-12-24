@@ -3,6 +3,7 @@
 // chhajja; the mantle pulls over the parapet, and lowering goes the other way (lowerMove.ts); a leap crosses a gap in a
 // row; a wrap goes round a corner.
 import { Vector3 } from 'three';
+import type { ReachTiming } from '../characters/motion/climbClips';
 import { events } from '../core/events';
 import type { AnimName, LimbTargets } from '../core/types';
 import { CLIMBER } from '../world/ledgeRows';
@@ -25,6 +26,8 @@ export interface Move {
   fromHands: Record<Hand, Vector3>;
   /** The body passes the chhajja's level, so it goes round the lip. */
   cross: boolean;
+  /** A captured reach's own timing, which its height decides. */
+  timing?: ReachTiming;
   /** Hands that have closed on their new grip during this move (for grip sounds). */
   gripped: Set<Hand>;
   /** How far he still is from this move's own path, having come into it out of another, m. */

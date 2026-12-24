@@ -46,4 +46,10 @@ describe('Planted', () => {
     for (const share of [0.3, 0.7, 1]) foot.hold(wall, ankle(1.6), share, DT);
     expect(foot.hold(wall, ankle(1.9), 1, DT).y).toBe(1.6);
   });
+
+  it('does not shift when the next clip, taking over, has it fully down', () => {
+    const foot = standing(1);
+    for (const share of [0, 0.5, 0.93]) foot.hold(wall, ankle(1.5), share, DT);
+    expect(foot.hold(wall, ankle(1.7), 1, DT).y).toBe(1.5);
+  });
 });
