@@ -45,6 +45,11 @@ export class Stage {
   /** Everyone on the set, by cue id. */
   readonly cast = (): ReadonlyMap<string, Performer> => new Map([...this.actors].map(([id, a]) => [id, a.performer]));
 
+  /** Whether this body plays a part in the scene. */
+  has(body: Object3D): boolean {
+    return [...this.actors.values()].some((actor) => actor.character.root === body);
+  }
+
   /** Brings on this shot's cast; actors from earlier shots stay unless `clear` is set. */
   enter(cues: readonly ActorCue[], clear: boolean): void {
     if (clear) this.clear();

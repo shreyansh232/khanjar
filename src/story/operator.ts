@@ -48,7 +48,7 @@ export interface FramedFace {
   readonly at: readonly [number, number, number];
   readonly x: number;
   readonly y: number;
-  /** 0..1 of the face in clear view. */
+  /** 0..1 of the face in clear view; 0 for somebody who is not drawn. */
   readonly seen: number;
   readonly inFrame: boolean;
 }
@@ -160,11 +160,12 @@ export class Operator {
     const { position: pos, fov, aspect } = this.lens;
     const look = this.lens.getWorldDirection(new Vector3()).add(pos);
     return this.subjects.map((id) => {
-      const face = this.performer(id).face();
+      const performer = this.performer(id);
+      const face = performer.face();
       const around = this.surroundings(face.at, new Map([[id, face]]));
       const { x, y } = project(face.at, { pos, look, fov }, aspect);
       return {
-        id, at: face.at.toArray(), x, y, seen: visibility(face, pos, around), inFrame: framed(face, { pos, look, fov }, aspect),
+        id, at: face.at.toArray(), x, y, seen: performer.root.visible ? visibility(face, pos, around) : 0, inFrame: framed(face, { pos, look, fov }, aspect),
       };
     });
   }

@@ -17,7 +17,7 @@ describe('ClearSet', () => {
   const set = new ClearSet();
 
   it('hides whoever is near, but not the actors, and puts him back', () => {
-    set.open(scene, [actor]);
+    set.open(scene, (who) => who === actor);
     set.update([0, 0, 0], 5);
     expect([near.visible, far.visible, actor.visible]).toEqual([false, true, true]);
     near.position.x = 9; // walked away
@@ -31,7 +31,7 @@ describe('ClearSet', () => {
 
   it('lets the crowd call nobody into the picture, and leaves nobody standing whom it has sent home', () => {
     near.visible = false;
-    set.open(scene, [actor]);
+    set.open(scene, (who) => who === actor);
     set.update([0, 0, 0], Infinity);
     near.visible = true;
     far.visible = false;
@@ -40,8 +40,20 @@ describe('ClearSet', () => {
     expect([near.visible, far.visible]).toEqual([true, false]);
   });
 
+  it('leaves an actor alone who is hired while the scene plays', () => {
+    const hired: Group[] = [];
+    set.open(scene, (who) => who === actor || hired.includes(who as Group));
+    const clerk = person(1);
+    hired.push(clerk);
+    scene.add(clerk);
+    set.update([0, 0, 0], Infinity);
+    expect([clerk.visible, near.visible]).toEqual([true, false]);
+    set.close();
+    scene.remove(clerk);
+  });
+
   it('also hides somebody who joins the city while the scene plays', () => {
-    set.open(scene, [actor]);
+    set.open(scene, (who) => who === actor);
     const late = person(2);
     scene.add(late);
     set.update([0, 0, 0], 5);
