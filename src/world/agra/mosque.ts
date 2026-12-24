@@ -43,7 +43,8 @@ export function addMosque(kit: CityKit): void {
 function podium(kit: CityKit): void {
   kit.skin([E, 0, S, W, FLOOR, N], 'sandstone', STONE.red, { grime: 1 });
   kit.skin([E - 0.25, 0, S - 0.25, W + 0.25, 0.5, N + 0.25], 'sandstone', STONE.deep);
-  kit.skin([E - 0.3, FLOOR - 0.3, S - 0.3, W + 0.3, FLOOR, N + 0.3], 'sandstone', STONE.buff);
+  // The lip runs on under the red top, so it lies a little lower: two stones in one plane would flicker.
+  kit.skin([E - 0.3, FLOOR - 0.32, S - 0.3, W + 0.3, FLOOR - 0.02, N + 0.3], 'sandstone', STONE.buff);
   const shops = { y: 0.5, bay: 3.4, open: 1.9, spring: 0.95, color: STONE.red, trim: STONE.buff } as const;
   archRow(kit, { ...shops, side: 's', line: S, from: E + 1, to: W - 1 });
   archRow(kit, { ...shops, side: 'n', line: N, from: E + 1, to: W - 1 });
@@ -195,9 +196,9 @@ function eastGate(kit: CityKit): void {
   for (const s of [-1, 1]) kit.solid([out - 6.4, 0, s < 0 ? AXIS - 8.9 : AXIS + 8, out, FLOOR + 0.5, s < 0 ? AXIS - 8 : AXIS + 8.9], 'sandstone', STONE.red, { tag: 'mosque-steps' });
 }
 
-/** What a watcher on a far roof sees inside: paving, the tank for washing, a few trees. */
+/** What a watcher on a far roof sees inside: paving laid up to the arches and over their sills, the tank for washing, a few trees. */
 function court(kit: CityKit): void {
-  floor(kit, [E + CLOISTER.deep, S + CLOISTER.deep, HALL.front, N - CLOISTER.deep], FLOOR + 0.02, 'paving', '#dba683');
+  floor(kit, [E + CLOISTER.deep, S + CLOISTER.deep, HALL.front, N - CLOISTER.deep], FLOOR + 0.03, 'paving', '#dba683');
   const x = -27;
   kit.skin(cs(x, FLOOR, AXIS, 9.4, 0.6, 9.4), 'marble', STONE.white);
   kit.pool([x - 4.2, AXIS - 4.2, x + 4.2, AXIS + 4.2], FLOOR + 0.62);

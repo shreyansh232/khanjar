@@ -47,9 +47,7 @@ export function paletteOf(h: House, rng: Rng): FacadePalette {
 }
 
 function drawHouse(batch: Batcher, h: House): void {
-  // Wings of one house share its colours.
-  const family = h.id.startsWith('hv-') ? h.id.slice(0, h.id.lastIndexOf('-')) : h.id;
-  const palette = paletteOf(h, createRng(hashSeed(family)));
+  const palette = paletteOf(h, createRng(hashSeed(h.family ?? h.id)));
   const rng = createRng(hashSeed(`${h.id}:walls`));
   batch.add(palette.bodyKey, UNIT_BOX, place(h.x, 0, h.z, 0, h.w, h.h - 0.02, h.d), { color: palette.body, worldUV: true, grime: 1 });
   const roof = tint('#cfae86', range(rng, 0.88, 1.05));
@@ -98,7 +96,7 @@ function dwelling(p: FacePainter, centres: number[], palette: FacadePalette, rng
   }
 }
 
-/** Where the lime has fallen the brick shows; where it was mended the colour never matched. */
+/** Where the lime has fallen the brick shows; where it was mended the colour never matched. Each patch stands a little prouder than the last. */
 function patches(p: FacePainter, h: House, palette: FacadePalette, rng: Rng): void {
   if (palette.bodyKey === 'sandstone') return;
   const key: MaterialKey = palette.bodyKey === 'plaster' ? 'brick' : 'plaster';
@@ -109,7 +107,7 @@ function patches(p: FacePainter, h: House, palette: FacadePalette, rng: Rng): vo
     const y = rng() < 0.6 ? 0 : range(rng, 0.8, h.h - 2.4);
     for (let k = 0; k < 3; k++) {
       const [sw, sh] = [w * range(rng, 0.35, 0.8), range(rng, 0.25, 0.8)];
-      p.box(key, u + range(rng, -w / 3, w / 3), y + range(rng, 0, 0.7), 0, [sw, sh, 0.012 + k * 0.004], tint(key === 'brick' ? '#e8d2c2' : STONE.lime, range(rng, 0.85, 1)));
+      p.box(key, u + range(rng, -w / 3, w / 3), y + range(rng, 0, 0.7), 0, [sw, sh, 0.012 + (i * 3 + k) * 0.0015], tint(key === 'brick' ? '#e8d2c2' : STONE.lime, range(rng, 0.85, 1)));
     }
   }
 }

@@ -24,6 +24,8 @@ export interface House extends BuildingSpec {
   readonly topping: Topping;
   /** Sides whose front the district's own builder makes (a sarai's cells, a gate's flank); left plain here. */
   readonly own: readonly Side[];
+  /** Wings of one building name it, and share its colours. */
+  readonly family?: string;
 }
 
 export interface HouseOptions {
@@ -31,12 +33,13 @@ export interface HouseOptions {
   shops?: string;
   topping?: Topping;
   own?: string;
+  family?: string;
 }
 
 export function house(id: string, [x0, z0, x1, z1]: Rect, h: number, style: BuildingStyle, opts: HouseOptions = {}): House {
   return {
     id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h, style,
-    shops: [...(opts.shops ?? '')] as Side[], topping: opts.topping ?? 'bare', own: [...(opts.own ?? '')] as Side[],
+    shops: [...(opts.shops ?? '')] as Side[], topping: opts.topping ?? 'bare', own: [...(opts.own ?? '')] as Side[], family: opts.family,
   };
 }
 

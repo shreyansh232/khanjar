@@ -6,7 +6,7 @@ import { house, type Gathering, type House, type Rect, type Round } from './type
 /** Roof height of the sarai's ranges. */
 export const RANGE = 5.6;
 /** Cells and the walks before them face the court: the first of `own`. Any other side named there is the gate's flank, left plain. */
-const rangeOf = (id: string, rect: Rect, own: string): House => house(id, rect, RANGE, 'brick', { own });
+const rangeOf = (id: string, rect: Rect, own: string): House => house(id, rect, RANGE, 'brick', { own, family: 'sarai' });
 
 export const RANGES: readonly House[] = [
   rangeOf('sr-east-n', [46, 6, 51, 27], 'ws'),

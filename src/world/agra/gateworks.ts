@@ -99,7 +99,8 @@ function dressFace(kit: CityKit, g: GateSpec, face: number, piers: [number, numb
       // The tall frame round the arch, one band of pale stone and one of white.
       const border = Math.min(1.1, w * 0.18);
       const top = Math.min(g.height - 0.9, o.soffit + 1.6);
-      for (const s of [-1, 1]) batch.add('sandstone', UNIT_BOX, front.clone().multiply(place(o.at * flip + s * (o.half + border / 2), 0, 0.09, 0, border, top, 0.18)), { color: colour(trim), worldUV: true });
+      // Set back a finger's breadth from the opening: where houses line the passage their walls stand in its plane.
+      for (const s of [-1, 1]) batch.add('sandstone', UNIT_BOX, front.clone().multiply(place(o.at * flip + s * (o.half + border / 2 + 0.012), 0, 0.09, 0, border, top, 0.18)), { color: colour(trim), worldUV: true });
       batch.add('sandstone', UNIT_BOX, front.clone().multiply(place(o.at * flip, top - border, 0.09, 0, w, border, 0.18)), { color: colour(trim), worldUV: true });
       for (const s of [-1, 1]) batch.add('marble', UNIT_BOX, front.clone().multiply(place(o.at * flip + s * (o.half + border + 0.06), 0, 0.12, 0, 0.12, top + 0.12, 0.14)), { color: colour(STONE.white) });
       batch.add('marble', UNIT_BOX, front.clone().multiply(place(o.at * flip, top, 0.12, 0, w + border * 2 + 0.24, 0.12, 0.14)), { color: colour(STONE.white) });
@@ -117,7 +118,7 @@ function dressFace(kit: CityKit, g: GateSpec, face: number, piers: [number, numb
       }
     }
     batch.add('sandstone', UNIT_BOX, front.clone().multiply(place(0, g.height - 0.55, 0.12, 0, g.width + 0.5, 0.35, 0.24)), { color: colour(trim), worldUV: true });
-    for (const [a, b] of piers) batch.add('sandstone', UNIT_BOX, front.clone().multiply(place(((a + b) / 2) * flip, 0, 0.1, 0, b - a, 0.55, 0.2)), { color: colour(STONE.deep), worldUV: true });
+    for (const [a, b] of piers) batch.add('sandstone', UNIT_BOX, front.clone().multiply(place(((a + b) / 2) * flip, 0, 0.1, 0, b - a - 0.06, 0.55, 0.2)), { color: colour(STONE.deep), worldUV: true });
   });
 }
 
@@ -136,7 +137,7 @@ function crown(kit: CityKit, g: GateSpec, trim: string): void {
     for (const u of [-half, half]) for (const w of [-v, v]) {
       const [x, z] = at(u, w);
       batch.add('sandstone', OCTAGON, place(x, 0, z, 0, 0.75, g.height + 1.3, 0.75), { color: colour(trim), worldUV: true });
-      batch.add('marble', OCTAGON, place(x, g.height + 1.3, z, 0, 0.5, 0.5, 0.5), { color: colour(STONE.white) });
+      batch.add('marble', OCTAGON, place(x, g.height + 1.3, z, 0, 0.52, 0.5, 0.52), { color: colour(STONE.white) });
     }
   });
   for (let i = 0; i < g.kiosks; i++) {

@@ -53,8 +53,9 @@ function cells(kit: CityKit, r: House): void {
   const count = Math.floor((to - from) / 3);
   for (let i = 0; i < count; i++) {
     const u = from + ((to - from) / count) * (i + 0.5);
-    if ((i * 7 + r.id.length) % 5 === 0) continue; // fallen in and roofed flat
-    dome(kit, along ? u : (x0 + x1) / 2, along ? (z0 + z1) / 2 : u);
+    const [x, z] = along ? [u, (z0 + z1) / 2] : [(x0 + x1) / 2, u];
+    // Some have fallen in and are roofed flat, and there the household has its mats and jars.
+    if ((i * 7 + r.id.length) % 5 !== 0 && !kit.taken([x - 1.05, z - 1.05, x + 1.05, z + 1.05], RANGE)) dome(kit, x, z);
   }
 }
 

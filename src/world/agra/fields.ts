@@ -48,7 +48,7 @@ function drawTrack(batch: Batcher, points: readonly Vec2[], width: number, y: nu
   points.slice(1).forEach(([bx, bz], i) => {
     const [ax, az] = points[i];
     const length = Math.hypot(bx - ax, bz - az) + width * 0.5;
-    const base = place((ax + bx) / 2, y - 0.1 + i * 0.004, (az + bz) / 2, Math.atan2(bx - ax, bz - az));
+    const base = place((ax + bx) / 2, y - 0.1 + i * 0.012, (az + bz) / 2, Math.atan2(bx - ax, bz - az));
     batch.add('dirt', UNIT_BOX, base.clone().multiply(place(0, 0, 0, 0, width, 0.1, length)), { color: colour('#dcb98c') });
     for (const s of [-1, 1]) batch.add('dirt', UNIT_BOX, base.clone().multiply(place(s * width * 0.2, 0.005, 0, 0, 0.35, 0.1, length)), { color: colour('#c79c6c') });
   });

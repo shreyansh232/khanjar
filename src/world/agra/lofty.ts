@@ -34,7 +34,7 @@ export function loftyHouse(kit: CityKit, b: House, front: Side): void {
 function drawWall(batch: Batcher, b: House, side: Side, front: boolean, palette: FacadePalette, rng: Rng): void {
   const p = new FacePainter(batch, faceOf(b, side, 'alley'));
   const { width } = p.face;
-  p.box('sandstone', 0, 0, 0, [width + 0.02, 0.7, 0.08], palette.trim.clone().multiplyScalar(0.75));
+  p.box('sandstone', 0, 0, 0, [width + 0.02, 0.7, 0.07], palette.trim.clone().multiplyScalar(0.75));
   for (let y = FLOOR; y < b.h - 1; y += FLOOR) p.box('sandstone', 0, y, 0, [width + 0.04, 0.16, 0.05], palette.trim);
   p.box('sandstone', 0, b.h - 0.42, 0, [width + 0.14, 0.34, 0.16], palette.trim);
   const centres = bayCentres(width);

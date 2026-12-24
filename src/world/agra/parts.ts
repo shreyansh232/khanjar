@@ -76,6 +76,8 @@ export function archRow(kit: CityKit, r: ArchRow): void {
   const pitch = (r.to - r.from) / count;
   const depth = r.depth ?? 0.22;
   const border = Math.min(0.32, (pitch - r.open) / 2);
+  /** Bare wall left between two frames, where a pilaster of the row's own stone stands. */
+  const between = pitch - r.open - border * 2;
   const arch = r.cusped ? cuspedScreen(r.open, r.spring, border, depth) : { frame: againstWall(pishtaq(r.open, r.spring, border, depth)), line: null };
   const panel = archPanel(r.open + 0.1, r.spring);
   const fillings = typeof r.shade === 'object' ? r.shade : [r.shade ?? 'interior'];
@@ -86,7 +88,7 @@ export function archRow(kit: CityKit, r: ArchRow): void {
       fill(batch, fillings[i % fillings.length], r, panel, at);
       batch.add('sandstone', arch.frame, at, { color: colour(r.trim ?? r.color), worldUV: true });
       if (arch.line) batch.add('marble', arch.line, at, { color: colour(STONE.white) });
-      if (border < (pitch - r.open) / 2 - 0.05) batch.add('sandstone', UNIT_BOX, at.clone().multiply(place(pitch / 2, 0, depth / 2, 0, 0.24, archHeight(r.open, r.spring) + 0.5, depth)), { color: colour(r.color), worldUV: true });
+      if (between > 0.1) batch.add('sandstone', UNIT_BOX, at.clone().multiply(place(pitch / 2, 0, depth / 2, 0, Math.min(0.24, between), archHeight(r.open, r.spring) + 0.5, depth)), { color: colour(r.color), worldUV: true });
     }
   });
 }
@@ -131,7 +133,7 @@ export function plank(kit: CityKit, from: Vec2, to: Vec2, y: number): void {
   const [cx, cz] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
   const alongX = Math.abs(dx) > Math.abs(dz);
   kit.collide(alongX ? cs(cx, y - 0.15, cz, length, 0.15, 1.2) : cs(cx, y - 0.15, cz, 1.2, 0.15, length), 'plank', 'roof');
-  const base = place(cx, y, cz, Math.atan2(dx, dz));
+  const base = place(cx, y + 0.012, cz, Math.atan2(dx, dz)); // lying on the roofs, not let into them
   kit.deco((batch) => {
     for (let i = 0; i < 4; i++) batch.add('wood', UNIT_BOX, base.clone().multiply(place(-0.45 + i * 0.3, -0.06, 0, 0, 0.28, 0.06, length - (i % 2) * 0.3)), { color: colour(['#a8845e', '#97754f', '#b08c66', '#9c7a56'][i]) });
     for (const x of [-0.4, 0.4]) batch.add('wood', UNIT_BOX, base.clone().multiply(place(x, -0.15, 0, 0, 0.12, 0.09, length)), { color: colour('#7a5c40') });

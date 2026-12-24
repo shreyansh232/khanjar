@@ -69,6 +69,11 @@ export class CityKit extends Kit {
     this.collide([x - hx, 0, z - hz, x + hx, kind === 'elephant' ? 2.7 : 1.5, z + hz], 'beast');
   }
 
+  /** Whether anything stands within `r` on a roof `y` high. */
+  taken([x0, z0, x1, z1]: Rect, y: number): boolean {
+    return this.pieces.some(({ box }) => box[1] >= y && box[1] < y + 0.5 && box[3] > x0 && box[0] < x1 && box[5] > z0 && box[2] < z1);
+  }
+
   /** Tank, channel or basin filled to `y`. */
   pool([x0, z0, x1, z1]: Rect, y: number): void {
     this.deco((batch) => batch.add('water', UNIT_GROUND, place((x0 + x1) / 2, y, (z0 + z1) / 2, 0, x1 - x0, 1, z1 - z0), { color: STILL_WATER }));

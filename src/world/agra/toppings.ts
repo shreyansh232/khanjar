@@ -19,7 +19,7 @@ const DOOR_FRAME = againstWall(pishtaq(0.95, 1.35, 0.14, 0.07));
 export function addTopping(kit: CityKit, h: House): void {
   const rng = createRng(hashSeed(`${h.id}:top`));
   if (h.topping === 'storey') return upperStorey(kit, h, rng);
-  const corner = cornerOf(h, rng, h.topping === 'room' ? 2.1 : 1.4);
+  const corner = cornerOf(h, rng, h.topping === 'room' ? 2.12 : 1.4); // 2.12, not 2.1: a room's back wall must not share a plane with a neighbour's balcony
   if (h.topping === 'room') sleepingRoom(kit, h, corner, rng);
   else if (h.topping === 'kiosk') roofKiosk(kit, corner.x, h.h, corner.z, h.style === 'plaster');
   else if (h.topping === 'loft') pigeonLoft(kit, h, corner);
@@ -78,7 +78,7 @@ function upperStorey(kit: CityKit, h: House, rng: Rng): void {
   };
   const [mat, tone] = h.style === 'sandstone' ? ['plaster', '#e6d0a8'] as const : [h.style, h.style === 'brick' ? '#e4b594' : pick(rng, ['#eadfca', '#e3cba0', '#dfc0a0'])] as const;
   kit.mass(box(u, v, length, depth, h.h, STOREY), mat, tone, 'terrace-storey');
-  kit.skin(box(u, v, length + 0.24, depth + 0.24, h.h + STOREY - 0.16, 0.16), 'sandstone', STONE.buff);
+  kit.skin(box(u, v, length + 0.24, depth + 0.24, h.h + STOREY - 0.18, 0.16), 'sandstone', STONE.buff); // just under the roof, never level with it
   const stair = u - end * (length / 2 + 0.8);
   kit.solid(box(stair, v, 1.6, Math.min(2.6, depth), h.h, 1.9), mat, tone, { tag: 'terrace-room', grime: 0.8 });
   // Doors to the open side of the terrace, windows to the street behind.
@@ -154,11 +154,17 @@ function household(kit: CityKit, h: House, corner: { x: number; z: number }, rng
     }
   }
   const mat = spot();
-  if (rng() < 0.6) {
-    kit.skin(cs(mat.x, h.h, mat.z, range(rng, 1.4, 2.2), 0.015, range(rng, 1.2, 1.8)), 'cloth', '#c9b184');
-    kit.skin(cs(mat.x, h.h + 0.015, mat.z, 1.1, 0.03, 0.9), 'plain', pick(rng, ['#a8271c', '#8f1f18', '#d8b24a', '#6a7a3a']));
-  }
+  if (rng() < 0.6) drying(kit, h, mat, [range(rng, 1.4, 2.2), range(rng, 1.2, 1.8)], pick(rng, ['#a8271c', '#8f1f18', '#d8b24a', '#6a7a3a']));
   if (rng() < 0.45 && h.w > 7) washing(kit, h, rng);
+}
+
+/** Chillies or grain spread on a mat, clear of the parapets and of whatever stands on the roof. */
+function drying(kit: CityKit, h: House, at: { x: number; z: number }, [w, d]: [number, number], color: string): void {
+  const within = (u: number, centre: number, room: number): number => centre + Math.min(Math.max(u - centre, -room), room);
+  const [x, z] = [within(at.x, h.x, Math.max(0, (h.w - w) / 2 - 0.5)), within(at.z, h.z, Math.max(0, (h.d - d) / 2 - 0.5))];
+  if (kit.taken([x - w / 2, z - d / 2, x + w / 2, z + d / 2], h.h)) return;
+  kit.skin(cs(x, h.h, z, w, 0.015, d), 'cloth', '#c9b184');
+  kit.skin(cs(x, h.h + 0.015, z, 1.1, 0.03, 0.9), 'plain', color);
 }
 
 /** A line of cloth between two poles along the roof. */

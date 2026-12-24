@@ -42,13 +42,14 @@ function link(kit: CityKit, side: EdgeSide, a: Run, b: Run): void {
   const out = OUTWARD[side].x + OUTWARD[side].z;
   const inner = (a.at - b.at) * out < 0 ? a : b;
   const outer = inner === a ? b : a;
-  const [lo, hi] = [Math.min(a.at, b.at), Math.max(a.at, b.at)];
   const u = a.to;
   // The wall stands on the inner run's side of the corner, so the outer yard keeps its full width.
   const [u0, u1] = inner === a ? [u - WALL, u] : [u, u + WALL];
-  const across = (from: number, to: number, y0: number, y1: number): BoxSpec => (OUTWARD[side].x !== 0 ? [lo, y0, from, hi, y1, to] : [from, y0, lo, to, y1, hi]);
-  if (!inner.deep) kit.solid(across(u0, u1, 0, Math.max(inner.h, outer.deep ? 0 : outer.h)), 'plaster', '#d2b184', { tag: 'garden-wall', grime: 1 });
-  kit.collide(across(u0, u1, inner.deep ? inner.h : 0, GUARD), 'bounds');
+  const across = (from: number, y0: number, y1: number): BoxSpec => strip(side, u0, u1, from, 0, (outer.at - from) * out, y0, y1);
+  // Built from the back of the inner wall, which stands already: two coats of lime in one plane would flicker.
+  const back = inner.at + out * WALL;
+  if (!inner.deep && (outer.at - back) * out > 0) kit.solid(across(back, 0, Math.max(inner.h, outer.deep ? 0 : outer.h)), 'plaster', '#d2b184', { tag: 'garden-wall', grime: 1 });
+  kit.collide(across(inner.at, inner.deep ? inner.h : 0, GUARD), 'bounds');
 }
 
 /** Brick and mud wall, plastered long ago: piers, a sloping cap, breaks in the coping, bare patches. */

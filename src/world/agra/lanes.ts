@@ -125,7 +125,7 @@ function keep(kit: CityKit, what: (typeof KEPT)[number], x: number, z: number, y
     else if (what === 'firewood') {
       for (let i = 0; i < 22; i++) {
         const [row, col] = [Math.floor(i / 6), i % 6];
-        const log = base.clone().multiply(place(range(rng, -0.05, 0.05), 0.09 + row * 0.2, -0.32 + col * 0.12, Math.PI / 2 + range(rng, -0.08, 0.08), 0.13, 0.13, range(rng, 1.1, 1.5)));
+        const log = base.clone().multiply(place(range(rng, -0.05, 0.05), 0.1 + row * 0.2, -0.32 + col * 0.12, Math.PI / 2 + range(rng, -0.08, 0.08), 0.13, 0.13, range(rng, 1.1, 1.5)));
         batch.add('bark', UNIT_BOX, log, { color: colour(pick(rng, ['#9a8069', '#86705c', '#a68d74'])) });
       }
     } else if (what === 'fuel') {

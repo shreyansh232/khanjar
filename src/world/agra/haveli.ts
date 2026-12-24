@@ -40,11 +40,11 @@ function split(w: Wing, at: number): [Rect, Rect, Rect] {
 /** The wings as houses; the gate wing becomes two with the passage between them. */
 export function haveliHouses(v: Haveli): House[] {
   return wings(v).flatMap((w) => {
-    if (w.side !== v.gate) return [house(`${v.id}-${w.side}`, w.rect, w.h, v.style, { topping: w.topping })];
+    if (w.side !== v.gate) return [house(`${v.id}-${w.side}`, w.rect, w.h, v.style, { topping: w.topping, family: v.id })];
     const [first, , last] = split(w, v.gateAt);
     return [
-      house(`${v.id}-${w.side}1`, first, w.h, v.style),
-      house(`${v.id}-${w.side}2`, last, w.h, v.style, { topping: w.topping }),
+      house(`${v.id}-${w.side}1`, first, w.h, v.style, { family: v.id }),
+      house(`${v.id}-${w.side}2`, last, w.h, v.style, { topping: w.topping, family: v.id }),
     ];
   });
 }
