@@ -22,6 +22,22 @@ describe('dyed', () => {
     expect(source.getAttribute('color')).toBeUndefined();
   });
 
+  it('dyes trousers like the coat as far as it covers them, so that no lifted thigh looks like a hole in it', () => {
+    const source = cloth(['main', 'legs', 'legs']);
+    source.getAttribute('position').setY(0, 0.55); // the coat's hem
+    source.getAttribute('position').setY(1, 0.8);
+    source.getAttribute('position').setY(2, 0.3);
+    const colour = dyed(source, { main: 0x232d52, legs: 0xd8cfb8 }).getAttribute('color');
+    expect(colour.getX(1)).toBeCloseTo(new Color(0x232d52).r, 3);
+    expect(colour.getX(2)).toBeCloseTo(new Color(0xd8cfb8).r, 3);
+  });
+
+  it('leaves trousers alone on someone without a coat', () => {
+    const source = cloth(['legs']);
+    source.getAttribute('position').setY(0, 0.8);
+    expect(dyed(source, { legs: 0xd8cfb8 }).getAttribute('color').getX(0)).toBeCloseTo(new Color(0xd8cfb8).r, 3);
+  });
+
   it('gives pieces nobody chose a colour for their natural one', () => {
     const colour = dyed(cloth(['steel']), {}).getAttribute('color');
     expect(colour.getX(0)).toBeGreaterThan(0.3);

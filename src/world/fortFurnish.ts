@@ -163,20 +163,6 @@ export function brazier(kit: Kit, x: number, z: number, y = 0): void {
   kit.flame(x, y + 0.68, z, 0.4);
 }
 
-/** A floor lamp: a brass stand carrying a glowing oil lamp. */
-export function lampStand(kit: Kit, x: number, z: number, y = 0, tint = '#ffffff'): void {
-  kit.solid(cs(x, y, z, 0.14, 1.5, 0.14), 'brass', '#ffffff', { tag: 'fort-lamp' });
-  kit.skin(cs(x, y + 1.5, z, 0.34, 0.06, 0.34), 'brass', '#ffffff');
-  kit.skin(cs(x, y + 1.56, z, 0.2, 0.24, 0.2), 'glow', tint);
-}
-
-/** A lamp hanging from the ceiling on a chain. */
-export function hangingLamp(kit: Kit, x: number, z: number, ceiling: number, drop = 1.2, tint = '#ffffff'): void {
-  kit.skin(cs(x, ceiling - drop, z, 0.03, drop, 0.03), 'brass', '#ffffff');
-  kit.skin(cs(x, ceiling - drop - 0.36, z, 0.4, 0.06, 0.4), 'brass', '#ffffff');
-  kit.skin(cs(x, ceiling - drop - 0.3, z, 0.26, 0.3, 0.26), 'glow', tint);
-}
-
 /** A raised platform (dais, farsh) with a rim. */
 export function dais(kit: Kit, x: number, z: number, w: number, d: number, h: number, mat: 'marble' | 'wood' | 'plaster', color: string): void {
   kit.solid(cs(x, 0, z, w, h, d), mat, color, { tag: 'fort-dais' });

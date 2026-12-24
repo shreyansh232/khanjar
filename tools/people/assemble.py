@@ -38,6 +38,10 @@ SLOTS = [
 ]
 
 
+#: Muslin and silk: this much light comes through to where folds touch.
+LIGHT_THROUGH = 0.36
+
+
 def occlusion(parts, rays=40, reach=0.35):
     """Share of open sky at every vertex, measured on the dressed figure: under the skirt, behind the sash, inside the collar."""
     V = np.concatenate([p.v for p in parts])
@@ -64,7 +68,8 @@ def occlusion(parts, rays=40, reach=0.35):
                 if hit is not None:
                     h += 1 - (hit / reach) * 0.6
             a[i] = 1 - h / max(1, len(dd))
-        p.ao = np.clip(a * 1.12, 0.05, 1.0)
+        least = LIGHT_THROUGH if p.thin else 0.05
+        p.ao = np.clip(least + (1 - least) * a * 1.12, 0, 1)
 
 
 class Skeleton:
