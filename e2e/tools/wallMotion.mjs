@@ -1,11 +1,12 @@
 // Measures what a film cannot show, frame by frame on the fort's curtain wall: how far a hand or sole on its hold slides,
 // how far a hand on its hold is from it (out of reach), how far any joint jumps between two frames, and how near the
 // stone his knees come.
-// Usage: node e2e/tools/wallMotion.mjs [wallreach|wallhang|wallrun] [seconds]
+// Usage: node e2e/tools/wallMotion.mjs [wallreach|wallhang|wallrun|wallup|wallaside|walldown] [seconds] [courseSpacing]
+// `courseSpacing` (m) moves the wall's courses apart or together, to try reaches the fort does not have (it has 1.26).
 import { bootGame } from '../harness.mjs';
 import { SCENARIOS } from './scenarios.mjs';
 
-const [name = 'wallreach', seconds = '4'] = process.argv.slice(2);
+const [name = 'wallreach', seconds = '4', spacing] = process.argv.slice(2);
 const scenario = SCENARIOS[name];
 const LIMBS = { handL: 'hand_l', handR: 'hand_r', footL: 'foot_l', footR: 'foot_r' };
 const JOINTS = [...Object.values(LIMBS), 'calf_l', 'calf_r', 'lowerarm_l', 'lowerarm_r', 'pelvis', 'Head'];
@@ -20,10 +21,17 @@ await game.run(async () => {
   await window.__film.holdClock();
 });
 await scenario.setup(game);
+if (spacing) {
+  await game.run(async (spacing) => {
+    const { LEDGE_FACES } = await import('/src/world/ledges.ts');
+    const [, lintel, ...courses] = LEDGE_FACES.find((f) => f.buildingId === 'fw-s1').rows;
+    courses.forEach((row, i) => Object.assign(row, { y: lintel.y + spacing * (i + 1), feet: lintel.feet + spacing * (i + 1) }));
+  }, Number(spacing));
+}
 for (const key of scenario.keys) await game.page.keyboard.down(key);
 await game.run((from) => window.__film.advanceUntil(from), String(scenario.from));
 
-const frames = await game.run(({ joints, frames, release, keys }) => {
+await game.run(({ joints, release, keys }) => {
   const { player } = window.__khanjar;
   const { character } = player;
   let targets = null;
@@ -33,7 +41,7 @@ const frames = await game.run(({ joints, frames, release, keys }) => {
   const where = (bone) => character.root.getObjectByName(bone).getWorldPosition(at).toArray();
   const letGo = release && new Function('player', `return (${release})(player)`);
   let held = true;
-  return Array.from({ length: frames }, () => {
+  window.__record = (count) => Array.from({ length: count }, () => {
     if (held && letGo?.(player)) {
       held = false;
       for (const code of keys) window.dispatchEvent(new KeyboardEvent('keyup', { code }));
@@ -50,7 +58,16 @@ const frames = await game.run(({ joints, frames, release, keys }) => {
       at: Object.fromEntries(joints.map((bone) => [bone, where(bone)])),
     };
   });
-}, { joints: JOINTS, frames: Math.round(Number(seconds) * 60), release: scenario.release && String(scenario.release), keys: scenario.keys });
+}, { joints: JOINTS, release: scenario.release && String(scenario.release), keys: scenario.keys });
+
+// A scenario changes its keys between pictures of its sheet, so the recording goes picture by picture.
+const every = Math.round((scenario.step ?? 0.08) * 60);
+const total = Math.round(Number(seconds) * 60);
+const frames = [];
+for (let picture = 0; frames.length < total; picture++) {
+  await scenario.during?.(game, picture);
+  frames.push(...await game.run((count) => window.__record(count), Math.min(every, total - frames.length)));
+}
 
 const between = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const worst = () => ({ value: 0, frame: 0, anim: '' });
@@ -77,7 +94,7 @@ for (let i = 1; i < frames.length; i++) {
   }
 }
 const line = ([key, { value, frame, anim }], unit, scale) => `  ${key.padEnd(11)} ${(value * scale).toFixed(1)} ${unit} (frame ${frame}, ${anim})`;
-console.log(`${name}: ${frames.length} frames, anims ${[...new Set(frames.map((f) => f.anim))].join(' ')}`);
+console.log(`${name}${spacing ? ` (courses ${spacing} m apart)` : ''}: ${frames.length} frames, anims ${[...new Set(frames.map((f) => f.anim))].join(' ')}`);
 console.log(`worst slide of a limb on its hold, one frame:\n${Object.entries(slide).map((e) => line(e, 'mm', 1000)).join('\n')}`);
 console.log(`furthest a hand on its hold is from it:\n${Object.entries(miss).map((e) => line(e, 'mm', 1000)).join('\n')}`);
 console.log(`worst one-frame jump of a joint, past the body's own move:\n${Object.entries(jump).map((e) => line(e, 'cm', 100)).join('\n')}`);

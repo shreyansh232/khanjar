@@ -34,6 +34,15 @@ const bigWall = {
   from: (p) => p.position.y > 3.3, // on the first string course, about to reach for the next
 };
 
+/** A street front with a chhajja, three courses 0.9 m apart and a parapet. */
+const street = (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' });
+/** Changes the keys held at some pictures of the sheet: { picture: { lift: [...], press: [...] } }. */
+const changeKeys = (changes) => async (g, i) => {
+  for (const key of changes[i]?.lift ?? []) await g.page.keyboard.up(key);
+  for (const key of changes[i]?.press ?? []) await g.page.keyboard.down(key);
+};
+const CLIMB_UP = ['KeyW', 'Space'];
+
 export const CLIMB_SCENARIOS = {
   /** One reach up to a string course, then the keys are let go and he hangs there. */
   ...views('wallhang', { ...bigWall, frames: 18, release: (p) => p.position.y > 3.5 }),
@@ -41,6 +50,12 @@ export const CLIMB_SCENARIOS = {
   ...views('wallreach', { ...bigWall, frames: 14 }),
   /** The same, free-running (Shift). */
   ...views('wallrun', { ...bigWall, keys: ['ShiftLeft', 'KeyW', 'Space'], frames: 14 }),
+  /** Into the captured climb and out of it: up onto the chhajja, course by course, and over the parapet. */
+  ...views('wallup', { ...bigWall, setup: street, frames: 20, from: (p) => p.position.y > 0.5 }),
+  /** Climbs, steps aside along a course, and climbs on. */
+  ...views('wallaside', { ...bigWall, frames: 18, during: changeKeys({ 4: { lift: CLIMB_UP, press: ['KeyD'] }, 10: { lift: ['KeyD'], press: CLIMB_UP } }) }),
+  /** Climbs, then straight back down. */
+  ...views('walldown', { ...bigWall, frames: 16, during: changeKeys({ 6: { lift: CLIMB_UP, press: ['KeyS'] } }) }),
   catch: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.3 }), keys: ['KeyW'], lead: 0.02,
     during: async (g, i) => { if (i === 0) await g.page.keyboard.press('Space'); } },
   /** Catches the chhajja, then lets the keys go: the pose held while hanging. */
