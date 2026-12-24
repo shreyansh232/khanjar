@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { RAMPART, TOWERS } from './fortLayout';
 import { CLIMBER, SHELF_TOP, bodyIntervals, bodyOutOf, climbU, maxGap, type LedgeRow } from './ledgeRows';
-import { GROUND_STOREY, LEDGE_FACES, ledgeFaceOf, spanAt, uOf } from './ledges';
+import { GROUND_STOREY, LEDGE_FACES, facePoint, ledgeFaceOf, spanAt, uOf } from './ledges';
 
 describe('LEDGE_FACES', () => {
   it('makes street facades climbable from the sunshade up to the cornice', () => {
@@ -74,5 +75,15 @@ describe('the body never clips a deeper ledge', () => {
     const face = ledgeFaceOf('b11', { x: 1, z: 0 })!;
     expect(face.rows[1].feet).toBeCloseTo(SHELF_TOP);
     expect(face.rows[1].y - face.rows[1].feet).toBeCloseTo(CLIMBER.hang);
+  });
+});
+
+describe('a curtain wall that runs into a round tower', () => {
+  it('has no handhold inside the stone of the tower', () => {
+    const inside = LEDGE_FACES.flatMap((face) => face.rows.flatMap((row) => row.spans.flat()
+      .map((u) => facePoint(face, u, row.y, row.out))
+      .filter((p) => p.y <= RAMPART && TOWERS.some((t) => Math.hypot(p.x - t.x, p.z - t.z) < t.r - 0.01))
+      .map((p) => `${face.buildingId} ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`)));
+    expect(inside).toEqual([]);
   });
 });

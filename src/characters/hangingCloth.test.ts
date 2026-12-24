@@ -103,7 +103,78 @@ describe('HangingCloth', () => {
     expect(tip.y).toBeLessThan(0.05);
     expect(tip.y).toBeGreaterThan(0);
   });
+
+  it('is on the ground at once when he is laid down between two frames', () => {
+    const { root } = skirted();
+    const pelvis = root.getObjectByName('pelvis')!;
+    const neck = new Bone();
+    neck.name = 'neck_01';
+    neck.position.y = 0.5;
+    pelvis.add(neck);
+    root.getObjectByName('thigh_l')!.removeFromParent();
+    const cloth = new HangingCloth(root);
+    pelvis.position.y = 0.12;
+    pelvis.rotation.x = Math.PI / 2; // on his face
+    run(cloth, root, 60);
+    pelvis.rotation.set(-Math.PI / 2, 0, Math.PI); // on his back, head and feet as before
+    run(cloth, root, 1);
+    expect(root.getObjectByName('skirt0_1')!.getWorldPosition(new Vector3()).y).toBeLessThan(0.05);
+  });
+
+  it('holds the panels of a skirt together on a man who falls, or it would be torn into strips', () => {
+    const { root, tips, lay } = roundSkirt();
+    const apart = (): number => Math.max(...tips.map((tip, i) => tip.getWorldPosition(new Vector3()).distanceTo(tips[(i + 1) % tips.length].getWorldPosition(new Vector3()))));
+    const cloth = new HangingCloth(root);
+    run(cloth, root, 30);
+    const cut = apart();
+    let widest = 0;
+    run(cloth, root, 120, (i) => { lay(Math.min(1, i / 30)); if (i > 30) widest = Math.max(widest, apart()); });
+    expect(widest / cut).toBeLessThan(2); // about 3 if every panel falls for itself
+  });
+
+  it('comes to rest on a man who lies still, and stirs again when he is moved', () => {
+    const { root, tips, lay } = roundSkirt();
+    const cloth = new HangingCloth(root);
+    lay(1);
+    run(cloth, root, 150);
+    const turns = (): number[] => tips.flatMap((tip) => tip.parent!.quaternion.toArray());
+    const before = turns();
+    run(cloth, root, 30);
+    expect(turns()).toEqual(before);
+    run(cloth, root, 10, () => { root.position.x += 0.03; });
+    expect(turns()).not.toEqual(before);
+  });
 });
+
+/** Hips, neck and two legs with a skirt of eight panels round them; `lay` tips him onto his back, 0 upright, 1 flat, and his legs fall apart. */
+function roundSkirt(): { root: Group; tips: Bone[]; lay: (share: number) => void } {
+  const root = new Group();
+  const add = (name: string, at: [number, number, number], parent: Bone | Group): Bone => {
+    const bone = new Bone();
+    bone.name = name;
+    bone.position.set(...at);
+    parent.add(bone);
+    return bone;
+  };
+  const pelvis = add('pelvis', [0, 1, 0], root);
+  add('neck_01', [0, 0.5, 0], pelvis);
+  const tips = Array.from({ length: 8 }, (_, i) => {
+    const [x, z] = [Math.sin((i * Math.PI) / 4), Math.cos((i * Math.PI) / 4)];
+    return add(`skirt${i}_1`, [0.2 * x, -0.6, 0.2 * z], add(`skirt${i}_0`, [0.12 * x, 0, 0.12 * z], pelvis));
+  });
+  const legs = [1, -1].map((side) => {
+    const [thigh, calf, foot] = ['thigh', 'calf', 'foot'].map((part) => `${part}_${side > 0 ? 'l' : 'r'}`);
+    const hip = add(thigh, [0.09 * side, -0.05, 0], pelvis);
+    add(foot, [0, -0.42, 0], add(calf, [0, -0.45, 0], hip));
+    return { hip, side };
+  });
+  const lay = (share: number): void => {
+    pelvis.position.y = 1 - 0.88 * share;
+    pelvis.rotation.x = (-Math.PI / 2) * share;
+    for (const { hip, side } of legs) hip.rotation.z = 0.7 * side * share;
+  };
+  return { root, tips, lay };
+}
 
 /** A hip with one skirt panel, in front or behind, and one leg under it. */
 function skirted(facing: 1 | -1 = 1): { root: Group; thigh: Bone } {

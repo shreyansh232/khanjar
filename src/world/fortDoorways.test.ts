@@ -1,10 +1,9 @@
-import { Box3, Group, Mesh, MeshBasicMaterial, Triangle, Vector3, type BufferAttribute, type Material } from 'three';
+import { Box3, Triangle, Vector3, type BufferAttribute, type Material } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Batcher } from './batch';
 import { addFort } from './fort';
 import { BLOCKS } from './fortBlocks';
 import { DOOR, NORMALS, SIDES, thickOf } from './fortBuild';
-import type { MaterialKey } from './materials';
+import { drawn, Noted } from './noted';
 
 /** The middle of each ground or upper opening, from just inside the room to just past the outer face. */
 const doorways = BLOCKS.flatMap((b) => SIDES.filter((side) => b[side].wall).flatMap((side) => (b[side].doors ?? []).map((door) => {
@@ -18,32 +17,29 @@ const doorways = BLOCKS.flatMap((b) => SIDES.filter((side) => b[side].wall).flat
   return [`${b.id} ${side} at ${door.at}`, new Box3(min, max)] as const;
 })));
 
-/** Every triangle of the fort as it is drawn, with the name of its paint. */
-function drawn(): { paint: string; triangle: Triangle }[] {
-  const materials = new Proxy({} as Record<MaterialKey, Material>, { get: (_, key: string) => Object.assign(new MeshBasicMaterial(), { name: key }) });
-  const batch = new Batcher();
-  batch.plant = () => undefined;
-  addFort(batch);
-  const fort = new Group();
-  batch.build(fort, materials, false);
-  return fort.children.flatMap((mesh) => {
-    const { geometry, material } = mesh as Mesh;
+const CORNERS = [new Vector3(), new Vector3(), new Vector3()] as const;
+const TRIANGLE = new Triangle(...CORNERS);
+
+/** The paint and the middle of every triangle drawn in `opening`. */
+function across(fort: Noted, opening: Box3): string[] {
+  return drawn(fort.near(opening)).flatMap(({ geometry, material }) => {
     const position = geometry.getAttribute('position') as BufferAttribute;
     const index = geometry.index!;
-    return Array.from({ length: index.count / 3 }, (_, i) => {
-      const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(position, index.getX(i * 3 + k)));
-      return { paint: (material as Material).name, triangle: new Triangle(a, b, c) };
-    });
+    const found: string[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      CORNERS.forEach((corner, k) => corner.fromBufferAttribute(position, index.getX(i + k)));
+      if (opening.intersectsTriangle(TRIANGLE)) found.push(`${(material as Material).name} at ${TRIANGLE.getMidpoint(new Vector3()).toArray().map((n) => n.toFixed(2))}`);
+    }
+    return found;
   });
 }
 
 describe('the doorways of the fort', () => {
-  const triangles = drawn();
+  const fort = new Noted();
+  addFort(fort);
 
   // What is only drawn has no collider: hung across a doorway, it is a wall or a rail you can walk through.
   it.each(doorways)('has nothing drawn across it: %s', (_, opening) => {
-    const across = triangles.filter(({ triangle }) => opening.intersectsTriangle(triangle));
-    const found = across.map(({ paint, triangle }) => `${paint} at ${triangle.getMidpoint(new Vector3()).toArray().map((n) => n.toFixed(2))}`);
-    expect([...new Set(found)].slice(0, 6)).toEqual([]);
+    expect([...new Set(across(fort, opening))].slice(0, 6)).toEqual([]);
   });
 });

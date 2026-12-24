@@ -58,9 +58,11 @@ export interface RowParams {
   readonly balconyU: number | null;
   /** A stretch of the wall without any handholds. */
   readonly bare?: Span;
+  /** The stretch a ledge standing `out` off the wall may have holds in, when something hides the wall's ends. */
+  readonly holds?: (out: number) => Span;
 }
 
-export function buildRows({ top, shelfDepth, full, balconyU, bare }: RowParams): LedgeRow[] {
+export function buildRows({ top, shelfDepth, full, balconyU, bare, holds }: RowParams): LedgeRow[] {
   const cornice = top - 0.12;
   const row = (y: number, feet: number): LedgeRow => ({
     y, out: BAND_DEPTH, feet, shelf: false, spans: spansAround(full, feet, balconyU),
@@ -75,7 +77,12 @@ export function buildRows({ top, shelfDepth, full, balconyU, bare }: RowParams):
     rows.push(row(y, y - CLIMBER.hang));
   }
   rows.push(row(cornice, cornice - CLIMBER.hang));
-  return bare ? rows.map((r) => ({ ...r, spans: r.spans.flatMap((span) => without(span, bare)) })) : rows;
+  if (!bare && !holds) return rows;
+  return rows.map((r) => {
+    const [from, to] = holds?.(r.out) ?? [-Infinity, Infinity];
+    const gaps: Span[] = [[-Infinity, from], [to, Infinity], ...(bare ? [bare] : [])];
+    return { ...r, spans: gaps.reduce((spans, gap) => spans.flatMap((span) => without(span, gap)), [...r.spans]) };
+  });
 }
 
 /** Full-width runs, minus the balcony when the climber's body (feet to head) would pass through it. */
