@@ -34,8 +34,8 @@ const bigWall = {
   from: (p) => p.position.y > 3.3, // on the first string course, about to reach for the next
 };
 
-/** A street front with a chhajja, three courses 0.9 m apart and a parapet. */
-const street = (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' });
+/** A street front without a balcony to hide him: a chhajja, courses 0.9 m apart and a parapet. */
+const street = (g) => facing(g, { pick: (f) => f.buildingId === 'b31' && f.normal.x === 1, dist: 1.2, u: 0 });
 /** Changes the keys held at some pictures of the sheet: { picture: { lift: [...], press: [...] } }. */
 const changeKeys = (changes) => async (g, i) => {
   for (const key of changes[i]?.lift ?? []) await g.page.keyboard.up(key);

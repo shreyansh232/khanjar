@@ -29,6 +29,8 @@ export const STANCE = {
   left: 0.6,
   stepTime: 0.26,
   stepLift: 0.12,
+  /** A step up is drawn no higher above the root than this, m: the sole rides up with him to a hold above that. */
+  footMax: 0.75,
 } as const;
 
 /** The shoulder joint relative to the pelvis→neck line (measured from the rig): fraction along it, drop below the neck, half-width. */
@@ -109,9 +111,10 @@ export class FootPlant {
       const [foot, other] = [this.feet[side], this.feet[side === 1 ? -1 : 1]];
       // One foot at a time, unless the body is leaving this one far behind: it would end up over his hips.
       const free = foot.t >= 1 && (other.t >= 1 || gap > STANCE.left);
-      if (free && gap > STANCE.restep) this.begin(foot, footHold(face, goal, uOf(face, goal), side));
+      // It sets out from where it is seen to be, which may be short of where its last step was aimed.
+      if (free && gap > STANCE.restep) this.begin(foot, this.drawn(side, root), footHold(face, goal, uOf(face, goal), side));
     }
-    return this.soles;
+    return { L: this.drawn(-1, root), R: this.drawn(1, root) };
   }
 
   /** Its sole is at `at`: its next step sets out from there. */
@@ -123,8 +126,16 @@ export class FootPlant {
     return { L: this.feet[-1].at.clone(), R: this.feet[1].at.clone() };
   }
 
-  private begin(foot: Foot, to: Vector3): void {
-    foot.from = foot.at.clone();
+  /** Mounting the chhajja a step is aimed well above him: the leg must not swing up past his face to get there. */
+  private drawn(side: -1 | 1, root: Vector3): Vector3 {
+    const { at, from } = this.feet[side];
+    const sole = at.clone();
+    sole.y = Math.min(sole.y, Math.max(from.y, root.y + STANCE.footMax));
+    return sole;
+  }
+
+  private begin(foot: Foot, from: Vector3, to: Vector3): void {
+    foot.from = from;
     foot.to = to;
     foot.t = 0;
   }

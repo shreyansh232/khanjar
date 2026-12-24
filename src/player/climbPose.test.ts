@@ -81,6 +81,16 @@ describe('FootPlant', () => {
     expect(end.R.y).toBeGreaterThan(start.R.y + 0.5);
   });
 
+  it('rides a foot up with him to a hold far above, never past his hips', () => {
+    const [from, to] = [feetAt(0), feetAt(2)];
+    const plant = new FootPlant(face, from, 0);
+    for (let t = 0; t < 1.2; t += 1 / 60) {
+      const feet = from.clone().lerp(to, Math.min(1, Math.max(0, t - 0.5) / 0.6));
+      const { L, R } = plant.update(face, feet, 0, 1 / 60, to);
+      expect(Math.max(L.y, R.y), `at ${t.toFixed(2)}`).toBeLessThan(feet.y + STANCE.footMax + 1e-6);
+    }
+  });
+
   it('takes a foot along that he would leave over his hips, coming down fast', () => {
     const [from, to] = [feetAt(3), feetAt(0)];
     const plant = new FootPlant(face, from, 0);
