@@ -3,6 +3,17 @@
 from looks import SA, porter, skin, soldier, townsman, woman
 from makehuman import macro
 
+#: What MakeHuman leaves too hard in a woman's face.
+SOFT = {
+    "neck/neck-scale-horiz-decr": 0.5,
+    "neck/neck-double-decr": 0.4,
+    "chin/chin-width-decr": 0.35,
+    "chin/chin-prominent-decr": 0.3,
+    "mouth/mouth-angles-up": 0.35,
+    "mouth/mouth-scale-vert-incr": 0.2,
+    "eyebrows/eyebrows-trans-up": 0.3,
+}
+
 PEOPLE = dict(
     guard_mail=lambda: soldier(
         "guard_mail",
@@ -96,18 +107,28 @@ PEOPLE = dict(
     ),
     woman_ghagra=lambda: woman(
         "woman_ghagra",
-        macro("female", 0.15, 0.50, 0.48, 0.44, SA, 0.6),
-        skin("young_female", 0.60),
-        faces={"head/head-oval": 0.4, "eyes/l-eye-scale-incr": 0.2, "eyes/r-eye-scale-incr": 0.2},
+        macro("female", 0.10, 0.30, 0.46, 0.42, SA, 0.85),
+        skin("young_female", 0.62),
+        faces={
+            **SOFT,
+            "head/head-oval": 0.4,
+            "eyes/l-eye-scale-incr": 0.2,
+            "eyes/r-eye-scale-incr": 0.2,
+            "nose/nose-scale-horiz-incr": 0.5,
+            "cheek/l-cheek-volume-incr": 0.4,
+            "cheek/r-cheek-volume-incr": 0.4,
+        },
     ),
     woman_peshwaz=lambda: woman(
         "woman_peshwaz",
-        macro("female", 0.35, 0.48, 0.52, 0.46, SA, 0.6),
-        skin("young_female", 0.44),
+        macro("female", 0.28, 0.30, 0.50, 0.44, SA, 0.85),
+        skin("young_female", 0.54),
         peshwaz=True,
         faces={
+            **SOFT,
             "head/head-oval": 0.6,
-            "nose/nose-hump-incr": 0.2,
+            "nose/nose-hump-incr": 0.5,
+            "chin/chin-height-incr": 0.3,
             "eyes/l-eye-scale-incr": 0.2,
             "eyes/r-eye-scale-incr": 0.2,
         },

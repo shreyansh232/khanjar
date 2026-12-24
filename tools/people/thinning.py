@@ -10,6 +10,17 @@ from cloth import decimate, from_bpy, to_bpy
 from mesh import Part, compact, normals, tris
 
 
+def same_sheet(v, n, to, faces, among=16):
+    """For each point of the thinned mesh (`to`, `faces`) the nearest one of the full mesh that faces the same way.
+
+    Where two folds touch, the nearest of all may lie in the other fold. That one hangs from another bone, and the skirt
+    tears into shards as soon as the two bones part.
+    """
+    near = cKDTree(v).query(to, k=min(among, len(v)))[1]
+    alike = np.einsum("pkc,pc->pk", n[near], normals(to, faces)) > 0.2
+    return near[np.arange(len(to)), np.argmax(alike, 1)]  # the nearest of all where none faces the same way
+
+
 def split_flat(p):
     """Hard-edged pieces keep their own corners."""
     v = []
@@ -40,7 +51,7 @@ def tuck(under, skirt, by=0.012):
 def thin(p, ratio):
     """Fewer faces where nobody looks closely (under a shawl, inside a skirt), same weights and dye."""
     v, f = decimate(p.v, p.f, ratio)
-    _, i = cKDTree(p.v).query(v)
+    i = same_sheet(p.v, normals(p.v, p.f), v, f)
     q = Part(p.name, p.slot, v, f, p.W[i], p.rough, p.metal, p.weave, p.shade[i], p.smooth)
     q.extra = p.extra
     if hasattr(p, "slots"):
@@ -102,7 +113,7 @@ def slim(p, ratio):
         v, f = from_bpy(o)
         bpy.data.objects.remove(o)
         q = Part(p.name, p.slot, v, f, None, p.rough, p.metal, p.weave)
-    i = cKDTree(p.v).query(q.v)[1]
+    i = same_sheet(p.v, p.n, q.v, q.f)
     q.W = p.W[i]
     q.shade = p.shade[i]
     q.n = p.n[i]
@@ -177,8 +188,7 @@ def lighter(p, ratio):
     bpy.data.objects.remove(o)
     if len(f) < 4:
         return None
-    d, i = cKDTree(v0).query(v, k=1)
-    i = ids[i]
+    i = ids[same_sheet(v0, normals(v0, f0), v, f)]
     q = Part(p.name, p.slot, v, f, p.W[i], p.rough, p.metal, p.weave, p.shade[i])
     q.n = normals(v, f)
     q.ao = p.ao[i]

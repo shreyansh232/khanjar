@@ -38,7 +38,7 @@ def hair_atlas(brow="eyebrow012", lash="eyelashes01"):
     )
 
 
-def card_parts(F, brow="eyebrow012", lash="eyelashes01", brows=True):
+def card_parts(F, brow="eyebrow012", lash="eyelashes01", brows=True, fine=False):
     out = []
     for k, p in (("brow", asset(f"eyebrows/{brow}/{brow}.mhclo")), ("lash", asset(f"eyelashes/{lash}/{lash}.mhclo"))):
         if k == "brow" and not brows:
@@ -64,7 +64,19 @@ def card_parts(F, brow="eyebrow012", lash="eyelashes01", brows=True):
         q = Part(k, "hair", v, fs, W, uv=np.array(uv))
         q.cut = np.full(len(v), 0.35)
         out.append(q)
+    if fine:
+        pluck(out[0])
     return out
+
+
+def pluck(brow, thickness=0.72, lift=0.0030):
+    """Makes a man's brows a woman's: narrower, higher, and arched towards the temple."""
+    x = np.abs(brow.v[:, 0])
+    t = (x - x.min()) / np.ptp(x)
+    middle = np.poly1d(np.polyfit(t, brow.v[:, 1], 2))(t)
+    arch = lift * (0.55 + np.sin(np.pi * np.clip(t * 1.15 - 0.15, 0, 1)) - 0.25 * t)
+    brow.v[:, 1] = middle + (brow.v[:, 1] - middle) * thickness + arch
+    brow.f = [q for q in brow.f if t[q].min() > 0.12]  # no stray hairs above the nose
 
 
 def face_marks(F):
