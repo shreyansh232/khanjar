@@ -8,7 +8,7 @@ import { FacePainter } from './faces';
 import { faceOf } from './fortWallDress';
 import { fortKit } from './fortModel';
 import {
-  FORT_BOUNDS, GATE, GATE_LEAVES, GATE_SIDES, GATEHOUSE, INNER_GATE, INNER_GATEHOUSE, RAMPART, TOWERS, WALLS, wallBoxes,
+  FORT_BOUNDS, GATE, GATE_ARCH, GATE_LEAVES, GATE_SIDES, GATEHOUSE, INNER_ARCH, INNER_GATE, INNER_GATEHOUSE, RAMPART, TOWERS, WALLS, wallBoxes,
   type TowerSpec, type WallSpec,
 } from './fortLayout';
 import { ledgeFaceOf } from './ledges';
@@ -26,7 +26,6 @@ const DISC = new CylinderGeometry(1, 1, 1, 28);
 const KANGURA = { band: 0.22, thick: 0.6, merlon: [0.4, 0.62, 0.24] as const, spacing: 0.9 };
 const MERLON = merlonGeometry();
 const COPING = new Color('#ead2ac');
-const GATE_ARCH = { border: 1.1, depth: 0.5 };
 
 export function addFort(batch: Batcher): void {
   for (const w of WALLS) addWall(batch, w);
@@ -71,7 +70,7 @@ function plinth(p: FacePainter, w: WallSpec, alongX: boolean, width: number): vo
     return [Math.min(a, c) - 0.3, Math.max(a, c) + 0.3];
   });
   // Each run stops 5 mm short, so its end never lies in one plane with the jamb of a gate or a postern.
-  for (const [from, to] of spansAround(width, cuts)) p.box('sandstone', (from + to) / 2, 0, 0, [to - from - 0.01, 0.8, 0.22], BUFF.clone().multiplyScalar(0.8));
+  for (const [from, to] of spansAround(width, cuts)) p.box('sandstone', (from + to) / 2, 0, 0, [to - from - 0.01, 0.8, 0.08], BUFF.clone().multiplyScalar(0.8));
 }
 
 /** A heavy stone surround and dark recess where a gap (postern, culvert) opens on this face. */
@@ -170,7 +169,7 @@ function addInnerGatehouse(batch: Batcher): void {
   batch.add('plaster', UNIT_GROUND, place(cx, y1, 0, 0, x1 - x0, 1, INNER_GATE.half * 2), { color: WALK, worldUV: true });
   batch.add('sandstone', UNIT_BOX, place(cx, y0 - 0.02, 0, 0, x1 - x0, 0.04, INNER_GATE.half * 2), { color: BUFF.clone().multiplyScalar(0.7) });
   const opening = INNER_GATE.half * 2;
-  const arch = pishtaq(opening, INNER_GATE.soffit - 0.1 - archHeight(opening, 0), 0.8, 0.4);
+  const arch = pishtaq(opening, INNER_GATE.soffit - 0.1 - archHeight(opening, 0), INNER_ARCH.border, INNER_ARCH.depth);
   for (const [x, ry] of [[x1, Math.PI / 2], [x0, -Math.PI / 2]] as const) {
     batch.add('sandstone', arch, place(x, 0, 0, ry), { color: BUFF, worldUV: true });
   }

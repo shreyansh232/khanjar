@@ -5,7 +5,7 @@ import { Box3, Vector3 } from 'three';
 import type { CollisionWorld, Round } from '../core/collision';
 import { fortKit } from './fortModel';
 import {
-  GATE_LEAVES, GATE_SIDES, GATEHOUSE, INNER_GATEHOUSE, TOWERS, WALLS, towerBoxes, wallBoxes, type BoxSpec,
+  GATE_JAMBS, GATE_LEAVES, GATE_SIDES, GATEHOUSE, INNER_GATEHOUSE, TOWERS, WALLS, towerBoxes, wallBoxes, type BoxSpec,
 } from './fortLayout';
 
 export function addFortColliders(world: CollisionWorld): void {
@@ -18,5 +18,6 @@ export function addFortColliders(world: CollisionWorld): void {
   add(INNER_GATEHOUSE, true, 'fort-gatehouse');
   for (const side of GATE_SIDES) add(side, true, 'fort-gatehouse');
   for (const leaf of GATE_LEAVES) add(leaf, false, 'fort-gate');
+  for (const jamb of GATE_JAMBS) add(jamb, false, 'fort-gate-frame');
   for (const p of fortKit().pieces) if (p.hit !== 'none') add(p.box, p.hit === 'roof', p.tag);
 }
