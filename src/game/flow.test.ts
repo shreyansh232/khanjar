@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FORT_PLAN } from '../world/fortPlan';
-import { Checkpoints, type Checkpoint } from './checkpoint';
+import { Checkpoints, spotFor, type Checkpoint } from './checkpoint';
 import { Eavesdrop } from './eavesdrop';
 import type { Optional } from './fortRules';
 import { LEADS } from './leads';
 import { Lessons, LESSONS, type Moment } from './lessons';
 import { Steps } from './objectives';
-import { GATE_FRONT, OVERLOOK, wayInAt } from './places';
+import { GATE_FRONT, MAIDAN, OVERLOOK, wayInAt } from './places';
 import { closing, Ledgerbook, rows } from './record';
 import { helped, hearsAfter, Rouse, searchesAt, type Death } from './rouse';
 
@@ -158,6 +158,11 @@ describe('checkpoints', () => {
     expect(points.latest?.label).toBe('inside the walls');
     points.update(0.1, 'getOut', false, make);
     expect(points.latest?.label).toBe('Mukund’s side');
+  });
+  it('go on from the maidan at one open spot facing the gate, and elsewhere from where he stood', () => {
+    const standing = { at: { x: -55, y: 0, z: -6 }, yaw: 1 };
+    expect(spotFor('enter', standing)).toEqual({ at: MAIDAN, yaw: -Math.PI / 2 });
+    expect(spotFor('palace', standing)).toBe(standing);
   });
 });
 
