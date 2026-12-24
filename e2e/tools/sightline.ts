@@ -1,26 +1,42 @@
 // A second opinion on the camera work, independent of the code that chose it: three's own ray and triangle maths
-// against everything really drawn near a place (people apart). Served by Vite and imported inside the page by e2e.
+// against everything really drawn near a place and against people as their bodies and clothes hang at that moment, not
+// as the rough shapes the camera reckons with. Served by Vite and imported inside the page by e2e.
 import { Box3, Ray, Triangle, Vector3, type Camera, type Mesh, type Object3D, type SkinnedMesh } from 'three';
 import { Performer } from '../../src/story/performer';
+
+/** Where a head is looked for, from the middle of the face, across the view and up it, m. */
+const SPOTS = [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.07], [0, -0.07]] as const;
+
+/** 0..1: how much of a face nothing in `before` hides from the lens. */
+function past(before: readonly Triangle[], camera: Camera, face: Vector3): number {
+  const eye = camera.getWorldPosition(new Vector3());
+  const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const clear = SPOTS.filter(([r, u]) => {
+    const to = face.clone().addScaledVector(right, r).addScaledVector(up, u);
+    const ray = new Ray(eye, to.clone().sub(eye).normalize());
+    const far = eye.distanceTo(to) - 0.02;
+    return !before.some((t) => (ray.intersectTriangle(t.a, t.b, t.c, false, HIT)?.distanceTo(eye) ?? Infinity) < far);
+  });
+  return clear.length / SPOTS.length;
+}
 
 /** Reads the set within `reach` of `center` once; the function returned says how much of a face the lens can see. */
 export function sightAround(scene: Object3D, center: Vector3, reach = 8): (camera: Camera, face: readonly [number, number, number]) => number {
   const near = new Box3().setFromCenterAndSize(center, new Vector3(reach, reach, reach).multiplyScalar(2));
   const set: Triangle[] = [];
   gather(scene, near, set);
-  return (camera, face) => {
-    const eye = camera.getWorldPosition(new Vector3());
-    const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
-    const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
-    const spots = [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.07], [0, -0.07]] as const;
-    const clear = spots.filter(([r, u]) => {
-      const to = new Vector3(...face).addScaledVector(right, r).addScaledVector(up, u);
-      const ray = new Ray(eye, to.clone().sub(eye).normalize());
-      const far = eye.distanceTo(to) - 0.02;
-      return !set.some((t) => (ray.intersectTriangle(t.a, t.b, t.c, false, HIT)?.distanceTo(eye) ?? Infinity) < far);
-    });
-    return clear.length / spots.length;
-  };
+  return (camera, face) => past(set, camera, new Vector3(...face));
+}
+
+/** 0..1: how much of a face no other man's body, clothes or weapon hides from the lens. */
+export function pastOthers(others: readonly Object3D[], camera: Camera, face: readonly [number, number, number]): number {
+  return Math.min(1, ...others.map((other) => past(asHeStands(other), camera, new Vector3(...face))));
+}
+
+/** Whether a body is on show at all: a face can be framed and lit without it. */
+export function onShow(body: Object3D | null): boolean {
+  return !body || (body.visible && onShow(body.parent));
 }
 
 /** From the middle of the face, across and up, m: both eyes; the lips, the corners of the mouth and the chin. */
@@ -38,7 +54,7 @@ export function faceOf(body: Object3D, camera: Camera): { sky: number; eyes: num
   const across = new Vector3().crossVectors(up, dir).normalize();
   const { cloth, skin } = wornNear(body, at);
   const eye = camera.getWorldPosition(new Vector3());
-  const past = (what: readonly Triangle[]) => ([x, y]: readonly [number, number]): boolean => {
+  const free = (what: readonly Triangle[]) => ([x, y]: readonly [number, number]): boolean => {
     const to = at.clone().addScaledVector(across, x).addScaledVector(up, y).addScaledVector(dir, 0.02);
     const ray = new Ray(eye, to.clone().sub(eye).normalize());
     const far = eye.distanceTo(to) - 0.012;
@@ -47,8 +63,8 @@ export function faceOf(body: Object3D, camera: Camera): { sky: number; eyes: num
   const turnedAway = dir.dot(eye.clone().sub(at).normalize()) < PAST_PROFILE;
   const open = (points: readonly (readonly [number, number])[]): number => {
     if (turnedAway) return 0;
-    const bare = points.filter(past(skin));
-    return bare.length ? bare.filter(past(cloth)).length / bare.length : 0;
+    const bare = points.filter(free(skin));
+    return bare.length ? bare.filter(free(cloth)).length / bare.length : 0;
   };
   return { sky: dir.y, eyes: open(EYES), mouth: open(MOUTH) };
 }
@@ -70,14 +86,30 @@ function wornNear(body: Object3D, at: Vector3): Worn {
   return worn;
 }
 
-/** The triangles of a mesh near `at`, moved by its bones. */
-function asItHangs(mesh: SkinnedMesh, at: Vector3): Triangle[] {
+const STANCE = ['Head', 'pelvis', 'hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r', 'calf_l', 'calf_r'];
+const STOOD = new WeakMap<Object3D, { readonly stance: readonly Vector3[]; readonly all: readonly Triangle[] }>();
+
+/** Everything of a man that is drawn, where it is now. */
+function asHeStands(body: Object3D): readonly Triangle[] {
+  const stance = STANCE.map((bone) => body.getObjectByName(bone)!.getWorldPosition(new Vector3()));
+  const known = STOOD.get(body);
+  if (known && known.stance.every((was, i) => was.distanceTo(stance[i]) < STIRRED)) return known.all;
+  const all: Triangle[] = [];
+  body.traverseVisible((part) => {
+    if ((part as SkinnedMesh).isMesh) all.push(...asItHangs(part as SkinnedMesh, stance[0], Infinity));
+  });
+  STOOD.set(body, { stance, all });
+  return all;
+}
+
+/** The triangles of a mesh within `reach` of `at`, moved by its bones. */
+function asItHangs(mesh: SkinnedMesh, at: Vector3, reach = DRAPE): Triangle[] {
   const { index, attributes: { position } } = mesh.geometry;
   const hung = Array.from({ length: position.count }, (_, i) => mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld));
   const cloth: Triangle[] = [];
   for (let i = 0; i < (index ?? position).count; i += 3) {
     const [a, b, c] = [i, i + 1, i + 2].map((k) => hung[index?.getX(k) ?? k]);
-    if (a.distanceTo(at) < DRAPE) cloth.push(new Triangle(a, b, c));
+    if (a.distanceTo(at) < reach) cloth.push(new Triangle(a, b, c));
   }
   return cloth;
 }

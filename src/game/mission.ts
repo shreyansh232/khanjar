@@ -54,6 +54,8 @@ export interface KhanjarMission extends Mission {
   readonly done: readonly string[];
   /** Live positions of the gate porters. */
   readonly porters: readonly Vector3[];
+  /** Live position of the clerk at Mukund's desk. */
+  readonly clerk: Vector3;
   /** The step of the contract he is at. */
   readonly step: StepId;
   /** The pigeon has been let go on this attempt. */
@@ -87,6 +89,8 @@ const FEEDBACK: Record<string, string> = {
   cells: 'Cells unlocked — the guards rush the gate',
   backDoor: 'Back door unbarred — a quiet way out',
   ledger: 'Ledger taken',
+  sacks: 'Saltpetre, sack upon sack. Enough for a war',
+  page: 'He writes: two men, a hundred rupees. Ghazanfar, for the katar, two hundred',
 };
 /** The desk waypoint and the fountain waypoint of his loop, where he stops. */
 const PAUSE_AT: ReadonlySet<number> = new Set([0, 5]);
@@ -104,7 +108,9 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const doors = new Doors(ctx.scene);
   const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, FORT_PLAN.breakoutRoute.map(p2));
   const done = new Set<Optional>();
-  const opportunities = buildOpportunities({ collision: ctx.collision, doors, prisoners, guards, havildar, done });
+  const opportunities = buildOpportunities({
+    collision: ctx.collision, doors, prisoners, guards, havildar, done, clerk: munshi, markDead: () => !target.alive,
+  });
   const flow = new Flow({
     ctx, player, guards, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
   });
@@ -170,7 +176,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       if (state === 'failed') flow.book.died();
       const complete = state === 'complete';
       endScreen.show(state, {
-        text: closing(complete, flow.book.now, done.has('ledger')), done: optionalLines(done), rows: complete ? rows(flow.book.now) : [],
+        text: closing(complete, flow.book.now, done), done: optionalLines(done), rows: complete ? rows(flow.book.now) : [],
         from: flow.checkpoint?.label ?? null,
       });
     } else {
@@ -286,6 +292,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     deeds: done,
     get checkpoint() { return flow.checkpoint?.label ?? null; },
     get porters() { return porters.positions; },
+    clerk: munshi.position,
     prisoners,
     update(realDt: number) {
       const dt = realDt * timeWarp.factor;

@@ -37,7 +37,7 @@ async function film(scene, place, [x, y, z], how = 'strike', front = false) {
   await run(async ({ scene, x, y, z, how, front }) => {
     const { player, mission, story, collision } = window.__khanjar;
     const { events } = await import('/src/core/events.ts');
-    const { sightAround, faceOf, headless } = await import('/e2e/tools/sightline.ts');
+    const { sightAround, faceOf, headless, onShow, pastOthers } = await import('/e2e/tools/sightline.ts');
     if (story.playing) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
     mission.target.reset();
     const floor = collision.groundAt(x, z, y + 0.3);
@@ -61,13 +61,20 @@ async function film(scene, place, [x, y, z], how = 'strike', front = false) {
     const bodies = { arman: player.character.root, mark: mission.target.character.root };
     /** Who can be seen in the picture without his head. */
     const beheaded = (camera) => Object.keys(bodies).filter((id) => headless(bodies[id], camera).some((part) => clearSight(camera, part) > 0));
+    /** A face as the lens really has it. What the camera reckons with (`seen`) is too rough to judge it by: his own turban may count as before his brow. */
+    const look = (face, camera, cast) => {
+      const { root } = cast.get(face.id);
+      const others = [...cast.values()].map((p) => p.root).filter((body) => body !== root && onShow(body));
+      const clear = onShow(root) ? Math.min(clearSight(camera, face.at), pastOthers(others, camera, face.at)) : 0;
+      return { ...face, clear, ...faceOf(root, camera) };
+    };
     const watch = () => {
       const { story: s, camera } = window.__khanjar;
       if (s.playing !== scene) { if (window.__film.length) window.__filmed = true; else requestAnimationFrame(watch); return; }
       const log = (window.__film[s.shot] ??= { first: null, last: null });
       // Every face is judged on a shot's first frame, then on every third: the second opinion is not cheap.
       if (!log.first || frame++ % 3 === 0) {
-        const view = s.framing.map((f) => ({ ...f, clear: clearSight(camera, f.at), ...(bodies[f.id] && faceOf(bodies[f.id], camera)) }));
+        const view = s.framing.map((f) => look(f, camera, s.cast));
         log.first ??= view;
         log.last = view;
         const voice = document.querySelector('.kh-subtitle:not(.kh-hidden) .kh-speaker')?.textContent;
@@ -131,8 +138,8 @@ function judge(name, film, owed) {
     if (owed && f.id === 'mark' && f.sky < 0.5) return true;
     // Nobody speaks from under his turban or from behind his shawl. Whoever only listens, in a picture of both, may look away.
     if (!listens(film[f.shot], f.id) && (f.eyes < 0.5 || f.mouth < 0.8)) return true;
-    return !f.inFrame || f.clear < 0.8 || f.seen < 0.8;
-  }).map((f) => `shot ${f.shot} ${f.id} x ${f.x.toFixed(2)} y ${f.y.toFixed(2)} seen ${f.seen} clear ${f.clear}${f.sky === undefined ? '' : ` sky ${f.sky.toFixed(2)} eyes ${f.eyes.toFixed(2)} mouth ${f.mouth.toFixed(2)}`}`);
+    return !f.inFrame || f.clear < 0.8;
+  }).map((f) => `shot ${f.shot} ${f.id} x ${f.x.toFixed(2)} y ${f.y.toFixed(2)} seen ${f.seen} clear ${f.clear} sky ${f.sky.toFixed(2)} eyes ${f.eyes.toFixed(2)} mouth ${f.mouth.toFixed(2)}`);
   bad.unshift(...unseen);
   film.forEach((shot, i) => {
     if (!shot) return;
@@ -143,11 +150,66 @@ function judge(name, film, owed) {
   check(name, views.length > 6 && bad.length === 0, bad.length ? bad.slice(0, 4).join('; ') : `${film.length} shots, ${views.length} faces checked`);
 }
 
+/** Said over a picture without the one who says it, on purpose. A line that is not here has to have its speaker in the picture. */
+const UNSEEN_VOICES = new Set([
+  // Over his father's letter, and over the city.
+  'Arman: I learned my letters from my father’s seal.',
+  'Arman: For eleven years, nothing moved in this city without it.',
+  // The naib-kotwal and his man talk over Arman's head, and the picture stays with him.
+  'Ghazanfar, the naib-kotwal: Who is the boy?', 'A watchman: The son.', 'Ghazanfar, the naib-kotwal: Then write quickly.',
+  // Over the road to the qila.
+  'Dayaram: Bring me the book. Do not read it on the road.', 'Arman: Why?', 'Dayaram: A courier never does.',
+  // What the pigeon sees is Arman's to say.
+  'Arman: The gate. Porters, in and out, until dark.', 'Arman: A drain, under the south wall.',
+  'Arman: The palace. And a hole in its roof.', 'Arman: The north wall. One man walks it, slowly.',
+]);
+/** An evening with everything done, and one with nothing: the ending has other people and other words. */
+const EVENINGS = {
+  full: { deeds: ['cells', 'ledger'], overlooked: true, record: { wayIn: 'drain', bystanders: 2, seen: 0 } },
+  bare: { deeds: [], overlooked: false, record: { wayIn: 'gate', bystanders: 0, seen: 2 } },
+};
+
+/**
+ * Plays a whole scene; everybody in it has to be drawn, and whoever speaks to show his face while he does. His last words
+ * are judged above, by whose face every shot owes, and a face that is not drawn is not seen.
+ */
+async function callTheRoll(scene, evening) {
+  await run(async ({ scene, evening }) => {
+    const { RollCall } = await import('/e2e/tools/rollCall.ts');
+    const { story, player, camera, mission } = window.__khanjar;
+    if (evening) {
+      for (const [key, value] of Object.entries({ ...evening, deeds: new Set(evening.deeds) })) Object.defineProperty(mission, key, { configurable: true, get: () => value });
+      player.teleport(22, 7, 34, 0);
+    }
+    if (story.playing !== scene) story.play(scene);
+    const roll = window.__roll = new RollCall(player.character.root.parent, camera);
+    window.__rolled = false;
+    const look = () => {
+      if (story.playing !== scene) { window.__rolled = true; return; }
+      roll.look(story);
+      requestAnimationFrame(look);
+    };
+    look();
+    window.__khanjar.timeScale = 5;
+  }, { scene, evening });
+  const done = await page.waitForFunction(() => window.__rolled, null, { timeout: 150_000 }).then(() => true, () => false);
+  const { missing, faceless, heard } = await run(() => {
+    window.__khanjar.timeScale = 1;
+    return { missing: [...window.__roll.missing], faceless: window.__roll.faceless(), heard: window.__roll.heard };
+  });
+  const bad = [...missing.map((who) => `${who} is not drawn`), ...faceless.filter(({ line }) => !UNSEEN_VOICES.has(line)).map(({ line, showing }) => `${showing} while "${line}"`)];
+  const name = `${scene}${evening ? `, ${evening.deeds.length ? 'everything' : 'nothing'} done` : ''}: everybody is drawn, and whoever speaks shows his face`;
+  check(name, done && heard > 3 && bad.length === 0, bad.length ? bad.join('; ') : `${heard} lines`);
+}
+
 try {
   await game.begin();
   await page.waitForFunction(() => window.__khanjar.story.playing === 'prologue');
-  await page.waitForTimeout(300);
-  await page.keyboard.press('Escape');
+  if (!process.env.ONLY || process.env.ONLY.includes('scenes')) await callTheRoll('prologue');
+  else {
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Escape');
+  }
   await game.setInvulnerable(true);
   for (const [place, at] of Object.entries(PLACES)) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(place)) continue;
@@ -160,6 +222,11 @@ try {
   for (const place of MEETINGS) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(place)) continue;
     judge(`meeting the mark at the ${place}: every face in frame and in clear view`, await film('target', place, PLACES[place]));
+  }
+  if (!process.env.ONLY || process.env.ONLY.includes('scenes')) {
+    await callTheRoll('target');
+    await callTheRoll('pigeon');
+    for (const evening of Object.values(EVENINGS)) await callTheRoll('ending', evening);
   }
   check('no page errors', game.errors.length === 0, game.errors.slice(0, 3).join(' | '));
 } catch (err) {

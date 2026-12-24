@@ -1,7 +1,7 @@
 // The story layer: decides when a cutscene plays (after Begin, when the pigeon goes up, on first sight of the mark, after the kill,
 // on reaching the safehouse), freezes play while it runs and keeps the bazaar alive behind it.
 // `?nocutscenes` in the URL turns every scene off.
-import { Vector3 } from 'three';
+import { Vector3, type Object3D } from 'three';
 import { timeWarp } from '../combat/timeWarp';
 import { events, type CutsceneId } from '../core/events';
 import type { GameContext, Player } from '../core/types';
@@ -36,6 +36,8 @@ export interface StoryView {
   readonly shot: number;
   /** The faces the shot is about and how they sit in the frame (tests judge the camera work by it). */
   readonly framing: readonly FramedFace[];
+  /** Everybody in the scene, by his id in the script (tests ask whether each of them is drawn). */
+  readonly cast: ReadonlyMap<string, { readonly root: Object3D }>;
   /** Every scene that has played (or been skipped) since the page loaded, in order. */
   readonly seen: readonly CutsceneId[];
 }
@@ -130,6 +132,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
     get playing() { return director.playing; },
     get shot() { return director.shot; },
     get framing() { return director.framing; },
+    get cast() { return director.cast; },
     seen,
     update(dt: number): boolean {
       if (!enabled) return false;

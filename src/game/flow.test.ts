@@ -175,14 +175,14 @@ describe('the record', () => {
   });
   it('ends on who has the book, and whether they know his face', () => {
     const book = new Ledgerbook();
-    expect(closing(true, book.now, true)).toMatch(/you have his book/);
-    expect(closing(true, book.now, false)).toMatch(/the book you left/);
-    expect(closing(true, book.now, true)).not.toMatch(/your face/);
+    expect(closing(true, book.now, new Set(['ledger']))).toMatch(/you have his book/);
+    expect(closing(true, book.now, new Set())).toMatch(/the book you left/);
+    expect(closing(true, book.now, new Set(['ledger']))).not.toMatch(/your face/);
     book.seen();
-    expect(closing(true, book.now, true)).toMatch(/your face/);
-    expect(closing(false, book.now, true)).toMatch(/in the dust/);
+    expect(closing(true, book.now, new Set(['ledger']))).toMatch(/your face/);
+    expect(closing(false, book.now, new Set(['ledger']))).toMatch(/in the dust/);
     // He can fall in the bazaar or on the maidan as well as inside the walls.
-    expect(closing(false, book.now, true)).not.toMatch(/fort/);
+    expect(closing(false, book.now, new Set(['ledger']))).not.toMatch(/fort/);
   });
   it('gives nothing back at a checkpoint but the blood', () => {
     const book = new Ledgerbook();

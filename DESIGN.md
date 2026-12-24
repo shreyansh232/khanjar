@@ -66,20 +66,26 @@ line that matters comes back once: "He sells marble", "He was my friend", "He sh
 
 ### V1 scenes (in-engine, skippable — `src/story/`)
 - **Prologue** (~105 s, after Begin): the seal comes down on a road pass; the city it governed; the night walk, the
-  question and what the watch wrote (`nightWalk.ts`; `night.ts` puts the sun out and leaves the lanterns); the loft, where Dayaram gives up the name; the
+  question and what the watch wrote (`nightWalk.ts`; `night.ts` puts the sun out and lights fire baskets at the gate and in the street behind it); the loft, where Dayaram gives up the name; the
   qila; down behind Arman.
 - **The pigeon** (21 s, once): from the high roof the camera flies with the bird past the gate, the drain, the skylight
   and the north wall. Each is named in the picture and then stands on the map. Reading a fort from a pigeon's flight is
   our invention, not history.
 - **Meeting the mark** (~20 s, once): forty carts, forty-one; "Jafar Beg's account is still open." "Rule it off."
 - **Last words** (~27 s, wherever he falls): he takes Arman for a thief, then knows his hands. Struck from above he never
-  sees him: he takes him for the munshi and dictates one last entry, and Arman's "Look at me" goes unanswered.
+  sees him: he takes him for the munshi and dictates one last entry, and Arman's "Look at me" goes unanswered. Whoever
+  speaks has the picture; both men are in the first and last of the talk.
 - **The report** (45 to 85 s, safehouse roof), which turns on what was done (`scripts/deeds.ts`):
   - *how he did it*: one exchange, the most telling of: the sky fell on him; the qila has lost a key; the counting-room
     has a back; nobody saw him; they saw his face;
   - *the pigeon sent*: she was home before him, and did not have to walk, crawl or climb; she goes up again in the last shot;
   - *the cells opened*: the mason who asked what was under the marble has walked here to say. "Saltpetre. Enough for a
-    war." "Whose?" "That is what I asked them." It is the only place the forty-first cart is explained;
+    war." "Whose?" "That is what I asked them.";
+  - *the sacks in the magazine looked into* (`game/evidence.ts`): he need not ask, he has seen it. If nobody was freed to
+    explain it, Dayaram does the sum: "Then somebody has already chosen a son." These two are the only places the
+    forty-first cart is explained;
+  - *the clerk made to write* (once his master is dead, while the drum is already beating): without the book he brings one
+    page. It says what they did; "only the book says what your father did". With the book, there is a man who will swear to it;
   - *others killed*: "Who sent you their names?" Arman has no answer;
   - *the book taken*: he reads the seal off two months and finds it gone from the third. Left behind: Dayaram has to tell
     him, and Ghazanfar is reading it tonight. The last page says the same.
@@ -90,7 +96,7 @@ line that matters comes back once: "He sells marble", "He was my friend", "He sh
 2. **The west road and the maidan**: people talk. Stand near them unhurried and unnoticed and they give something away
    (the havildar's key, the drain without its grating, the skylight that was taken out; in the cells, what a loose bar
    would do). What is overheard tells more than the bird could see, and says so on the map. Nothing is lost by walking past.
-3. **In** by gate, wall, drain, postern or roof. What is done inside (key, cells, back door, book) stays done.
+3. **In** by gate, wall, drain, postern or roof. What is done inside (key, cells, sacks, back door, book, the clerk's page) stays done.
 4. **The palace**, quiet: the world is hushed in the counting-room.
 5. **Out** (`escape.ts`). The qila does not know at once. If nobody saw it, word starts when somebody comes on the body, or
    after 18 s; then it goes outward from him at a running man's pace. The palace runs to the body, everyone else shuts his
