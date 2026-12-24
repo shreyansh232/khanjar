@@ -1,7 +1,7 @@
 // Cloth that hangs and swings: skirts, sash ends, turban tails. The tailor's models carry chains of bones for them
 // (`skirt3_0`, `skirt3_1`...); each joint below the first is a small weight on a string that falls, lags behind the
 // body, springs back towards how it was cut, and is pushed aside by the legs.
-import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
+import { MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 
 const CHAIN = /^(skirt|sash|tail)(\d*)_(\d)$/;
 const GRAVITY = -9.8;
@@ -29,6 +29,13 @@ const SPAN = 1.8;
 const FELT_AT = [0.35, 0.7, 1] as const;
 /** A leg felt nearer the belt than this moves the hem no more than one felt here, or a thigh would flip the whole panel. */
 const LEVER = 0.6;
+
+/** Standing, cloth falls the way it was cut. Once the trunk's rise (1 upright, 0 flat) drops through this, it sinks to the ground. */
+const LAID = [0.55, 0.25] as const;
+/** What is left of the pull to the cut shape on a body that lies, how much farther the cloth may fall, rad, and how thick it lies, m. */
+const LIMP = 0.06;
+const SLUMP = 1.4;
+const LAYER = 0.015;
 
 interface Link {
   readonly bone: Object3D;
@@ -75,10 +82,14 @@ export class HangingCloth {
   private readonly legs: { from: Object3D; to: Object3D; radius: number }[] = [];
   private readonly origin = new Vector3(Infinity, 0, 0);
   private readonly root: Object3D;
+  private readonly trunk: readonly Object3D[];
+  /** 0 on his feet, 1 on the ground. */
+  private laid = 0;
   private owed = 0;
 
   constructor(root: Object3D) {
     this.root = root;
+    this.trunk = ['pelvis', 'neck_01'].map((b) => root.getObjectByName(b)).filter((b) => b !== undefined);
     const joints = new Map<string, Object3D[]>();
     root.traverse((o) => {
       const m = CHAIN.exec(o.name);
@@ -101,14 +112,24 @@ export class HangingCloth {
     ANCHOR.setFromMatrixPosition(this.root.matrixWorld);
     const fresh = ANCHOR.distanceTo(this.origin) > JUMP;
     this.origin.copy(ANCHOR);
+    this.laid = this.howFlat();
     this.owed = fresh ? 0 : Math.min(this.owed + dt, STEP * MAX_STEPS);
     const steps = Math.floor(this.owed / STEP);
     this.owed -= steps * STEP;
     for (const chain of this.chains) this.swing(chain, steps, fresh, dt);
   }
 
+  private howFlat(): number {
+    if (this.trunk.length < 2) return 0;
+    const [hips, neck] = this.trunk;
+    const rise = TIP.setFromMatrixPosition(neck.matrixWorld).sub(FROM.setFromMatrixPosition(hips.matrixWorld)).normalize().y;
+    return 1 - MathUtils.smoothstep(Math.abs(rise), LAID[1], LAID[0]);
+  }
+
   private swing({ kind, links, outward }: Chain, steps: number, fresh: boolean, dt: number): void {
     const nature = NATURE[kind];
+    const spring = nature.spring * MathUtils.lerp(1, LIMP, this.laid);
+    const slump = SLUMP * this.laid;
     const parent = links[0].bone.parent!;
     WORLD.copy(parent.matrixWorld);
     CUT.copy(WORLD);
@@ -130,19 +151,20 @@ export class HangingCloth {
         KEPT.copy(l.at);
         TIP.subVectors(l.at, l.before).sub(CARRIED);
         l.at.addScaledVector(TIP, nature.keep).addScaledVector(CARRIED, 1 - nature.air);
-        l.at.addScaledVector(TIP.subVectors(TARGET, l.at), Math.min(1, nature.spring * STEP * STEP));
+        l.at.addScaledVector(TIP.subVectors(TARGET, l.at), spring * STEP * STEP);
         l.at.y += GRAVITY * STEP * STEP;
         l.before.copy(KEPT);
-        holdBack(l.at, ANCHOR, CUT_WAY, nature.swing);
+        holdBack(l.at, ANCHOR, CUT_WAY, nature.swing + slump);
         const ahead = -TIP.subVectors(l.at, top).dot(BACK) - nature.ahead;
         if (ahead > 0) l.at.addScaledVector(BACK, ahead);
         if (kind !== 'tail') {
           KEPT.copy(l.at);
           this.layOverLegs(ANCHOR, l.at, nature.over);
           // A leg carries cloth, it does not throw it.
-          holdBack(l.at, ANCHOR, CUT_WAY, nature.carried);
+          holdBack(l.at, ANCHOR, CUT_WAY, nature.carried + slump);
           l.before.add(KEPT.subVectors(l.at, KEPT));
         }
+        if (this.laid > 0) l.at.y = Math.max(l.at.y, this.origin.y + LAYER);
         l.at.sub(ANCHOR).setLength(length).add(ANCHOR);
       }
       FROM.subVectors(TARGET, ANCHOR).normalize();
