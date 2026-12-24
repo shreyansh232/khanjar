@@ -1,14 +1,12 @@
 // The ground of the fort: the paved royal road to the gate, the outer ward's paving and charbagh garden,
 // the stairs to the walk, the palace courtyard with its fountain, and the shade trees.
-import type { Matrix4 } from 'three';
 import { place, type Batcher } from './batch';
 import { slabRects, type Rect } from './fortBuild';
 import { cs, colour, type Kit } from './fortKit';
 import { ringOfJets, type Jet } from './fountain';
-import { FORT_BOUNDS, GATE, INNER_WALL, TREES } from './fortLayout';
+import { FORT_BOUNDS, GATE, INNER_WALL, TREES, type BoxSpec } from './fortLayout';
 import { hedge, lawn } from './fortGarden';
 import { addNorthStair } from './fortStair';
-import { piece } from './props';
 import { createRng, range } from './rand';
 import { UNIT_BOX, UNIT_GROUND } from './shapes';
 
@@ -23,11 +21,25 @@ const SHADE = [['neem', 9], ['neem2', 9.5], ['mango', 7.5], ['neem2', 8.5], ['pi
 const ROAD = { from: -28, half: 3 } as const;
 const GARDEN = { x: -96.5, length: 13, across: 26 } as const;
 const COURT = { x0: -155, x1: -132, half: 11 } as const;
+const COURT_MIDDLE = (COURT.x0 + COURT.x1) / 2;
+/** Middles of the palace court's four parterre beds, from the court's own middle. */
+const BEDS = [[-7.6, -6.2], [-7.6, 6.2], [7.6, -6.2], [7.6, 6.2]] as const;
+/** The garden's water channels, along the fort's axis and across it; the court's likewise. All stand in a marble kerb. */
+const CHANNELS = [
+  { x: GARDEN.x, length: GARDEN.length + 1, width: 1.2, along: true },
+  { x: GARDEN.x, length: GARDEN.across, width: 1.2, along: false },
+  { x: COURT_MIDDLE, length: COURT.x1 - COURT.x0 + 6, width: 1.0, along: true },
+  { x: COURT_MIDDLE, length: 2 * COURT.half - 2, width: 1.0, along: false },
+] as const;
+const BED = { w: 6.4, d: 6.6 } as const;
+/** The square marble plinth in the garden's middle, set cornerwise. */
+const PLINTH = { side: 3, height: 0.35 } as const;
 
 export function addCourt(kit: Kit): void {
   kit.deco(addRoad);
   kit.deco(addGardenAndPaving);
   kit.deco(addPalaceCourt);
+  addKerbs(kit);
   addNorthStair(kit);
   const rng = createRng(1648);
   kit.deco((batch) => {
@@ -89,48 +101,58 @@ function addGarden(batch: Batcher): void {
       lawn(batch, qx, qz, length / 2 - 1.6, across / 2 - 2.6);
     }
   }
-  channel(batch, place(cx, 0, 0), length + 1, 1.2);
-  channel(batch, place(cx, 0, 0, Math.PI / 2), across, 1.2);
-  batch.add('marble', UNIT_BOX, place(cx, 0, 0, Math.PI / 4, 3, 0.35, 3), { color: colour(WHITE) });
-  batch.add('water', UNIT_BOX, place(cx, 0.35, 0, Math.PI / 4, 2.4, 0.02, 2.4), { color: colour(WATER) });
+  for (const c of CHANNELS) if (c.x === cx) water(batch, c);
+  batch.add('marble', UNIT_BOX, place(cx, 0, 0, Math.PI / 4, PLINTH.side, PLINTH.height, PLINTH.side), { color: colour(WHITE) });
+  batch.add('water', UNIT_BOX, place(cx, PLINTH.height, 0, Math.PI / 4, 2.4, 0.02, 2.4), { color: colour(WATER) });
 }
 
-/** A water channel `length` long along local X, in a low marble kerb (below step height). */
-function channel(batch: Batcher, base: Matrix4, length: number, width: number): void {
-  piece(batch, 'water', UNIT_BOX, base, [0, 0.012, 0], [length, 0.05, width], colour(WATER));
-  for (const side of [-1, 1]) {
-    // Just under the fountain's first step, which it runs beneath.
-    piece(batch, 'marble', UNIT_BOX, base, [0, 0, side * (width / 2 + 0.15)], [length, 0.175, 0.3], colour(WHITE));
-  }
+function water(batch: Batcher, { x, length, width, along }: (typeof CHANNELS)[number]): void {
+  batch.add('water', UNIT_BOX, place(x, 0.012, 0, along ? 0 : Math.PI / 2, length, 0.05, width), { color: colour(WATER) });
+}
+
+/** The marble kerbs and the plinth: all low enough to step onto, so he stands on them as they are drawn. */
+function addKerbs(kit: Kit): void {
+  const kerbs = [
+    ...CHANNELS.flatMap(({ x, length, width, along }) => [-1, 1].map((side) => {
+      // 0.175 high: just under the fountain's first step, which the court's channels run beneath.
+      const out = side * (width / 2 + 0.15);
+      return along ? cs(x, 0, out, length, 0.175, 0.3) : cs(x + out, 0, 0, 0.3, 0.175, length);
+    })),
+    ...BEDS.flatMap(([x, z]) => bedKerb(COURT_MIDDLE + x, z)),
+  ];
+  for (const box of kerbs) kit.solid(box, 'marble', WHITE, { tag: 'fort-kerb' });
+  // Cornerwise, so its collider is a stack of boxes whose corners stand as far past its edges as the notches fall short.
+  const step = ((PLINTH.side / 2) * Math.SQRT2) / 11;
+  for (const odd of [1, 3, 5, 7, 9, 11]) kit.collide(cs(GARDEN.x, 0, 0, 2 * odd * step, PLINTH.height, 2 * (12 - odd) * step), 'fort-plinth');
 }
 
 /** The palace courtyard: sandstone paving inlaid with marble, corner lawns and cross channels. */
 function addPalaceCourt(batch: Batcher): void {
   const { x0, x1, half } = COURT;
-  const cx = (x0 + x1) / 2;
-  ground(batch, 'marble', (x0 + x1) / 2 - 3, 0, x1 - x0 + 14, 2 * half + 6, '#d6c29c', 0.007);
-  ground(batch, 'marble', cx, 0, 9, 9, '#f6efdf', 0.012);
-  for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
-    bedKerb(batch, cx + sx * 7.6, sz * 6.2, 6.4, 6.6);
+  ground(batch, 'marble', COURT_MIDDLE - 3, 0, x1 - x0 + 14, 2 * half + 6, '#d6c29c', 0.007);
+  ground(batch, 'marble', COURT_MIDDLE, 0, 9, 9, '#f6efdf', 0.012);
+  for (const [x, z] of BEDS) {
+    ground(batch, 'plain', COURT_MIDDLE + x, z, BED.w, BED.d, '#4f6a34', 0.02);
+    ground(batch, 'dirt', COURT_MIDDLE + x, z, BED.w - 1.6, BED.d - 1.6, '#7a5a3a', 0.025);
   }
-  channel(batch, place(cx, 0, 0), x1 - x0 + 6, 1.0);
-  channel(batch, place(cx, 0, 0, Math.PI / 2), 2 * half - 2, 1.0);
+  for (const c of CHANNELS) if (c.x === COURT_MIDDLE) water(batch, c);
 }
 
-/** A parterre bed: a low marble kerb round dark earth (the planting is added in fortGarden.ts). */
-function bedKerb(batch: Batcher, x: number, z: number, w: number, d: number): void {
-  ground(batch, 'plain', x, z, w, d, '#4f6a34', 0.02);
-  ground(batch, 'dirt', x, z, w - 1.6, d - 1.6, '#7a5a3a', 0.025);
-  for (const [dx, dz, sx, sz] of [[0, -1, w + 0.5, 0.25], [0, 1, w + 0.5, 0.25], [-1, 0, 0.25, d], [1, 0, 0.25, d]] as const) {
-    batch.add('marble', UNIT_BOX, place(x + dx * (w / 2 + 0.12), 0, z + dz * (d / 2 + 0.12), 0, sx, 0.22, sz), { color: colour(WHITE) });
-  }
+/** The low marble kerb round a parterre bed (the planting is added in fortGarden.ts). */
+function bedKerb(x: number, z: number): BoxSpec[] {
+  const { w, d } = BED;
+  return ([[0, -1, w + 0.5, 0.25], [0, 1, w + 0.5, 0.25], [-1, 0, 0.25, d], [1, 0, 0.25, d]] as const).map(
+    ([dx, dz, sx, sz]) => cs(x + dx * (w / 2 + 0.12), 0, z + dz * (d / 2 + 0.12), sx, 0.22, sz));
 }
 
 /** The courtyard fountain: two round steps, a marble basin with a rim and water, a tiered pedestal and a spout. */
 function addFountain(kit: Kit): void {
-  const cx = (COURT.x0 + COURT.x1) / 2;
+  const cx = COURT_MIDDLE;
   const ring = (d: number, y: number, h: number, mat: 'marble' | 'water' | 'plain' | 'brass', color: string, solid = true): void => {
-    kit.add(cs(cx, y, 0, d, h, d), mat, color, { hit: solid ? 'prop' : 'none', tag: 'fort-fountain', round: true });
+    // The wide rings collide as circles: a square round them would stop him on air at its corners.
+    const wide = solid && d > 2;
+    kit.add(cs(cx, y, 0, d, h, d), mat, color, { hit: solid && !wide ? 'prop' : 'none', tag: 'fort-fountain', round: true });
+    if (wide) kit.collideRound({ x: cx, z: 0, r: d / 2 }, y, y + h, 'fort-fountain');
   };
   ring(6.2, 0, 0.18, 'marble', '#efe6d4');
   ring(5.2, 0.18, 0.18, 'marble', '#f4ede2');
@@ -146,6 +168,6 @@ function addFountain(kit: Kit): void {
 
 /** Water rising from the spout into the upper bowl, and spilling from the bowl's rim into the basin. */
 export function fountainJets(): Jet[] {
-  const cx = (COURT.x0 + COURT.x1) / 2;
+  const cx = COURT_MIDDLE;
   return [...ringOfJets(6, [cx, 2.98, 0], 0.03, 0.55, 2.9, 2.18), ...ringOfJets(10, [cx, 2.1, 0], 0.95, 0.42, 0.35, 0.88, 0.2)];
 }

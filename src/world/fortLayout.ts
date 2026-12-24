@@ -108,22 +108,24 @@ export function wallBoxes(w: WallSpec): BoxSpec[] {
   return boxes;
 }
 
-/** How far a tower's boxes may stand out past its stone, and fall short of its walk in the notches between them, m. */
+/** How far a disc's boxes may stand out past its rim, and fall short of it in the notches between them, m. */
 const PROUD = 0.08;
 const SHORT = 0.05;
 
-/** Nested rectangles with their corners on a circle just outside the tower: together they are its disc, floor and all. */
-export function towerBoxes(t: TowerSpec): BoxSpec[] {
-  const out = t.r + PROUD;
+/** Nested rectangles with their corners on a circle just outside `r`: together they are its disc, floor and all. */
+export function discBoxes({ x, z, r }: { x: number; z: number; r: number }, y0: number, y1: number): BoxSpec[] {
+  const out = r + PROUD;
   // The widest step of angle between two corners that leaves the notch between them, at 45 degrees, no deeper than SHORT.
-  const step = Math.asin(1 - ((t.r - SHORT) / out) ** 2);
+  const step = Math.asin(1 - ((r - SHORT) / out) ** 2);
   const count = Math.ceil(Math.PI / 2 / step);
   return Array.from({ length: count }, (_, i): BoxSpec => {
     const angle = ((i + 0.5) / count) * (Math.PI / 2);
     const [hx, hz] = [out * Math.cos(angle), out * Math.sin(angle)];
-    return [t.x - hx, 0, t.z - hz, t.x + hx, RAMPART, t.z + hz];
+    return [x - hx, y0, z - hz, x + hx, y1, z + hz];
   });
 }
+
+export const towerBoxes = (t: TowerSpec): BoxSpec[] => discBoxes(t, 0, RAMPART);
 
 /** A gatehouse over a passage: walkable on top, open below. */
 export const GATEHOUSE: BoxSpec = [E - THICK, GATE.soffit, -GATE.half, E, RAMPART, GATE.half];

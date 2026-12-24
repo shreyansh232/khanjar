@@ -19,5 +19,5 @@ export function addFortColliders(world: CollisionWorld): void {
   for (const side of GATE_SIDES) add(side, true, 'fort-gatehouse');
   for (const leaf of GATE_LEAVES) add(leaf, false, 'fort-gate');
   for (const jamb of GATE_JAMBS) add(jamb, false, 'fort-gate-frame');
-  for (const p of fortKit().pieces) if (p.hit !== 'none') add(p.box, p.hit === 'roof', p.tag);
+  for (const p of fortKit().pieces) if (p.hit !== 'none') add(p.box, p.hit === 'roof', p.tag, p.circle);
 }

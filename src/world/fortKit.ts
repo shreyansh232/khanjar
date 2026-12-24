@@ -2,9 +2,10 @@
 // colliders, so what you see is exactly what stops you. Non-box ornament (arches, domes, lamps) is queued
 // as `deco` closures that draw into the batch and never collide.
 import { Color, type BufferGeometry } from 'three';
+import type { Round } from '../core/collision';
 import { place, type Batcher } from './batch';
 import type { Flame } from './flames';
-import type { BoxSpec } from './fortLayout';
+import { discBoxes, type BoxSpec } from './fortLayout';
 import type { MaterialKey } from './materials';
 import { roundPillar, UNIT_BOX, UNIT_CYLINDER } from './shapes';
 
@@ -21,6 +22,8 @@ export interface Piece {
   readonly grime: number;
   /** Drawn in place of the box and stretched to it: a shape one metre each way, standing on y = 0. It collides as the box. */
   readonly shape: BufferGeometry;
+  /** The true circle of a round collider: walking into it goes by this, standing on it by the box. */
+  readonly circle?: Round;
 }
 
 export interface PieceOptions {
@@ -30,6 +33,7 @@ export interface PieceOptions {
   /** An upright cylinder: barrels, wells. */
   round?: boolean;
   shape?: BufferGeometry;
+  circle?: Round;
 }
 
 const COLOURS = new Map<string, Color>();
@@ -62,7 +66,7 @@ export class Kit {
     const c = typeof color === 'string' ? colour(color) : color;
     this.pieces.push({
       box, mat, color: c, hit: opts.hit ?? 'none', tag: opts.tag ?? 'fort-prop', grime: opts.grime ?? 0,
-      shape: opts.shape ?? (opts.round ? UNIT_CYLINDER : UNIT_BOX),
+      shape: opts.shape ?? (opts.round ? UNIT_CYLINDER : UNIT_BOX), circle: opts.circle,
     });
   }
 
@@ -84,6 +88,11 @@ export class Kit {
   /** Collision only: the visual is a deco (shapes the box approximates). */
   collide(box: BoxSpec, tag: string, hit: Hit = 'prop'): void {
     this.add(box, null, '#ffffff', { hit, tag });
+  }
+
+  /** Collision for something round: the boxes that make up its disc, each carrying its circle. */
+  collideRound(circle: Round, y0: number, y1: number, tag: string): void {
+    for (const box of discBoxes(circle, y0, y1)) this.add(box, null, '#ffffff', { hit: 'prop', tag, circle });
   }
 
   /** Open fire standing on (x, y, z); drawn by flames.ts. */
