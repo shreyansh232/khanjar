@@ -7,7 +7,7 @@ Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genr
 ## Run / verify
 ```sh
 npm install && npm run dev
-npm run typecheck && npm test          # 1791 unit tests
+npm run typecheck && npm test          # 1794 unit tests
 npm run test:e2e                       # 15 suites in headless Chrome on the Mac's graphics card, about 25 minutes one after the other
 node e2e/tools/filmstrip.mjs <scenario> # side-camera slow-mo contact sheet → e2e/shots/film-<scenario>.png
 ```
@@ -30,7 +30,18 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## Round 4 (2026-12-23 and 24): everything is in `v1-browser`, and it has not been played yet
+## Round 4 (2026-12-23 and 24): everything is in `v1-browser`
+The user plays in **Safari** on a MacBook Air, full window (2205x1260 at 1.5 pixels a point), and wants 60 fps. Their first try was "not playable".
+- **Speed, 198df00 and 4fa5314**: Safari starts no frame before the graphics card is done with the last, so the card stood idle during the game's own work,
+  lowered its clock and fell to 338 MHz: 45 fps, then 19. `core/frameLoop.ts` now draws ahead there; high quality draws 1.25 pixels a point. In Playwright's
+  WebKit: 60 fps at seven places and for two minutes on end, a build included. Not yet confirmed in the real Safari.
+- Judge drawing by chip time x clock / 1470 MHz, not by fps: about 8 ms a frame at the start, 11 in the heaviest places. `BROWSER_ENGINE=webkit node e2e/play.e2e.mjs`.
+- **Suites on 4fa5314**, three at a time, load near 20: play, story, parkour, audio, light, pause, hud, mission, flow whole, combat in WebKit; five with failures:
+  - `camera` 9/11, real: a tree trunk (-130, -41) and a bough (-153, 11) hide him, since the city's trees stand elsewhere. Only crowns thin out.
+  - `fort` 24/25, the check: at 1.5 m/s nine seconds do not reach the deep water, 19.5 m off. Give it 15.
+  - `weapons` 31/33, the check: archers killed him before the map was looked at. Heal him first.
+  - `arrival` ran past its 170 s, everything before that passed; `cameras` 28/30, last words at the desk and in the passage. Run both alone.
+
 The user, Dec 24: "commit everything at the our v1 branch as well, it's fine, we can find bugs later". `main` is untouched.
 - **ce4e619**, the new look alone, is the last version on which all 15 browser suites ran: 13 passed whole, parkour 30 of 31, cameras 24 of 25 (both below).
 - **After it, merged in one go**: Agra of 1656 built in workers, faster loading, the combat rework, round towers and stair rails in the fort, the pigeon, sacks
@@ -39,11 +50,11 @@ The user, Dec 24: "commit everything at the our v1 branch as well, it's fine, we
 **Look at these first**
 1. The kill of Mukund fails now and then: no prompt at his back, or E does nothing (7 of 43 play logs, Chrome and Firefox). Cause unknown; perhaps a guard
    sees Arman. `probe/kill.mjs` logged distance, angle and prompt for each frame; the guards round him are missing in it.
-2. Frames with the new city were never measured. In the fort fight 3 to 5 % came late before it, at 0.88 of the size.
+2. Nobody has tried how the drawing ahead feels in Safari: it puts one more frame between key and picture.
 3. Combat was only measured in a lab: hits, lunge, turns, bent knees and the perfect parry have not been seen in the game. A duel with good blocking lasts
    2.6 s (wanted: 3.5 to 6), three guards with perfect parries 6.8 s (wanted: 9 to 14). Guards have 130 health, a counter out of an early block wounds.
 4. Not seen in the game: the new faces, townsfolk who crouch, the pigeon close up, tower feet, stair rails (a run vaults them and he drops), the last shots
-   of the ending. Safari and Firefox have not run this version.
+   of the ending. Firefox has not run this version.
 5. `cameras`: shot 1 of Mukund's last words at the outer gate and the cells failed by the picker's rough estimate alone; the check now measures exactly.
    `parkour`: "free-run down off a blank wall hops down" fails at a load of 50 and passes otherwise.
 6. Looks: large bright leaves, bare terraces, a level bazaar, turban tails like horns, blood hardly seen, skin red in the sun, a white blot in the marble yard.
