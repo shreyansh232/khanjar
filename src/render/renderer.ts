@@ -5,6 +5,7 @@ import {
   WebGLRenderer, WebGLRenderTarget, type Object3D, type PerspectiveCamera,
 } from 'three';
 import { attend, rests } from '../characters/onStage';
+import { events } from '../core/events';
 import { frameTime } from '../core/frameTime';
 import { settings } from '../core/settings';
 import type { Renderer } from '../core/types';
@@ -15,7 +16,8 @@ import { wholeFirst } from './drawOrder';
 import { BloomPass } from './passes/bloom';
 import { DevelopPass } from './passes/develop';
 import { SurroundPass } from './passes/surround';
-import { QUALITY, ResolutionGovernor, type QualityLevel } from './quality';
+import { ResolutionGovernor } from './governor';
+import { QUALITY, type QualityLevel } from './quality';
 import { installShaderGlobals, sharedUniforms } from './shaderGlobals';
 import { bakeSkyVolume } from './skyVolume';
 
@@ -49,6 +51,8 @@ class FrameRenderer implements Renderer {
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.info.autoReset = false; // one frame is several draws; the counters should show their sum
     settings.onChange(({ quality }) => this.setLevel(QUALITY[quality]));
+    events.on('combatStart', () => { if (this.governor.fight(true)) this.applySize(); });
+    events.on('combatEnd', () => this.governor.fight(false));
   }
 
   async rehearse(scene: Scene, camera: PerspectiveCamera, progress: (share: number) => void): Promise<void> {
