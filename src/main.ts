@@ -87,6 +87,7 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
     canvas,
     playing: () => mission.state === 'stalk' || mission.state === 'escape',
     cutscene: () => story.playing !== null,
+    changingPicture: () => view.changingQuality,
     restart: () => mission.restart(),
   });
 
@@ -105,7 +106,9 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
     last = now;
     const dt = elapsed * (debug.timeScale ?? 1);
     ctx.input.poll(dt);
-    if (!pause.update()) {
+    const paused = pause.update();
+    if (view.changingQuality) return ctx.input.endFrame();
+    if (!paused) {
       if (!story.update(dt)) {
         if (mission.state !== 'title') player.update(dt);
         mission.update(dt);

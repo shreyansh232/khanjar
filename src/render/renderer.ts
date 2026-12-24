@@ -27,6 +27,8 @@ const SKY_LIGHT = 1.7;
 const LIGHT_PATIENCE = 4000;
 /** Frames until everything that is drawn once and kept has been: the sharp still shadows in the first, the wide ones in the second. */
 const FIRST_FRAMES = 2;
+/** How long (ms) a chosen quality has to stand before it is taken: he may be pressing on to the next one. */
+const CHOOSING = 500;
 
 /** What is drawn once before anybody sees it, from its beginning with the first of the world to its end with all of it. */
 interface Rehearsal {
@@ -51,6 +53,9 @@ class FrameRenderer implements Renderer {
   private size = { w: 1, h: 1 };
   private lastFrame = 0;
   private rehearsal: Promise<Rehearsal | null> | null = null;
+  private changing = false;
+  /** Qualities everything has been drawn at: the graphics card is prepared for them. */
+  private readonly known = new Set<QualityLevel>();
 
   constructor(canvas: HTMLCanvasElement) {
     installShaderGlobals();
@@ -63,9 +68,13 @@ class FrameRenderer implements Renderer {
     // To ask whether a shader compiled is to wait for it, and players cannot do anything about the answer.
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.info.autoReset = false; // one frame is several draws; the counters should show their sum
-    settings.onChange(({ quality }) => this.setLevel(QUALITY[quality]));
+    settings.onChange(() => void this.takeQuality());
     events.on('combatStart', () => { if (this.governor.fight(true)) this.applySize(); });
     events.on('combatEnd', () => this.governor.fight(false));
+  }
+
+  get changingQuality(): boolean {
+    return this.changing;
   }
 
   prepare(scene: Scene, camera: PerspectiveCamera, progress: (share: number) => void): void {
@@ -76,14 +85,19 @@ class FrameRenderer implements Renderer {
   async rehearse(): Promise<void> {
     const rehearsal = await this.rehearsal;
     if (!rehearsal) return;
-    const { scene, camera, atmosphere, nowhere, compiling, begun, progress } = rehearsal;
+    const { scene, camera, atmosphere, progress } = rehearsal;
+    await this.drawBeforehand(rehearsal);
+    for (let frame = 0; frame < FIRST_FRAMES; frame++) await this.inSteps(this.draw(scene, camera, atmosphere));
+    progress({ shown: 1 });
+  }
+
+  private async drawBeforehand({ scene, camera, nowhere, compiling, begun, progress }: Rehearsal): Promise<void> {
     await compiling.addAll();
     await Promise.all(begun);
     await drawAll(this.renderer, scene, camera, nowhere, compiling, (share) => progress({ drawn: share }));
     compiling.dispose();
     nowhere.dispose();
-    for (let frame = 0; frame < FIRST_FRAMES; frame++) await this.inSteps(this.draw(scene, camera, atmosphere));
-    progress({ shown: 1 });
+    this.known.add(this.level);
   }
 
   private async beginRehearsal(scene: Scene, camera: PerspectiveCamera, tell: (share: number) => void): Promise<Rehearsal | null> {
@@ -94,7 +108,7 @@ class FrameRenderer implements Renderer {
       Object.assign(done, more);
       tell(0.35 * done.compiled + 0.6 * done.drawn + 0.05 * done.shown);
     };
-    this.reflectSky(scene, atmosphere);
+    if (!scene.environment) this.reflectSky(scene, atmosphere);
     const nowhere = pictureTarget(this.level.samples);
     const compiling = new Compiling(this.renderer, scene, camera, nowhere, (share) => progress({ compiled: share }));
     const passes = [this.surround, this.bloom, this.develop].flatMap((pass) => pass.compile(this.renderer));
@@ -184,14 +198,32 @@ class FrameRenderer implements Renderer {
     this.lastFrame = now;
   }
 
-  private setLevel(level: QualityLevel): void {
-    if (level === this.level) return;
-    this.level = level;
-    this.picture.dispose();
-    this.picture = pictureTarget(level.samples);
-    this.surround.dispose();
-    this.surround = new SurroundPass(level);
-    this.applySize();
+  /** Goes over to the quality he has chosen. Its picture is of another kind, for which the graphics card has to prepare everything anew. */
+  private async takeQuality(): Promise<void> {
+    if (this.changing || this.level === QUALITY[settings.values.quality]) return; // the loop below sees to a change of mind
+    this.changing = true;
+    const stage = await this.rehearsal?.catch(() => null);
+    for (await wait(CHOOSING); this.level !== QUALITY[settings.values.quality]; await wait(CHOOSING)) {
+      this.level = QUALITY[settings.values.quality];
+      this.surround.dispose();
+      this.surround = new SurroundPass(this.level);
+      if (stage && !this.known.has(this.level)) await this.rehearseAgain(stage);
+      this.picture.dispose();
+      this.picture = pictureTarget(this.level.samples);
+      this.applySize();
+      if (stage) this.render(stage.scene, stage.camera); // at once: the new size has wiped the screen
+    }
+    this.changing = false;
+  }
+
+  private async rehearseAgain({ scene, camera }: Rehearsal): Promise<void> {
+    this.prepare(scene, camera, () => undefined);
+    try {
+      const rehearsal = await this.rehearsal;
+      if (rehearsal) await this.drawBeforehand(rehearsal);
+    } catch (err) {
+      console.warn('the new picture quality was not drawn beforehand, so play may stutter at first:', err);
+    }
   }
 
   private applySize(): void {

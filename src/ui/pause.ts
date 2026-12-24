@@ -14,6 +14,8 @@ export interface PauseDeps {
   /** A contract under way: not the title or an end page. */
   playing(): boolean;
   cutscene(): boolean;
+  /** Another picture quality is being made ready: play cannot go on until it is. */
+  changingPicture(): boolean;
   restart(): void;
 }
 
@@ -53,6 +55,8 @@ export function createPause(deps: PauseDeps): Pause {
   const quality = part('[data-act="quality"] span');
   const stops = [...root.querySelectorAll<HTMLElement>('button, input')];
   let paused = false;
+  /** What to do as soon as the new picture is ready: he has asked to go on. */
+  let asked: (() => void) | null = null;
   let openedAt = 0;
   let cutsceneAt = -Infinity;
   /** The pointer has been captured at some time, so its absence now is worth a prompt. */
@@ -80,14 +84,20 @@ export function createPause(deps: PauseDeps): Pause {
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
-  function close(): void {
+  /** Closes the page, or remembers to do so when the new picture is ready. */
+  function close(then: () => void = () => undefined): void {
     if (!paused) return;
+    if (deps.changingPicture()) {
+      asked = () => close(then);
+      return;
+    }
     paused = false;
     root.classList.add('kh-hidden');
     (document.activeElement as HTMLElement | null)?.blur();
     events.emit('pause', { paused: false });
     // Refused for a second or so after Esc (and always from the pad): the prompt then asks for a click.
     deps.input.lockPointer();
+    then();
   }
 
   function move(step: number): void {
@@ -127,10 +137,7 @@ export function createPause(deps: PauseDeps): Pause {
   root.addEventListener('click', (e) => {
     const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'resume') close();
-    if (act === 'restart') {
-      close();
-      deps.restart();
-    }
+    if (act === 'restart') close(() => deps.restart());
     if (act === 'quality') {
       settings.set({ quality: QUALITIES[(QUALITIES.indexOf(settings.values.quality) + 1) % QUALITIES.length] });
       show();
@@ -165,6 +172,15 @@ export function createPause(deps: PauseDeps): Pause {
       if (!paused) {
         if (!deps.input.wasPressed('KeyP') || !deps.playing()) return false;
         open();
+        return true;
+      }
+      const waiting = deps.changingPicture();
+      resumeButton.textContent = waiting ? 'Preparing the picture' : 'Resume';
+      resumeButton.ariaBusy = String(waiting);
+      if (!waiting && asked) {
+        const go = asked;
+        asked = null;
+        go();
         return true;
       }
       // The frame that closes it stays frozen too, so the press that chose "Resume" does nothing in the world.
