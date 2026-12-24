@@ -188,5 +188,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] E17 (Node soak) The porters walked on the spot against the cart in the outer ward and the crate at the magazine
   door: their road ran through both. It goes round the cart now and ends in front of the magazine.
 
+- [x] E18 (Node soak) Townsfolk who ran off a step or ledge in a fright hung in the air and walked there: only guards
+  were ever brought down. Every body now falls when nothing holds it.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.

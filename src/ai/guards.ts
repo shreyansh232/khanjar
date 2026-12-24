@@ -200,7 +200,6 @@ export class Guard implements GuardView, Combatant, Watchman {
   /** Runs one frame of perception and patrol/chase; engaged guards are moved by the combat system. */
   update(dt: number, sighting: PlayerSighting): void {
     this.change = null;
-    this.body.fall(this.ctx.collision, dt);
     if (!this.body.alive) {
       this.body.update(dt);
       return;
