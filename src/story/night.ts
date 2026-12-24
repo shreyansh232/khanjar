@@ -18,9 +18,13 @@ const FLAME = 0.5;
 
 export class Night {
   private undo: (() => void)[] = [];
-  private torches: Group | undefined;
+  /** In the world from the start, unlit and unseen, so that they are made ready with everything else before the game begins. */
+  private readonly torches = makeTorches();
 
-  constructor(private readonly scene: Scene) {}
+  constructor(private readonly scene: Scene) {
+    this.torches.visible = false;
+    scene.add(this.torches);
+  }
 
   set(night: boolean): void {
     if (night === this.undo.length > 0) return;
@@ -46,10 +50,9 @@ export class Night {
   }
 
   private lightTorches(): void {
-    const torches = this.torches ??= makeTorches();
-    this.scene.add(torches);
+    this.torches.visible = true;
     const takeDown = hangLamps(TORCHES.map(([x, z]) => new Vector3(x, POLE + FLAME, z)));
-    this.undo.push(() => { torches.removeFromParent(); takeDown(); });
+    this.undo.push(() => { this.torches.visible = false; takeDown(); });
   }
 
   private hide(sky: Object3D | undefined): void {
