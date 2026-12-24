@@ -11,11 +11,13 @@ import { UNIT_CYLINDER, domeGeometry } from '../shapes';
 import type { Beast } from './beasts';
 import { STONE, type CityKit } from './cityKit';
 import { gateLeaves, greatGate, type GateSpec } from './gateworks';
+import { jars, mound, pile, spread, stain, tack } from './heaps';
 import { archRow, floor } from './parts';
-import { treeSeat } from './square';
+import { hearth, treeSeat } from './square';
 import type { TreeSpec } from './trees';
 import { OUTWARD, footprint, type House, type Side } from './types';
-import { RANGE, RANGES } from './westside';
+import { RANGE, RANGES, SARAI_PATHS } from './westside';
+import { ruts, scatter, trodden, type Way } from './wear';
 import { bullockCart, fence, fodder, haystack, openShed, trough, well } from './yard';
 
 export const SARAI_TREES: readonly TreeSpec[] = [
@@ -28,6 +30,11 @@ const GATE: GateSpec = {
 };
 const WELL: Vec2 = [63, -4];
 
+/** From the gate to the well, the stable and the cells. */
+const FOOTWAYS: readonly Way[] = [[[52, 0], [58, -1.4]], [[52, 0], [54.6, 8], [54.4, 17]], [[67, 1], [70, 8], [71, 13]], [[52, -1], [54.8, -10], [56, -15.4]], [[66, -7.4], [71, -9.4]]];
+/** In at the gate, past the well and out by the gap to the camels' yard. */
+const CARTWAYS: readonly Way[] = [[[30, 0.4], [44.5, 0]], [[60.5, 2], [66, 3.4], [76, 1.6], [84, -2], [92, -2], [93.4, 3]], [[56, -2.8], [55.8, -7]]];
+
 export function addSarai(kit: CityKit): void {
   greatGate(kit, GATE);
   gateLeaves(kit, GATE, false);
@@ -37,6 +44,7 @@ export function addSarai(kit: CityKit): void {
   treeSeat(kit, 74, 8);
   court(kit);
   stableYard(kit);
+  unloaded(kit);
 }
 
 /** The court side of one range: an arch for each cell, a low walk before it, and its dome above. */
@@ -90,6 +98,29 @@ function court(kit: CityKit): void {
   for (const b of resting) kit.beast(...b);
   for (const [x, z] of [[68.5, 15], [74, 15.6], [76.5, -14], [70, -8.8]] as const) fodder(kit, x, z, rng);
   for (const [x, z, n] of [[53.6, 9, 9], [53.4, -8.5, 7], [66.5, -22, 8], [78, -20, 6], [81.4, 8.6, 7]] as const) bales(kit, x, z, n, rng);
+}
+
+/** Set down in the court for the night: tack beside the camels, a pedlar's cloth, water drawn, fodder in, beds put out. */
+function unloaded(kit: CityKit): void {
+  const rng = createRng(1656);
+  tack(kit, 64.6, -12.6, rng);
+  tack(kit, 70, -21.2, rng);
+  spread(kit, 57.4, 13.2, 0.2, 'cotton', rng);
+  spread(kit, 80, 16.4, 1.45, 'spice', rng);
+  jars(kit, 67.7, -1.4, 4, 2, rng);
+  // A camel's load, set down in the middle of the court where the drover could still get at it.
+  pile(kit, { x: 79, z: 3.6, along: 'z', across: 3, rows: 2, thick: 0.46, long: 1.5, mat: 'sacking', hexes: ['#cbb184', '#b99a68', '#d6c39c'] }, rng);
+  tack(kit, 80.9, 1.7, rng);
+  mound(kit, 63.6, 16.4, 1.3, 0.95, 'thatch', '#a3a860', rng);
+  pile(kit, { x: 73, z: -21, along: 'x', across: 4, rows: 2, thick: 0.46, long: 1.6, mat: 'sacking', hexes: ['#cbb184', '#b99a68', '#d6c39c'] }, rng);
+  hearth(kit, 57, -16.7);
+  stain(kit, 'ash', 57, -16.7, 1.3, rng);
+  scatter(kit, 'churned', [66, -19, 79, -10], 8, 4.5, rng);
+  scatter(kit, 'worn', [53, -18, 82, 18], 22, 6, rng);
+  trodden(kit, [SARAI_PATHS[0], SARAI_PATHS[2], ...FOOTWAYS], rng);
+  ruts(kit, CARTWAYS, rng);
+  // The way the buckets are carried.
+  for (let i = 0; i < 6; i++) scatter(kit, 'wet', [65.6 + i * 0.75, -8.2 - i * 0.3, 66.6 + i * 0.75, -7.2 - i * 0.3], 1, 1.3, rng);
 }
 
 /** Goods under a man's eye: roped bales in sacking, two high. */

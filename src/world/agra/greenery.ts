@@ -2,7 +2,7 @@
 // wherever there is room for one. From a height Agra was "a royal park rather than a city" (Pelsaert), its houses "like
 // old castles buried in forests" (Bernier). All of them have trunks that stop a runner.
 import { cs } from '../fortKit';
-import { createRng, range, type Rng } from '../rand';
+import { createRng, hashSeed, range, type Rng } from '../rand';
 import type { CityKit } from './cityKit';
 import { FIELD_TREES } from './fields';
 import { gardenTrees } from './garden';
@@ -49,12 +49,13 @@ function trunk(kit: CityKit, { species, x, z, h }: TreeSpec): void {
 
 /** Tries places on a loose grid; keeps those with room to stand and something to stand beside. */
 function yardTrees(kit: CityKit, grounds: readonly Rect[], apart: number, others: readonly TreeSpec[]): TreeSpec[] {
-  const rng = createRng(1656);
   const found: TreeSpec[] = [];
   const far = (x: number, z: number): boolean => [...others, ...found].every((t) => t.h < TREE || Math.hypot(t.x - x, t.z - z) > apart)
     && fromWays([x, z]) > CROWN && kit.gates.every(([gx, gz]) => Math.hypot(gx - x, gz - z) > IN_VIEW);
   const around = (x: number, z: number, r: number): Rect => [x - r, z - r, x + r, z + r];
   for (const [x0, z0, x1, z1] of grounds) for (let gx = x0 + 1.5; gx < x1; gx += 2.4) for (let gz = z0 + 1.5; gz < z1; gz += 2.4) {
+    // Each place has chances of its own, so that goods set down in one yard do not change the trees of another.
+    const rng = createRng(hashSeed(`tree:${gx.toFixed(1)}:${gz.toFixed(1)}`));
     const [x, z] = [gx + range(rng, -0.8, 0.8), gz + range(rng, -0.8, 0.8)];
     if (far(x, z) && vacant(kit, around(x, z, ROOM)) && !vacant(kit, around(x, z, SHELTER))) found.push({ species: kind(rng), x, z, h: range(rng, 7, 10.5) });
   }

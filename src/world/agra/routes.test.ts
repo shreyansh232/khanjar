@@ -1,6 +1,7 @@
 // Every district walked and climbed in arithmetic: a body on a half-metre grid at street level, and jumps from roof to
 // roof. Each district is tested on its own ground so a failure names the place and the search stays small.
 import { describe, expect, it } from 'vitest';
+import { planFolk } from '../../ai/folkPlan';
 import { CollisionWorld, type Collider } from '../../core/collision';
 import { addLayoutColliders } from '../colliders';
 import type { Vec2 } from '../layout';
@@ -87,6 +88,9 @@ function hasExit(cells: readonly number[], g: Ground): boolean {
   });
 }
 
+const FOLK = planFolk(1631);
+const standing = (district: string): Vec2[] => FOLK.flatMap((p) => (p.kind === 'stand' && p.district === district ? p.places : [])).filter((p) => p.level === undefined).map((p): Vec2 => [p.x, p.z]);
+
 const walked = DISTRICTS.filter((d) => d.paths.length > 0);
 
 describe.each(walked)('$name on foot', (d) => {
@@ -94,10 +98,11 @@ describe.each(walked)('$name on foot', (d) => {
   const inside = ([x, z]: Vec2): boolean => x > ground.area[0] + 1 && x < ground.area[2] - 1 && z > ground.area[1] + 1 && z < ground.area[3] - 1;
   const main = new Set(ground.flood(ground.cell(d.paths.flat().find(inside)!)));
 
-  // Whoever stands on steps or in the river has a `level` of his own, which folkPlan.test.ts checks for a floor.
-  it('joins every path and gathering place in the street', () => {
+  // The middle of a ring may be a heap or a camel, so it is the people round it who are looked for. Whoever stands on
+  // steps or in the river has a `level` of his own, which folkPlan.test.ts checks for a floor.
+  it('joins every path and everyone who stands about in the street', () => {
     const nearby = ([x, z]: Vec2): boolean => [0, CELL, -CELL].some((a) => [0, CELL, -CELL].some((b) => main.has(ground.cell([x + a, z + b]))));
-    const lost = [...d.paths.flat(), ...d.gatherings.filter((g) => g.level === undefined).map((g) => g.at)].filter((p) => inside(p) && !nearby(p));
+    const lost = [...d.paths.flat(), ...standing(d.id)].filter((p) => inside(p) && !nearby(p));
     expect(lost).toEqual([]);
   });
 

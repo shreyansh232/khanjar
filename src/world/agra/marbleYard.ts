@@ -1,17 +1,20 @@
 // Rai Mukund's marble yard at the stone landing: Makrana blocks come off the lighters up a timber slip, are stacked,
 // sawn under wet sand, carved and polished here for the tomb down river. White on brown: nothing else in the city looks
 // like it. Stacks step up into sheds and sheds into the counting house, so it is a playground of blocks.
-import { CylinderGeometry, Matrix4, TorusGeometry } from 'three';
+import { CylinderGeometry, Matrix4 } from 'three';
 import { place } from '../batch';
 import { colour, cs } from '../fortKit';
 import { createRng, range, type Rng } from '../rand';
 import { UNIT_BOX, UNIT_CYLINDER, archPanel, domeGeometry, pishtaq } from '../shapes';
 import { addBoat } from './boats';
 import type { CityKit } from './cityKit';
+import { MARBLE_LIFE } from './grounds';
+import { coil, jars, mound, pile } from './heaps';
 import type { TreeSpec } from './trees';
+import { MARBLE_YARD } from './sites';
+import { ruts, scatter, trodden, type Way } from './wear';
 import { bullockCart, fence } from './yard';
 
-const ROPE = new TorusGeometry(0.4, 0.09, 6, 16).rotateX(Math.PI / 2);
 const DRUM = new CylinderGeometry(0.5, 0.5, 1, 18).rotateZ(Math.PI / 2);
 const DOME = domeGeometry(20);
 const LEAF = pishtaq(1.1, 1.3, 0.25, 0.14);
@@ -28,6 +31,11 @@ export const MARBLE_TREES: readonly TreeSpec[] = [
   { species: 'neem', x: -150, z: -58, h: 10 }, { species: 'palm', x: -181, z: -62, h: 11 }, { species: 'palm', x: -183, z: -64.5, h: 9 }, { species: 'neem', x: -137, z: -107, h: 9 },
 ];
 
+/** Every block comes this way: off the slip, past the stacks to the saws, and out by the road. */
+const DRAGWAYS: readonly Way[] = [
+  [[-179.6, -80.4], [-174, -77], [-166, -76.4], [-158.4, -72.4], [-153.8, -69], [-153.2, -56], [-152, -47], [-131, -46.4]], [[-153.8, -69], [-153, -92], [-141, -95.6]],
+];
+
 export function addMarbleYard(kit: CityKit): void {
   const rng = createRng(1632);
   for (const [x, z, n, alongX] of STACKS) stack(kit, x, z, n, alongX, rng);
@@ -41,6 +49,10 @@ export function addMarbleYard(kit: CityKit): void {
   bullockCart(kit, -147, -48.5, 'x', 1, 'stone', true);
   bullockCart(kit, -139, -92.5, 'z', -1, 'empty');
   chips(kit, rng);
+  gear(kit, rng);
+  scatter(kit, 'worn', MARBLE_YARD, 30, 6, rng);
+  trodden(kit, MARBLE_LIFE.paths, rng);
+  ruts(kit, DRAGWAYS, rng);
   fence(kit, [[-133.5, -50], [-134.5, -66], [-132, -79], [-135, -92], [-133.5, -110], [-146, -112.5]], 1.25);
 }
 
@@ -117,7 +129,7 @@ function landing(kit: CityKit): void {
   for (let x = x0 + 0.6; x < x1; x += 2.6) for (const z of [z0 - 0.12, z1 + 0.12]) kit.solid(cs(x, 0, z, 0.3, 1.5, 0.3), 'timber', '#7d6146', { tag: 'landing', round: true });
   kit.solid(cs(-187, 0.86, -81.6, 2.4, 0.9, 1.3), 'plain', '#fbf6ea', { tag: 'block' });
   for (let i = 0; i < 5; i++) kit.skin(cs(-190.5 + i * 1.9, 0.86, -80.2, 0.16, 0.12, 1.5), 'timber', '#8f7052');
-  kit.deco((batch) => batch.add('sacking', ROPE, place(-184, 0.95, -79.3, 0, 1, 1, 1), { color: colour('#b39a6a') }));
+  kit.deco((batch) => coil(batch, -184, 0.86, -79.3, 1));
   addBoat(kit, { kind: 'lighter', x: -198.6, z: -80, turned: true });
   addBoat(kit, { kind: 'lighter', x: -205, z: -98 });
 }
@@ -159,7 +171,21 @@ function chips(kit: CityKit, rng: Rng): void {
       batch.add('marble', UNIT_BOX, place(range(rng, -178, -138), 0, range(rng, -106, -50), rng() * 3, s * 1.5, s * 0.7, s), { color: colour('#efe6d6') });
     }
   });
-  for (const [x, z, w, d] of [[-147, -73.5, 11, 9], [-166, -83, 12.5, 9.5], [-168, -55, 9, 7]] as const) {
-    kit.deco((batch) => batch.add('dirt', UNIT_BOX, place(x, -0.02, z, 0, w, 0.045, d), { color: colour('#e9dfcc') }));
+  for (const [x0, z0, x1, z1] of [[-152, -77.5, -142, -69], [-172, -87.5, -160, -78.5], [-173, -59, -163, -51], [-160, -101, -152, -95], [-163, -61, -155, -50], [-145, -57, -139, -49]] as const) {
+    scatter(kit, 'marble', [x0, z0, x1, z1], Math.round(((x1 - x0) * (z1 - z0)) / 6), 3.4, rng);
   }
+}
+
+/** What the work needs and what it leaves: wet sand for the saws, water to wet it, rollers and ropes for the blocks, spoil. */
+function gear(kit: CityKit, rng: Rng): void {
+  mound(kit, -139.6, -67.4, 1.7, 0.95, 'dirt', '#c9a878', rng);
+  scatter(kit, 'wet', [-141.6, -72, -138, -66], 6, 2.2, rng);
+  jars(kit, -140.9, -77.6, 5, 2, rng);
+  mound(kit, -165.4, -70, 1.7, 0.97, 'plain', '#e6ddcb', rng);
+  mound(kit, -151, -106, 2, 0.97, 'plain', '#ddd2bd', rng);
+  pile(kit, { x: -169.4, z: -68.6, along: 'z', across: 5, rows: 2, thick: 0.27, long: 2.6, mat: 'wood', hexes: ['#a08362', '#8d7253', '#b2946f'] }, rng);
+  pile(kit, { x: -147.6, z: -99.4, along: 'x', across: 4, rows: 2, thick: 0.3, long: 3.2, mat: 'wood', hexes: ['#a08362', '#8d7253'] }, rng);
+  kit.deco((batch) => {
+    for (const [x, z, size, y] of [[-176.6, -82.4, 1.1, 0], [-176.5, -82.3, 1, 0.19], [-175.4, -81.4, 0.9, 0], [-163, -73.2, 1, 0]] as const) coil(batch, x, y, z, size);
+  });
 }

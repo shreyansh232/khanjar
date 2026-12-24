@@ -69,11 +69,12 @@ export const NAKHAS_LIFE: Life = {
     [[-107.5, -94.6], [-109.6, -105], [-108.6, -115], [-97, -115], [-79, -115.6], [-75, -115.8]],
   ],
   gatherings: [
-    { at: [-96.6, -46.6], count: 5, radius: 1.1 }, { at: [-88.4, -66.6], count: 3, radius: 0.8 }, { at: [-104, -85.6], count: 4, radius: 0.9 },
-    { at: [-111.5, -83.5], count: 3, radius: 0.8 }, { at: [-83, -93], count: 3, radius: 0.8 },
-    { at: [-92.5, -113], count: 4, radius: 0.9 }, { at: [-69.5, -66.4], count: 3, radius: 0.8 },
-    // Looking the animals over from outside the rails, and gaping at the elephants.
-    { at: [-78, -49.2], count: 4, radius: 0.55, facing: LOOK.s }, { at: [-106, -49.6], count: 3, radius: 0.55, facing: LOOK.s },
+    // Round the heaps of nakhasGoods.ts: baskets, fodder, saddles, the elephants' leaves, brass, canvas and cotton.
+    { at: [-94.4, -53.6], count: 5, radius: 1.95 }, { at: [-88.2, -66.8], count: 3, radius: 1.9 }, { at: [-108.6, -81.8], count: 4, radius: 1.9 },
+    { at: [-117.2, -87.8], count: 3, radius: 2.1 }, { at: [-81.8, -94.4], count: 3, radius: 1.75 },
+    { at: [-90.4, -110.4], count: 4, radius: 2.1 }, { at: [-69.6, -66.8], count: 3, radius: 1.75 },
+    // Looking the animals over, one camel from close by and the rest from outside the rails, and gaping at the elephants.
+    { at: [-78, -49.2], count: 4, radius: 0.55, facing: LOOK.s }, { at: [-109, -62.6], count: 3, radius: 2 },
     { at: [-93, -91.6], count: 3, radius: 0.5, facing: LOOK.s }, { at: [-105.6, -75.4], count: 3, radius: 0.55, facing: LOOK.w },
     { at: [-118.9, -74.4], count: 5, radius: 0.5, facing: LOOK.s }, { at: [-73.4, -82], count: 3, radius: 0.5, facing: LOOK.w },
   ],
@@ -88,6 +89,7 @@ export const MARBLE_LIFE: Life = {
     [[-130, -46.5], [-153, -47], [-153.5, -63.5], [-164.5, -65], [-172, -63], [-180, -63.4]],
     [[-153.5, -63.5], [-153.2, -93], [-170, -93.5], [-179, -79]],
   ],
-  gatherings: [{ at: [-153.5, -80.5], count: 3, radius: 0.8 }, { at: [-160.5, -62], count: 4, radius: 0.9 }, { at: [-178.5, -73.5], count: 3, radius: 0.8 }],
+  // Masons round the column shafts, a stack by the road and the cap of a dome.
+  gatherings: [{ at: [-155.4, -97.4], count: 3, radius: 2.7 }, { at: [-160, -51.5], count: 4, radius: 2.1 }, { at: [-174.5, -66], count: 3, radius: 1.9 }],
   rounds: [],
 };

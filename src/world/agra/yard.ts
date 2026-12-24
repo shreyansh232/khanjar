@@ -9,6 +9,7 @@ import { sack } from '../props';
 import { createRng, range, type Rng } from '../rand';
 import { UNIT_BOX, UNIT_CYLINDER } from '../shapes';
 import { tint, type CityKit } from './cityKit';
+import { damp, scatter } from './wear';
 
 function wheelGeometry(): BufferGeometry {
   const parts: BufferGeometry[] = [new TorusGeometry(0.62, 0.055, 6, 20).toNonIndexed(), new CylinderGeometry(0.12, 0.12, 0.26, 8).rotateX(Math.PI / 2).toNonIndexed()];
@@ -103,6 +104,7 @@ export function trough(kit: CityKit, x: number, z: number, along: 'x' | 'z', len
   const [w, d] = along === 'x' ? [length, 0.7] : [0.7, length];
   kit.solid(cs(x, 0, z, w, 0.5, d), 'brick', '#dcc0a8', { tag: 'trough' });
   kit.pool([x - w / 2 + 0.12, z - d / 2 + 0.12, x + w / 2 - 0.12, z + d / 2 - 0.12], 0.515);
+  damp(kit, x, z, w / 2, d / 2);
 }
 
 /** Ground covered (x0, z0, x1, z1) and the height of the eaves. */
@@ -130,12 +132,14 @@ export function openShed(kit: CityKit, [x0, z0, x1, z1, eaves]: Shed): void {
     }
     batch.add('timber', UNIT_BOX, place(cx, eaves - 0.16, cz, alongX ? 0 : Math.PI / 2, length + 0.4, 0.16, 0.16), { color: colour('#8f7052') });
   });
+  scatter(kit, 'straw', [x0, z0, x1, z1], Math.round((length * wide) / 4), 2.8, createRng(Math.abs(Math.round(x0 * 7 + z0))));
   const back = alongX ? cs(cx, 0.75, z0, length, 0.1, 0.1) : cs(x0, 0.75, cz, 0.1, 0.1, length);
   kit.skin(back, 'timber', '#8f7052');
 }
 
 /** Round kerb, two brick piers and a beam with a wheel; a bucket always half way up. */
 export function well(kit: CityKit, [x, z]: Vec2): void {
+  damp(kit, x, z, 3, 3);
   kit.solid(cs(x, 0, z, 6, 0.3, 6), 'sandstone', '#c98a68', { tag: 'well' });
   kit.solid(cs(x, 0.3, z, 3, 0.62, 3), 'brick', '#ecd4c2', { tag: 'well', round: true });
   kit.skin(cs(x, 0.93, z, 2.3, 0.02, 2.3), 'dark', '#ffffff', { round: true });

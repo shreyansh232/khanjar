@@ -63,6 +63,8 @@ The real city is compressed about 8 to 1, unevenly: near things keep their size,
 - Trees stand in yards, courts and lane corners (`greenery.ts`), because from a height the city was "a royal park rather than a city" (Pelsaert). They are placed by rule: free ground, shelter near, 13 m apart, crowns clear of
   every way people walk (or the lane goes dark) and nothing within 15 m of a great gate. Every trunk is solid. All trees that share a material are one draw (`treeStand.ts`); each picks its own shape by its distance.
 - Long lanes are broken by covered ways (`coveredWays.ts`: a room across the lane, walked under and run over), houses set forward, and sheds against the foot of the walls (`sheds.ts`: a step up to the first handhold).
+- Open grounds (Nakhas, marble yard, sarai court) are filled by marks and heaps, not by more people: paths, ruts, damp, straw and dung are soft patches of the bazaar's dust in other colours (`wear.ts`; a trough, a shed or an animal
+  marks its own ground), and goods lie in heaps with the people in knots round them (`heaps.ts`). Every heap can be walked over or clearly climbed (`openGrounds.test.ts`); the lanes and the middle stay open.
 - Buildings use the existing makers (facade, jharokha, chhatri, props), so better materials and parts from the visual work arrive here by themselves.
 - Budget: static pieces are cut into 20 m plots that are drawn more simply with distance (`fading.ts`, `weld.ts`, `farPlot.ts`): the full shape, the same with its fine edges joined from about 25 m, and from 56 m (32 m for small pieces) one
   painted shape a plot, all of them in a single draw (`farTown.ts`). Small pieces are not drawn beyond 56 m. The scene holds

@@ -14,6 +14,7 @@ import type { Plant } from '../plants';
 import { UNIT_GROUND } from '../shapes';
 import { BEAST_SIZE, type Beast, type BeastSpec } from './beasts';
 import { OUTWARD, type Dir, type Rect, type Side } from './types';
+import { litter } from './wear';
 
 /** Red Fatehpur sandstone, the buff stone used for trim, lime plaster and white marble. */
 export const STONE = { red: '#b0593b', deep: '#96462f', buff: '#dcb890', cream: '#ecdcbf', white: '#f6f0e4', lime: '#ead9b6' } as const;
@@ -63,6 +64,7 @@ export class CityKit extends Kit {
   /** A standing animal: solid as its body is long and wide. */
   beast(kind: Beast, x: number, z: number, yaw: number): void {
     this.beasts.push({ kind, x, z, yaw });
+    litter(this, { kind, x, z, yaw });
     const [long, wide] = BEAST_SIZE[kind];
     const [c, s] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
     const [hx, hz] = [(s * long + c * wide) * 0.92, (c * long + s * wide) * 0.92];

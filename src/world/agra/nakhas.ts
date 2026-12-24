@@ -7,9 +7,13 @@ import type { Vec2 } from '../layout';
 import { createRng, pick, range } from '../rand';
 import type { Beast } from './beasts';
 import type { CityKit } from './cityKit';
+import { NAKHAS_LIFE } from './grounds';
 import { addNakhasGoods } from './nakhasGoods';
 import { marketShade } from './parts';
+import { NAKHAS } from './sites';
 import type { TreeSpec } from './trees';
+import type { Rect } from './types';
+import { ruts, scatter, trodden, type Way } from './wear';
 import { bullockCart, fence, fodder, haystack, openShed, trough, type Shed } from './yard';
 
 /** Pens as open polygons: the gap left between first and last point is the way in. */
@@ -30,6 +34,18 @@ const SHEDS: readonly Shed[] = [
 export const NAKHAS_TREES: readonly TreeSpec[] = [
   { species: 'pipal', x: -90.2, z: -62.8, h: 11 }, { species: 'neem', x: -108, z: -86, h: 10 }, { species: 'neem', x: -80, z: -100, h: 9 },
   { species: 'neem', x: -121, z: -100, h: 10 }, { species: 'neem', x: -67, z: -69.5, h: 8.5 }, { species: 'neem', x: -124, z: -53.4, h: 9 },
+];
+
+/** Off the lanes: through the gaps in the rails to the troughs, along the elephants and in under the shed roofs. */
+const INTO_PENS: readonly Way[] = [
+  [[-90.5, -51], [-84.4, -54], [-78, -58.4]], [[-95.5, -66], [-91.4, -72], [-86.6, -77.4]], [[-95.5, -62.5], [-102, -61.6], [-109, -58.4]],
+  [[-104, -94], [-100.6, -95], [-95, -100.6]], [[-129.4, -80], [-121.4, -82.4]], [[-118.6, -80], [-117.6, -92], [-116, -95]],
+  [[-83.5, -90], [-73.4, -84], [-66, -83]], [[-95.4, -74], [-104, -74], [-106, -84]], [[-84, -91], [-84.8, -104], [-87.6, -108.6], [-92.5, -115]],
+];
+/** From the fort road to where each cart stands. */
+const CARTWAYS: readonly Way[] = [
+  [[-61, -45], [-75, -46.6], [-88, -46.4], [-93, -55], [-95.4, -64], [-95.2, -83]], [[-61, -47], [-62.4, -56], [-65, -58]],
+  [[-88, -46.4], [-128, -46]], [[-61, -97.4], [-78, -92.8], [-90, -89.2], [-97, -89.4], [-107, -95.4], [-116, -95.6]], [[-84.6, -91], [-83.6, -103], [-82, -112], [-76, -114.6]],
 ];
 
 export function addNakhas(kit: CityKit): void {
@@ -53,7 +69,18 @@ export function addNakhas(kit: CityKit): void {
   dealers(kit);
   livestock(kit);
   addNakhasGoods(kit);
+  // Hooves have turned the ground in the pens and round the elephants dark; over the rest dust has drifted.
+  for (const p of PENS) scatter(kit, 'churned', boundsOf(p), 14, 5, rng);
+  scatter(kit, 'churned', [-126, -92, -110, -78], 14, 5, rng);
+  scatter(kit, 'worn', NAKHAS, 44, 6, rng);
+  trodden(kit, [...NAKHAS_LIFE.paths, ...INTO_PENS], rng);
+  ruts(kit, CARTWAYS, rng);
 }
+
+const boundsOf = (points: readonly Vec2[]): Rect => {
+  const [xs, zs] = [points.map(([x]) => x), points.map(([, z]) => z)];
+  return [Math.min(...xs) + 1, Math.min(...zs) + 1, Math.max(...xs) - 1, Math.max(...zs) - 1];
+};
 
 /** What is for sale today, in its pen or on its rope. Nose directions vary as beasts' do. */
 function livestock(kit: CityKit): void {

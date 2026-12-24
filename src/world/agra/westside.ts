@@ -41,7 +41,9 @@ export const SARAI_PATHS: readonly (readonly Vec2[])[] = [
   [[58, -14], [71.6, -18], [74.9, -14.6], [78, -8], [91.6, -2], [91.6, 6]],
 ];
 export const SARAI_GATHERINGS: readonly Gathering[] = [
-  { at: [43.8, 3.2], count: 3, radius: 0.75 }, { at: [57, 14], count: 4, radius: 0.85 }, { at: [66.4, -12.8], count: 3, radius: 0.8 }, { at: [79, 17.5], count: 3, radius: 0.75 },
+  { at: [43.8, 3.2], count: 3, radius: 0.75 },
+  // Round the cotton, a camel's load, the saddles and the spices set down in the court (sarai.ts).
+  { at: [57.4, 13.2], count: 2, radius: 1.8 }, { at: [79.4, 3.8], count: 2, radius: 1.9 }, { at: [64.6, -12.6], count: 3, radius: 1.8 }, { at: [80, 16.4], count: 3, radius: 1.7 },
 ];
 /** The gatekeeper: arms are taken in at dusk, and he walks between gate and well to see that they are. */
 export const SARAI_ROUNDS: readonly Round[] = [{ points: [[29.6, 3], [44, 0.6], [54, 0]], level: 0 }];
