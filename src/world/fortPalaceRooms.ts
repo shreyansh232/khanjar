@@ -29,7 +29,7 @@ export function furnishPalace(kit: Kit): void {
 
 function daftar(kit: Kit): void {
   rug(kit, -156, 19.9, 5.4, 4.4, '#7a2f2a');
-  rug(kit, -156, 16.4, 2.2, 3.2, '#2c4a7a');
+  rug(kit, -156, 16.4, 2.2, 3.2, '#2c4a7a', 0.025);
   dais(kit, -156, 23.2, 6.4, 3.0, 0.3, 'plaster', '#f2ead8');
   desk(kit, -156, 0.3, 23.5, 0);
   [-158.6, -153.4].forEach((x, i) => bolster(kit, x, 22.2, 1, ['#a3302a', '#2c4a7a'][i], 0.32));
@@ -91,7 +91,8 @@ function gallery(kit: Kit): void {
     lampStand(kit, -147.1, 22);
     hangingLamp(kit, -144.5, 20, 7.4, 1.4);
   });
-  arcade(kit, { axis: 'x', line: 11.4, from: PIERS_N.from, to: PIERS_N.to, bays: PIERS_N.bays, top: 3.35, beam: 3.9, tag: 'fp-daftar.arcade', mat: 'sandstone', color: '#e8c89a', depth: 0.6, inlay: '#a9553a' });
+  // The beam is wholly inside the deck's slab, so only the slab's faces are drawn there.
+  arcade(kit, { axis: 'x', line: 11.4, from: PIERS_N.from, to: PIERS_N.to - 0.005, bays: PIERS_N.bays, top: 3.355, beam: 3.895, tag: 'fp-daftar.arcade', mat: 'sandstone', color: '#e8c89a', depth: 0.6, inlay: '#a9553a' });
   // From the west wing's wall to the east: a gap at the wall let a climber hang behind the floor, where nobody could see him.
   kit.solid([-155, 3.35, 11.0, -132, 3.9, 14.0], 'sandstone', '#d9b48a', { tag: 'fp-daftar.deck' });
   kit.solid([-155, 3.9, 11.0, -132, 4.9, 11.15], 'jali', '#d9b48a', { tag: 'fp-daftar.rail' });
@@ -151,5 +152,6 @@ function audienceHall(kit: Kit): void {
   hangingLamp(kit, -141, -19.5, 5.7, 1.6);
   hangingLamp(kit, -146, -19.5, 5.7, 1.6);
   hangingLamp(kit, -136, -19.5, 5.7, 1.6);
-  arcade(kit, { axis: 'x', line: -14.35, from: -149.4, to: -132.3, bays: 6, top: 3.6, beam: 5.7, tag: 'fp-hall.n', mat: 'marble', color: '#f1eadc', depth: 0.7 });
+  // Its back and east end stand 5 mm inside the walls, which are then all that is drawn there.
+  arcade(kit, { axis: 'x', line: -14.355, from: -149.4, to: -132.295, bays: 6, top: 3.6, beam: 5.7, tag: 'fp-hall.n', mat: 'marble', color: '#f1eadc', depth: 0.7 });
 }

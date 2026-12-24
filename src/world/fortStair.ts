@@ -44,7 +44,8 @@ export function addNorthStair(kit: Kit): void {
   const slab: [number, number, number, number, number, number] = [landing.x0, landing.y - 0.5, a.z0, landing.x1, landing.y, b.z1];
   kit.solid(slab, 'sandstone', STONE, { tag: 'fort-stair', grime: 0.4 });
   for (const x of [landing.x0 + 0.4, landing.x1 - 0.4]) for (const z of [a.z0 + 0.4, b.z1 - 0.4]) kit.solid(cs(x, 0, z, 0.8, landing.y - 0.5, 0.8), 'sandstone', STONE, { tag: 'fort-stair', grime: 0.5 });
-  kit.skin([landing.x0, landing.y, a.z0, landing.x1, landing.y + 0.04, b.z1], 'marble', '#e8d4b0');
+  // Set in 5 mm from the top step, which stands as high as the floor and would share its edge.
+  kit.skin([landing.x0 + 0.005, landing.y, a.z0, landing.x1, landing.y + 0.04, b.z1], 'marble', '#e8d4b0');
   undercroftArch(kit, (landing.x0 + landing.x1) / 2, a.z0, landing.x1 - landing.x0 - 1.6, landing.y - 0.55, 'z-');
   undercroftArch(kit, landing.x0, (a.z0 + b.z1) / 2, b.z1 - a.z0 - 1.6, landing.y - 0.55, 'x-');
   balustrade(kit, [landing.x0, a.z0 - 0.1, landing.x1, a.z0 + 0.1], landing.y);
@@ -77,11 +78,11 @@ function flight(kit: Kit, steps: Step[], z0: number, z1: number, faceDir: number
 function undercroftArch(kit: Kit, x: number, z: number, width: number, height: number, dir: 'z-' | 'x-'): void {
   const spring = height - 0.05 - archHeight(width, 0);
   if (spring < 0.5) return;
-  const frame = pishtaq(width, spring, 0.2, 0.15);
+  const frame = pishtaq(width - 0.01, spring, 0.2, 0.15); // short of the ends of the stair it frames
   const hole = archPanel(width, spring);
   kit.deco((batch) => {
     const turn = dir === 'z-' ? Math.PI : -Math.PI / 2;
-    const m = place(x, 0, z, turn);
+    const m = place(x, 0, z, turn).multiply(place(0, 0, 0.005)); // proud of the wall it frames
     batch.add('dark', hole, m.clone().multiply(place(0, 0.02, 0.02)), { color: colour('#2a1f1a') });
     batch.add('sandstone', frame, m, { color: colour(TRIM), worldUV: true });
   });

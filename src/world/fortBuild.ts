@@ -194,7 +194,8 @@ export function buildBlock(kit: Kit, b: Block): void {
 function addPartition(kit: Kit, b: Block, p: Part): void {
   const level = p.level ?? 0;
   const y0 = level === 0 ? 0 : UPPER_FLOOR;
-  const y1 = level === 0 && b.storeys === 2 ? UPPER_FLOOR : ceilingOf(b, level);
+  // Stopped 5 mm short, so its top never lies in one plane with a floor's or a wall's.
+  const y1 = (level === 0 && b.storeys === 2 ? UPPER_FLOOR : ceilingOf(b, level)) - 0.005;
   const alongX = p.z1 - p.z0 < p.x1 - p.x0;
   const half = PART_THICK / 2;
   const runs = alongX
