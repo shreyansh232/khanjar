@@ -101,19 +101,21 @@ function instances(part: Mesh, material: MeshStandardMaterial, own: readonly Bea
 function alive(base: MeshStandardMaterial, kind: Beast): MeshStandardMaterial {
   const material = base.clone();
   const { neck, nod, tail } = LIFE[kind];
+  const life = { value: new Vector3(neck, nod, tail) }; // not numbers in the text: one program moves every kind
   material.onBeforeCompile = (shader) => {
     useSharedUniforms(shader);
-    shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace('#include <begin_vertex>', /* glsl */`
+    shader.uniforms.uLife = life;
+    shader.vertexShader = `uniform float uTime;\nuniform vec3 uLife;\n${shader.vertexShader}`.replace('#include <begin_vertex>', /* glsl */`
       #include <begin_vertex>
       float phase = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
-      float head = max(0.0, position.z - ${neck.toFixed(2)});
-      float rump = max(0.0, - position.z - ${tail.toFixed(2)});
+      float head = max(0.0, position.z - uLife.x);
+      float rump = max(0.0, - position.z - uLife.z);
       float graze = sin(uTime * 0.31 + phase) * 0.6 + sin(uTime * 0.83 + phase * 2.0) * 0.4;
-      transformed.y += graze * head * ${nod.toFixed(2)};
-      transformed.x += sin(uTime * 0.23 + phase * 1.3) * head * head * ${(nod * 1.6).toFixed(3)};
+      transformed.y += graze * head * uLife.y;
+      transformed.x += sin(uTime * 0.23 + phase * 1.3) * head * head * uLife.y * 1.6;
       transformed.x += sin(uTime * 2.3 + phase) * smoothstep(0.2, 1.0, sin(uTime * 0.4 + phase)) * rump * 0.45;
       transformed.x *= 1.0 + 0.012 * sin(uTime * 1.4 + phase) * step(0.6, position.y);`);
   };
-  material.customProgramCacheKey = () => `beast:${kind}`;
+  material.customProgramCacheKey = () => 'beast';
   return material;
 }
