@@ -12,6 +12,10 @@ export interface Deeds {
   readonly backDoor: boolean;
   readonly freed: boolean;
   readonly book: boolean;
+  /** He has seen the saltpetre under the marble. */
+  readonly sacks: boolean;
+  /** He has the clerk's word on paper. */
+  readonly page: boolean;
   /** People killed who were neither guards nor the mark. */
   readonly bystanders: number;
   /** Times a guard was sure of him, in or out. */
@@ -27,7 +31,7 @@ export interface Kept {
 
 export const deedsOf = ({ overlooked, deeds, record }: Kept, fromAbove: boolean): Deeds => ({
   fromAbove, wayIn: record.wayIn, pigeon: overlooked, keyLifted: deeds.has('key'), backDoor: deeds.has('backDoor'),
-  freed: deeds.has('cells'), book: deeds.has('ledger'), bystanders: record.bystanders, timesSeen: record.seen,
+  freed: deeds.has('cells'), book: deeds.has('ledger'), sacks: deeds.has('sacks'), page: deeds.has('page'), bystanders: record.bystanders, timesSeen: record.seen,
 });
 
 /** What the bazaar says about the evening. */

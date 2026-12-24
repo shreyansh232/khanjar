@@ -4,6 +4,7 @@
 import { createServer } from 'vite';
 import { bootGame } from './harness.mjs';
 import { onTheFrame } from './onTheFrame.mjs';
+import { gather } from './tools/evidence.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
@@ -251,6 +252,12 @@ try {
   await page.keyboard.press('KeyE');
   await game.waitGame(0.3);
   check('E at the daftar chest takes the ledger', /ledger/i.test(ledgerPrompt ?? '') && (await run(() => window.__khanjar.mission.ledger)), ledgerPrompt);
+
+  // --- Under the marble, and the clerk's word (game/evidence.ts) -----------------------------------------------------------------------------
+  await fresh();
+  const { sacks, clerkWrites } = await gather(game);
+  check('E in the magazine shows what is under the marble', /sacks/.test(sacks.prompt ?? '') && sacks.done, sacks);
+  check('the clerk writes once his master is dead, not before', clerkWrites.before === null && /clerk/.test(clerkWrites.after ?? '') && clerkWrites.done, clerkWrites);
 
   // --- Mukund runs from a fight: to the inner gate or back to his desk --------------------------------------------------------------------
   await fresh();

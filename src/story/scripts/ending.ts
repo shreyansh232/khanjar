@@ -1,8 +1,9 @@
 // The report, on the safehouse roof: 45 to 85 s, by what was done on the way. Dayaram has the pigeon back, and heard one
 // thing about the evening, whichever way it went. If Arman opened the cells, one of those he let out has walked here to
-// say what was under the marble. If others died, he is asked who sent him their names. Then the book: Jafar Beg's seal
+// say what was under the marble; if he has seen it himself, he knows. If others died, he is asked who sent him their names. Then the book: Jafar Beg's seal
 // was not stolen to be put on those pages, because it is on them while he lived and stops when he died. Arman reads that
-// off the pages himself, or is told it, if he came home without the book.
+// off the pages himself, or is told it, if he came home without the book; the clerk's word on paper is worth something,
+// but not that.
 import { makePigeon } from '../../game/pigeon';
 import type { WayIn } from '../../game/places';
 import { SIZE } from '../operator';
@@ -70,8 +71,8 @@ const unnamed = (): Shot[] => [
   face('arman', 2.4),
 ];
 
-/** One of the three from the cells; the lines fit a man or a woman, whoever the seed gives. */
-const visitor = (): Shot[] => [
+/** The mason from the cells. What he has to tell, Arman may have seen. */
+const visitor = (sacks: boolean): Shot[] => [
   {
     duration: 4.2, lines: [{ at: 0.6, speaker: SPEAKER.elder, text: 'Someone here says you opened a door.' }],
     cast: [
@@ -82,8 +83,8 @@ const visitor = (): Shot[] => [
     camera: (op) => op.single('elder', { size: SIZE.medium, seconds: 4.2, with: 'mason' }),
   },
   { ...face('mason', 5.2, [0.4, 'I asked what was under the marble. They gave me eleven days to forget it.']), cast: [{ id: 'mason', anims: [{ t: 0.2, anim: 'talk' }] }] },
-  { ...face('arman', 1.8, [0.3, 'What was it?']), cast: [{ id: 'mason', anims: [{ t: 0, anim: 'idle' }] }] },
-  face('mason', 3.2, [0.5, 'Saltpetre. Enough for a war.']),
+  { ...(sacks ? face('arman', 2.4, [0.3, 'Saltpetre. I saw it.']) : face('arman', 1.8, [0.3, 'What was it?'])), cast: [{ id: 'mason', anims: [{ t: 0, anim: 'idle' }] }] },
+  face('mason', 3.2, [0.5, sacks ? 'Then you can count. Enough for a war.' : 'Saltpetre. Enough for a war.']),
   face('arman', 1.7, [0.4, 'Whose?']),
   face('mason', 3, [0.6, 'That is what I asked them.']),
   {
@@ -94,6 +95,14 @@ const visitor = (): Shot[] => [
       { id: 'arman', facing: facingToward(ARMAN, ELDER), look: 'mason' },
     ],
   },
+];
+
+/** He has seen the sacks, and nobody is there to explain them. */
+const underTheMarble = (): Shot[] => [
+  face('arman', 3.4, [0.6, 'There is saltpetre under his marble.']),
+  face('elder', 2.2, [0.6, 'How much?']),
+  face('arman', 2.4, [0.5, 'Enough for a war.']),
+  face('elder', 4, [1.1, 'Then somebody has already chosen a son.']),
 ];
 
 /** Three months of the book. The seal is on two of them. */
@@ -124,11 +133,22 @@ const withBook = (): Shot[] => [
   face('arman', 3.2, [0.9, 'He was alive in Shawwal.']),
 ];
 
-const withoutBook = (): Shot[] => [
-  { ...face('elder', 2, [0.4, 'The book.']), cast: alone },
+const leftIt = (): Shot[] => [
   face('arman', 2.6, [0.6, 'I left it.']),
   face('elder', 5.6, [0.4, 'Then Ghazanfar is reading it tonight.'], [3, 'I can tell you what he will find.']),
   face('arman', 2.8, [0.4, 'A courier never reads.']),
+];
+
+const aPageOfIt = (): Shot[] => [
+  face('arman', 3.4, [0.6, 'I left it. His clerk wrote me one page.']),
+  face('elder', 1.8, [0.5, 'Read it.']),
+  { ...face('arman', 5.8, [0.5, 'Two men, a hundred rupees.'], [2.6, 'Ghazanfar, two hundred. And the date.']), sounds: [{ t: 0.1, sound: 'page' }] },
+  face('elder', 6.2, [0.5, 'Then you know what they did.'], [3, 'Only the book says what your father did.']),
+];
+
+const withoutBook = (page: boolean): Shot[] => [
+  { ...face('elder', 2, [0.4, 'The book.']), cast: alone },
+  ...(page ? aPageOfIt() : leftIt()),
   {
     ...face('elder', 5.4, [1, 'Your father’s seal. On every page, until the week he died.']),
     sounds: [{ t: 1, sound: 'music:seal' }],
@@ -144,8 +164,13 @@ const heAsked = (): Shot[] => [
   together(5, [0.5, 'arman', 'I said he should not have sealed it.']),
 ];
 
+function onTheMarble({ freed, sacks }: Deeds): Shot[] {
+  if (freed) return visitor(sacks);
+  return sacks ? underTheMarble() : [];
+}
+
 /** From behind them, over the roofs to the qila. The bird goes up from Dayaram's hands and back the way she came. */
-function last({ book, pigeon }: Deeds, fly: ((t: number) => void) | null): Shot {
+function last({ book, page, pigeon }: Deeds, fly: ((t: number) => void) | null): Shot {
   const turned = { y: ROOF_Y, look: [QILA[0], 10, QILA[1]] as const, anims: [{ t: 0, anim: 'idle' as const }] };
   return {
     duration: 6.4,
@@ -159,9 +184,14 @@ function last({ book, pigeon }: Deeds, fly: ((t: number) => void) | null): Shot 
     sounds: pigeon ? [{ t: 0.9, sound: 'wings' }] : [],
     lines: [
       { at: 0.6, speaker: SPEAKER.elder, text: book ? 'What will you do with it?' : 'And now?' },
-      { at: 2.8, speaker: SPEAKER.arman, text: book ? 'Read the rest.' : 'Now I want the book.' },
+      { at: 2.8, speaker: SPEAKER.arman, text: lastWord(book, page) },
     ],
   };
+}
+
+function lastWord(book: boolean, page: boolean): string {
+  if (!book) return 'Now I want the book.';
+  return page ? 'Read the rest. His clerk will swear to it.' : 'Read the rest.';
 }
 
 /** Second at which she goes up, and how fast she climbs and draws away, m/s. */
@@ -185,8 +215,8 @@ export function ending(refs: StoryRefs): Scene {
     bird.pose(t, true);
   });
   const shots: ShotSource[] = [
-    ...meet(deeds), ...(deeds.bystanders > 0 ? unnamed() : []), ...(deeds.freed ? visitor() : []),
-    ...(deeds.book ? withBook() : withoutBook()), ...heAsked(), last(deeds, fly),
+    ...meet(deeds), ...(deeds.bystanders > 0 ? unnamed() : []), ...onTheMarble(deeds),
+    ...(deeds.book ? withBook() : withoutBook(deeds.page)), ...heAsked(), last(deeds, fly),
   ];
   return {
     id: 'ending',
