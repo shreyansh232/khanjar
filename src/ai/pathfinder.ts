@@ -111,7 +111,9 @@ export class PathFollower {
     }
     // The end of as far as one search could see: look again from here.
     if (this.partial) this.planned = null;
-    if (!this.answered || !this.unreachable) return goal;
+    // Making straight for someone on another floor, while the way is still being searched, takes him up the wrong stair.
+    if (!this.answered) return level(this.position, goal) ? goal : null;
+    if (!this.unreachable) return goal;
     // As near as he can get: standing here is not being stuck.
     this.stalledFor = 0;
     return null;
@@ -165,7 +167,7 @@ export class PathFollower {
   private clear(grid: NavGrid, goal: Goal): boolean {
     if (distanceXZ(this.position, goal) > SIGHTLINE) return false;
     const end = grid.walk(grid.settle(this.position), goal.x, goal.z);
-    return end !== null && (goal.y === undefined || Math.abs(end - goal.y) <= LEVEL_TOLERANCE);
+    return end !== null && level({ y: end }, goal);
   }
 
   private stalled(dt: number): boolean {
@@ -177,6 +179,11 @@ export class PathFollower {
     this.mark.z = this.position.z;
     return progress < STALL_PROGRESS;
   }
+}
+
+/** Whether `goal` is on the floor at `y`; one with no floor asked is on any. */
+function level({ y }: { y: number }, goal: Goal): boolean {
+  return goal.y === undefined || Math.abs(y - goal.y) <= LEVEL_TOLERANCE;
 }
 
 function moved(from: Goal, to: Goal): boolean {

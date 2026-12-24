@@ -18,6 +18,8 @@ export const NORTH_STAIR = {
   b: { z0: WALL - 2.5, z1: WALL },
 } as const;
 const BAY = { steps: 6, pier: 2, minCeiling: 2.6, maxOpening: 4.4, width: 2.0 };
+/** No rail on steps this low: he steps off them, and the garrison's way from the stair's foot to the ward passes there. */
+const UNRAILED = 1;
 const STONE = '#c9a07a';
 const TRIM = '#e0bd92';
 
@@ -68,7 +70,7 @@ function flight(kit: Kit, steps: Step[], z0: number, z1: number): void {
     const open = inChunk >= BAY.pier && ceiling >= BAY.minCeiling;
     kit.solid([lo, open ? ceiling : 0, z0, hi, s.top, z1], 'sandstone', i % 2 ? '#d2aa82' : STONE, { tag: 'fort-stair', grime: 0.5 });
     kit.skin([lo, s.top, z0, hi, s.top + 0.05, z0 + 0.2], 'sandstone', '#e6c9a0');
-    rail(kit, [lo - 0.02, z0 - 0.04, hi + 0.02, z0 + 0.14], s.top);
+    if (s.top > UNRAILED) rail(kit, [lo - 0.02, z0 - 0.04, hi + 0.02, z0 + 0.14], s.top);
     if (inChunk === BAY.pier && open) {
       const centre = (first.x0 + first.x1) / 2 + (((steps[i + 3] ?? s).x0 + (steps[i + 3] ?? s).x1) / 2 - (first.x0 + first.x1) / 2) / 2;
       undercroftArch(kit, centre, z0, BAY.width, ceiling, 'z-');
