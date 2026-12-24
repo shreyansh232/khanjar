@@ -147,7 +147,7 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] E3 The last page of a man killed in the bazaar or on the maidan said he lay "in the dust of the fort". It now
   says only that he lies in the dust.
 
-- [ ] E4 (visuals) Turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
+- [x] E4 (visuals) Fixed for the old heads: headwear sits higher and tips back; the new people have their own. Was: turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
   the last words. The rebuilt people were not yet in the build played; not checked against them.
 - [ ] E5 (story, visuals) Last words: the shot answering Mukund shows the top of Arman's turban and no face.
 - [ ] E6 (render) A scene cutting to a view not yet drawn stalls for up to 2 s (measured with the machine loaded at
@@ -167,6 +167,13 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
   the floor beside it, at the walker's own height.
 - [x] E11 (found by the check of every fixed destination) Two of the three freed prisoners were sent into houses
   beside the road. They never got there, and ran on the spot outside the gate for the rest of the mission.
+
+- [x] E12 (found by sending the garrison all over the fort) A guard sent after a man could be left walking to and fro
+  for the rest of the mission: at the slot between two roofs of the east range, and at the head of the north stair. A
+  crack is now strode over or not at all, and a corner of his path is not given up until the next leg is clear.
+
+- [x] E13 A townsman running from trouble into a wall ran there on the spot until he calmed down (about one in
+  seven of those scared in the streets). He now turns along it.
 
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.

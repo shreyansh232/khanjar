@@ -205,7 +205,7 @@ class PlayerController implements Player {
     else if (moving) body.yaw = turnToward(body.yaw, yawOf(dir.x, dir.z), turnRate * dt);
 
     // Mid-fight a dodge toward a facade must not latch onto it (an escape exploit): free-running still can.
-    if (moving && (!fighting || freeRun) && this.tryScramble(dt, dir, running)) return;
+    if ((!fighting || freeRun) && this.tryScramble(dt, moving ? dir : null, running)) return;
     if (moving && (!fighting || freeRun) && this.climbing.tryGrab(body, dir, freeRun, { forward, strafe })) return;
     const grounded = body.mode === 'ground';
     if (grounded && freeDown && this.tryFreeRunDown(dir)) return;
@@ -312,11 +312,13 @@ class PlayerController implements Player {
     return true;
   }
 
-  /** Gets onto what he runs or jumps at with his hands: goods, a stall, the next roof up. */
-  private tryScramble(dt: number, dir: Vec2, running: boolean): boolean {
-    const { body } = this;
-    const jumping = this.ctx.input.isDown('Space') && (running || !this.reserveSpace);
-    const asked = body.mode === 'air' ? this.climbing.handsFree : running || jumping;
+  /** Gets onto what he runs or jumps at with his hands: goods, a stall, the next roof up. Standing (no `way`), onto what he faces. */
+  private tryScramble(dt: number, way: Vec2 | null, running: boolean): boolean {
+    const { body, ctx: { input } } = this;
+    // A quick tap is over before the frame that hears of it.
+    const jumping = (input.isDown('Space') || input.wasPressed('Space') || this.gathering > 0) && (running || !this.reserveSpace);
+    const asked = body.mode === 'air' ? way && this.climbing.handsFree : running || jumping;
+    const dir = way ?? { x: Math.sin(body.yaw), z: Math.cos(body.yaw) };
     const edge = asked ? edgeToTake(this.reachable(), body, dir, jumping) : null;
     if (!edge) return false;
     this.startAction(scramble(body, edge, dir), true);

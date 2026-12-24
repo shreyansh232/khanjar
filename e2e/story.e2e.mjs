@@ -28,18 +28,25 @@ async function hold(key, ms) {
   await page.keyboard.up(key);
 }
 
-/** Lets the ending run to the last page at four times its pace; returns everything that was said, in order. */
-async function playOut() {
-  await run(() => {
-    window.__khanjar.timeScale = 4;
-    window.__told = [];
-    const note = () => {
+/** Notes everything that is said from now until the ending is over. Called before it begins: on a busy machine a look from here misses the first line. */
+const listen = () => run(() => {
+  window.__told = [];
+  let begun = false;
+  const note = () => {
+    const ending = window.__khanjar.story.playing === 'ending';
+    begun ||= ending;
+    if (ending) {
       const line = [document.querySelector('.kh-speaker'), document.querySelector('.kh-line')].map((el) => el?.textContent).join(': ');
       if (window.__told.at(-1) !== line) window.__told.push(line);
-      if (window.__khanjar.story.playing === 'ending') requestAnimationFrame(note);
-    };
-    note();
-  });
+    }
+    if (ending || !begun) requestAnimationFrame(note);
+  };
+  note();
+});
+
+/** Lets the ending run to the last page at four times its pace; returns everything that was said since `listen`, in order. */
+async function playOut() {
+  await run(() => { window.__khanjar.timeScale = 4; });
   await game.waitState('complete', 60_000);
   return run(() => { window.__khanjar.timeScale = 1; return window.__told.join(' | '); });
 }
@@ -202,6 +209,7 @@ try {
     && escaped.mode !== 'dead', escaped);
 
   // The ledger: on the safehouse roof, before the complete screen.
+  await listen();
   await game.teleport(22, 7.2, 34);
   check('ending plays on the safehouse roof', await waitPlaying('ending', 5000), await story());
   check('ending plays before complete', (await story()).state === 'escape');
@@ -229,6 +237,7 @@ try {
   await waitPlaying('kill', 20_000);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
+  await listen();
   await game.teleport(22, 7.2, 34);
   await waitPlaying('ending', 5000);
   const bare = await playOut();
