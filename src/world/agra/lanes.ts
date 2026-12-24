@@ -12,6 +12,7 @@ import { PIPAL, WELL } from './mohalla';
 import { pitch, treeSeat } from './square';
 import type { TreeSpec } from './trees';
 import { OUTWARD, footprint, type House, type Rect, type Side } from './types';
+import { ruts, trodden } from './wear';
 import { trough, well } from './yard';
 
 export const LANE_PIPAL: TreeSpec = { species: 'pipal', x: PIPAL[0], z: PIPAL[1], h: 12 };
@@ -30,6 +31,9 @@ const WALL_TRADERS: readonly (readonly [number, number, number, number])[] = [
   [-12, 60.9, 2.6, 1.7], [-20.5, 60.9, 2.4, 1.7], [-33, 60.8, 2.8, 1.8], [-44, 60.9, 2.4, 1.7], [-6, 119.2, 2.6, 1.8], [-24, 119.2, 2.4, 1.8], [-42.5, 119.2, 2.8, 1.8],
 ];
 
+/** Quarters whose streets are beaten earth: feet wear them pale, and where carts pass they are rutted as well. */
+const EARTHEN: Record<string, { readonly carts: boolean }> = { mohalla: { carts: false }, northside: { carts: true }, garden: { carts: false }, fields: { carts: true } };
+
 /** Kinds of thing kept by a wall, all within half a metre of it. */
 const KEPT = ['jars', 'firewood', 'baskets', 'bed', 'fuel'] as const;
 const REACH = 0.5;
@@ -46,6 +50,11 @@ export function addLanes(kit: CityKit): void {
   for (const [from, to, y] of ROPES) rope(kit, from, to, y);
   const rng = createRng(1662);
   WALL_TRADERS.forEach(([x, z, w, d], i) => pitch(kit, x, z, w, d, i * 5 + 1, rng));
+  for (const { id, paths } of DISTRICTS) {
+    if (!EARTHEN[id]) continue;
+    trodden(kit, paths, rng);
+    if (EARTHEN[id].carts) ruts(kit, paths, rng);
+  }
   for (const h of AGRA_HOUSES) for (const side of ['n', 's', 'e', 'w'] as const) byTheWall(kit, h, side);
 }
 

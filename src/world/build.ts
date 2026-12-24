@@ -7,6 +7,7 @@ import { addAtmosphere } from '../render/atmosphere';
 import { addAgra } from './agra';
 import type { GlowSource } from '../render/bounceGrid';
 import { gatherStillLight } from '../render/stillLight';
+import { agraKit } from './agra/registry';
 import { NoBatch } from './batch';
 import { flameMesh } from './flames';
 import { fountainJets } from './fortCourt';
@@ -46,7 +47,7 @@ export async function buildWorld(scene: Scene, collision: CollisionWorld): Promi
   scene.add(world);
   atmosphere.still = gatherStillLight(world, collision.colliders, lampGlow());
   addFortLights(scene);
-  scene.add(flameMesh(fortKit().flames), waterJets(fountainJets()));
+  scene.add(flameMesh([...fortKit().flames, ...agraKit().flames]), waterJets(fountainJets()));
   addCellBars(scene, materials);
 }
 

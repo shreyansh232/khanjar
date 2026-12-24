@@ -1,6 +1,6 @@
 // Working gear of streets, inns and markets: bullock carts with spoked wheels, fences that can run at any angle,
 // tethering posts, fodder, haystacks and mud huts under thatch.
-import { ConeGeometry, CylinderGeometry, LatheGeometry, Matrix4, TorusGeometry, Vector2, type BufferGeometry } from 'three';
+import { BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, TorusGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { place } from '../batch';
 import { colour, cs } from '../fortKit';
@@ -9,7 +9,7 @@ import { sack } from '../props';
 import { createRng, range, type Rng } from '../rand';
 import { UNIT_BOX, UNIT_CYLINDER } from '../shapes';
 import { tint, type CityKit } from './cityKit';
-import { damp, scatter } from './wear';
+import { damp, foot, footOfBox, scatter } from './wear';
 
 function wheelGeometry(): BufferGeometry {
   const parts: BufferGeometry[] = [new TorusGeometry(0.62, 0.055, 6, 20).toNonIndexed(), new CylinderGeometry(0.12, 0.12, 0.26, 8).rotateX(Math.PI / 2).toNonIndexed()];
@@ -73,10 +73,50 @@ export function fence(kit: CityKit, points: readonly Vec2[], h = 1.15): void {
   }
 }
 
-/** Straw stacked for the season: soft, tall, and good to stand behind. */
+/** Straw stack: lopsided, combed by the wind, with fodder cut away from one side down to a bench, and wisps trodden round its foot. Hides who lies in it. */
 export function haystack(kit: CityKit, x: number, z: number, r: number, h: number): void {
-  kit.deco((batch) => batch.add('thatch', STACK, place(x, 0, z, x, r * 2, h, r * 2), { color: colour('#cfb67c') }));
+  const rng = createRng(Math.abs(Math.round(x * 31 + z * 17)) + 1);
+  const straw = colour('#cfb67c');
+  kit.deco((batch) => {
+    batch.add('thatch', stackShape(rng), place(x, 0, z, range(rng, 0, Math.PI * 2), r * 2, h, r * 2), { color: straw, grime: 0.7 });
+    // What has slid off it lies round its foot.
+    for (let i = 0; i < 7; i++) {
+      const [a, out] = [range(rng, 0, Math.PI * 2), r * range(rng, 0.95, 1.2)];
+      batch.add('thatch', STACK, place(x + Math.cos(a) * out, -0.06, z + Math.sin(a) * out, a, r * range(rng, 0.6, 1), range(rng, 0.2, 0.36), r * range(rng, 0.4, 0.6)), { color: colour('#c2a870') });
+    }
+  });
+  scatter(kit, 'straw', [x - r * 1.5, z - r * 1.5, x + r * 1.5, z + r * 1.5], 9, r, rng);
+  foot(kit, x, z, r * 0.95, r * 0.95);
   kit.collide(cs(x, 0, z, r * 1.7, h * 0.62, r * 1.7), 'haystack');
+}
+
+/** One unit wide and high. The +X side is cut: sheer from the top down to a bench at a third of the height. */
+function stackShape(rng: Rng): BufferGeometry {
+  const [rows, around] = [11, 22];
+  const lean = [range(rng, -0.06, 0.06), range(rng, -0.06, 0.06)];
+  const [p1, p2, p3] = [range(rng, 0, 6), range(rng, 0, 6), range(rng, 0, 6)];
+  const width = (y: number): number => (y < 0.3 ? 0.44 + y * 0.28 : 0.524 * Math.sqrt(Math.max(0, 1 - ((y - 0.3) / 0.72) ** 2.1)));
+  const position: number[] = [];
+  for (let row = 0; row <= rows; row++) {
+    const y = row / rows;
+    for (let i = 0; i <= around; i++) {
+      const a = (i / around) * Math.PI * 2;
+      const rough = 1 + 0.07 * Math.sin(a * 2 + p1) + 0.05 * Math.sin(a * 5 + p2 + y * 4) + 0.035 * Math.sin(a * 9 + p3 - y * 9);
+      const reach = width(y) * rough;
+      const cut = y > 0.34 ? 0.13 + 0.02 * Math.sin(a * 7 + p2) : 0.36;
+      position.push(Math.min(reach * Math.cos(a), cut) + lean[0] * y * y, y * (1 + 0.04 * Math.sin(a * 3 + p2) * y), reach * Math.sin(a) + lean[1] * y * y);
+    }
+  }
+  const index: number[] = [];
+  for (let row = 0; row < rows; row++) for (let i = 0; i < around; i++) {
+    const [a, b] = [row * (around + 1) + i, (row + 1) * (around + 1) + i];
+    index.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new Float32BufferAttribute(position, 3));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
+  return shape;
 }
 
 /** Heap of cut fodder: low, walked over at its edge. */
@@ -105,6 +145,7 @@ export function trough(kit: CityKit, x: number, z: number, along: 'x' | 'z', len
   kit.solid(cs(x, 0, z, w, 0.5, d), 'brick', '#dcc0a8', { tag: 'trough' });
   kit.pool([x - w / 2 + 0.12, z - d / 2 + 0.12, x + w / 2 - 0.12, z + d / 2 - 0.12], 0.515);
   damp(kit, x, z, w / 2, d / 2);
+  footOfBox(kit, x, z, w / 2, d / 2);
 }
 
 /** Ground covered (x0, z0, x1, z1) and the height of the eaves. */
@@ -140,6 +181,7 @@ export function openShed(kit: CityKit, [x0, z0, x1, z1, eaves]: Shed): void {
 /** Round kerb, two brick piers and a beam with a wheel; a bucket always half way up. */
 export function well(kit: CityKit, [x, z]: Vec2): void {
   damp(kit, x, z, 3, 3);
+  footOfBox(kit, x, z, 3, 3);
   kit.solid(cs(x, 0, z, 6, 0.3, 6), 'sandstone', '#c98a68', { tag: 'well' });
   kit.solid(cs(x, 0.3, z, 3, 0.62, 3), 'brick', '#ecd4c2', { tag: 'well', round: true });
   kit.skin(cs(x, 0.93, z, 2.3, 0.02, 2.3), 'dark', '#ffffff', { round: true });

@@ -42,7 +42,7 @@ describe('the open grounds', () => {
     expect(wrong).toEqual([]);
     expect(patches).toBeGreaterThan(300);
     // Each is drawn blended over the ground, so they are not free.
-    expect(patches).toBeLessThan(4000);
+    expect(patches).toBeLessThan(7000);
   });
 
   it('has no more people than before the heaps were laid out', () => {

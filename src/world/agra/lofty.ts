@@ -1,12 +1,14 @@
 // A rich merchant's house seen from behind: three floors of thick wall with small windows, nothing a hand could hold,
 // and on the roof a pillared summer room. "The lofty stone houses of Banyan merchants have the appearance of old castles
 // buried in forests" (Bernier). They stand where the walkable city ends.
+import { Color } from 'three';
 import { place, type Batcher } from '../batch';
 import { alleyWindow, doorway, jaliWindow, jharokha, type FacadePalette } from '../facade';
 import { FacePainter } from '../faces';
 import { cs } from '../fortKit';
 import { bayCentres } from '../ledgeFace';
-import { createRng, hashSeed, range, type Rng } from '../rand';
+import { DYES } from '../props';
+import { createRng, hashSeed, pick, range, type Rng } from '../rand';
 import { UNIT_BOX, UNIT_GROUND } from '../shapes';
 import { STONE, faceOf, tint, type CityKit } from './cityKit';
 import { paletteOf } from './houses';
@@ -41,12 +43,25 @@ function drawWall(batch: Batcher, b: House, side: Side, front: boolean, palette:
   const door = Math.floor(rng() * centres.length);
   if (front) doorway(p, centres[door], palette);
   const balcony = front ? Math.floor(rng() * centres.length) : -1;
+  if (front) airing(p, centres.filter((_, i) => i !== balcony), b.h, rng);
   for (let floor = 1; floor * FLOOR < b.h - 2; floor++) {
     centres.forEach((u, i) => {
       const y = floor * FLOOR + 0.75;
       if (i === balcony && (floor + 2) * FLOOR > b.h) jharokha(p, u, y - 0.2, palette);
       else if (rng() < (front ? 0.7 : 0.4)) (floor % 2 ? jaliWindow : alleyWindow)(p, u + range(rng, -0.12, 0.12), y, palette);
     });
+  }
+}
+
+/** Bedding and dyed lengths hung out over the lane from poles in the wall: from the roofs before it the wall is close, and tall. */
+function airing(p: FacePainter, centres: readonly number[], top: number, rng: Rng): void {
+  for (const u of centres) {
+    if (rng() < 0.35) continue;
+    const [y, long] = [top - range(rng, 0.9, 1.7), range(rng, 1.9, 3.2)];
+    const wide = range(rng, 0.8, 1.5);
+    p.box('wood', u + 0.95, y, 0.34, [wide + 0.5, 0.06, 0.06], tint('#8a6a4c', 1));
+    for (const s of [-1, 1]) p.box('wood', u + 0.95 + s * (wide / 2 + 0.15), y, 0, [0.05, 0.05, 0.4], tint('#8a6a4c', 1));
+    p.box('cloth', u + 0.95, y - long, 0.36, [wide, long, 0.025], pick(rng, DYES).clone().lerp(new Color('#ead9b8'), range(rng, 0.2, 0.55)));
   }
 }
 

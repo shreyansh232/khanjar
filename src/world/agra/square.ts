@@ -151,6 +151,7 @@ export function hearth(kit: CityKit, x: number, z: number): void {
   kit.solid(cs(x, 0, z, 0.95, 0.62, 0.95), 'plaster', '#b98d63', { tag: 'stall', round: true });
   kit.skin(cs(x, 0.6, z, 0.55, 0.04, 0.55), 'glow', '#c8481a', { round: true });
   kit.skin(cs(x, 0.66, z, 0.85, 0.07, 0.85), 'brass', '#6a5a46', { round: true });
+  kit.flames.push({ at: [x, 0.7, z], height: 0.8, smokes: true, covered: true });
 }
 
 /** A square stone bench built round a tree (greenery.ts gives the tree its trunk). */

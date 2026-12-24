@@ -13,6 +13,8 @@ export interface Flame {
   readonly height: number;
   /** Damp wood: smoke rises from it. */
   readonly smokes: boolean;
+  /** Shut in a stove: only its smoke is seen. */
+  readonly covered?: boolean;
 }
 
 const [FLAME, SMOKE, EMBER] = [0, 1, 2];
@@ -36,6 +38,7 @@ export function flameMesh(flames: readonly Flame[]): Mesh {
   };
   for (const f of flames) {
     if (f.smokes) add(f, SMOKE, PUFFS, f.height * 0.1);
+    if (f.covered) continue;
     add(f, FLAME, TONGUES, f.height * 0.12);
     if (f.height > OIL) add(f, EMBER, f.smokes ? EMBERS : 2, f.height * 0.1);
   }

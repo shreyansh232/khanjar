@@ -1,17 +1,17 @@
-// The edge of a roof terrace. Low enough to step over everywhere (climbers mantle across it), in four habits so that a
-// row of houses does not share one outline: merlons, a pierced screen, a plain coping with finials, or bare broken brick.
+// The edge of a roof terrace. Low enough to step over everywhere (climbers mantle across it), in three habits so that a
+// row of houses does not share one outline: a pierced screen, a plain coping with finials, or bare broken brick. Merlons
+// are for forts, gates and mosques.
 import { Color } from 'three';
 import { place, type Batcher } from '../batch';
 import { pick, range, type Rng } from '../rand';
-import { UNIT_BOX, UNIT_SPHERE, merlonGeometry } from '../shapes';
+import { UNIT_BOX, UNIT_SPHERE } from '../shapes';
 import type { House } from './types';
 
-const MERLON = merlonGeometry().translate(0, 0, -0.5);
 const T = 0.2;
 
-type Style = 'merlon' | 'screen' | 'coping' | 'broken';
+type Style = 'screen' | 'coping' | 'broken';
 const STYLES: Record<House['style'], readonly Style[]> = {
-  sandstone: ['merlon', 'screen'], plaster: ['coping', 'screen', 'merlon', 'coping'], brick: ['broken', 'coping', 'broken'],
+  sandstone: ['coping', 'screen'], plaster: ['coping', 'screen', 'coping'], brick: ['broken', 'coping', 'broken'],
 };
 
 export function drawParapet(batch: Batcher, h: House, trim: Color, rng: Rng): void {
@@ -34,14 +34,7 @@ export function drawParapet(batch: Batcher, h: House, trim: Color, rng: Rng): vo
       continue;
     }
     box(0, 0, length + 0.06, style === 'screen' ? 0.08 : 0.2, T + 0.06);
-    if (style === 'merlon') {
-      const count = Math.floor(length / 0.5);
-      for (let i = 0; i < count; i++) {
-        const u = -length / 2 + (length / count) * (i + 0.5);
-        const [px, pz] = alongX ? [x + u, z] : [x, z + u];
-        batch.add('sandstone', MERLON, place(px, h.h + 0.2, pz, alongX ? 0 : Math.PI / 2, 0.34, 0.26, 0.1), { color: trim, worldUV: true });
-      }
-    } else if (style === 'screen') {
+    if (style === 'screen') {
       const count = Math.max(2, Math.round(length / 1.8));
       box(0, 0.36, length, 0.06, T * 0.7);
       for (let i = 0; i <= count; i++) box(-length / 2 + (length * i) / count, 0.08, 0.14, 0.38, T);
