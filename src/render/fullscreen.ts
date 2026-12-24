@@ -1,12 +1,13 @@
 // One triangle that covers the screen, for passes that only run a fragment shader.
 import {
   BufferGeometry, Float32BufferAttribute, GLSL3, Mesh, NoBlending, OrthographicCamera, ShaderMaterial,
-  type IUniform, type WebGLRenderer, type WebGLRenderTarget,
+  WebGLRenderTarget, type IUniform, type WebGLRenderer,
 } from 'three';
 
 const TRIANGLE = new BufferGeometry();
 TRIANGLE.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
 const CAMERA = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const A_PICTURE = new WebGLRenderTarget(1, 1);
 
 const VERTEX = /* glsl */`
 out vec2 vUv;
@@ -34,6 +35,14 @@ export class ScreenPass<U extends Record<string, IUniform>> {
     });
     this.mesh = new Mesh(TRIANGLE, this.material);
     this.mesh.frustumCulled = false;
+  }
+
+  /** Has the shader compiled ahead of its first use. One that draws `toScreen` is another than one that draws into a picture. */
+  compile(renderer: WebGLRenderer, toScreen = false): Promise<unknown> {
+    renderer.setRenderTarget(toScreen ? null : A_PICTURE);
+    const compiled = renderer.compileAsync(this.mesh, CAMERA);
+    renderer.setRenderTarget(null);
+    return compiled;
   }
 
   render(renderer: WebGLRenderer, target: WebGLRenderTarget | null, layer = 0): void {

@@ -1,8 +1,8 @@
 // Photographed surfaces and how each is laid: which texture, how big it is in the world, what shows through where
 // it is worn, and how the weather treats it. The shader is in render/shaders/surface.ts.
 import {
-  Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat, SRGBColorSpace,
-  TextureLoader, Vector3, type Side, type Texture,
+  Color, DataTexture, FrontSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat,
+  SRGBColorSpace, TextureLoader, Vector3, type Side, type Texture,
 } from 'three';
 import { SURFACE_COLOR, SURFACE_NORMAL, SURFACE_PARS, SURFACE_ROUGHNESS } from '../render/shaders/surface';
 import { useSharedUniforms } from '../render/shaderGlobals';
@@ -84,7 +84,7 @@ export async function surfaceMaterial(name: string, s: Surface): Promise<MeshSta
   const map = color.clone();
   map.repeat.setScalar(1 / s.tile);
   const material = new MeshStandardMaterial({
-    map, normalMap: detail, vertexColors: true, metalness: s.metalness ?? 0, side: s.side,
+    map, normalMap: detail, vertexColors: true, metalness: s.metalness ?? 0, side: s.side ?? FrontSide,
   });
   material.name = name;
   const uniforms = {
