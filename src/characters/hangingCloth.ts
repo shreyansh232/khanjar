@@ -30,7 +30,7 @@ const FELT_AT = [0.35, 0.7, 1] as const;
 /** A leg felt nearer the belt than this moves the hem no more than one felt here, or a thigh would flip the whole panel. */
 const LEVER = 0.6;
 
-/** Standing, cloth falls the way it was cut. Once the trunk's rise (1 upright, 0 flat) drops through this, it sinks to the ground. */
+/** Standing, cloth falls the way it was cut. Once the trunk's rise (1 upright, 0 flat, less with the head below the hips) drops through this, it sinks to the ground. */
 const LAID = [0.55, 0.25] as const;
 /** What is left of the pull to the cut shape on a body that lies, how much farther the cloth may fall, rad, how thick it lies, m, and what it keeps of its motion per step. */
 const LIMP = 0.06;
@@ -174,7 +174,7 @@ export class HangingCloth {
       this.was[i].copy(at);
     });
     const [hips, neck] = this.was;
-    this.laid = 1 - MathUtils.smoothstep(Math.abs(TIP.subVectors(neck, hips).normalize().y), LAID[1], LAID[0]);
+    this.laid = 1 - MathUtils.smoothstep(TIP.subVectors(neck, hips).normalize().y, LAID[1], LAID[0]);
     return moved;
   }
 
