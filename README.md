@@ -38,7 +38,7 @@ D-pad up switches blades — a fight draws the talwar on its own.
 
 | Action | Keyboard / mouse | Gamepad |
 | --- | --- | --- |
-| Strike (3-hit chain; mash to buffer) | E / left mouse | X |
+| Strike (3-hit chain; press again during a cut for the next) | E / left mouse | X |
 | Block (hold) | F / right mouse | LB |
 | Counter-kill: strike while blocking as a blow lands | F + E | LB + X |
 | Break a guard (shove) — opens blockers and the brute | G | B |

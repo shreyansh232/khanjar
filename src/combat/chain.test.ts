@@ -20,19 +20,32 @@ describe('AttackChain', () => {
     expect(chain.attacking).toBe(true);
   });
 
-  it('ignores presses early in a step', () => {
-    const chain = new AttackChain();
-    chain.press(STEPS);
-    expect(chain.press(STEPS)).toBe(0);
-    expect(tickFor(chain, 0.5)).toEqual([]);
+  it('remembers a press for the next step, however early in this one it comes', () => {
+    for (const into of [0, 0.1, 0.3]) {
+      const chain = new AttackChain();
+      chain.press(STEPS);
+      tickFor(chain, into);
+      expect(chain.press(STEPS)).toBe(0);
+      expect(tickFor(chain, 0.4)).toEqual([2]);
+    }
   });
 
-  it('buffers a press near the end of a step into the next', () => {
+  it('forgets a press once it is older than a player still means it', () => {
+    const chain = new AttackChain();
+    const long = [COMBO.remembers + 0.2];
+    chain.press(long);
+    chain.press(long);
+    expect(tickFor(chain, 1)).toEqual([]);
+  });
+
+  it('remembers one press only: a mashed key does not run up strikes to come', () => {
     const chain = new AttackChain();
     chain.press(STEPS);
-    tickFor(chain, 0.4 - COMBO.bufferWindow + 0.05);
-    expect(chain.press(STEPS)).toBe(0);
-    expect(tickFor(chain, 0.4)).toEqual([2]);
+    for (let i = 0; i < 5; i++) {
+      tickFor(chain, 0.04);
+      chain.press(STEPS);
+    }
+    expect(tickFor(chain, 2)).toEqual([2]);
   });
 
   it('links a press just after a step into the next', () => {

@@ -64,8 +64,11 @@ export const HARD_BLOW = 1;
 export const KHANJAR_EXECUTE_SHARE = 0.35;
 
 export const COMBO = {
-  /** A press this close to the end of a step is queued for the next one. */
-  bufferWindow: 0.3,
+  /**
+   * One press that comes while he cannot strike (mid-cut, in another move, in the air, on a wall) is remembered this
+   * long, s, and acts as soon as he can: the latest one only, so a mashed key gains nothing.
+   */
+  remembers: 0.45,
   /** After a step ends, a press within this time continues the chain; later presses restart it. */
   linkWindow: 0.35,
 } as const;

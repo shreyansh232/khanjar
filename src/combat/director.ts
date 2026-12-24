@@ -131,6 +131,7 @@ export class Combat implements CombatView {
   reset(): void {
     if (this.fighting) events.emit('combatEnd', { at: feet(this.player.position), outcome: 'escaped' });
     this.arena.reset();
+    this.playerControl.reset();
     this.enemyControl.reset();
     this.rangedFire.reset();
     this.effects.clear();

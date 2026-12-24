@@ -12,7 +12,7 @@ import type { Ranged } from './ranged';
 import { canBlock, canDodge, dodgeProtects } from './rules';
 import { victimAtHand, victimBelow, victimInReach } from './reach';
 import type { Intent } from './targeting';
-import { CHAIN, FEEL, MOVES, PARRY, PLAYER, STREAK, type PlayerWeapon } from './tuning';
+import { CHAIN, COMBO, FEEL, MOVES, PARRY, PLAYER, STREAK, type PlayerWeapon } from './tuning';
 
 /** When a move's blade lands, how long it takes, and how far apart the bodies are then. */
 interface Timing { hitAt: number; duration: number; contact: number }
@@ -24,8 +24,6 @@ const CHAIN_ANIMS: Record<PlayerWeapon, readonly AnimName[]> = {
 /** Counters reach a little farther than a strike: the attacker is already stepping in. */
 const COUNTER_REACH = 3;
 const KILL_DAMAGE = 1000;
-/** An attack pressed during another move (shove, finisher, flinch) is kept this long and fires when it ends, s. */
-const ATTACK_BUFFER = 0.45;
 /** F, or the right mouse button. */
 const BLOCK_CODES = ['KeyF', 'Mouse2'] as const;
 /** The guard must have been down this long for a tap to hold it up, s. */
@@ -42,12 +40,20 @@ export class PlayerControl {
   private sinceDodge = Infinity;
   /** Seconds the guard has been down. */
   private loweredFor = Infinity;
+  /** Seconds an attack pressed when he could not strike (another move, a fall, a climb) is still remembered. */
   private queuedAttack = 0;
 
   constructor(
     private readonly ctx: GameContext, private readonly arena: Arena, private readonly blows: Blows,
     private readonly ranged: Ranged, private readonly victims: () => Victim[], private readonly marks: () => Victim[],
   ) {}
+
+  /** A new life: no strike under way, and nothing pressed in the last one still waiting to act. */
+  reset(): void {
+    this.striking = this.committed = this.bladeLanded = false;
+    this.sinceDodge = this.loweredFor = Infinity;
+    this.queuedAttack = 0;
+  }
 
   /** Yaw the player is pushing toward (stick / WASD, read as walking reads them), or null without input. */
   aim(): number | null {
@@ -139,8 +145,10 @@ export class PlayerControl {
       chain.press(this.durations());
       return;
     }
-    if (player.mode === 'action') this.queuedAttack = ATTACK_BUFFER;
-    if (player.mode !== 'ground') return;
+    if (player.mode !== 'ground') {
+      this.queuedAttack = COMBO.remembers;
+      return;
+    }
     const target = this.pickTarget(inFight);
     const foe = target && this.arena.isCombatant(target) ? target : null;
     if (foe && this.canChainKill(foe)) this.killingMove(foe, 'streak');
