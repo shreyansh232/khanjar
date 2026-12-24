@@ -105,9 +105,9 @@ export const HELD_OFF = { strain: 0.34, eases: 4 } as const;
  * three times as long (`braced`). Past a whole chain (`knows`) a cut only grazes him (`graze` of its damage) and he cuts back
  * even when it lands. A pause resets it, and a man with nobody beside him learns only `alone` as fast.
  * Whoever blocks answers at once: a quick cut, `answer` s after the blades meet. Only heavy men, whose blows break a
- * block, do not.
+ * block, do not. For `handsFull` s after a cut at him he leaves the next attack to his friends.
  */
-export const READ = { each: 0.3, most: 0.88, memory: 1.3, alone: 0.5, steels: 3, braced: 0.35, knows: 4, graze: 0.5, answer: 0.38, swing: 0.18 } as const;
+export const READ = { each: 0.3, most: 0.88, memory: 1.3, alone: 0.5, steels: 3, braced: 0.35, knows: 4, graze: 0.5, answer: 0.38, swing: 0.18, handsFull: 0.9 } as const;
 
 /**
  * Chain kills must be earned: a counter-kill or a kill nobody saw coming opens the chain, then the next `chained`
@@ -196,8 +196,8 @@ export const ENEMY = {
   commit: 0.2,
   /** A blow connects if the player is still within this distance and in front when it lands. */
   hitReach: 1.85,
-  /** Pause between one fighter's attack and the next fighter's wind-up; shorter with three or more around him. */
-  attackGap: [0.6, 1.4] as const,
+  /** Pause between one fighter's blow and the next man's approach, s; shorter with three or more around him. */
+  attackGap: [0.2, 0.6] as const,
   crowdGap: 0.65,
   /** How long a raised block is held, and how long strain on it takes to ease off. */
   blockHold: 0.8,

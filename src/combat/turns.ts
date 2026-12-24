@@ -1,4 +1,4 @@
-// Pure crowd control for a melee: one fighter at a time gets the attack turn, with a short gap
+// Pure crowd control for a melee: one fighter at a time gets the attack turn, for one blow, with a short gap
 // between attacks; everyone else holds a spread-out spot on a ring around the player.
 import { wrapAngle } from '../ai/geometry';
 import { ENEMY } from './tuning';
@@ -8,50 +8,67 @@ export interface Contender {
   distance: number;
   /** Free to take the turn (not flinching, blocking or staggered). */
   ready: boolean;
-  /** Approaching (see `approachTimedOut`) or mid-attack; the turn is kept while true. */
-  busy: boolean;
+  /** On his feet and closing in, winding up (or knocked back by a block), recovering from his blow, or none of it. */
+  doing: 'closing' | 'striking' | 'recovering' | 'nothing';
 }
 
-/** Longest a fighter may spend closing in before the turn passes on (e.g. the player is out of reach). */
+/** A second of waiting counts for this much nearness, m: the two nearest would else share all the blows between them. */
+const PATIENCE = 0.6;
+/** Longest a fighter may spend closing in before the turn passes on (e.g. the player is out of reach), s. */
 const MAX_APPROACH = 3;
 
 export class AttackTurns {
   /** Id of the fighter whose turn it is, or null during the gap between attacks. */
   holder: number | null = null;
   private gap = 0;
-  private held = 0;
+  /** Seconds the holder has been closing in, and whether he has had his blow. */
+  private closing = 0;
+  private struck = false;
   private last: number | null = null;
+  /** Seconds since each man in the fight last had the turn, or joined it. */
+  private waited = new Map<number, number>();
 
   constructor(private readonly rand: () => number = Math.random) {}
 
   /** Call every frame with the engaged fighters; returns the holder. */
   update(dt: number, contenders: readonly Contender[]): number | null {
     const current = contenders.find((c) => c.id === this.holder);
-    this.held += dt;
-    if (current?.busy) return this.holder;
+    this.closing = current?.doing === 'closing' ? this.closing + dt : 0;
+    if (current?.doing === 'striking') this.struck = true;
+    this.waited = new Map(contenders.map(({ id }) => [id, id === this.holder ? 0 : (this.waited.get(id) ?? 0) + dt]));
+    if (current && this.keeps(current, contenders.length === 1)) return this.holder;
     if (this.holder !== null) this.release(contenders.length);
     this.gap -= dt;
     if (this.gap > 0) return null;
     const ready = contenders.filter((c) => c.ready);
     const fresh = ready.length > 1 ? ready.filter((c) => c.id !== this.last) : ready;
-    const next = fresh.reduce<Contender | null>((best, c) => (!best || c.distance < best.distance ? c : best), null);
+    const next = fresh.reduce<Contender | null>((best, c) => (!best || this.wayOff(c) < this.wayOff(best) ? c : best), null);
     if (next) {
       this.holder = next.id;
       this.last = next.id;
-      this.held = 0;
+      this.closing = 0;
+      this.struck = false;
     }
     return this.holder;
   }
 
-  /** True while the holder has been closing in too long without starting a blow. */
-  approachTimedOut(): boolean {
-    return this.held > MAX_APPROACH;
+  /** He has the turn until his blow is over; a man `alone` with the player strikes again and again. */
+  private keeps({ doing }: Contender, alone: boolean): boolean {
+    if (doing === 'striking') return true;
+    if (doing === 'recovering') return alone;
+    return doing === 'closing' && this.closing <= MAX_APPROACH && (alone || !this.struck);
   }
 
   reset(): void {
     this.holder = null;
     this.gap = 0;
     this.last = null;
+    this.waited.clear();
+  }
+
+  /** How far he is from his turn, m: the nearest goes first, but nobody waits for ever. */
+  private wayOff({ id, distance }: Contender): number {
+    return distance - (this.waited.get(id) ?? 0) * PATIENCE;
   }
 
   private release(around: number): void {

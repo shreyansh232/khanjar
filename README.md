@@ -62,8 +62,8 @@ back, and knife caches in the fort's outer ward refill the kit. The round **mini
 camera: guards are blue (calm), amber (suspicious) or red (hunting), archers are diamonds, the star is your mark.
 
 **Fighting:** Arman faces the man he has locked and steps round him; push toward another man to lock him instead.
-Guards circle, feint and attack one at a time with a readable wind-up (a glint on the blade, the lock ring under him
-turns red). In the last fifth of a second he is committed: step aside and he misses. A block raised early turns a blow
+Guards circle, feint and attack one at a time, turn and turn about, with a readable wind-up (a glint on the blade, the
+lock ring under him turns red). While you cut at one, the blow comes from another. In the last fifth of a second he is committed: step aside and he misses. A block raised early turns a blow
 away; one raised just before it lands (0.2 s) is a **perfect parry** that leaves him reeling and open to a counter for
 longer. You can dodge out of a swing at any time and block once your blade has landed. Guards who keep their blade up
 are battered down by blow after blow, or opened at once with a shove. Weakened guards die to a finisher.

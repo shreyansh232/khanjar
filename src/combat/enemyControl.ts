@@ -6,9 +6,10 @@ import { LONG_STEP, stepSpeed, stillToGo } from '../player/combatMoves';
 import { type Arena, chest, feet } from './arena';
 import type { Blows } from './blows';
 import type { Combatant } from './combatant';
+import type { FighterState } from './fighter';
 import { pace, Stalker } from './stalking';
 import { offAim } from './targeting';
-import { AttackTurns, spreadBearings } from './turns';
+import { AttackTurns, type Contender, spreadBearings } from './turns';
 import { ENEMY, READ } from './tuning';
 
 /** Farther than this from where he should be, a man runs there, m and m/s. */
@@ -16,6 +17,9 @@ const RUNS_FROM = 2.2;
 const RUN_SPEED = 3.6;
 /** An attacker only starts his wind-up once he faces the player this squarely. */
 const ATTACK_FACING = (35 * Math.PI) / 180;
+
+/** What a man's state means for whose turn it is. */
+const DOING: Partial<Record<FighterState, Contender['doing']>> = { ready: 'closing', windup: 'striking', recoil: 'striking', recover: 'recovering' };
 
 export class EnemyControl {
   private readonly turns = new AttackTurns();
@@ -34,12 +38,12 @@ export class EnemyControl {
     const { fighters } = arena;
     arena.applyKnocks(dt);
     arena.shaken = Math.max(0, arena.shaken - dt);
-    const timedOut = this.turns.approachTimedOut();
     const holder = this.turns.update(dt, fighters.map((f) => ({
       id: f.id,
       distance: arena.distanceTo(f.position),
-      ready: f.fighter.state === 'ready' && arena.shaken === 0,
-      busy: f.fighter.attacking || (f.fighter.state === 'ready' && !timedOut),
+      // With friends about, the man under the player's blade defends himself and leaves the blow to them.
+      ready: f.fighter.state === 'ready' && arena.shaken === 0 && !(f.fighter.underTheBlade && fighters.length > 1),
+      doing: DOING[f.fighter.state] ?? 'nothing',
     })));
     const waiting = fighters.filter((f) => f.id !== holder);
     const bearings = spreadBearings(waiting.map((f) => arena.yawTo(f.position)));

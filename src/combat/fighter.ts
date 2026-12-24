@@ -60,6 +60,11 @@ export class EnemyFighter {
     return this.state === 'windup' || this.state === 'recover' || this.state === 'recoil';
   }
 
+  /** The player is cutting at him right now: he has his hands full. */
+  get underTheBlade(): boolean {
+    return this.sincePressed <= READ.handsFull;
+  }
+
   /** Seconds until the blow lands while winding up; Infinity otherwise. */
   get windupLeft(): number {
     return this.state === 'windup' ? this.timer : Infinity;
