@@ -191,5 +191,8 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 - [x] E18 (Node soak) Townsfolk who ran off a step or ledge in a fright hung in the air and walked there: only guards
   were ever brought down. Every body now falls when nothing holds it.
 
+- [ ] E19 (small, with the city) Strollers coming back after a fright step straight to their place with no collision
+  and clip up to a metre into building corners for a moment. The city has far more corners than the bazaar.
+
 Left open in D: the lock-on marker is the mechanics owner's (`combat/targeting.ts`). Mouse sensitivity and volume
 apply; the pause menu's quality setting takes effect only once the visuals branch's renderer is merged.
