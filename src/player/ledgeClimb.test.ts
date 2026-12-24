@@ -28,20 +28,23 @@ function timeToRoof(f: typeof face, u: number): number {
 }
 
 describe('LedgeClimb', () => {
-  it('hangs from the caught ledge with both wrists just under it', () => {
+  it('hangs free from the deep chhajja by both wrists, just under it', () => {
     const climb = new LedgeClimb(face, 0, 0, at(0, 0));
     const step = run(climb, still, 1) as LedgeStep;
-    expect(step.anim).toBe('hang');
+    expect(step.anim).toBe('hangFree');
     expect(step.targets?.handL?.y).toBeCloseTo(face.rows[0].y - RIG.wristBelowGrip);
     expect(step.targets?.handR?.y).toBeCloseTo(face.rows[0].y - RIG.wristBelowGrip);
+    expect(step.targets?.share).toEqual({ handL: 1, handR: 1 });
   });
 
-  it('reaches up one hand at a time', () => {
-    const climb = new LedgeClimb(face, 1, 0, at(1, 0));
-    run(climb, still, 1);
-    climb.update(0.01, { ...still, up: true });
-    const mid = climb.update(0.2, { ...still, up: true }) as LedgeStep;
-    expect(Math.abs(mid.targets!.handL!.y - mid.targets!.handR!.y)).toBeGreaterThan(0.15);
+  it('hangs braced from a string course, hands and soles held and the body left to the clip', () => {
+    const climb = new LedgeClimb(face, 2, 0, at(2, 0));
+    const step = run(climb, still, 1) as LedgeStep;
+    expect(step.anim).toBe('hang');
+    expect(step.targets?.share).toEqual({ handL: 1, handR: 1, footL: 1, footR: 1 });
+    expect(step.targets?.wall).toBeDefined();
+    expect(step.targets?.pelvis).toBeUndefined();
+    expect(step.targets?.footL).toBeUndefined();
   });
 
   it('climbs all the way and mantles over the parapet onto the roof', () => {

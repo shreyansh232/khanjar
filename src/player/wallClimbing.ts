@@ -10,7 +10,8 @@ import { ledgeFaceOf, LEDGE_FACES, type LedgeFace, uOf } from '../world/ledges';
 import { type PlayerBody, RADIUS } from './body';
 import { CLIMB, pushesInto, wallNormal } from './climb';
 import type { WallPlane } from './camera';
-import { LEDGE, LedgeClimb, type Limbs } from './ledgeClimb';
+import { LedgeClimb, type Limbs } from './ledgeClimb';
+import { LEDGE } from './ledgeTuning';
 import { cornerLanding } from './ledgeWrap';
 import { crenelGap } from './parkour';
 import { outAt } from './ledgePose';
@@ -43,6 +44,7 @@ const PULL_AWAY = 0.6;
 
 export interface ClimbFrame {
   anim: AnimName;
+  clipTime?: number;
   targets: LimbTargets | null;
 }
 
@@ -168,7 +170,7 @@ export class WallClimbing {
       // Topping out with a key held rolls straight into a walk across the roof, not a stand-and-wait.
       if (axes.forward !== 0 || axes.strafe !== 0) body.velocity.set(-normal.x * MOVE.walkSpeed, 0, -normal.z * MOVE.walkSpeed);
     }
-    return { anim: step.anim, targets: step.targets };
+    return { anim: step.anim, clipTime: step.clipTime, targets: step.targets };
   }
 
   /** Free-run down at a roof edge: climbs over the parapet into a hang on the wall below. */

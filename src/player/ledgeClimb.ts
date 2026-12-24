@@ -1,44 +1,21 @@
-// Hand-over-hand ledge climbing. Each hand grips a ledge row; moving up, one hand reaches for the
-// next row while the body pulls up, then the other follows. Moves chain without stopping while the
-// direction stays held, shimmying round balconies on its own. The chhajja is climbed onto and the parapet
+// Hand-over-hand ledge climbing. Each hand grips a ledge row; hanging still and reaching up are captured
+// motion (reachUp.ts), the leading hand alternating. Moves chain without stopping while the direction stays
+// held, shimmying round balconies on its own. The chhajja is climbed onto and the parapet
 // at the top is mantled over onto the roof (or lowered over, the other way). A climber can also leap along
 // a row across a gap, and wrap round a building's corner. Outputs the body position, the wrist/foot points
 // for IK, and the base animation.
 import { Vector3 } from 'three';
-import type { AnimName, LimbTargets } from '../core/types';
+import type { AnimName, LimbTargets, Wall } from '../core/types';
 import { CLIMBER, climbU, intervalAt, maxGap, spanFrom } from '../world/ledgeRows';
 import { type LedgeFace, uOf } from '../world/ledges';
 import { Carry } from './carry';
 import { FootPlant, footHold, type Soles, torsoTargets } from './climbPose';
+import { wallOf } from './foothold';
 import { type Frame, type Move, frameOf, newMove, wristsHanging } from './ledgeMoves';
 import { crossesShelf } from './ledgePath';
 import { type Hand, type Pose, bodyPoint, outAt, poseAt } from './ledgePose';
-
-export const LEDGE = {
-  /** A standing body reaches this high with its hands. */
-  standingReach: 2.15,
-  handSpacing: CLIMBER.handSpacing,
-  /** One shimmy step along the ledge, m, and the speed of it, m/s. */
-  shimmyStep: 0.5,
-  shimmySpeed: 1.2,
-  reachTime: 0.55,
-  /** Free-running (run + jump held) climbs this much faster. */
-  fastFactor: 0.62,
-  mountTime: 0.95,
-  mantleTime: 0.95,
-  /** Lowering himself over a roof's edge; he has turned to face the wall this far into it. */
-  lowerTime: 1.2,
-  lowerTurn: 0.36,
-  catchTime: 0.5,
-  /** The next move starts once the current one is this far along (continuous climbing). */
-  chainAt: 0.55,
-  /** A leap along a row covers up to this far, m, taking leapTime. */
-  leapRange: 4,
-  /** How far he swings out from the wall in a leap, clear of a balcony, m. */
-  leapSwing: 0.9,
-  leapTime: 0.6,
-  wrapTime: 0.75,
-} as const;
+import { LEDGE } from './ledgeTuning';
+import { CHAIN_AT } from './reachUp';
 
 export interface ClimbInput { up: boolean; down: boolean; side: number; fast: boolean }
 
@@ -46,6 +23,7 @@ export interface LedgeStep {
   position: Vector3;
   yaw: number;
   anim: AnimName;
+  clipTime?: number;
   targets: LimbTargets | null;
   /** Climbed over the top onto the roof. */
   finished: boolean;
@@ -56,6 +34,10 @@ const UP = new Vector3(0, 1, 0);
 /** Where wrists and ankles are. */
 export interface Limbs { hands: Record<Hand, Vector3>; soles: Soles }
 
+/** What a captured hang holds: braced, everything; under the deep eave, the hands, and the legs hang. */
+const BRACED = { handL: 1, handR: 1, footL: 1, footR: 1 } as const;
+const BY_THE_HANDS = { handL: 1, handR: 1 } as const;
+
 export class LedgeClimb {
   private pose: Pose;
   private move: Move | null;
@@ -64,6 +46,11 @@ export class LedgeClimb {
   private bodyNow: Vector3;
   private handsNow: Record<Hand, Vector3>;
   private plant: FootPlant;
+  private readonly wall: Wall;
+  /** The last frame was captured: the wall has his soles, not `plant`. */
+  private captured = false;
+  /** Seconds since a captured reach came to its end. */
+  private rested = Infinity;
   private dt = 0;
   /** How he moved in the last frame, m/s, and what of it the move under way still has in it. */
   private readonly velocity = new Vector3();
@@ -81,6 +68,7 @@ export class LedgeClimb {
     this.handsNow = limbs?.hands ?? this.overheadHands(from);
     // Going over an edge his feet leave the roof for the holds below; otherwise they step there from where they are.
     this.plant = new FootPlant(face, bodyPoint(face, this.pose), u, entry === 'lower' ? undefined : limbs?.soles);
+    this.wall = wallOf(face);
     this.yawFrom = yaw ?? null;
     if (entry === 'lower') {
       this.move = newMove('lower', this.pose, 'R', LEDGE.lowerTime, this.bodyNow, this.handsNow);
@@ -109,7 +97,10 @@ export class LedgeClimb {
 
   get position(): Vector3 { return this.bodyNow; }
   get wrists(): Record<Hand, Vector3> { return this.handsNow; }
-  get limbs(): Limbs { return { hands: this.handsNow, soles: this.plant.soles }; }
+  get limbs(): Limbs {
+    const { L, R } = this.wall.soles;
+    return { hands: this.handsNow, soles: this.captured ? { L: L.clone(), R: R.clone() } : this.plant.soles };
+  }
   get bodyU(): number { return this.pose.bodyU; }
   get bodyRow(): number { return this.pose.bodyRow; }
   get idle(): boolean { return this.move === null; }
@@ -121,10 +112,10 @@ export class LedgeClimb {
     if (!this.move) {
       const next = this.chooseMove(this.pose);
       if (next === 'drop') return 'drop';
-      if (!next) return this.hanging();
-      this.move = next;
+      if (!next) return this.hanging(dt);
+      this.take(next);
     }
-    return this.advance(this.move, dt);
+    return this.advance(this.move!, dt);
   }
 
   /**
@@ -143,10 +134,15 @@ export class LedgeClimb {
     return true;
   }
 
-  /** Still on the wall: both hands on their grips, feet against it. */
-  private hanging(): LedgeStep {
+  /** Still on the wall: both hands on their grips, feet against it, or hanging free below the deep eave. */
+  private hanging(dt: number): LedgeStep {
     const feet = bodyPoint(this.face, this.pose);
-    return this.output({ feet, wrists: wristsHanging(this.face, this.pose), anim: 'hang', pin: 'all', finished: false });
+    this.rested += dt;
+    feet.y -= LEDGE.settle.sag * Math.sin(Math.PI * Math.min(1, this.rested / LEDGE.settle.time));
+    const wrists = wristsHanging(this.face, this.pose);
+    const { shelf } = this.face.rows[this.pose.bodyRow];
+    const share = shelf ? BY_THE_HANDS : BRACED;
+    return this.output({ feet, wrists, anim: shelf ? 'hangFree' : 'hang', pin: 'clip', share, finished: false });
   }
 
   private chooseMove(pose: Pose): Move | 'drop' | null {
@@ -160,7 +156,7 @@ export class LedgeClimb {
         ? climbU(rows[row], rows[row + 1], u) : null;
       if (target !== null) {
         if (Math.abs(target - u) > 0.02) return this.shimmy(pose, target);
-        return this.climb(poseAt(row + 1, target));
+        return this.climb(pose, poseAt(row + 1, target));
       }
     }
     if (down) {
@@ -168,7 +164,7 @@ export class LedgeClimb {
       const target = climbU(rows[row], rows[row - 1], u);
       if (target !== null) {
         if (Math.abs(target - u) > 0.02) return this.shimmy(pose, target);
-        return this.climb(poseAt(row - 1, target));
+        return this.climb(pose, poseAt(row - 1, target));
       }
     }
     const span = side !== 0 ? intervalAt(rows[row], u) : null;
@@ -181,12 +177,23 @@ export class LedgeClimb {
     return newMove(kind, to, lead, duration, this.bodyNow, this.handsNow);
   }
 
-  /** A vertical move: the leading hand alternates. */
-  private climb(to: Pose): Move {
-    this.lead = this.lead === 'L' ? 'R' : 'L';
-    const move = this.make('reach', to, this.lead, LEDGE.reachTime * this.pace());
-    move.cross = crossesShelf(this.face, move.fromPos.y, bodyPoint(this.face, to).y);
-    if (move.cross) move.duration = LEDGE.mountTime * this.pace();
+  private take(move: Move): void {
+    this.move = move;
+    if (move.kind === 'reach' || move.kind === 'reachUp') this.lead = move.lead;
+  }
+
+  /** A vertical move: the leading hand alternates. Up from hold to hold is captured; mounting and going down are not. */
+  private climb(from: Pose, to: Pose): Move {
+    const lead: Hand = this.lead === 'L' ? 'R' : 'L';
+    const rise = bodyPoint(this.face, to).y;
+    const cross = crossesShelf(this.face, this.bodyNow.y, rise);
+    if (!cross && rise > this.bodyNow.y) {
+      const move = this.make('reachUp', to, lead, this.input.fast ? LEDGE.quickReachUpTime : LEDGE.reachUpTime);
+      move.fromHands = wristsHanging(this.face, from); // his hands are on their holds
+      return move;
+    }
+    const move = this.make('reach', to, lead, (cross ? LEDGE.mountTime : LEDGE.reachTime) * this.pace());
+    move.cross = cross;
     return move;
   }
 
@@ -212,19 +219,22 @@ export class LedgeClimb {
       this.pose = m.to;
       this.move = null;
       if (m.kind === 'leap') this.plant = new FootPlant(this.face, bodyPoint(this.face, m.to), m.to.bodyU);
+      if (m.kind === 'reachUp') this.rested = 0;
       this.yawFrom = null;
     }
     const step = this.output(frame, m);
-    if (m.kind === 'reach' && m.t >= LEDGE.chainAt && m.t < 1) this.chain(m);
+    const due = m.kind === 'reachUp' ? CHAIN_AT[m.lead] : m.kind === 'reach' ? LEDGE.chainAt : 1;
+    if (m.t >= due && m.t < 1) this.chain(m);
     return step;
   }
 
   /** Starts the next move before this one settles, from where the limbs are now and at the speed he has. */
   private chain(m: Move): void {
     const next = this.chooseMove(m.to);
-    if (!next || next === 'drop') return;
+    // A captured reach sets out with his hands on their holds, so it waits for a move that leaves them there.
+    if (!next || next === 'drop' || (next.kind === 'reachUp' && m.kind !== 'reachUp')) return;
     this.pose = m.to;
-    this.move = next;
+    this.take(next);
     this.carry.start(frameOf(this.face, next).feet.multiplyScalar(-1).add(this.bodyNow), this.velocity);
   }
 
@@ -233,12 +243,15 @@ export class LedgeClimb {
     this.bodyNow = frame.feet.clone();
     this.handsNow = frame.wrists;
     const yaw = this.yawFrom !== null && move ? turn(this.yawFrom, this.yaw, move.kind === 'lower' ? move.t / LEDGE.lowerTurn : move.t) : this.yaw;
-    return { position: frame.feet, yaw, anim: frame.anim, targets: this.targets(frame, yaw - this.yaw), finished: frame.finished };
+    const targets = this.targets(frame, yaw - this.yaw);
+    return { position: frame.feet, yaw, anim: frame.anim, clipTime: frame.clipTime, targets, finished: frame.finished };
   }
 
   /** `turning`: how far he is still turned away from this wall, radians; his trunk turns with him. */
   private targets(frame: Frame, turning: number): LimbTargets | null {
     const { feet, wrists, pin, share, soles: placed } = frame;
+    this.handOverSoles(pin === 'clip');
+    if (pin === 'clip') return { handL: wrists.L, handR: wrists.R, share, wall: this.wall };
     if (pin === 'none') return placed ? { footL: placed.L, footR: placed.R, share } : null;
     const u = uOf(this.face, feet);
     const hands = { handL: wrists.L, handR: wrists.R };
@@ -251,6 +264,21 @@ export class LedgeClimb {
     const goal = this.move ? bodyPoint(this.face, this.move.to) : feet;
     const soles = this.plant.update(this.face, feet, u, this.dt, goal, placed);
     return { ...hands, ...torso, footL: soles.L, footR: soles.R, share };
+  }
+
+  /** Between a captured move and one posed by hand, the feet go on from where the other left them. */
+  private handOverSoles(captured: boolean): void {
+    if (captured === this.captured) return;
+    this.captured = captured;
+    const { L, R } = this.wall.soles;
+    if (captured) {
+      const planted = this.plant.soles;
+      L.copy(planted.L);
+      R.copy(planted.R);
+    } else {
+      this.plant.stand(-1, L);
+      this.plant.stand(1, R);
+    }
   }
 
   private overheadHands(feet: Vector3): Record<Hand, Vector3> {

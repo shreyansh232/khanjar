@@ -5,11 +5,14 @@ import type { CollisionWorld } from './collision';
 import type { Surface } from './events';
 import type { Input } from './input';
 
-/** `climb` is one hand-over-hand hop (play once per hold); `hang` holds still on a wall; `roll` breaks a hard landing. */
+/** `climb` is one hand-over-hand hop (play once per hold); `hang` holds braced on a wall; `roll` breaks a hard landing. */
 export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die'
   | CombatAnim | StoryAnim | MoveAnim;
-/** `land` takes the weight of a hard landing: down on the knees and up again. */
-export type MoveAnim = 'land';
+/**
+ * `land` takes the weight of a hard landing: down on the knees and up again. On a wall, `hangFree` hangs with the legs
+ * below him (under a deep eave) and `reachUpR` / `reachUpL` climb one hold up, that hand leading.
+ */
+export type MoveAnim = 'land' | 'hangFree' | 'reachUpR' | 'reachUpL';
 /** Cutscene poses: `kneel` crouches low beside someone, `talk` gestures while speaking. */
 export type StoryAnim = 'kneel' | 'talk';
 /**
@@ -35,7 +38,23 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   share?: Partial<Record<'handL' | 'handR' | 'footL' | 'footR', number>>;
   /** A cut that lands is turned this much (0..1) onto the man in front of him. */
   aimed?: number;
+  /**
+   * A captured climb: the trunk, elbows and knees are the clip's own, and each limb is on its hold exactly as far as
+   * `share` says. A foot given a share and no point stands where `wall` puts the place the clip has it.
+   */
+  wall?: Wall;
 };
+
+/** The stone a captured climb is on. */
+export interface Wall {
+  /** Out of the stone (unit), and a point on its face. */
+  readonly normal: Vector3;
+  readonly face: Vector3;
+  /** Writes into `out` where his ankle stands when the clip has it at `ankle`: on the stone, or on a ledge there. */
+  foothold(ankle: Vector3, out: Vector3): void;
+  /** Where his ankles are as posed, kept by whoever poses him: the next move starts from there. */
+  readonly soles: Record<'L' | 'R', Vector3>;
+}
 
 /** A step he throws himself into: the way his body still has to go (world, ground plane) and the seconds until his front foot must be down. */
 export interface LongStep { x: number; z: number; left: number; into: AnimName }

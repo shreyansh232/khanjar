@@ -47,7 +47,6 @@ export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
   roll: { from: 0.36, to: 1.3, rate: 1.2 },
   land: { from: 0.05, rate: 1.15, recovers: true },
   climb: { rate: 1.3, upright: true },
-  hang: { rate: 0.5 },
 };
 
 /** What the raised arms and the torso take from a move laid over stepping legs. */

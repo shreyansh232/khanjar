@@ -26,7 +26,9 @@ const GAITS: ReadonlySet<AnimName> = new Set([...STRIDE, 'guard']);
 const AIRBORNE: ReadonlySet<AnimName> = new Set(['jump', 'fall']);
 /** How fast his pose in the air follows how fast he rises or drops, 1/s: a hand on a ledge stops his fall in one frame, his legs take longer. */
 const RISE_FOLLOW = 22;
-const OFF_HIS_FEET: ReadonlySet<AnimName> = new Set(['jump', 'fall', 'roll', 'dodge', 'die', 'knockback', 'climb', 'hang']);
+const OFF_HIS_FEET: ReadonlySet<AnimName> = new Set([
+  'jump', 'fall', 'roll', 'dodge', 'die', 'knockback', 'climb', 'hang', 'hangFree', 'reachUpR', 'reachUpL',
+]);
 /** An inertial blend reads as long as a crossfade when it is given this much more time. */
 const BLEND_PER_FADE = 1.5;
 /** Moving faster than this cuts a finished blow's recovery short, m/s. */

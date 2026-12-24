@@ -1,6 +1,7 @@
 // The moves a climber makes between holds, as pure frames: where the body and wrists are at progress t.
-// A reach moves one hand then the other up (or along) the wall; the mantle pulls over the parapet, and
-// lowering goes the other way (lowerMove.ts); a leap crosses a gap in a row; a wrap goes round a corner.
+// An upward reach is captured (reachUp.ts); a reach moves one hand then the other along or down the wall, and mounts the
+// chhajja; the mantle pulls over the parapet, and lowering goes the other way (lowerMove.ts); a leap crosses a gap in a
+// row; a wrap goes round a corner.
 import { Vector3 } from 'three';
 import { events } from '../core/events';
 import type { AnimName, LimbTargets } from '../core/types';
@@ -9,9 +10,10 @@ import { type LedgeFace, facePoint, uOf } from '../world/ledges';
 import { type Bend, leanedShoulder } from './climbPose';
 import { bodyPath, mantlePath, PARAPET_GRIP, ramp, smooth } from './ledgePath';
 import { lowerFrame } from './lowerMove';
+import { reachUpFrame } from './reachUp';
 import { type Hand, type Pose, bodyPoint, withinReach, wristTarget } from './ledgePose';
 
-export type MoveKind = 'catch' | 'reach' | 'mantle' | 'lower' | 'leap' | 'wrap';
+export type MoveKind = 'catch' | 'reach' | 'reachUp' | 'mantle' | 'lower' | 'leap' | 'wrap';
 
 export interface Move {
   kind: MoveKind;
@@ -31,13 +33,18 @@ export interface Move {
   swing: Vector3;
 }
 
-/** Which limbs the IK pins: everything, the hands only (feet free), or nothing (the stance settles on its own). */
-export type Pin = 'all' | 'hands' | 'none' | 'legs-follow';
+/**
+ * Which limbs the IK pins: everything, the hands only (feet free), nothing (the stance settles on its own), or what a
+ * captured climb's `share` names, with the body left as the clip has it.
+ */
+export type Pin = 'all' | 'hands' | 'none' | 'legs-follow' | 'clip';
 
 export interface Frame {
   feet: Vector3;
   wrists: Record<Hand, Vector3>;
   anim: AnimName;
+  /** The moment of the clip to show, s, for a captured move; the clip runs by itself when absent. */
+  clipTime?: number;
   pin: Pin;
   /** Where his ankles are when they are on something else than a hold, or on their way there. */
   soles?: Partial<Record<Hand, Vector3>>;
@@ -62,6 +69,7 @@ export function frameOf(face: LedgeFace, m: Move): Frame {
     case 'mantle': return mantleFrame(face, m);
     case 'lower': return lowerFrame(face, m);
     case 'leap': return leapFrame(face, m);
+    case 'reachUp': return reachUpFrame(face, m);
     default: return reachFrame(face, m);
   }
 }

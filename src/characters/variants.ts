@@ -46,7 +46,7 @@ const SKIN_TONES = [0xffffff, 0xe2d2c4, 0xc4aa96, 0xf6e6d6] as const;
 
 const BASE_CLIPS: Record<AnimName, ClipName> = {
   idle: 'Idle_Loop', walk: 'Walk_Fwd', run: 'Jog_Fwd_Loop', jump: 'Jump_Start', fall: 'Jump_Loop',
-  climb: 'ClimbUp_1m_RM', hang: 'Idle_Loop', roll: 'Roll', stab: 'Stab_Hook', die: 'Death01',
+  climb: 'ClimbUp_1m_RM', hang: 'Idle_Loop', hangFree: 'Idle_Loop', reachUpR: 'Idle_Loop', reachUpL: 'Idle_Loop', roll: 'Roll', stab: 'Stab_Hook', die: 'Death01',
   guard: 'Sword_Idle', block: 'Sword_Block', slash1: 'Cut_A', slash2: 'Cut_B', slash3: 'Cut_C',
   jab: 'Punch_Jab', cross: 'Punch_Cross', heavy: 'Cut_Overhead', counter: 'Counter_Cut', finisher: 'Cut_C',
   shove: 'Punch_Cross', hitChest: 'Hit_Chest', hitHead: 'Hit_Head', knockback: 'Hit_Knockback',

@@ -1,5 +1,6 @@
 import { Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import type { Wall } from '../core/types';
 import { LimbPins } from './pins';
 
 const DT = 1 / 60;
@@ -41,5 +42,47 @@ describe('LimbPins', () => {
       last = at('calf_l');
     }
     expect(last.x - ahead.x).toBeGreaterThan(0.15);
+  });
+
+  /** A wall facing back at him, `z` m in front: a sole stands 0.1 off it. */
+  const stone = (z: number): Wall => ({
+    normal: new Vector3(0, 0, -1),
+    face: new Vector3(0, 0, z),
+    foothold: (ankle, out) => out.copy(ankle).setZ(z - 0.1),
+    soles: { L: new Vector3(), R: new Vector3() },
+  });
+
+  it('holds a planted sole to the millimetre while the body moves over it', () => {
+    const { root, pose, at } = climber();
+    const pins = new LimbPins(root);
+    pins.targets = { share: { footL: 1 }, wall: stone(0.4) };
+    const hold = new Vector3();
+    for (let i = 0; i < 40; i++) {
+      root.position.set(0, Math.max(0, i - 20) * 0.005, 0);
+      pose();
+      pins.apply(DT, true);
+      if (i === 20) hold.copy(at('foot_l'));
+      if (i > 20) expect(at('foot_l').distanceTo(hold), `frame ${i}`).toBeLessThan(0.001);
+    }
+    expect(pins.targets.wall!.soles.L.distanceTo(hold)).toBeLessThan(0.001);
+    expect(hold.z).toBeCloseTo(0.3, 2);
+  });
+
+  it('keeps the clip\'s bend of the knee, and swings it aside only out of the stone', () => {
+    const knee = (z: number): Vector3 => {
+      const { root, pose, at } = climber();
+      const pins = new LimbPins(root);
+      pins.targets = { share: { footL: 1 }, wall: stone(z) };
+      for (let i = 0; i < 30; i++) {
+        pose();
+        pins.apply(DT, true);
+      }
+      return at('calf_l');
+    };
+    const clear = knee(0.6);
+    expect(Math.abs(clear.x - 0.1)).toBeLessThan(0.08);
+    const near = knee(0.3);
+    expect(0.3 - near.z).toBeGreaterThan(0.05);
+    expect(near.x).toBeGreaterThan(0.15);
   });
 });

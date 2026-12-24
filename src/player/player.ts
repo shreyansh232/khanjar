@@ -280,7 +280,7 @@ class PlayerController implements Player {
     const axes = this.ctx.input.moveAxes();
     const frame = this.climbing.update(this.body, dt, inputDirection(this.camera.yaw, axes.forward, axes.strafe), axes);
     this.currentGait = 'idle';
-    this.figure.play(frame.anim, { fade: 0.15 });
+    this.figure.show(frame.anim, frame.clipTime, 0.15);
     this.character.setLimbTargets(this.body.mode === 'climb' ? frame.targets : null);
   }
 

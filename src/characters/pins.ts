@@ -1,11 +1,13 @@
 // Hands and feet pinned to world points on top of the animation, and the torso hung between them: climbing, drawing a bow.
-import { Object3D, Vector3 } from 'three';
+import { Object3D, Quaternion, Vector3 } from 'three';
 import type { LimbTargets } from '../core/types';
 import { findTorso, leanSpine, placePelvis, type Torso } from './bodyPose';
 import { BladeArm } from './bladeArm';
 import { type Limb, solveTwoBone } from './ik';
+import { type Joint, solveClear, standingPole, wallPole } from './limbBend';
 import type { Playback } from './motion/clipTable';
 import { Palm } from './palm';
+import { Planted } from './planted';
 
 /** How fast the climber's torso pose blends in (when a hold is taken) and out (over the parapet: slower, so he straightens up rather than pops), per second. */
 const BODY_POSE_IN = 9;
@@ -14,12 +16,6 @@ const BODY_POSE_OUT = 3.5;
 /** How fast a limb goes onto its hold and off it again, per second. */
 const HOLD_IN = 9;
 const HOLD_OUT = 6;
-
-/**
- * On a wall his knees and elbows point this way from hip and shoulder: up, out to the side, and ahead. Straight ahead they
- * would be in the stone; bent as the clip has them, they would flip over whenever a hand passes the shoulder.
- */
-const ON_A_WALL = { knee: { up: 0.35, out: 0.8, ahead: 0.35 }, elbow: { up: -0.4, out: 0.6, ahead: -0.3 } } as const;
 
 const LIMB_KEYS = ['handL', 'handR', 'footL', 'footR'] as const;
 type LimbKey = (typeof LIMB_KEYS)[number];
@@ -34,22 +30,28 @@ const FORWARD = new Vector3();
 const TARGET = new Vector3();
 const PELVIS = new Vector3();
 const CHEST = new Vector3();
-const POLE = new Vector3();
 const HOLD = new Vector3();
-const JOINT = new Vector3();
-const WALL_BEND = new Vector3();
+const ANKLE = new Vector3();
+const AS_POSED = new Quaternion();
+const PARENT = new Quaternion();
 
 const NOWHERE = [0, 0] as const;
 
 /** One limb on its hold: how much of it, and where that is in the root's frame, for when it lets go. */
 interface Grip { on: number; readonly at: Vector3 }
 
+/** A sole the climb's wall is placing; `taken` while it is. */
+interface Sole extends Planted { taken: boolean }
+const sole = (): Sole => Object.assign(new Planted(), { taken: false });
+
 export class LimbPins {
   targets: LimbTargets | null = null;
   private readonly limbs: Partial<Record<LimbKey, Limb>> = {};
+  private readonly joints: Partial<Record<LimbKey, Joint>> = {};
   private readonly grips = Object.fromEntries(LIMB_KEYS.map((key) => [key, { on: 0, at: new Vector3() }])) as Record<LimbKey, Grip>;
   private readonly torso: Torso | null;
   private readonly palms: Partial<Record<LimbKey, Palm>> = {};
+  private readonly soles: Partial<Record<LimbKey, Sole>> = { footL: sole(), footR: sole() };
   private readonly sword: BladeArm | null;
   private bodyWeight = 0;
   /** The torso targets last given, in the root's frame. */
@@ -60,7 +62,11 @@ export class LimbPins {
     this.torso = findTorso(root);
     for (const key of LIMB_KEYS) {
       const [r, m, e] = LIMB_BONES[key].map((n) => root.getObjectByName(n));
-      if (r && m && e) this.limbs[key] = { root: r, mid: m, end: e };
+      if (r && m && e) {
+        const limb = { root: r, mid: m, end: e };
+        this.limbs[key] = limb;
+        this.joints[key] = { limb, arm: key === 'handL' || key === 'handR', left: key === 'handL' || key === 'footL' };
+      }
       const palm = e && key.startsWith('hand') ? Palm.of(e) : null;
       if (palm) this.palms[key] = palm;
     }
@@ -108,37 +114,61 @@ export class LimbPins {
   /** Every limb on its hold, on its way there or on its way off. */
   private pinLimbs(dt: number): void {
     const { root, targets } = this;
+    const wall = targets?.wall;
     const ahead = FORWARD.set(0, 0, 1).applyQuaternion(root.quaternion);
     for (const key of LIMB_KEYS) {
-      const [grip, limb, target] = [this.grips[key], this.limbs[key], targets?.[key]];
-      const wanted = target ? targets?.share?.[key] ?? targets?.ease ?? 1 : 0;
-      grip.on = wanted > grip.on ? Math.min(wanted, grip.on + HOLD_IN * dt) : Math.max(wanted, grip.on - HOLD_OUT * dt);
-      if (!limb || grip.on <= 0) continue;
-      if (target) root.worldToLocal(grip.at.copy(target));
-      const hold = root.localToWorld(HOLD.copy(grip.at));
-      solveTwoBone(limb, limb.end.getWorldPosition(TARGET).lerp(hold, grip.on), this.bendOf(key, limb, ahead, grip.on));
-      if (targets?.palm) this.palms[key]?.lay(targets.palm, ahead, grip.on);
+      const [grip, limb, share] = [this.grips[key], this.limbs[key], targets?.share?.[key]];
+      const planted = this.footOn(key, limb, share, dt);
+      const target = targets?.[key] ?? planted;
+      const wanted = target ? share ?? targets?.ease ?? 1 : 0;
+      // A captured climb times its limbs itself.
+      if (wall && share !== undefined) grip.on = wanted;
+      else grip.on = wanted > grip.on ? Math.min(wanted, grip.on + HOLD_IN * dt) : Math.max(wanted, grip.on - HOLD_OUT * dt);
+      if (!limb) continue;
+      if (grip.on > 0) {
+        if (target) root.worldToLocal(grip.at.copy(target));
+        const hold = root.localToWorld(HOLD.copy(grip.at));
+        this.bend(this.joints[key]!, limb.end.getWorldPosition(TARGET).lerp(hold, grip.on), ahead, grip.on);
+        if (targets?.palm) this.palms[key]?.lay(targets.palm, ahead, grip.on);
+      }
+      if (wall && (key === 'footL' || key === 'footR')) limb.end.getWorldPosition(wall.soles[key === 'footL' ? 'L' : 'R']);
     }
   }
 
-  /**
-   * The point its joint bends toward: elbows back and down, knees ahead; on a wall both go out to the side, as far as the
-   * limb is `on` its hold, or the knee would jump there while the foot is still on its way.
-   */
-  private bendOf(key: LimbKey, limb: Limb, ahead: Vector3, on: number): Vector3 {
-    const arm = key === 'handL' || key === 'handR';
-    if (this.bodyWeight <= 0) {
-      limb.mid.getWorldPosition(POLE).addScaledVector(ahead, arm ? -0.4 : 0.5).y += arm ? -0.3 : 0.1;
-      return POLE;
+  /** Where the climb's wall stands this foot, when the move gives it a share and no place of its own. */
+  private footOn(key: LimbKey, limb: Limb | undefined, share: number | undefined, dt: number): Vector3 | undefined {
+    const sole = this.soles[key];
+    if (!sole) return undefined;
+    const wall = this.targets?.wall;
+    if (!wall || !limb || share === undefined || this.targets?.[key]) {
+      sole.taken = false;
+      return undefined;
     }
-    const way = arm ? ON_A_WALL.elbow : ON_A_WALL.knee;
-    const out = key === 'handL' || key === 'footL' ? way.out : -way.out;
-    limb.root.getWorldPosition(JOINT);
-    WALL_BEND.copy(ahead).multiplyScalar(way.ahead);
-    WALL_BEND.x += ahead.z * out;
-    WALL_BEND.z -= ahead.x * out;
-    WALL_BEND.y += way.up;
-    const own = limb.mid.getWorldPosition(POLE).sub(JOINT).normalize();
-    return own.lerp(WALL_BEND.normalize(), on).add(JOINT);
+    limb.end.getWorldPosition(ANKLE);
+    if (!sole.taken) {
+      const grip = this.grips[key];
+      sole.take(grip.on > 0 ? this.root.localToWorld(HOLD.copy(grip.at)) : ANKLE);
+      sole.taken = true;
+    }
+    return sole.hold(wall, ANKLE, share, dt);
+  }
+
+  /**
+   * Bends the limb to `goal`. On a captured climb the joint bends as the clip has it and the hand or sole keeps its
+   * turn; a torso posed by hand takes its joints with it for as long as it shows.
+   */
+  private bend(joint: Joint, goal: Vector3, ahead: Vector3, on: number): void {
+    const { limb } = joint;
+    const wall = this.targets?.wall;
+    const forced = this.bodyWeight * on;
+    if (!wall) {
+      solveTwoBone(limb, goal, this.bodyWeight > 0 ? wallPole(joint, ahead, forced) : standingPole(joint, ahead));
+      return;
+    }
+    limb.end.getWorldQuaternion(AS_POSED);
+    solveClear(joint, goal, wallPole(joint, ahead, forced), wall, ahead);
+    limb.end.parent!.getWorldQuaternion(PARENT).invert();
+    limb.end.quaternion.copy(PARENT.multiply(AS_POSED));
+    limb.end.updateMatrixWorld(true);
   }
 }
