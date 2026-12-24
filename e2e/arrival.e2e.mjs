@@ -63,6 +63,9 @@ try {
     }));
     check('and shows how far it is', moved.share > 0 && moved.share < 100, moved);
     await page.screenshot({ path: join(SHOTS, 'arrival-2-asked.png') });
+    const told = page.waitForFunction(() => /graphics/.test(document.querySelector('.kh-status')?.textContent), null, { timeout: 90_000 });
+    check('then says that it prepares the graphics', await told.then(() => true, () => false));
+    await page.screenshot({ path: join(SHOTS, 'arrival-2b-graphics.png') });
     check('then opens by itself', await playing(page));
     check('with its sound on', await page.evaluate(() => window.__khanjar.audio.contextState) === 'running');
     await page.waitForTimeout(500);

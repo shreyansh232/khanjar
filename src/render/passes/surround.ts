@@ -159,6 +159,10 @@ export class SurroundPass {
     this.gather.uniforms.texel.value.set(2 / w, 2 / h);
   }
 
+  compile(renderer: WebGLRenderer): Promise<unknown>[] {
+    return [this.measure, this.gather, this.blur].map((pass) => pass.compile(renderer));
+  }
+
   render(renderer: WebGLRenderer, depth: Texture, camera: PerspectiveCamera, sun: SunRig): void {
     this.measure.uniforms.depthMap.value = depth;
     this.measure.uniforms.nearFar.value.set(camera.near, camera.far);

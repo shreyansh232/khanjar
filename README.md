@@ -93,8 +93,11 @@ node e2e/fort.e2e.mjs                  # the fort road, walls, rampart, stairs a
 node e2e/tools/tour.mjs [outDir]       # fixed-camera screenshots of the world for visual review
 node e2e/tools/filmstrip.mjs fight-counter 24 0.08   # slow-motion contact sheet of a move (see scenarios.mjs)
 node e2e/tools/coldstart.mjs dist      # what a first visit over 20 Mbit/s fetches, how long it waits, and what the graphics card holds
+                                       # its shaders are new to the machine, as a player's are; --warm keeps those the system knows
 npm run build      # static build in dist/ — deploy anywhere (Vercel, Netlify, itch.io)
 ```
+
+Installing a browser for the tests: always set `PLAYWRIGHT_SKIP_BROWSER_GC=1`, or Playwright's installer also deletes every browser in the shared cache that no registered Playwright copy asks for.
 
 Code map: `src/open.ts` (the way in: title page first, then the game) · `src/core` (contracts, collision, input) · `src/world` (map layout + visuals) ·
 `src/render` · `src/characters` · `src/player` · `src/ai` · `src/game` · `src/ui`.
