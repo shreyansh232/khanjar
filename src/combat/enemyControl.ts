@@ -41,8 +41,7 @@ export class EnemyControl {
     const holder = this.turns.update(dt, fighters.map((f) => ({
       id: f.id,
       distance: arena.distanceTo(f.position),
-      // With friends about, the man under the player's blade defends himself and leaves the blow to them.
-      ready: f.fighter.state === 'ready' && arena.shaken === 0 && !(f.fighter.underTheBlade && fighters.length > 1),
+      ready: f.fighter.state === 'ready' && arena.shaken === 0 && !f.fighter.underTheBlade,
       doing: DOING[f.fighter.state] ?? 'nothing',
     })));
     const waiting = fighters.filter((f) => f.id !== holder);

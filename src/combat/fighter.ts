@@ -60,7 +60,7 @@ export class EnemyFighter {
     return this.state === 'windup' || this.state === 'recover' || this.state === 'recoil';
   }
 
-  /** The player is cutting at him right now: he has his hands full. */
+  /** The player is cutting at him right now: he defends himself first, and leaves the next blow to his friends. */
   get underTheBlade(): boolean {
     return this.sincePressed <= READ.handsFull;
   }

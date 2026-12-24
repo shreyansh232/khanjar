@@ -14,15 +14,15 @@ export interface Contender {
 
 /** A second of waiting counts for this much nearness, m: the two nearest would else share all the blows between them. */
 const PATIENCE = 0.6;
-/** Longest a fighter may spend closing in before the turn passes on (e.g. the player is out of reach), s. */
-const MAX_APPROACH = 3;
+/** A fighter still closing in this long after he got the turn loses it (e.g. the player is out of reach), s. */
+const MAX_TURN = 3;
 
 export class AttackTurns {
   /** Id of the fighter whose turn it is, or null during the gap between attacks. */
   holder: number | null = null;
   private gap = 0;
-  /** Seconds the holder has been closing in, and whether he has had his blow. */
-  private closing = 0;
+  /** Seconds the holder has had the turn, and whether he has had his blow. */
+  private held = 0;
   private struck = false;
   private last: number | null = null;
   /** Seconds since each man in the fight last had the turn, or joined it. */
@@ -33,7 +33,7 @@ export class AttackTurns {
   /** Call every frame with the engaged fighters; returns the holder. */
   update(dt: number, contenders: readonly Contender[]): number | null {
     const current = contenders.find((c) => c.id === this.holder);
-    this.closing = current?.doing === 'closing' ? this.closing + dt : 0;
+    this.held += dt;
     if (current?.doing === 'striking') this.struck = true;
     this.waited = new Map(contenders.map(({ id }) => [id, id === this.holder ? 0 : (this.waited.get(id) ?? 0) + dt]));
     if (current && this.keeps(current, contenders.length === 1)) return this.holder;
@@ -46,17 +46,17 @@ export class AttackTurns {
     if (next) {
       this.holder = next.id;
       this.last = next.id;
-      this.closing = 0;
+      this.held = 0;
       this.struck = false;
     }
     return this.holder;
   }
 
-  /** He has the turn until his blow is over; a man `alone` with the player strikes again and again. */
+  /** He has the turn until his blow is over; a man `alone` with the player strikes again and again, then takes breath. */
   private keeps({ doing }: Contender, alone: boolean): boolean {
     if (doing === 'striking') return true;
     if (doing === 'recovering') return alone;
-    return doing === 'closing' && this.closing <= MAX_APPROACH && (alone || !this.struck);
+    return doing === 'closing' && this.held <= MAX_TURN && (alone || !this.struck);
   }
 
   reset(): void {
