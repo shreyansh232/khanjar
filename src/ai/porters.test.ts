@@ -2,8 +2,11 @@ import { Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CollisionWorld } from '../core/collision';
 import type { GameContext } from '../core/types';
+import { addLayoutColliders } from '../world/colliders';
+import { FORT_PLAN } from '../world/fortPlan';
 import type { Vec2 } from '../world/layout';
 import { distanceXZ } from './geometry';
+import { pathfinderFor } from './pathfinder';
 import { newWalker, Porters, turnBack, walkAlong } from './porters';
 import { PLAYER_SPACE } from './separation';
 
@@ -74,5 +77,40 @@ describe('Porters', () => {
     expect(porters.positions[0].z).toBeLessThan(before - 5);
     run(30);
     expect(porters.positions[0].z).toBeGreaterThan(before);
+  });
+});
+
+describe('the porters on their road into the fort', () => {
+  it('never walk on the spot against something that stands by it', () => {
+    const collision = new CollisionWorld();
+    addLayoutColliders(collision);
+    const anims = new Map<Object3D, string>();
+    const character = () => {
+      const root = new Object3D();
+      return { root, play: (name: string) => anims.set(root, name), matchSpeed: () => undefined, standOn: () => undefined, onFootfall: () => undefined, update: () => undefined };
+    };
+    const porters = new Porters({ collision, camera: new PerspectiveCamera(), scene: { add: () => undefined }, characters: { create: character } } as unknown as GameContext, FORT_PLAN.porterRoute);
+    const men = porters.living;
+    const stuck: string[] = [];
+    // Ground covered, not ground gained: a man changing places as his group turns round ends where he began.
+    const marks = men.map((man) => ({ man, last: man.position.clone(), covered: 0, walking: true }));
+    const step = 1 / 30;
+    // Long enough for both groups to go to the magazine and back.
+    for (let frame = 1; frame <= 150 / step; frame++) {
+      pathfinderFor(collision).tick();
+      porters.update(step, []);
+      for (const mark of marks) {
+        const { root } = (mark.man as unknown as { character: { root: Object3D } }).character;
+        if (anims.get(root) !== 'walk') mark.walking = false;
+        mark.covered += mark.man.position.distanceTo(mark.last);
+        mark.last.copy(mark.man.position);
+        if (frame % 90) continue;
+        const { x, z } = mark.man.position;
+        if (mark.walking && mark.covered < 0.6) stuck.push(`${x.toFixed(1)}, ${z.toFixed(1)}`);
+        mark.covered = 0;
+        mark.walking = true;
+      }
+    }
+    expect([...new Set(stuck)]).toEqual([]);
   });
 });
