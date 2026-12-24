@@ -63,11 +63,11 @@ const FLAT = [128, 128, 200] as const;
 
 function colorOf(name: TextureName): Texture {
   const [r, g, b] = new Color(...MEAN[name]).convertLinearToSRGB().toArray().map((v) => Math.round(v * 255));
-  return picture(`world/${name}_c.webp`, { srgb: true, repeat: true, standIn: [r, g, b] });
+  return picture(`world/${name}_c.webp`, { srgb: true, repeat: true, packed: true, standIn: [r, g, b] });
 }
 
 function detailOf(name: TextureName): Texture {
-  return picture(`world/${name}_n.webp`, { repeat: true, standIn: FLAT });
+  return picture(`world/${name}_n.webp`, { repeat: true, packed: true, standIn: FLAT });
 }
 
 export async function surfaceMaterial(name: string, s: Surface): Promise<MeshStandardMaterial> {

@@ -1,10 +1,10 @@
 // Textures that can be used before their files have come. Each starts as one flat colour; when its picture arrives it
-// is decoded in a worker and handed to the graphics card, one a frame, so no frame waits for it. Materials hold on to
-// the same Texture all along and never notice.
+// is made ready by a worker (picture.worker.ts) and handed to the graphics card, one a frame, so no frame waits for it.
+// Materials hold on to the same Texture all along and never notice.
 import {
-  LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType, type Material, type WebGLRenderer,
+  LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBA_BPTC_Format, RGBAFormat, SRGBColorSpace, Texture, UnsignedByteType, type Material, type WebGLRenderer,
 } from 'three';
-import { decode } from './decode';
+import { prepare, type Prepared } from './decode';
 import { nextFrame } from './frames';
 import { fetchFile, NEED, reorder } from './line';
 
@@ -12,6 +12,8 @@ export interface PictureLook {
   /** Colour, stored for the eye; otherwise plain numbers (normals, roughness, slopes). */
   readonly srgb?: boolean;
   readonly repeat?: boolean;
+  /** Kept packed on the graphics card, a quarter as large, where the card can read it. For opaque pictures only. */
+  readonly packed?: boolean;
   readonly anisotropy?: number;
   /** The file's top row comes first, as in GLB files; otherwise the bottom row. */
   readonly topRowFirst?: boolean;
@@ -129,12 +131,13 @@ function blank({ srgb, repeat, anisotropy = 4, standIn = [128, 128, 128] }: Pict
 
 async function bring(made: Picture): Promise<void> {
   try {
-    const bitmap = await decode(new Blob([await fetchFile(made.path, made.need)]), !made.look.topRowFirst);
+    const file = new Blob([await fetchFile(made.path, made.need)]);
+    const prepared = await prepare(file, !made.look.topRowFirst, packing(made.look));
     const gl = await new Promise<WebGLRenderer>((go) => {
       queue.push({ made, go });
       void callUp();
     });
-    hang(gl, made, bitmap);
+    hang(gl, made, prepared);
   } catch (err) {
     if (made.need === NEED.opening) throw err;
     console.warn('a picture did not come:', err); // its flat colour stays: a plain wall, not a hole
@@ -153,11 +156,24 @@ async function callUp(): Promise<void> {
   calling = false;
 }
 
+/** As what a picture is packed, if the card reads packed ones. */
+function packing({ packed, srgb }: PictureLook): 'colour' | 'numbers' | undefined {
+  if (!packed || !renderer?.extensions.has('EXT_texture_compression_bptc')) return undefined;
+  return srgb ? 'colour' : 'numbers';
+}
+
 /** Puts the real image into the texture and all its copies, which share it, and sends it up now. */
-function hang(gl: WebGLRenderer, { copies }: Picture, bitmap: ImageBitmap): void {
+function hang(gl: WebGLRenderer, { copies }: Picture, prepared: Prepared): void {
   for (const copy of copies) copy.dispose(); // the card's one-pixel texture cannot grow
-  copies[0].image = bitmap;
+  if ('bitmap' in prepared) {
+    copies[0].image = prepared.bitmap;
+  } else {
+    const [{ width, height }] = prepared.blocks;
+    copies[0].image = { width, height };
+    for (const copy of copies) Object.assign(copy, { isCompressedTexture: true, format: RGBA_BPTC_Format, mipmaps: prepared.blocks, generateMipmaps: false });
+  }
   for (const copy of copies) copy.needsUpdate = true;
   for (const copy of copies) gl.initTexture(copy);
-  bitmap.close();
+  if ('bitmap' in prepared) prepared.bitmap.close();
+  else for (const copy of copies) copy.mipmaps = [];
 }
