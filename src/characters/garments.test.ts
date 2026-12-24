@@ -1,11 +1,13 @@
-import { readFileSync } from 'node:fs';
 import type { BufferAttribute, SkinnedMesh } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PERSON_IDS, type PersonId } from './variants';
 
 /** Points nearer than this in the cut of the cloth, m, belong to one fold or to two that touch. */
 const TOUCHING = 0.04;
+
+// The project has no Node types, and nothing but this file reads from the disk.
+const { readFileSync } = await vi.importActual<{ readFileSync(path: string): Uint8Array }>('node:fs');
 
 async function garmentOf(id: PersonId): Promise<SkinnedMesh> {
   const bytes = readFileSync(`public/assets/characters/${id}.glb`);

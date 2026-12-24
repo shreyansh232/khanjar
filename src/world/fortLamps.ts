@@ -9,6 +9,8 @@ function turned(profile: ReadonlyArray<readonly [radius: number, height: number]
   return new LatheGeometry(profile.map(([r, h]) => new Vector2(r / widest, h / highest)), segments);
 }
 
+/** Polished every day: deeper and warmer than the fort's other metal. */
+const BRASS = '#b07c34';
 const STAND_HEIGHT = 1.56;
 const STAND_WIDTH = 0.32;
 /** A round foot, a stem with knops, and the open bowl that holds the oil. */
@@ -34,19 +36,19 @@ function wick(kit: Kit, x: number, y: number, z: number, tint: string): void {
 /** A floor lamp: a turned brass stand with an open bowl of burning oil. */
 export function lampStand(kit: Kit, x: number, z: number, y = 0, tint = '#ffffff'): void {
   kit.collide(cs(x, y, z, 0.14, 1.5, 0.14), 'fort-lamp');
-  kit.skin(cs(x, y, z, STAND_WIDTH, STAND_HEIGHT, STAND_WIDTH), 'brass', '#ffffff', { shape: STAND });
+  kit.skin(cs(x, y, z, STAND_WIDTH, STAND_HEIGHT, STAND_WIDTH), 'brass', BRASS, { shape: STAND });
   wick(kit, x, y + 1.53, z, tint);
 }
 
 /** A bowl of burning oil on three chains under a small hood that keeps the soot off the ceiling. */
 export function hangingLamp(kit: Kit, x: number, z: number, ceiling: number, drop = 1.2, tint = '#ffffff'): void {
   const y = ceiling - drop - 0.36;
-  kit.skin(cs(x, ceiling - drop, z, 0.012, drop, 0.012), 'brass', '#ffffff');
-  kit.skin(cs(x, ceiling - drop - 0.06, z, 0.2, 0.12, 0.2), 'brass', '#ffffff', { shape: HOOD });
-  kit.skin(cs(x, y, z, BOWL_WIDTH, BOWL_HEIGHT, BOWL_WIDTH), 'brass', '#ffffff', { shape: HUNG_BOWL });
+  kit.skin(cs(x, ceiling - drop, z, 0.012, drop, 0.012), 'brass', BRASS);
+  kit.skin(cs(x, ceiling - drop - 0.06, z, 0.2, 0.12, 0.2), 'brass', BRASS, { shape: HOOD });
+  kit.skin(cs(x, y, z, BOWL_WIDTH, BOWL_HEIGHT, BOWL_WIDTH), 'brass', BRASS, { shape: HUNG_BOWL });
   for (let i = 0; i < 3; i++) {
     const turn = (i / 3) * Math.PI * 2;
-    kit.skin(cs(x + Math.sin(turn) * 0.13, y + 0.09, z + Math.cos(turn) * 0.13, 0.008, 0.23, 0.008), 'brass', '#ffffff');
+    kit.skin(cs(x + Math.sin(turn) * 0.13, y + 0.09, z + Math.cos(turn) * 0.13, 0.008, 0.23, 0.008), 'brass', BRASS);
   }
   wick(kit, x, y + 0.08, z, tint);
 }
