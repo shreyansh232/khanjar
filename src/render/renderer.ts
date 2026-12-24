@@ -54,6 +54,8 @@ class FrameRenderer implements Renderer {
   private lastFrame = 0;
   private rehearsal: Promise<Rehearsal | null> | null = null;
   private changing = false;
+  /** The next picture is drawn already and only has to be shown. */
+  private ahead = false;
   /** Qualities everything has been drawn at: the graphics card is prepared for them. */
   private readonly known = new Set<QualityLevel>();
 
@@ -133,14 +135,27 @@ class FrameRenderer implements Renderer {
   }
 
   render(scene: Scene, camera: PerspectiveCamera): void {
+    if (!this.ahead) this.drawAhead(scene, camera);
+    this.ahead = false;
+    this.show(camera);
+  }
+
+  drawAhead(scene: Scene, camera: PerspectiveCamera): void {
     const atmosphere = atmosphereOf(scene);
     if (!atmosphere) return;
-    const drawing = this.draw(scene, camera, atmosphere);
-    while (!drawing.next().done);
+    const gl = this.renderer.getContext();
+    for (const _ of this.drawUnseen(scene, camera, atmosphere)) gl.flush(); // the graphics card begins with each part at once
+    this.ahead = true;
   }
 
   /** One frame. It may pause at every yield, if nothing changes meanwhile, and wait for what is yielded: the first one takes too long to do at a stretch. */
   private* draw(scene: Scene, camera: PerspectiveCamera, atmosphere: Atmosphere): Generator<unknown> {
+    yield* this.drawUnseen(scene, camera, atmosphere);
+    this.show(camera);
+  }
+
+  /** All of a frame but its last step, the one that puts it on the screen. */
+  private* drawUnseen(scene: Scene, camera: PerspectiveCamera, atmosphere: Atmosphere): Generator<unknown> {
     this.renderer.info.reset();
     this.governResolution();
     sharedUniforms.uTime.value = frameTime() / 1000;
@@ -163,9 +178,13 @@ class FrameRenderer implements Renderer {
     yield;
     this.bloom.render(this.renderer, this.picture);
     yield;
+  }
+
+  /** Develops the picture drawn last to the screen. */
+  private show(camera: PerspectiveCamera): void {
     this.develop.render(this.renderer, {
-      scene: this.picture.texture, depth, surround: this.level.occlusion ? this.surround.texture : null, bloom: this.bloom.texture,
-      near: camera.near, far: camera.far,
+      scene: this.picture.texture, depth: this.picture.depthTexture as DepthTexture, surround: this.level.occlusion ? this.surround.texture : null,
+      bloom: this.bloom.texture, near: camera.near, far: camera.far,
     });
   }
 
@@ -231,6 +250,7 @@ class FrameRenderer implements Renderer {
   }
 
   private applySize(): void {
+    this.ahead = false; // what was drawn was of the old size
     const ratio = Math.min(window.devicePixelRatio, this.level.maxPixelRatio) * this.governor.scale;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.size.w, this.size.h, false);

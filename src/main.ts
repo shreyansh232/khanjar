@@ -4,6 +4,7 @@ import { pathfinderFor } from './ai/pathfinder';
 import { createAudio } from './audio';
 import { loadCharacters } from './characters/factory';
 import { CollisionWorld } from './core/collision';
+import { runFrames } from './core/frameLoop';
 import { frameTime } from './core/frameTime';
 import { Input } from './core/input';
 import type { GameContext } from './core/types';
@@ -100,7 +101,7 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
 
   const pathfinder = pathfinderFor(collision);
   let last = frameTime();
-  view.renderer.setAnimationLoop(() => {
+  const step = (): void => {
     const now = frameTime();
     const elapsed = Math.min((now - last) / 1000, MAX_DT);
     last = now;
@@ -118,9 +119,13 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
     player.readScenery(elapsed);
     debug.cameraOverride?.(camera);
     openView(camera, story.playing || mission.state === 'title' ? null : player.position);
-    view.render(scene, camera);
     mission.thinCrowd(view.strained);
     ctx.input.endFrame();
+  };
+  runFrames(view.renderer, {
+    step,
+    drawAhead: () => { if (!view.changingQuality) view.drawAhead(scene, camera); },
+    show: () => { if (!view.changingQuality) view.render(scene, camera); },
   });
   titlePage.ready();
   await hungWithin(Infinity);

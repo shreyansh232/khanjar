@@ -161,7 +161,10 @@ export interface Renderer {
   rehearse(): Promise<void>;
   /** While another picture quality is made ready, which takes seconds, nothing may be drawn and nothing in the scene may change. */
   readonly changingQuality: boolean;
+  /** Shows the picture drawn ahead, or draws one now. */
   render(scene: Scene, camera: PerspectiveCamera): void;
+  /** Draws the next picture without showing it, so that the graphics card is at work before the screen is ready for it. */
+  drawAhead(scene: Scene, camera: PerspectiveCamera): void;
   resize(width: number, height: number): void;
 }
 

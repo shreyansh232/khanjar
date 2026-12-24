@@ -1,5 +1,5 @@
 // Shared Playwright helpers: start a Vite server and open the game in headless Chromium with WebGL.
-// Set SOFTWARE_GL=1 to force SwiftShader.
+// Set SOFTWARE_GL=1 to force SwiftShader, BROWSER_ENGINE=webkit to play in Safari's engine.
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -43,7 +43,7 @@ function launch(name) {
  * A browser with one empty page. Now and then, when several start at once, the page's process never comes up and
  * Playwright would wait for ever: after 30 s that browser is given up and a second one tried.
  */
-export async function openPage(viewport, name = 'chromium') {
+export async function openPage(viewport, name = process.env.BROWSER_ENGINE ?? 'chromium') {
   for (const last of [false, true]) {
     const browser = await launch(name);
     const page = await Promise.race([browser.newPage({ viewport }), sleep(30_000, null, { ref: false })]);
