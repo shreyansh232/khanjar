@@ -1,6 +1,7 @@
 // Has the drawn scenery read by a worker: hands it a few pieces at a time and enters what comes back into the grid, so
 // that a frame pays for neither the triangles nor more than a moment of the entering.
 import type { Collider } from '../core/collision';
+import { startWorker } from '../core/worker';
 import type { CollidersToKnow, PieceToRead } from './lens.worker';
 import type { LensCells, Patch, Progress } from './lensCells';
 import { type Piece, shapeOf } from './scenery';
@@ -12,7 +13,7 @@ const PIECES = 16;
 const BYTES = 300_000;
 
 export class LensReader {
-  private readonly worker = new Worker(new URL('./lens.worker.ts', import.meta.url), { type: 'module' });
+  private readonly worker: Worker | null;
   /** What the worker has or has answered, message by message, the one being entered first. */
   private readonly asked: Piece[][] = [];
   private readonly answers: Patch[] = [];
@@ -20,12 +21,12 @@ export class LensReader {
 
   /** `failed` is told which pieces were still to come when the worker broke down, or could not start. */
   constructor(colliders: readonly Collider[], failed: (unread: readonly Piece[]) => void) {
-    this.worker.onmessage = ({ data }: MessageEvent<Patch>): void => { this.answers.push(data); };
-    this.worker.onerror = (e): void => {
-      console.warn('scenery is read without a worker:', e.message);
-      this.worker.terminate();
+    this.worker = startWorker(() => new Worker(new URL('./lens.worker.ts', import.meta.url), { type: 'module' }), (why) => {
+      console.warn('scenery is read without a worker:', why);
       failed(this.asked.flat());
-    };
+    });
+    if (!this.worker) return;
+    this.worker.onmessage = ({ data }: MessageEvent<Patch>): void => { this.answers.push(data); };
     const boxes = Float64Array.from(colliders.flatMap(({ box: { min, max } }) => [min.x, min.y, min.z, max.x, max.y, max.z]));
     this.worker.postMessage({ boxes } satisfies CollidersToKnow, [boxes.buffer]);
   }
@@ -57,7 +58,7 @@ export class LensReader {
     }
     if (!pieces.length) return;
     this.asked.push(pieces);
-    this.worker.postMessage(request, copies);
+    this.worker?.postMessage(request, copies);
   }
 
   private enter(cells: LensCells, ms: number): void {

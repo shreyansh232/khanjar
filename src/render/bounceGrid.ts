@@ -1,6 +1,17 @@
 // Light that has already hit something once: a coarse grid of the world in which sunlit surfaces and lamps glow and
-// the glow spreads through open air, stopped by walls. Pure arithmetic on boxes, so it runs at load and under test.
-import type { Box3, Vector3 } from 'three';
+// the glow spreads through open air, stopped by walls. Pure arithmetic on boxes, so it runs in a worker and under test.
+
+/** Three's vectors and boxes fit these, but the worker does without three: it would have to fetch and read all of it. */
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+export interface Box {
+  readonly min: Point;
+  readonly max: Point;
+}
 
 export interface GridSpec {
   readonly min: readonly [number, number, number];
@@ -10,7 +21,7 @@ export interface GridSpec {
 }
 
 export interface GlowSource {
-  readonly at: Vector3;
+  readonly at: Point;
   /** Linear RGB. */
   readonly color: readonly [number, number, number];
 }
@@ -21,7 +32,7 @@ const HEIGHT = 18;
 const MAX_FLOOR_CELLS = 26_000;
 
 /** A grid over everything `boxes` cover, coarser the more ground there is. */
-export function gridAround(boxes: Iterable<Box3>, margin = 4): GridSpec {
+export function gridAround(boxes: Iterable<Box>, margin = 4): GridSpec {
   let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const { min, max } of boxes) {
     x0 = Math.min(x0, min.x);
@@ -51,7 +62,7 @@ export class BounceGrid {
   private readonly ny: number;
   private readonly nz: number;
 
-  constructor(readonly spec: GridSpec, boxes: Iterable<Box3>) {
+  constructor(readonly spec: GridSpec, boxes: Iterable<Box>) {
     [this.nx, this.ny, this.nz] = spec.cells;
     const count = this.nx * this.ny * this.nz;
     this.solid = new Uint8Array(count);
@@ -64,12 +75,12 @@ export class BounceGrid {
     return x + this.nx * (z + this.nz * y);
   }
 
-  private toCells(p: { x: number; y: number; z: number }): number[] {
+  private toCells(p: Point): number[] {
     const { min, size } = this.spec;
     return [(p.x - min[0]) / size[0], (p.y - min[1]) / size[1], (p.z - min[2]) / size[2]];
   }
 
-  private block(box: Box3): void {
+  private block(box: Box): void {
     const lo = this.toCells(box.min);
     const hi = this.toCells(box.max);
     const n = [this.nx, this.ny, this.nz];
@@ -90,7 +101,7 @@ export class BounceGrid {
   }
 
   /** Whether the straight way from a cell toward `dir` leaves the grid without meeting a wall. */
-  sees(x: number, y: number, z: number, dir: Vector3): boolean {
+  sees(x: number, y: number, z: number, dir: Point): boolean {
     const { size } = this.spec;
     const step = [Math.sign(dir.x), Math.sign(dir.y), Math.sign(dir.z)];
     const delta = [Math.abs(size[0] / dir.x), Math.abs(size[1] / dir.y), Math.abs(size[2] / dir.z)];
@@ -108,7 +119,7 @@ export class BounceGrid {
   }
 
   /** Sets every surface the sun reaches glowing. */
-  addSun(dir: Vector3): void {
+  addSun(dir: Point): void {
     for (let y = 0; y < this.ny; y++) {
       for (let z = 0; z < this.nz; z++) {
         for (let x = 0; x < this.nx; x++) {
@@ -122,7 +133,7 @@ export class BounceGrid {
   }
 
   /** How squarely the surfaces touching a cell (floor and four sides) face `dir`. */
-  private surfaceFacing(x: number, y: number, z: number, i: number, dir: Vector3): number {
+  private surfaceFacing(x: number, y: number, z: number, i: number, dir: Point): number {
     let facing = 0;
     if (y === 0 || this.walls[i - this.nx * this.nz] & 2) facing += dir.y;
     if (dir.x > 0 ? x > 0 && this.walls[i - 1] & 1 : this.walls[i] & 1) facing += Math.abs(dir.x);

@@ -36,7 +36,7 @@ function pretend(scene: Scene, camera: PerspectiveCamera): { renderer: WebGLRend
 }
 
 beforeEach(() => {
-  vi.stubGlobal('document', { hidden: false });
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }));
   vi.stubGlobal('requestAnimationFrame', (next: () => void) => setTimeout(next, 0));
 });
 
