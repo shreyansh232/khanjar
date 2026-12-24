@@ -39,6 +39,7 @@ export function targetIntro(refs: StoryRefs): Scene {
           },
           listening(refs, at),
         ],
+        lit: 'mark',
         camera: (op) => op.two('mark', 'clerk', { size: SIZE.pair, seconds: 4.2, without: ['arman'] }),
         lines: [{ at: 0.7, speaker: SPEAKER.clerk, text: 'Forty carts of marble left Makrana, Rai-ji. Forty-one came in.' }],
       },

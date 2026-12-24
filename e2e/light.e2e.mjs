@@ -28,14 +28,23 @@ const skyAt = (points) => run(async (points) => {
   return { seen, error: gl.getError() };
 }, points);
 
+/** The bake waits for a worker, so on a quick machine the game can be under way before it is there. */
+const baked = () => run(async () => {
+  const { sharedUniforms: u } = await import('/src/render/shaderGlobals.ts');
+  const giveUp = performance.now() + 60_000;
+  while (u.uVolumeSize.value.x <= 1 && performance.now() < giveUp) await new Promise((next) => setTimeout(next, 100));
+});
+
 try {
   await game.begin();
-  const places = { square: [-60, 1.5, 10], street: [0, 1.5, -20], guardroom: [-82, 1.5, 15] };
+  await baked();
+  // The square's own sample would stand 4 m from a house, so open sky is measured above the roofs instead.
+  const places = { open: [-60, 14, 10], street: [0, 1.5, -20], guardroom: [-82, 1.5, 15] };
   const { seen, error } = await skyAt(Object.values(places));
-  const [square, street, guardroom] = seen;
+  const [open, street, guardroom] = seen;
   check('sky volume can be read back', error === 0 && seen.every(Number.isFinite), { error, ...seen });
-  check('an open square sees most of the sky', square > 0.6 && square <= 1.01, `${square}`);
-  check('a street between houses sees clearly less', street > 0.1 && street < square - 0.15, `street ${street}, square ${square}`);
+  check('the air above the roofs sees nearly all of the sky', open > 0.9 && open <= 1.05, `${open}`);
+  check('a street between houses sees about half of it', street > 0.2 && street < 0.7, `street ${street}, open ${open}`);
   check('a room sees almost none', guardroom < 0.2 && guardroom < street, `room ${guardroom}`);
   check('no page errors', game.errors.length === 0, game.errors);
   failed = 0;

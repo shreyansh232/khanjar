@@ -101,8 +101,8 @@ const goAhead: Shot = {
   cast: [
     { id: 'arman', at: [AHEAD[0], 41.6], walkTo: AHEAD, walkTime: 5.2, look: null, anims: [{ t: 0, anim: 'walk' }] },
     { id: 'father', at: BODY, facing: SOUTH, look: null, anims: [{ t: 0, anim: 'idle' }] },
-    { id: 'killerA', role: 'agile', seed: SEED.killerA, at: [-0.9, 51.2], walkTo: [0.4, 44.6], walkFrom: 1.3, walkTime: 3.9, anims: [{ t: 0, anim: 'idle' }, { t: 1.3, anim: 'walk' }], grip: 'talwar' },
-    { id: 'killerB', role: 'agile', seed: SEED.killerB, at: [2.2, 51.2], walkTo: [1.6, 44.8], walkFrom: 1.6, walkTime: 3.6, anims: [{ t: 0, anim: 'idle' }, { t: 1.6, anim: 'walk' }], grip: 'talwar' },
+    { id: 'killerA', role: 'agile', seed: SEED.killerA, at: [-0.9, 53], walkTo: [0.4, 45], walkFrom: 1.3, walkTime: 3.9, anims: [{ t: 0, anim: 'idle' }, { t: 1.3, anim: 'walk' }], grip: 'talwar' },
+    { id: 'killerB', role: 'agile', seed: SEED.killerB, at: [2, 53], walkTo: [1.6, 45.6], walkFrom: 1.6, walkTime: 3.6, anims: [{ t: 0, anim: 'idle' }, { t: 1.6, anim: 'walk' }], grip: 'talwar' },
   ],
   camera: [
     { t: 0, pos: [0.9, 1.45, 32.4], look: [0.1, 1.35, 44], fov: 27 },
@@ -149,7 +149,7 @@ const kneels: Shot = {
 const DEPUTY: Vec2 = [2.1, 44.9];
 const WATCHMAN: Vec2 = [0.2, 45.4];
 const report = (id: 'deputy' | 'watchman', seconds: number): Shot => ({
-  duration: seconds, focus: id, camera: (op) => op.single(id, { size: SIZE.close, seconds, with: id === 'deputy' ? 'watchman' : 'deputy' }),
+  duration: seconds, focus: id, camera: (op) => op.single(id, { size: SIZE.close, seconds, with: id === 'deputy' ? 'watchman' : 'deputy', helmet: true }),
 });
 
 const theWatch: Shot[] = [

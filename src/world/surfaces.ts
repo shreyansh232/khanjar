@@ -118,7 +118,7 @@ function surfaceDefines(s: Surface, patch: NonNullable<Surface['patch']>): Recor
     KH_LEVEL: n(s.level ?? 1), KH_TINT: n(s.tint ?? 0.85), KH_HUE: n(s.hue ?? 0.6), KH_MACRO: n(s.macro ?? 0.6),
     KH_WEATHER: n(s.weather ?? 0), KH_DUST: n(s.dust ?? 1), KH_BUMP: n(s.bump ?? 1), KH_ROUGH_SCALE: n(scale), KH_ROUGH_BASE: n(base),
   };
-  if (s.slabs) defines.KH_SLABS = `vec2( ${n(s.slabs[0])}, ${n(s.slabs[1])} )`;
+  if (s.slabs) Object.assign(defines, { KH_SLABS: `vec2( ${n(s.slabs[0])}, ${n(s.slabs[1])} )`, KH_TILE: n(s.tile) });
   if (s.patch) Object.assign(defines, { KH_PATCH: n(patch.from), KH_PATCH_SCALE: n(s.tile / patch.tile), KH_PATCH_OWN: n(patch.own) });
   return defines;
 }

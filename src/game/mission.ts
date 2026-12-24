@@ -23,6 +23,7 @@ import { HoldToRestart } from '../ui/restartHold';
 import { EndScreen } from '../ui/screens';
 import type { TitlePage } from '../ui/titlePage';
 import { Alarms } from './alarms';
+import { CLERK } from './cast';
 import { Doors } from './doors';
 import { Flow } from './flow';
 import { buildGarrison } from './garrison';
@@ -98,7 +99,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const crowd = new Crowd(ctx);
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
-  const munshi = new Body(ctx, 'civilian', 500);
+  const munshi = new Body(ctx, 'civilian', CLERK);
   const { guards, havildar } = buildGarrison(ctx, ctx.collision);
   const doors = new Doors(ctx.scene);
   const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, FORT_PLAN.breakoutRoute.map(p2));

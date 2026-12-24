@@ -21,7 +21,7 @@ export async function loadLibrary(): Promise<Library> {
     loader.loadAsync(url('animations.glb')), loader.loadAsync(url('arms.glb')), loadFabric(PERSON_IDS),
     ...PERSON_IDS.map(async (id) => [id, (await loader.loadAsync(url(`${id}.glb`))).scene] as const),
   ]);
-  stockArms(arms.scene, fabric.garment);
+  stockArms(arms.scene, fabric.arms);
   const clips = new Map(anims.animations.map((c) => [c.name as ClipName, c]));
   return { people: new Map(people), fabric, clips, animRig: anims.scene };
 }

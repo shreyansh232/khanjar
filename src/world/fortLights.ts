@@ -7,7 +7,7 @@ const COUNT = 4;
 const REACH = 24;
 const MERGE = 2.5;
 /** An oil lamp's pool of light: it falls off with the square of distance and is gone by LAMP_RANGE metres. */
-const LAMP_CANDELA = 15;
+const LAMP_CANDELA = 11;
 const LAMP_RANGE = 10;
 const WARM = 0xffb06a;
 
@@ -15,6 +15,15 @@ const WARM = 0xffb06a;
 export interface Lamp {
   readonly at: Vector3;
   readonly color: Color;
+}
+
+/** Lamps that burn for one scene only. */
+const hung: Lamp[] = [];
+
+/** Hangs lamps for a scene; the function returned takes them down again. */
+export function hangLamps(places: readonly Vector3[]): () => void {
+  hung.push(...places.map((at) => ({ at, color: new Color(WARM) })));
+  return () => { hung.length = 0; };
 }
 
 export function lampPositions(): Lamp[] {
@@ -49,7 +58,7 @@ function flicker(at: Vector3): number {
 }
 
 function assign(lights: PointLight[], lamps: Lamp[], eye: Vector3): void {
-  const near = lamps
+  const near = [...lamps, ...hung]
     .map((lamp) => ({ ...lamp, d: lamp.at.distanceTo(eye) }))
     .filter((l) => l.d < REACH)
     .sort((a, b) => a.d - b.d)

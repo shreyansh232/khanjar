@@ -3,6 +3,7 @@
 // stretches are already taken by buildings, stairs and props and leave those alone.
 import { Color, Vector3 } from 'three';
 import { FacePainter, type Face } from './faces';
+import { banner } from './fortDetail';
 import { cs, type Kit } from './fortKit';
 import { RAMPART, WALLS, type WallSpec } from './fortLayout';
 import { archPanel, pishtaq } from './shapes';
@@ -85,8 +86,8 @@ function dressFace(
     const mid = u + NICHE.pitch / 2;
     if (niches.includes(u + NICHE.pitch) && free(mid, 0, RAMPART)) buttress(kit, at, face, mid);
     if (i % 2 === 0 && free(u, 6, 12)) {
-      const [x, z] = at(u, 0.04);
-      kit.skin(cs(x, 7.4, z, n.x ? 0.05 : 1.2, 3.6, n.x ? 1.2 : 0.05), 'cloth', i % 4 ? '#a3302a' : '#2c4a7a');
+      const [x, z] = at(u, 0);
+      banner(kit, x, 7.4, z, n.x, n.z, 1.2, 3.6, i % 4 ? '#a3302a' : '#2c4a7a');
     }
   });
   loops(kit, at, n, width, free);

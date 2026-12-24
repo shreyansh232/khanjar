@@ -1,9 +1,10 @@
 // Builds the scene behind the title page, wires world, characters, player and mission, runs the loop.
-import { Clock, DefaultLoadingManager, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { DefaultLoadingManager, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { pathfinderFor } from './ai/pathfinder';
 import { createAudio } from './audio';
 import { loadCharacters } from './characters/factory';
 import { CollisionWorld } from './core/collision';
+import { frameTime } from './core/frameTime';
 import { Input } from './core/input';
 import type { GameContext } from './core/types';
 import { exposeDebug } from './debug';
@@ -74,9 +75,11 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
   });
 
   const pathfinder = pathfinderFor(collision);
-  const clock = new Clock();
+  let last = frameTime();
   view.renderer.setAnimationLoop(() => {
-    const elapsed = Math.min(clock.getDelta(), MAX_DT);
+    const now = frameTime();
+    const elapsed = Math.min((now - last) / 1000, MAX_DT);
+    last = now;
     const dt = elapsed * (debug.timeScale ?? 1);
     ctx.input.poll(dt);
     if (!pause.update()) {
