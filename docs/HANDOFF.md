@@ -7,8 +7,8 @@ Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genr
 ## Run / verify
 ```sh
 npm install && npm run dev
-npm run typecheck && npm test          # 664 unit tests
-npm run test:e2e                       # play 23 · parkour 20 · combat 21 · audio 24 · story 21 · fort 12 (headless Chrome, Mac GPU)
+npm run typecheck && npm test          # 1791 unit tests
+npm run test:e2e                       # 15 suites in headless Chrome on the Mac's graphics card, about 25 minutes one after the other
 node e2e/tools/filmstrip.mjs <scenario> # side-camera slow-mo contact sheet → e2e/shots/film-<scenario>.png
 ```
 The user expects every change verified in the browser and the motion actually looked at (filmstrips/screenshots).
@@ -30,37 +30,46 @@ The user expects every change verified in the browser and the motion actually lo
 - **Audio** (`src/audio`): footsteps by surface, climbing grips/effort, movement and combat sounds from the event bus
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
-## Round 4 (2026-12-23 and 24): updates one and two are in, the new look and the city follow
-**In `v1-browser` since 05:41, Dec 24 (cf1f772)**: update one (camera, movement and combat, story, first level and sound, a pause that stops the world,
-bugs D16 to D27 and E1) and update two (title page at once and Begin remembered, the hint for skipping scenes, turbans off the eyes, Mukund's
-refuges, the freed prisoners' way out, E2 to E4 and E8 to E11). Old bodies, old map. 664 unit tests and 13 of 14 browser suites pass; `cameras` was
-22 of 25 before and has not run since: a face is partly hidden in three shots of Mukund's scenes, cured in the new look. Nothing of this round is
-pushed; push, merge to `main` and deploy need the user's word.
+## Round 4 (2026-12-23 and 24): everything is in `v1-browser`, and it has not been played yet
+The user, Dec 24: "commit everything at the our v1 branch as well, it's fine, we can find bugs later". `main` is untouched.
+- **ce4e619**, the new look alone, is the last version on which all 15 browser suites ran: 13 passed whole, parkour 30 of 31, cameras 24 of 25 (both below).
+- **After it, merged in one go**: Agra of 1656 built in workers, faster loading, the combat rework, round towers and stair rails in the fort, the pigeon, sacks
+  and the clerk's page as evidence, three new faces for the men of the crowd. On the merge: 1791 unit tests, build, play 25, story 29, mission 28 pass.
 
-Agents work in worktrees under `/Users/shreyanshpandey/khanjar-worktrees/<name>`; `integration` (new look, branch `agent/look`) is the lead's.
-Shared tools and briefs: `/private/tmp/claude-501/s/328198929104/scratchpad` (`bin/slot`, `bin/quiet`, `bin/suites`, `bin/whoalone`, `briefs/`).
+**Look at these first**
+1. The kill of Mukund fails now and then: no prompt at his back, or E does nothing (7 of 43 play logs, Chrome and Firefox). Cause unknown; perhaps a guard
+   sees Arman. `probe/kill.mjs` logged distance, angle and prompt for each frame; the guards round him are missing in it.
+2. Frames with the new city were never measured. In the fort fight 3 to 5 % came late before it, at 0.88 of the size.
+3. Combat was only measured in a lab: hits, lunge, turns, bent knees and the perfect parry have not been seen in the game. A duel with good blocking lasts
+   2.6 s (wanted: 3.5 to 6), three guards with perfect parries 6.8 s (wanted: 9 to 14). Guards have 130 health, a counter out of an early block wounds.
+4. Not seen in the game: the new faces, townsfolk who crouch, the pigeon close up, tower feet, stair rails (a run vaults them and he drops), the last shots
+   of the ending. Safari and Firefox have not run this version.
+5. `cameras`: shot 1 of Mukund's last words at the outer gate and the cells failed by the picker's rough estimate alone; the check now measures exactly.
+   `parkour`: "free-run down off a blank wall hops down" fails at a load of 50 and passes otherwise.
+6. Looks: large bright leaves, bare terraces, a level bazaar, turban tails like horns, blood hardly seen, skin red in the sun, a white blot in the marble yard.
 
-| Branch | State at 06:40, Dec 24 |
-|---|---|
-| `agent/look` 18cf915 | The next update: new bodies, clothes and light; short taps (E14, E15); lens read in a worker; lowering with weight on something; no freeze after Begin. 829 unit tests; parkour 31, mission 26, camera 11 pass |
-| `agent/visuals` ccad855 | Whole skirts, lying cloth, brass lamps, falling water: seen in pictures, approved. Still to do: the fort fight's speed, then its tip is merged |
-| `agent/story-checks` 8d04d71 | cda907f: scene cameras for the new heads, people cast by description. Merge after visuals, once `cameras` and `story` pass. b994d8c (sacks, the clerk's page) and the pigeon come a round later |
-| `agent/browser` 932b984 | Merged. Open: 1.2 s at the first look into the ward (graphics card), first visit 32 s until play (goal 15), a change of quality builds everything anew, Safari and Firefox |
-| `agent/map` 2444d39 | Agra 1656. Merge last, after visuals and story: keep its `watch` line in `mission.ts` with story's `CLERK`; `lean.test.ts` needs a new import. Open: city cut in workers (6 s otherwise), fuller open grounds |
-| `agent/bugs`, `agent/bugs-map` | Surfaces lying in one plane (they flicker in squares), townspeople stranded on the new map |
-| `agent/mechanics-daftar` 4c454b5 | Merged. Ten fights on film, then the user's oldest complaint: combat feels "off" (dropped early presses are one cause) |
+First visit until the prologue, before the city came in: 12 s at 20 Mbit/s and 33 s at 5 (23 and more than 47 before), second visit 4.9 s. This holds for a build
+(`npm run build`), not for `npm run dev`. Graphics memory 497 MB, goal 400.
 
-The new look goes to `v1-browser` when every suite passes on one tip and the fort fight has at most 5 % late frames at 80 % of the pixels or more.
-Goals for a first visit (shaders new to the machine, 20 Mbit/s): title in 2 s, play in 15 s; 5 s on the second; 30 MB in all; 400 MB of graphics
-memory. The user, Dec 24: "use clever tricks to keep the game a browser game, so that it works perfectly on the browser".
-After the city the old bazaar is rebuilt with crooked lanes and courtyards (`docs/MAP_PLAN.md` on `agent/map`, decided by the user).
-Waiting for the user: the three bigger ideas from `docs/INSPIRATION.md`; the fort's ditch, low outer wall and river gate; whether Chrome test build
-1234 is put back (an install removed it; tests run on 1228).
+**Left out, on branches**: `agent/bugs-faces` d5682b8 (kerbs that stop his feet; a run along the palace channel gets stuck), `agent/browser` 94fd1c8 and 2bc84ac
+(a lost picture comes back, sound and keys in Safari, the sun's shadow kept once: 64 MB less), and in the history of `agent/map` bc25216 (depth in dark
+openings, smaller leaves, birds; undone by ece211b).
 
-Testing: a load above about 20 makes checks fail falsely; two browsers at a time. Time every check on the game's clock and press keys in the page, to the
-frame (`e2e/onTheFrame.mjs`). Measure speed with the screen's rhythm on, games in turn, and loading with shaders new to the machine
-(`e2e/tools/coldShaders.js`). Mashing beats three guards in 2 to 4 fights of 100. `git stash` is shared by all worktrees: avoid it.
-`lineOfSight` ignores boxes the eye is inside: never stage a guard inside a house.
+Next the old bazaar is rebuilt with crooked lanes and courtyards (`docs/MAP_PLAN.md`, decided by the user).
+Goals for a first visit: title in 2 s, play in 15 s; 5 s on the second; 30 MB in all; 400 MB of graphics memory. A fight: at most 5 % late frames at 80 %
+of the size or more. The user, Dec 24: "use clever tricks to keep the game a browser game, so that it works perfectly on the browser".
+Waiting for the user: how it plays; the three bigger ideas from `docs/INSPIRATION.md`; the fort's ditch, low outer wall and river gate; whether
+Chrome test build 1234 is put back (an install removed it; tests run on 1228); a look at the game in the real Safari.
+
+Worktrees: `/Users/shreyanshpandey/khanjar-worktrees/<name>`, one per branch (`integration` is `agent/look`). Shared tools:
+`/private/tmp/claude-501/s/328198929104/scratchpad/bin` (`slot`, `quiet`, `suites`, `whoalone`); that folder does not outlive a restart.
+
+Testing: a load above about 20 makes checks fail falsely; two browsers at a time; no test may hold more than about 500 MB (one with 4.6 GB made the
+machine swap). Time every check on the game's clock and press keys in the page, to the frame (`e2e/onTheFrame.mjs`). A green suite is not enough for a
+scene: look at every shot (an invisible clerk passed them all). Searching the built world in Node finds what play does not: faces in one plane
+(`coplanar.test.ts`), things across doorways, floors with nothing under them, posts whose guards cannot get away. Measure speed with the screen's rhythm
+on, games in turn, and loading with shaders new to the machine (`e2e/tools/coldShaders.js`). Mashing beats three guards in 2 to 4 fights of 100.
+`git stash` is shared by all worktrees: avoid it. `lineOfSight` ignores boxes the eye is inside: never stage a guard inside a house.
 
 ## Done (2026-12-06) — mission 1 in the fort
 Plan: `docs/FORT_MISSION.md`. Committed: 6869360 (fort rebuild, archers, knives, mini-map, climbing pose + free-run
