@@ -13,22 +13,22 @@ const JUMP = 1.5;
  * By kind of cloth: pull back to the cut shape (1/s²); share of its motion against the body kept per step; share of the
  * body's own speed lost to the air per step; and how far it may swing from how it was cut, rad (a lifted leg may carry it
  * further). A turban's tail hangs behind him: `ahead` is how far it may come forward of where it is sewn on, m (to the ear).
+ * `over`: how high it lies on a leg, m, because between two joints it hangs lower than at them; `carried`: the farthest a
+ * lifted leg takes it from how it was cut, rad. A sash's end lies on the skirt and goes all the way over a bent thigh.
  */
 const NATURE = {
-  skirt: { spring: 95, keep: 0.93, air: 0.03, swing: 0.6, ahead: Infinity },
-  sash: { spring: 40, keep: 0.94, air: 0.02, swing: 0.7, ahead: Infinity },
-  tail: { spring: 45, keep: 0.93, air: 0.025, swing: 0.65, ahead: 0.08 },
+  skirt: { spring: 95, keep: 0.93, air: 0.03, swing: 0.6, ahead: Infinity, over: 0.03, carried: 1.7 },
+  sash: { spring: 40, keep: 0.94, air: 0.02, swing: 0.7, ahead: Infinity, over: 0.045, carried: 2.2 },
+  tail: { spring: 45, keep: 0.93, air: 0.025, swing: 0.65, ahead: 0.08, over: 0, carried: 0 },
 } as const;
 /** Legs in their cloth, metres, and how far down each skirt panel they are felt. */
 const THIGH = 0.105;
 const SHIN = 0.085;
 /** Panels this much wider than the leg still feel it: cloth stretches across from one to the next. */
-const SPAN = 1.6;
+const SPAN = 1.8;
 const FELT_AT = [0.35, 0.7, 1] as const;
 /** A leg felt nearer the belt than this moves the hem no more than one felt here, or a thigh would flip the whole panel. */
 const LEVER = 0.6;
-/** The farthest a lifted leg carries cloth from how it was cut, rad. */
-const CARRIED_BY_LEG = 1.2;
 
 interface Link {
   readonly bone: Object3D;
@@ -138,9 +138,9 @@ export class HangingCloth {
         if (ahead > 0) l.at.addScaledVector(BACK, ahead);
         if (kind !== 'tail') {
           KEPT.copy(l.at);
-          this.layOverLegs(ANCHOR, l.at);
+          this.layOverLegs(ANCHOR, l.at, nature.over);
           // A leg carries cloth, it does not throw it.
-          holdBack(l.at, ANCHOR, CUT_WAY, CARRIED_BY_LEG);
+          holdBack(l.at, ANCHOR, CUT_WAY, nature.carried);
           l.before.add(KEPT.subVectors(l.at, KEPT));
         }
         l.at.sub(ANCHOR).setLength(length).add(ANCHOR);
@@ -159,8 +159,9 @@ export class HangingCloth {
    * Cloth lies over a leg on the side it hangs from, however high the knee comes: in front of a standing leg, on top
    * of a lifted one. Each felt point is moved to that side of the leg and the joint below follows in proportion.
    */
-  private layOverLegs(anchor: Vector3, joint: Vector3): void {
-    for (const { from, to, radius } of this.legs) {
+  private layOverLegs(anchor: Vector3, joint: Vector3, over: number): void {
+    for (const { from, to, radius: leg } of this.legs) {
+      const radius = leg + over;
       FROM.setFromMatrixPosition(from.matrixWorld);
       AXIS.setFromMatrixPosition(to.matrixWorld).sub(FROM);
       const length = AXIS.length();

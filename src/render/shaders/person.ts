@@ -16,13 +16,17 @@ export const PERSON_VERTEX = /* glsl */`
 `;
 
 /**
- * Trousers count as a little further away than they are, down to the knee: a skirt swings from its own few joints and
- * would otherwise let a lifted thigh through where the cloth is only a finger's width above it.
+ * Trousers count as a little further away than they are, down to the knee, and the hanging ends of a sash as a little
+ * nearer: cloth swings from its own few joints and would otherwise let what is under it through where it lies only a
+ * finger's width above.
  */
 export const PERSON_VERTEX_DEPTH = /* glsl */`
-	if ( abs( _look.r * 255.0 - ${SLOTS.indexOf('legs')}.0 ) < 0.5 ) {
-		vec4 khSunk = projectionMatrix * ( mvPosition - vec4( 0.0, 0.0, 0.07 * smoothstep( 0.3, 0.55, position.y ), 0.0 ) );
-		gl_Position.z = khSunk.z / khSunk.w * gl_Position.w;
+	float khSlot = _look.r * 255.0;
+	float khUnder = abs( khSlot - ${SLOTS.indexOf('legs')}.0 ) < 0.5 ? 0.08 * smoothstep( 0.3, 0.5, position.y )
+		: abs( khSlot - ${SLOTS.indexOf('sash')}.0 ) < 0.5 ? -0.06 * ( 1.0 - smoothstep( 0.85, 1.0, position.y ) ) : 0.0;
+	if ( khUnder != 0.0 ) {
+		vec4 khMoved = projectionMatrix * ( mvPosition - vec4( 0.0, 0.0, khUnder, 0.0 ) );
+		gl_Position.z = khMoved.z / khMoved.w * gl_Position.w;
 	}
 `;
 
