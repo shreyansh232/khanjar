@@ -47,7 +47,7 @@ export function balconyBay(buildingId: string, nx: number, nz: number, bays: num
 
 /** Faces of `b` that face a street or lane, with their ledges. `kind` comes from the facade classifier. */
 export function ledgeFace(
-  b: BuildingSpec, normal: { x: number; z: number }, width: number, kind: 'street' | 'lane',
+  b: BuildingSpec, normal: { x: number; z: number }, width: number, kind: 'street' | 'lane', holds?: (out: number) => Span,
 ): LedgeFace {
   const origin = { x: b.x + (normal.x * b.w) / 2, z: b.z + (normal.z * b.d) / 2 };
   const centres = bayCentres(width);
@@ -56,7 +56,7 @@ export function ledgeFace(
   const along = { x: normal.z, z: -normal.x };
   const ends = b.bare?.map((at) => (normal.x === 0 ? (at - origin.x) * along.x : (at - origin.z) * along.z));
   const bare: Span | undefined = ends && [Math.min(...ends), Math.max(...ends)];
-  const rows = buildRows({ top: b.h, shelfDepth: CHHAJJA_DEPTH[kind], full, balconyU, bare });
+  const rows = buildRows({ top: b.h, shelfDepth: CHHAJJA_DEPTH[kind], full, balconyU, bare, holds });
   return {
     buildingId: b.id, origin, normal, along, width, kind, top: b.h, rows, balconyU,
   };
@@ -88,7 +88,7 @@ const HOUSE_FACES = BUILDINGS.flatMap((b) =>
 );
 
 /** The fort's walls and buildings (fortClimbs.ts) are climbable on their marked faces: a drip course, then string courses up. */
-const FORT_FACES = FORT_CLIMBS.map((f) => ledgeFace(f.spec, f.normal, f.width, f.kind));
+const FORT_FACES = FORT_CLIMBS.map((f) => ledgeFace(f.spec, f.normal, f.width, f.kind, f.holds));
 
 export const LEDGE_FACES: readonly LedgeFace[] = [...HOUSE_FACES, ...FORT_FACES];
 
