@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, ConeGeometry, Matrix4, MeshStandardMaterial, Vector3, type BufferGeometry } from 'three';
+import { BoxGeometry, Color, ConeGeometry, Matrix4, MeshStandardMaterial, Raycaster, Vector3, type BufferAttribute, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { stepAt, TreeStand } from './treeStand';
 
@@ -14,6 +14,13 @@ describe('a stand of trees in one draw', () => {
     expect([0, 1, 2].map((i) => stand.getMatrixAt(i, matrix).elements[12])).toEqual([0, 10, 20]);
     expect([0, 1, 2].map((i) => { stand.getColorAt(i, color); return color.getHex(); })).toEqual([0xff0000, 0x00ff00, 0x0000ff]);
     expect(stand.geometry.getAttribute('position').count).toBe(corners(near) + corners(middle) + corners(far));
+  });
+
+  it('can still be met by a ray once its looks are only on the graphics card', () => {
+    const stand = new TreeStand([tree(5, 0xffffff)], FROM, new MeshStandardMaterial());
+    for (const numbers of [...Object.values(stand.geometry.attributes), stand.geometry.index!]) (numbers as BufferAttribute).onUploadCallback();
+    expect(stand.geometry.getAttribute('normal').array.length).toBe(0);
+    expect(new Raycaster(new Vector3(0, 0.1, 0.1), new Vector3(1, 0, 0)).intersectObject(stand)[0].distance).toBeCloseTo(4.5);
   });
 
   it('gives each tree the shape for its own distance', () => {
