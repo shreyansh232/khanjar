@@ -22,17 +22,33 @@ const streetFace = (f) => f.buildingId === 'b11' && f.normal.x === 1;
 const b13Face = (f) => f.buildingId === 'b13' && f.normal.x === 1;
 const balconyFace = (f) => f.balconyU !== null && f.kind === 'street' && f.rows.length > 3;
 
+/** The same scene from the side, from behind (`-back`) and from three quarters behind (`-3q`). */
+const views = (name, scenario) => Object.fromEntries(
+  [['', scenario.side], ['-back', Math.PI], ['-3q', -Math.PI * 0.78]].map(([suffix, side]) => [name + suffix, { ...scenario, side }]),
+);
+
+/** The fort's curtain wall: a drip course, then plain string courses 1.26 m apart up to 14 m, with nothing before it. */
+const curtain = (g) => facing(g, { pick: (f) => f.buildingId === 'fw-s1', u: 0, dist: 1.2 });
+const bigWall = {
+  ...base, setup: curtain, keys: ['KeyW', 'Space'], view: 3.1, distance: 7, lookUp: 1.3, width: 640, height: 960, step: 0.25, cols: 6,
+  from: (p) => p.position.y > 3.3, // on the first string course, about to reach for the next
+};
+
 export const CLIMB_SCENARIOS = {
-  hangband3q: undefined,
-  hangbandBack: undefined,
+  /** One reach up to a string course, then the keys are let go and he hangs there. */
+  ...views('wallhang', { ...bigWall, frames: 18, release: (p) => p.position.y > 3.5 }),
+  /** Climbs without a stop, course after course. */
+  ...views('wallreach', { ...bigWall, frames: 14 }),
+  /** The same, free-running (Shift). */
+  ...views('wallrun', { ...bigWall, keys: ['ShiftLeft', 'KeyW', 'Space'], frames: 14 }),
   catch: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.3 }), keys: ['KeyW'], lead: 0.02,
     during: async (g, i) => { if (i === 0) await g.page.keyboard.press('Space'); } },
   /** Catches the chhajja, then lets the keys go: the pose held while hanging. */
   hang: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 0.9,
     during: async (g, i) => { if (i === 0) for (const k of ['KeyW', 'Space']) await g.page.keyboard.up(k); } },
-  /** Climbs to a plain string course, then lets the keys go: the hold pose on the stone (side, behind-left, behind). */
-  hangband: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 2.1, lookUp: 1.4, width: 300,
-    during: async (g, i) => { if (i === 0) for (const k of ['KeyW', 'Space']) await g.page.keyboard.up(k); } },
+  /** Climbs to a plain string course, then lets the keys go: the hold pose on the stone (side, behind, three quarters). */
+  ...views('hangband', { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 2.1, lookUp: 1.4, width: 300,
+    during: async (g, i) => { if (i === 0) for (const k of ['KeyW', 'Space']) await g.page.keyboard.up(k); } }),
   /** Free-run down: Shift + C walking off the roof edge lowers over the parapet into a hang, then climbs down. */
   lower: { ...base, setup: (g) => g.run(() => window.__khanjar.player.teleport(-5.2, 7, -20, Math.PI / 2)),
     keys: ['ShiftLeft', 'KeyW', 'KeyC'], lead: 0.1, cols: 6, width: 320, lookUp: 1.0, distance: 4.5 },
@@ -75,6 +91,3 @@ export const CLIMB_SCENARIOS = {
       if (i === 6) await g.page.keyboard.down('Space');
     } },
 };
-
-CLIMB_SCENARIOS.hangband3q = { ...CLIMB_SCENARIOS.hangband, side: -Math.PI * 0.78 };
-CLIMB_SCENARIOS.hangbandBack = { ...CLIMB_SCENARIOS.hangband, side: Math.PI };

@@ -1,71 +1,69 @@
-// Animation review: films a scenario from the side in slow motion and saves a contact sheet.
-// Usage: node e2e/tools/filmstrip.mjs <scenario> [frames] [stepSeconds] [--world] [--out=<dir>]   → film-<scenario>.png
-// `--world` keeps the city visible (the default hides it so nothing blocks the body); climbing scenarios
-// set `world: true` because hiding the city hid facade clipping before.
-// Scenarios live in ./scenarios.mjs; each sets up the player and returns the keys to hold. A scenario may
-// set `distance` (camera, m), `ahead` (look this far in front of the player, m), `lookUp` (aim this far above the feet, m) and `width` (crop, px) to
-// frame two fighters, and `fight: true` to keep the guards fighting (otherwise they ignore the player).
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+// Animation review: films a scenario from the side and saves a contact sheet and two videos.
+// Usage: node e2e/tools/filmstrip.mjs <scenario> [frames] [stepSeconds] [--world] [--out=<dir>]
+//   → film-<scenario>.png (a picture every `stepSeconds`), film-<scenario>.mp4 (real speed), film-<scenario>-slow.mp4
+//     (quarter speed) and the folder film-<scenario>/ with every picture (for compare.mjs).
+// The film tool holds the game's clock (filmStage.js), so every picture is 1/60 s of game time whatever the machine does,
+// and the same scenario films the same instants before and after a change. Only the canvas is filmed: no HUD.
+// Scenarios live in ./scenarios.mjs; each sets up the player and returns the keys to hold. A scenario may set `distance`
+// (camera, m), `side` (round from his facing, rad), `ahead` (look this far in front of him, m), `lookUp` (aim this far
+// above the feet, m), `view` (m of height the picture spans; a longer lens), `width`/`height` (picture, px), `frames`,
+// `step`, `cols`, `from` (start filming when this holds, else after `lead` s), `release` (let the keys go when this
+// holds), and `fight: true` to keep the guards fighting (otherwise they ignore the player). Without `world: true` the
+// town and passers-by are taken away and he moves on a ruled floor.
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { bootGame, SHOTS } from '../harness.mjs';
+import { pictures, videos } from './encode.mjs';
 import { SCENARIOS } from './scenarios.mjs';
 
 const flags = process.argv.slice(2).filter((a) => a.startsWith('--'));
-const [name = 'run', frameArg = '12', stepArg = '0.08'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const outDir = flags.find((f) => f.startsWith('--out='))?.slice(6) ?? SHOTS;
+const [name = 'run', frameArg, stepArg] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const outDir = resolve(flags.find((f) => f.startsWith('--out='))?.slice(6) ?? SHOTS);
 const scenario = SCENARIOS[name];
 if (!scenario) throw new Error(`Unknown scenario "${name}". Try: ${Object.keys(SCENARIOS).join(', ')}`);
+
+const size = { width: scenario.width ?? 400, height: scenario.height ?? 520 };
+const step = Number(stepArg ?? scenario.step ?? 0.08);
+const count = Number(frameArg ?? scenario.frames ?? 12);
 
 const game = await bootGame();
 await game.begin();
 await game.setInvulnerable(true, { blind: !scenario.fight });
-await scenario.setup(game);
-// Side camera: 4.5 m to the player's left, chest height, looking at the chest. Unless the city is kept
-// (--world / scenario.world) it is hidden (collision still applies) so nothing blocks the view of the body.
-await game.run(({ side, distance, ahead, hide, lookUp }) => {
-  const k = window.__khanjar;
-  const scene = k.player.character.root.parent;
-  const world = scene.getObjectByName('world');
-  if (world && hide) world.visible = false;
-  k.cameraOverride = (cam) => {
-    const f = k.player.yaw;
-    const p = { x: k.player.position.x + Math.sin(f) * ahead, y: k.player.position.y, z: k.player.position.z + Math.cos(f) * ahead };
-    const yaw = f + (side ?? Math.PI / 2);
-    cam.position.set(p.x + Math.sin(yaw) * distance, p.y + lookUp + 0.3, p.z + Math.cos(yaw) * distance);
-    cam.lookAt(p.x, p.y + lookUp, p.z);
-  };
-}, { side: scenario.side, distance: scenario.distance ?? 4.5, ahead: scenario.ahead ?? 0, lookUp: scenario.lookUp ?? 1.0, hide: !(scenario.world || flags.includes('--world')) });
-for (const key of scenario.keys ?? []) await game.page.keyboard.down(key);
-await game.waitGame(scenario.lead ?? 0.6);
-await game.run(() => { window.__khanjar.timeScale = 0.2; });
+await game.page.setViewportSize({ width: 1280, height: Math.max(720, size.height) });
+const perSecond = await game.run(async () => {
+  window.__film = await import('/e2e/tools/filmStage.js');
+  await window.__film.holdClock();
+  return window.__film.PICTURES_PER_SECOND;
+});
+// Game time now passes only when asked for, also for the scenarios' own waits.
+game.waitGame = (seconds) => game.run((seconds) => window.__film.advance(seconds), seconds);
 
-const dir = mkdtempSync(join(tmpdir(), 'film-'));
-const frames = [];
-for (let i = 0; i < Number(frameArg); i++) {
-  await scenario.during?.(game, i);
-  const file = join(dir, `f${String(i).padStart(2, '0')}.png`);
-  const width = scenario.width ?? 400;
-  await game.page.screenshot({ path: file, clip: { x: 640 - width / 2, y: 120, width, height: 520 } });
-  frames.push(file);
-  await game.waitGame(Number(stepArg));
+await scenario.setup(game);
+await game.run((shot) => window.__film.dress(shot), {
+  fight: Boolean(scenario.fight),
+  bare: !(scenario.world || flags.includes('--world')),
+  camera: {
+    side: scenario.side ?? Math.PI / 2, distance: scenario.distance ?? 4.5, ahead: scenario.ahead ?? 0,
+    lookUp: scenario.lookUp ?? 1.0, view: scenario.view ?? 0,
+  },
+});
+for (const key of scenario.keys ?? []) await game.page.keyboard.down(key);
+if (scenario.from) await game.run((from) => window.__film.advanceUntil(from), String(scenario.from));
+else await game.waitGame(scenario.lead ?? 0.6);
+
+const folder = join(outDir, `film-${name}`);
+rmSync(folder, { recursive: true, force: true });
+mkdirSync(folder, { recursive: true });
+const every = Math.round(step * perSecond);
+const shot = { ...size, release: scenario.release && String(scenario.release), keys: scenario.keys ?? [] };
+for (let i = 0; i < count * every; i++) {
+  if (i % every === 0) await scenario.during?.(game, i / every);
+  const url = await game.run((shot) => window.__film.shoot(shot), shot);
+  writeFileSync(join(folder, `${String(i).padStart(4, '0')}.jpg`), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
 }
-mkdirSync(outDir, { recursive: true });
+
 const sheet = join(outDir, `film-${name}.png`);
-writeFileSync(join(dir, 'list.txt'), frames.join('\n'));
-execFileSync('python3', ['-c', `
-import sys
-from PIL import Image
-files = open(sys.argv[1]).read().split()
-first = Image.open(files[0])
-H = 480
-w = first.width * H // first.height
-ims = [Image.open(f).resize((w, H)) for f in files]
-cols = int(sys.argv[3]) or (5 if w <= 200 else 4)
-rows = (len(ims) + cols - 1) // cols
-out = Image.new('RGB', (cols * w, rows * H))
-for i, im in enumerate(ims): out.paste(im, ((i % cols) * w, (i // cols) * H))
-out.save(sys.argv[2])`, join(dir, 'list.txt'), sheet, String(scenario.cols ?? 0)]);
-console.log(sheet);
+pictures('sheet', sheet, scenario.cols || (size.width <= 220 ? 5 : 4), every, folder);
+console.log([sheet, ...videos(folder, join(outDir, `film-${name}`))].join('\n'));
+if (game.errors.length) console.log(`errors in the page:\n${game.errors.join('\n')}`);
 await game.finish();
