@@ -10,7 +10,7 @@ import { frameTime } from '../core/frameTime';
 import { settings } from '../core/settings';
 import type { Renderer } from '../core/types';
 import { wait } from '../loading/frames';
-import { cardIdle, compileAll, drawAll } from '../loading/rehearsal';
+import { cardIdle, Compiling, drawAll } from '../loading/rehearsal';
 import { atmosphereOf, type Atmosphere } from './atmosphere';
 import { wholeFirst } from './drawOrder';
 import { BloomPass } from './passes/bloom';
@@ -28,6 +28,18 @@ const LIGHT_PATIENCE = 4000;
 /** Frames until everything that is drawn once and kept has been: the sharp still shadows in the first, the wide ones in the second. */
 const FIRST_FRAMES = 2;
 
+/** What is drawn once before anybody sees it, from its beginning with the first of the world to its end with all of it. */
+interface Rehearsal {
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  readonly atmosphere: Atmosphere;
+  /** Where it is drawn: of the picture's kind, so that the shaders are the picture's, but tiny. */
+  readonly nowhere: WebGLRenderTarget;
+  readonly compiling: Compiling;
+  readonly begun: readonly Promise<unknown>[];
+  progress(more: { drawn?: number; shown?: number }): void;
+}
+
 class FrameRenderer implements Renderer {
   readonly renderer: WebGLRenderer;
   private level: QualityLevel = QUALITY[settings.values.quality];
@@ -38,6 +50,7 @@ class FrameRenderer implements Renderer {
   private readonly develop = new DevelopPass();
   private size = { w: 1, h: 1 };
   private lastFrame = 0;
+  private rehearsal: Promise<Rehearsal | null> | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     installShaderGlobals();
@@ -55,25 +68,43 @@ class FrameRenderer implements Renderer {
     events.on('combatEnd', () => this.governor.fight(false));
   }
 
-  async rehearse(scene: Scene, camera: PerspectiveCamera, progress: (share: number) => void): Promise<void> {
-    const atmosphere = atmosphereOf(scene);
-    if (!atmosphere) return;
-    this.reflectSky(scene, atmosphere);
-    const nowhere = pictureTarget(this.level.samples);
-    const passes = [this.surround, this.bloom, this.develop].flatMap((pass) => pass.compile(this.renderer));
-    const compiled = compileAll(this.renderer, scene, camera, nowhere, (share) => progress(share * 0.4));
-    // If one fails, the others still finish first: the game goes on without a rehearsal then, and has to be alone with the card.
-    const parts = [compiled, this.settleLight(atmosphere), ...passes];
-    await Promise.allSettled(parts);
-    await Promise.all(parts);
-    await drawAll(this.renderer, scene, camera, nowhere, (share) => progress(0.4 + share * 0.5));
-    (await compiled).dispose();
-    nowhere.dispose();
-    for (let frame = 0; frame < FIRST_FRAMES; frame++) await this.inSteps(this.draw(scene, camera, atmosphere));
-    progress(1);
+  prepare(scene: Scene, camera: PerspectiveCamera, progress: (share: number) => void): void {
+    this.rehearsal = this.beginRehearsal(scene, camera, progress);
+    this.rehearsal.catch(() => undefined); // `rehearse` tells of it
   }
 
-  /** The light that never changes, worked out while the shaders compile: the graphics card has little else to do then. */
+  async rehearse(): Promise<void> {
+    const rehearsal = await this.rehearsal;
+    if (!rehearsal) return;
+    const { scene, camera, atmosphere, nowhere, compiling, begun, progress } = rehearsal;
+    await compiling.addAll();
+    await Promise.all(begun);
+    await drawAll(this.renderer, scene, camera, nowhere, compiling, (share) => progress({ drawn: share }));
+    compiling.dispose();
+    nowhere.dispose();
+    for (let frame = 0; frame < FIRST_FRAMES; frame++) await this.inSteps(this.draw(scene, camera, atmosphere));
+    progress({ shown: 1 });
+  }
+
+  private async beginRehearsal(scene: Scene, camera: PerspectiveCamera, tell: (share: number) => void): Promise<Rehearsal | null> {
+    const atmosphere = atmosphereOf(scene);
+    if (!atmosphere) return null;
+    const done = { compiled: 0, drawn: 0, shown: 0 };
+    const progress = (more: Partial<typeof done>): void => {
+      Object.assign(done, more);
+      tell(0.35 * done.compiled + 0.6 * done.drawn + 0.05 * done.shown);
+    };
+    this.reflectSky(scene, atmosphere);
+    const nowhere = pictureTarget(this.level.samples);
+    const compiling = new Compiling(this.renderer, scene, camera, nowhere, (share) => progress({ compiled: share }));
+    const passes = [this.surround, this.bloom, this.develop].flatMap((pass) => pass.compile(this.renderer));
+    const light = compiling.addAll().then(() => this.settleLight(atmosphere));
+    const begun = [light, ...passes];
+    void Promise.allSettled(begun); // whoever waits for them hears of it
+    return { scene, camera, atmosphere, nowhere, compiling, begun, progress };
+  }
+
+  /** The light that never changes, worked out while the first shaders compile: the graphics card has little else to do then. */
   private async settleLight(atmosphere: Atmosphere): Promise<void> {
     await Promise.race([atmosphere.still?.answered, wait(LIGHT_PATIENCE)]);
     await this.inSteps(this.bakeVolume(atmosphere));

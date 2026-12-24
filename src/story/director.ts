@@ -4,7 +4,7 @@ import type { Vector3 } from 'three';
 import { events, type CutsceneId } from '../core/events';
 import type { GameContext } from '../core/types';
 import { ClearSet } from './clearSet';
-import { FillLight } from './fillLight';
+import type { FillLight } from './fillLight';
 import { placeCamera } from './framing';
 import { followAngle, lerp3, sampleCamera, sway, turnBy, type CameraKey, type Vec3 } from './keyframes';
 import { Night } from './night';
@@ -25,11 +25,17 @@ const SHARED_FOLLOW = 0.5;
 /** Held to skip (Menu and A on a controller arrive as Enter and Space); Esc skips at once. */
 const HOLD_TO_SKIP = ['Enter', 'Space', 'NumpadEnter'] as const;
 
+/** Where a shot that has to wait stands still, before its end; and how long it waits at the most, s. */
+const LAST_MOMENT = 0.02;
+const PATIENCE = 12;
+
 export class Director {
   private scene: Scene | null = null;
   private shots: (Shot | undefined)[] = [];
   private head: Playhead = { shot: 0, local: 0 };
   private entered = -1;
+  /** How long the shot has been waiting for something, s. */
+  private waited = 0;
   private gameplayFov = 60;
   private readonly skip = new SkipHold();
   private readonly set = new ClearSet();
@@ -44,12 +50,10 @@ export class Director {
   private sounded = 0;
   /** Where the followed face was on the shot's first frame. */
   private followedFrom: Vec3 | null = null;
-  private readonly fill: FillLight;
   private readonly night: Night;
 
-  constructor(private readonly ctx: GameContext, private readonly stage: Stage, private readonly overlay: CutsceneOverlay) {
+  constructor(private readonly ctx: GameContext, private readonly stage: Stage, private readonly overlay: CutsceneOverlay, private readonly fill: FillLight) {
     this.operator = new Operator(ctx.scene, ctx.collision, ctx.camera, stage.cast);
-    this.fill = new FillLight(ctx.scene);
     this.night = new Night(ctx.scene);
   }
 
@@ -107,13 +111,25 @@ export class Director {
       this.end(true);
       return;
     }
-    const next = advance(this.head, dt, scene.shots.length, (i) => this.build(i).duration);
+    const next = advance(this.head, this.within(dt), scene.shots.length, (i) => this.build(i).duration);
     if (!next) {
       this.end(false);
       return;
     }
     this.head = next;
     this.show(dt);
+  }
+
+  /** `dt`, or no more than what is left of a shot that has to wait. */
+  private within(dt: number): number {
+    const { duration, waitFor } = this.build(this.head.shot);
+    const left = duration - this.head.local - LAST_MOMENT;
+    if (dt < left || !waitFor || this.waited > PATIENCE || waitFor()) {
+      this.waited = 0;
+      return dt;
+    }
+    this.waited += dt;
+    return Math.max(0, left);
   }
 
   /** Ends the scene now (played out or skipped) and hands the world back. */

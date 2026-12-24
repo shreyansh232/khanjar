@@ -24,6 +24,7 @@ export async function host(root, { mbit = 0, latency = 0 } = {}) {
   const perByte = mbit ? 8 / (mbit * 1000) : 0; // ms
   let lineFree = 0;
   let offline = false;
+  let folder = root;
   /** Every answer: path, bytes on the line, and when (epoch ms) each was asked for and finished. */
   const sent = [];
   const squeezed = new Map();
@@ -52,12 +53,12 @@ export async function host(root, { mbit = 0, latency = 0 } = {}) {
   const server = createServer(async (req, res) => {
     if (offline) return void req.socket.destroy();
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-    const file = join(root, path.endsWith('/') ? `${path}index.html` : path);
+    const file = join(folder, path.endsWith('/') ? `${path}index.html` : path);
     const entry = { path, status: 200, bytes: 0, asked: Date.now(), done: Date.now() };
     sent.push(entry);
     if (latency) await sleep(latency);
     const info = await stat(file).catch(() => null);
-    if (!file.startsWith(root) || !info?.isFile()) {
+    if (!file.startsWith(folder) || !info?.isFile()) {
       entry.status = 404;
       return void res.writeHead(404).end();
     }
@@ -91,6 +92,8 @@ export async function host(root, { mbit = 0, latency = 0 } = {}) {
       sum + bytes * Math.min(1, Math.max(0, (time - asked) / Math.max(1, done - asked)))), 0),
     /** Cuts the line: every request fails from now on. */
     cut: (yes = true) => { offline = yes; if (yes) server.closeAllConnections(); },
+    /** Serves another build from now on. */
+    release: (next) => { folder = next; },
     close: () => { server.closeAllConnections(); return new Promise((down) => server.close(down)); },
   };
 }

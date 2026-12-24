@@ -1,9 +1,8 @@
 // Late afternoon over Agra: a photographed sky (Poly Haven, CC0) on a dome, blended at the horizon into the same dusty
 // haze the world fades into, with the sun's glow added where our sun stands.
-import {
-  BackSide, FogExp2, Mesh, RepeatWrapping, ShaderMaterial, SphereGeometry, TextureLoader,
-  type Scene, type Texture,
-} from 'three';
+import { BackSide, FogExp2, Mesh, RepeatWrapping, ShaderMaterial, SphereGeometry, type Scene, type Texture } from 'three';
+import { NEED } from '../loading/line';
+import { arrived, picture } from '../loading/pictures';
 import { HAZE_COMMON } from './shaders/haze';
 import type { StillWorld } from './stillLight';
 import { SunRig } from './sunRig';
@@ -76,9 +75,9 @@ export interface Atmosphere {
 }
 
 export async function addAtmosphere(scene: Scene): Promise<Atmosphere> {
-  const sky = await new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}assets/world/sky_4k.webp`);
+  const sky = picture('world/sky_4k.webp', { need: NEED.opening });
   sky.wrapS = RepeatWrapping;
-  sky.anisotropy = 4;
+  await arrived(sky); // the light of the whole world is made from it
   const geometry = new SphereGeometry(300, 48, 32);
   const dome = new Mesh(geometry, domeMaterial(sky, 60));
   dome.name = SKY_NAME;

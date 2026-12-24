@@ -2,8 +2,9 @@
 // it is worn, and how the weather treats it. The shader is in render/shaders/surface.ts.
 import {
   Color, DataTexture, FrontSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat,
-  SRGBColorSpace, TextureLoader, Vector3, type Side, type Texture,
+  Vector2, Vector3, type IUniform, type Side, type Texture,
 } from 'three';
+import { alsoDraws, laidAt, picture } from '../loading/pictures';
 import { SURFACE_COLOR, SURFACE_NORMAL, SURFACE_PARS, SURFACE_ROUGHNESS } from '../render/shaders/surface';
 import { useSharedUniforms } from '../render/shaderGlobals';
 import { createRng } from './rand';
@@ -57,36 +58,27 @@ export interface Surface {
   patch?: { texture: TextureName; tile: number; from: number; tint: string; own: number };
 }
 
-const BASE = `${import.meta.env.BASE_URL}assets/world/`;
-const loader = new TextureLoader();
-const loaded = new Map<string, Promise<Texture>>();
+/** Until its file has come, a surface shows its own average colour and lies flat and rough. */
+const FLAT = [128, 128, 200] as const;
 
-function load(file: string, srgb: boolean): Promise<Texture> {
-  let texture = loaded.get(file);
-  if (!texture) {
-    texture = loader.loadAsync(`${BASE}${file}.webp`).then((t) => {
-      t.wrapS = t.wrapT = RepeatWrapping;
-      t.anisotropy = 4;
-      if (srgb) t.colorSpace = SRGBColorSpace;
-      return t;
-    });
-    loaded.set(file, texture);
-  }
-  return texture;
+function colorOf(name: TextureName): Texture {
+  const [r, g, b] = new Color(...MEAN[name]).convertLinearToSRGB().toArray().map((v) => Math.round(v * 255));
+  return picture(`world/${name}_c.webp`, { srgb: true, repeat: true, packed: true, standIn: [r, g, b] });
+}
+
+function detailOf(name: TextureName): Texture {
+  return picture(`world/${name}_n.webp`, { repeat: true, packed: true, standIn: FLAT });
 }
 
 export async function surfaceMaterial(name: string, s: Surface): Promise<MeshStandardMaterial> {
   const patch = s.patch ?? { texture: s.texture, tile: s.tile, from: 1, tint: '#ffffff', own: 0 };
-  const [color, detail, patchColor, patchDetail] = await Promise.all([
-    load(`${s.texture}_c`, true), load(`${s.texture}_n`, false), load(`${patch.texture}_c`, true), load(`${patch.texture}_n`, false),
-  ]);
-  // Clones share the image but carry their own scale.
-  const map = color.clone();
-  map.repeat.setScalar(1 / s.tile);
+  const [detail, patchColor, patchDetail] = [detailOf(s.texture), colorOf(patch.texture), detailOf(patch.texture)];
+  const map = laidAt(colorOf(s.texture), 1 / s.tile);
   const material = new MeshStandardMaterial({
     map, normalMap: detail, vertexColors: true, metalness: s.metalness ?? 0, side: s.side ?? FrontSide,
   });
   material.name = name;
+  alsoDraws(material, [patchColor, patchDetail]);
   const uniforms = {
     uNoise: { value: noiseTexture() },
     uPatchMap: { value: patchColor },
@@ -94,9 +86,10 @@ export async function surfaceMaterial(name: string, s: Surface): Promise<MeshSta
     uMean: { value: new Vector3(...MEAN[s.texture]) },
     uPatchMean: { value: new Vector3(...MEAN[patch.texture]) },
     uPatchTint: { value: new Color(patch.tint) },
+    ...numbers(s, patch),
   };
-  const defines = surfaceDefines(s, patch);
-  material.defines = { ...material.defines, ...defines };
+  // Only what changes the program is a define: every surface with the same switches shares one, and there are few to compile.
+  material.defines = { ...material.defines, ...(s.slabs && { KH_SLABS: 1 }), ...(s.patch && { KH_PATCH: 1 }) };
   material.onBeforeCompile = (shader) => {
     useSharedUniforms(shader);
     Object.assign(shader.uniforms, uniforms);
@@ -111,16 +104,14 @@ export async function surfaceMaterial(name: string, s: Surface): Promise<MeshSta
   return material;
 }
 
-function surfaceDefines(s: Surface, patch: NonNullable<Surface['patch']>): Record<string, string> {
-  const n = (v: number): string => v.toFixed(4);
-  const [scale, base] = s.rough ?? [1, 0];
-  const defines: Record<string, string> = {
-    KH_LEVEL: n(s.level ?? 1), KH_TINT: n(s.tint ?? 0.85), KH_HUE: n(s.hue ?? 0.6), KH_MACRO: n(s.macro ?? 0.6),
-    KH_WEATHER: n(s.weather ?? 0), KH_DUST: n(s.dust ?? 1), KH_BUMP: n(s.bump ?? 1), KH_ROUGH_SCALE: n(scale), KH_ROUGH_BASE: n(base),
+function numbers(s: Surface, patch: NonNullable<Surface['patch']>): Record<string, IUniform> {
+  return {
+    uLevel: { value: s.level ?? 1 }, uTint: { value: s.tint ?? 0.85 }, uHue: { value: s.hue ?? 0.6 }, uMacro: { value: s.macro ?? 0.6 },
+    uWeather: { value: s.weather ?? 0 }, uDust: { value: s.dust ?? 1 }, uBump: { value: s.bump ?? 1 },
+    uRough: { value: new Vector2(...(s.rough ?? [1, 0])) },
+    uSlabs: { value: new Vector3(...(s.slabs ?? [1, 1]), s.tile) },
+    uPatch: { value: new Vector3(patch.from, s.tile / patch.tile, patch.own) },
   };
-  if (s.slabs) Object.assign(defines, { KH_SLABS: `vec2( ${n(s.slabs[0])}, ${n(s.slabs[1])} )`, KH_TILE: n(s.tile) });
-  if (s.patch) Object.assign(defines, { KH_PATCH: n(patch.from), KH_PATCH_SCALE: n(s.tile / patch.tile), KH_PATCH_OWN: n(patch.own) });
-  return defines;
 }
 
 let noise: DataTexture | undefined;

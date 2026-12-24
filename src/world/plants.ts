@@ -1,10 +1,12 @@
 // Everything that grows: neem, pipal, fig, mango, palm, cypress, flowers and grass. Each kind is one grown model
 // (plants.glb) drawn as instances, a plot of ground at a time, with fewer and larger leaves when far away.
 import {
-  BufferAttribute, Color, DoubleSide, Group, InstancedMesh, LOD, Matrix4, MeshStandardMaterial, Quaternion, SRGBColorSpace, TextureLoader,
+  BufferAttribute, Color, DoubleSide, Group, InstancedMesh, LOD, Matrix4, MeshStandardMaterial, Quaternion,
   Vector3, type BufferGeometry, type Material, type Mesh,
 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { NEED } from '../loading/line';
+import { loadModel } from '../loading/models';
+import { picture } from '../loading/pictures';
 import { useSharedUniforms } from '../render/shaderGlobals';
 import { CROWN_GAP, LEAF_ALPHA, LEAF_LIGHT, LEAF_NORMAL, LEAF_PARS, LEAF_SWAY, WOOD_PARS, WOOD_VERTEX } from '../render/shaders/leaves';
 import { markBoughs } from './boughs';
@@ -66,12 +68,8 @@ const woods = new Map<Material, MeshStandardMaterial>();
 
 /** Loads the grown models once; planting before that plants nothing, which is all a test without files needs. */
 export async function loadPlants(): Promise<void> {
-  const base = `${import.meta.env.BASE_URL}assets/world/`;
-  const [{ scene }, picture] = await Promise.all([new GLTFLoader().loadAsync(`${base}plants.glb`), new TextureLoader().loadAsync(`${base}leaves.webp`)]);
-  picture.colorSpace = SRGBColorSpace;
-  picture.anisotropy = 4;
-  picture.flipY = false;
-  leafPicture = picture;
+  leafPicture = picture('world/leaves.webp', { srgb: true, topRowFirst: true, need: NEED.opening });
+  const { scene } = await loadModel('world/plants.glb');
   const parts = new Map<Species, { geometry: BufferGeometry; far: BufferGeometry[]; part: Part }[]>();
   const boughs = new Map<Species, BufferGeometry>();
   for (const node of scene.children) {

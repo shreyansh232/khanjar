@@ -7,9 +7,11 @@ import { events, type CutsceneId } from '../core/events';
 import type { GameContext, Player } from '../core/types';
 import type { KhanjarMission } from '../game/mission';
 import { onSafehouseRoof } from '../game/rules';
+import { areHung } from '../loading/pictures';
 import { PLAYER_SPAWN } from '../world/layout';
 import { Director } from './director';
 import { currentView } from './framing';
+import type { FillLight } from './fillLight';
 import type { FramedFace } from './operator';
 import { CutsceneOverlay } from './overlay';
 import { deedsOf } from './scripts/deeds';
@@ -28,6 +30,8 @@ const SIGHT_RANGE = 16;
 /** Cosine of the half-angle of the camera's view that counts as "in view". */
 const IN_VIEW_COS = Math.cos((28 * Math.PI) / 180);
 const EYE = 1.6;
+/** How far (m) from Arman's first step the opening looks out over the city. */
+const CITY = 150;
 
 export interface StoryView {
   /** The scene playing now, or null during play. */
@@ -52,9 +56,9 @@ export interface Story extends StoryView {
 /** Scenes that borrow Rai Mukund's body: moved by the world as well, it would lose the pose the scene gave it. */
 const WITH_THE_MARK: ReadonlySet<CutsceneId> = new Set(['target', 'kill']);
 
-export function createStory(ctx: GameContext, player: Player, mission: KhanjarMission): Story {
+export function createStory(ctx: GameContext, player: Player, mission: KhanjarMission, fill: FillLight): Story {
   const enabled = !new URLSearchParams(window.location.search).has('nocutscenes');
-  const director = new Director(ctx, new Stage(ctx, { arman: player.character, mark: mission.target.character }), new CutsceneOverlay());
+  const director = new Director(ctx, new Stage(ctx, { arman: player.character, mark: mission.target.character }), new CutsceneOverlay(), fill);
   const seen: CutsceneId[] = [];
   /** Scenes that play once per attempt; cleared when the contract restarts. */
   let thisRun = new Set<CutsceneId>();
@@ -104,6 +108,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
       scene: ctx.scene, player, target: mission.target, unseen: killedFromAbove, deeds: deedsOf(mission, killedFromAbove),
       collision: ctx.collision, spaceAt: director.spaceAt, followView: currentView(ctx.camera),
       restorePlayer: () => player.teleport(x, y, z, yaw),
+      cityDrawn: () => areHung(CITY),
     };
   }
 

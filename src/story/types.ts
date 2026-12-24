@@ -67,6 +67,8 @@ export type Grade = 'night';
 
 export interface Shot {
   readonly duration: number;
+  /** The shot stays on its last moment until this holds, within reason: what the next one shows may still be on its way. */
+  readonly waitFor?: () => boolean;
   /**
    * Camera keys (with `anchor` their positions are offsets from that live point), or a function that has the operator
    * find a setup once the actors are in place: use that wherever the walls are not known when the scene is written.

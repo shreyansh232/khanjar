@@ -1,7 +1,7 @@
 // How the game arrives: a production build over a slow line. The title page must be there before the game is, take an
 // early Begin and keep it, say so when the line breaks, and ask nothing of any other site.
 // Run: node e2e/arrival.e2e.mjs [folder of a build] — without one it makes its own.
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'vite';
@@ -34,6 +34,28 @@ async function visit(mbit) {
 }
 const text = (page) => page.locator('.kh-status').textContent();
 const playing = (page) => page.waitForFunction(() => window.__khanjar?.story?.playing === 'prologue', null, { timeout: 90_000 }).then(() => true, () => false);
+const ready = (page) => page.waitForFunction(() => document.body?.dataset.ready === 'true', null, { timeout: 90_000 });
+/** Whether the page's keeper has the whole game. */
+const kept = (page) => page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise((late) => { setTimeout(() => late(false), 60_000); })]));
+
+/** A copy of the build in `from` as the next release would be: its main part under another name, the old name gone. */
+function nextRelease(from) {
+  const to = mkdtempSync(join(tmpdir(), 'arrival-next-'));
+  cpSync(from, to, { recursive: true });
+  const [main] = readdirSync(join(to, 'assets')).filter((name) => /^main-.*\.js$/.test(name));
+  const renamed = 'main-nextrelease.js';
+  renameSync(join(to, 'assets', main), join(to, 'assets', renamed));
+  const texts = ['index.html', 'sw.js', ...readdirSync(join(to, 'assets')).filter((name) => name.endsWith('.js')).map((name) => join('assets', name))];
+  for (const name of texts) writeFileSync(join(to, name), readFileSync(join(to, name), 'utf8').replaceAll(main, renamed));
+  // Another entry too, or a browser could still open the old one from its own store.
+  const page = join(to, 'index.html');
+  const [entry] = /index-[\w-]+\.js/.exec(readFileSync(page, 'utf8'));
+  renameSync(join(to, 'assets', entry), join(to, 'assets', 'index-nextrelease.js'));
+  writeFileSync(page, readFileSync(page, 'utf8').replaceAll(entry, 'index-nextrelease.js').replace('<html', '<html data-release="next"'));
+  const keeper = join(to, 'sw.js');
+  writeFileSync(keeper, readFileSync(keeper, 'utf8').replaceAll(entry, 'index-nextrelease.js').replace(/VERSION = '[^']+'/, "VERSION = 'next'"));
+  return to;
+}
 
 try {
   await first.close();
@@ -49,7 +71,6 @@ try {
     await page.screenshot({ path: join(SHOTS, 'arrival-1-title.png') });
     await page.click('#start');
     check('an early Begin says what it waits for', /ready/.test(await text(page)) && await page.locator('#start').isVisible(), await text(page));
-    // Counted by whole files, so on this line the first big ones take a while to show.
     const moved = await page.evaluate(() => new Promise((done) => {
       const asked = performance.now();
       const look = () => {
@@ -61,7 +82,7 @@ try {
       };
       look();
     }));
-    check('and shows how far it is', moved.share > 0 && moved.share < 100, moved);
+    check('and shows how far it is, from the first second on', moved.share > 0 && moved.share < 100 && moved.seconds <= 1, moved);
     await page.screenshot({ path: join(SHOTS, 'arrival-2-asked.png') });
     const told = page.waitForFunction(() => /graphics/.test(document.querySelector('.kh-status')?.textContent), null, { timeout: 90_000 });
     check('then says that it prepares the graphics', await told.then(() => true, () => false));
@@ -97,9 +118,39 @@ try {
     await page.waitForSelector('#start');
     await page.click('#start');
     check('a browser that cannot prepare the graphics and has no workers still gets the game', await playing(page) && errors.length === 0, errors);
-    check('and says so only in its console', warnings.filter((w) => /beforehand|bounced light|without a worker/.test(w)).length === 3, warnings);
+    check('and says so only in its console', warnings.filter((w) => /beforehand|bounced light|without a worker/.test(w)).length === 4, warnings);
     await page.waitForTimeout(500);
     await page.screenshot({ path: join(SHOTS, 'arrival-5-without.png') });
+    await leave();
+  }
+  {
+    const { site, page, errors, leave } = await visit(0);
+    await page.goto(site.url, { waitUntil: 'commit' });
+    await ready(page);
+    check('all of it is kept for the next time', await kept(page));
+    const fetched = site.sent.length;
+    site.cut();
+    await page.reload({ waitUntil: 'commit' });
+    await page.click('#start');
+    check('a second visit needs no network', await playing(page) && site.sent.length === fetched && errors.length === 0, errors);
+    await page.screenshot({ path: join(SHOTS, 'arrival-6-offline.png') });
+
+    // The same game under other names, with nothing of the old one left on the server.
+    const newer = nextRelease(dist);
+    site.release(newer);
+    site.cut(false);
+    const at = site.sent.length;
+    await page.reload({ waitUntil: 'commit' });
+    await ready(page);
+    const asked = site.sent.slice(at);
+    check('a new version is taken at the next visit', await page.evaluate(() => document.documentElement.dataset.release) === 'next');
+    check('and never mixed with the old one', asked.every((a) => a.status !== 404) && errors.length === 0, asked.filter((a) => a.status === 404));
+    await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.waiting, null, { timeout: 60_000 });
+    await page.goto('about:blank');
+    await page.goto(site.url, { waitUntil: 'commit' });
+    await ready(page);
+    check('of the old one nothing is left behind', await page.waitForFunction(async () => (await caches.keys()).length === 1, null, { timeout: 20_000 }).then(() => true, () => false));
+    rmSync(newer, { recursive: true, force: true });
     await leave();
   }
   {

@@ -22,4 +22,6 @@ export interface StoryRefs {
   readonly spaceAt: (at: Vector3) => Space;
   /** Puts Arman back where play left him; a scene may have borrowed his body. */
   readonly restorePlayer: () => void;
+  /** The city has all its pictures, as far as it is seen from the roofs of the bazaar. */
+  readonly cityDrawn: () => boolean;
 }

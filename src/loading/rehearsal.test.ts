@@ -3,7 +3,7 @@ import {
   BackSide, BoxGeometry, Group, LOD, Mesh, MeshBasicMaterial, PerspectiveCamera, PointLight, RGBADepthPacking, Scene, type Material, type MeshDepthMaterial,
   type Object3D, type WebGLRenderer, type WebGLRenderTarget,
 } from 'three';
-import { compileAll, drawAll } from './rehearsal';
+import { Compiling, drawAll } from './rehearsal';
 
 const box = new BoxGeometry();
 const [stone, leaf] = [new MeshBasicMaterial({ name: 'stone' }), new MeshBasicMaterial({ name: 'leaf' })];
@@ -44,6 +44,13 @@ describe('the rehearsal', () => {
   const camera = new PerspectiveCamera();
   let scene: Scene;
   let all: Object3D[];
+  const rehearse = async (renderer: WebGLRenderer, progress: (share: number) => void = () => undefined): Promise<void> =>
+    drawAll(renderer, scene, camera, nowhere, await compileAll(renderer), progress);
+  const compileAll = async (renderer: WebGLRenderer, progress?: (share: number) => void): Promise<Compiling> => {
+    const compiling = new Compiling(renderer, scene, camera, nowhere, progress);
+    await compiling.addAll();
+    return compiling;
+  };
 
   beforeEach(() => {
     scene = new Scene();
@@ -68,8 +75,7 @@ describe('the rehearsal', () => {
 
   it('takes in every shape once, hidden ones and all distances too', async () => {
     const { renderer, compiled, drawn } = pretend(scene, camera);
-    await compileAll(renderer, scene, camera, nowhere, () => undefined);
-    await drawAll(renderer, scene, camera, nowhere, () => undefined);
+    await rehearse(renderer);
     const once = [...Array.from({ length: 6 }, (_, i) => `wall ${i}`), 'behind a door', 'sheathed', 'tree near', 'tree far'].sort();
     expect(drawn.flat().sort()).toEqual(once);
     expect([...compiled].sort()).toEqual([...once, 'lamp'].sort());
@@ -77,13 +83,13 @@ describe('the rehearsal', () => {
 
   it('draws what brings a new shader by itself', async () => {
     const { renderer, drawn } = pretend(scene, camera);
-    await drawAll(renderer, scene, camera, nowhere, () => undefined);
+    await rehearse(renderer);
     expect(drawn.slice(0, 2)).toEqual([['wall 0'], ['tree near']]);
   });
 
   it('never changes how many lights shine', async () => {
     const { renderer, lights } = pretend(scene, camera);
-    await drawAll(renderer, scene, camera, nowhere, () => undefined);
+    await rehearse(renderer);
     expect(new Set(lights)).toEqual(new Set([1]));
   });
 
@@ -93,10 +99,10 @@ describe('the rehearsal', () => {
     const state = (): unknown[] => all.map((o) => [o.name, o.visible, o.layers.mask, o.frustumCulled, (o as LOD).autoUpdate]);
     const before = state();
     const { renderer } = pretend(scene, camera);
-    await drawAll(renderer, scene, camera, nowhere, () => undefined);
+    await rehearse(renderer);
     expect(state()).toEqual(before);
     renderer.render = () => { throw new Error('lost'); };
-    await expect(drawAll(renderer, scene, camera, nowhere, () => undefined)).rejects.toThrow('lost');
+    await expect(rehearse(renderer)).rejects.toThrow('lost');
     expect(state()).toEqual(before);
     expect(scene.matrixWorldAutoUpdate).toBe(true);
   });
@@ -107,15 +113,41 @@ describe('the rehearsal', () => {
     renderer.compileAsync = (o) => { used.push((o as Mesh).material as Material); return Promise.resolve(o); };
     const wall = scene.getObjectByName('wall 0') as Mesh;
     wall.castShadow = true;
-    await compileAll(renderer, scene, camera, nowhere, () => undefined);
+    await compileAll(renderer);
     const shadows = used.filter((m): m is MeshDepthMaterial => (m as MeshDepthMaterial).isMeshDepthMaterial);
     expect(shadows.map(({ side, depthPacking }) => [side, depthPacking])).toEqual([[BackSide, RGBADepthPacking]]);
     expect(wall.material).toBe(stone);
   });
 
-  it.each([compileAll, drawAll])('says how far it is, up to the end (%#)', async (part) => {
+  it('draws a shape as soon as its own shaders are there, whatever the others wait for', async () => {
+    const { renderer, drawn } = pretend(scene, camera);
+    const late: (() => void)[] = [];
+    renderer.compileAsync = (o) => ((o as Mesh).material === leaf ? Promise.resolve(o) : new Promise((resolve) => { late.push(() => resolve(o)); }));
+    const done = rehearse(renderer);
+    await vi.waitFor(() => expect(drawn).toEqual([['tree near']]));
+    for (const there of late) there();
+    await done;
+    expect(drawn[1]).toEqual(['wall 0']);
+  });
+
+  it('begins with what is there, and later adds only what has come since', async () => {
+    const { renderer, compiled } = pretend(scene, camera);
+    const compiling = await compileAll(renderer);
+    const first = compiled.length;
+    scene.add(mesh('guard'));
+    await compiling.addAll();
+    expect(compiled.slice(first)).toEqual(['guard']);
+  });
+
+  it('counts the shaders that are there', async () => {
     const shares: number[] = [];
-    await part(pretend(scene, camera).renderer, scene, camera, nowhere, (share) => shares.push(share));
+    await compileAll(pretend(scene, camera).renderer, (share) => shares.push(share));
+    await vi.waitFor(() => expect(shares.at(-1)).toBe(1));
+  });
+
+  it('says how far it is, up to the end', async () => {
+    const shares: number[] = [];
+    await rehearse(pretend(scene, camera).renderer, (share) => shares.push(share));
     expect(shares.at(-1)).toBe(1);
     expect(shares.every((share, i) => i === 0 || share > shares[i - 1])).toBe(true);
   });

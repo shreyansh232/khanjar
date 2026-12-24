@@ -5,7 +5,7 @@ import {
   BackSide, DoubleSide, FrontSide, MeshDepthMaterial, RGBADepthPacking, Scene, type Camera, type Light, type LOD, type Mesh, type MeshStandardMaterial,
   type Object3D, type WebGLProgram, type WebGLRenderer, type WebGLRenderTarget,
 } from 'three';
-import { breath, inPieces } from './frames';
+import { breath, inPieces, nextFrame } from './frames';
 
 /** Shapes drawn together once their shaders are known: every drawing walks the whole scene, but too many new shapes at once take too long. */
 const TOGETHER = 8;
@@ -14,44 +14,91 @@ const TOGETHER = 8;
 type Nowhere = WebGLRenderTarget;
 type Progress = (share: number) => void;
 
-/** Has the shaders of every shape in `scene` compiled, and those of its shadow. The browser works on many at once, where drawing would wait for each in turn. */
-export async function compileAll(renderer: WebGLRenderer, scene: Scene, camera: Camera, nowhere: Nowhere, progress: Progress): Promise<{ dispose(): void }> {
-  const shapes: Mesh[] = [];
-  scene.traverse((o) => { if (isShape(o)) shapes.push(o); });
-  const shadows = shadowScene(scene);
-  const compiling: Promise<unknown>[] = [];
-  let compiled = 0;
-  await inPieces(shapes, (shape) => {
-    renderer.setRenderTarget(nowhere);
-    compiling.push(renderer.compileAsync(shape, camera, scene).then(() => progress(++compiled / shapes.length)));
-    if (casts(shape)) compiling.push(shadows.compile(renderer, shape, camera));
-    renderer.setRenderTarget(null);
-  });
-  await Promise.all(compiling);
-  return shadows;
+/** The shaders of a scene on their way. The browser works on many at once, where drawing would wait for each in turn. */
+export class Compiling {
+  private readonly ready = new Map<Mesh, Promise<unknown>>();
+  private readonly shadows: ReturnType<typeof shadowScene>;
+  private readonly programs = new Set<WebGLProgram | undefined>();
+  private finished = 0;
+
+  /** Every light has to be in `scene` by now: how many there are is compiled into every shader. */
+  constructor(
+    private readonly renderer: WebGLRenderer, private readonly scene: Scene, private readonly camera: Camera, private readonly nowhere: Nowhere,
+    private readonly progress: Progress = () => undefined,
+  ) {
+    this.shadows = shadowScene(scene);
+  }
+
+  /** Sets out with every shape that has come into the scene since the last time, and its shadow. */
+  async addAll(): Promise<void> {
+    const shapes: Mesh[] = [];
+    this.scene.traverse((o) => { if (isShape(o) && !this.ready.has(o)) shapes.push(o); });
+    await inPieces(shapes, (shape) => this.add(shape));
+  }
+
+  /** Resolves once the shaders of `shape` are there. */
+  of(shape: Mesh): Promise<unknown> {
+    return this.ready.get(shape) ?? Promise.resolve();
+  }
+
+  /** Not before three has drawn everything: a shader goes with the last material that uses it. */
+  dispose(): void {
+    this.shadows.dispose();
+  }
+
+  private add(shape: Mesh): void {
+    this.renderer.setRenderTarget(this.nowhere);
+    const own = this.renderer.compileAsync(shape, this.camera, this.scene);
+    const both = Promise.all([own, casts(shape) && this.shadows.compile(this.renderer, shape, this.camera)]);
+    this.renderer.setRenderTarget(null);
+    this.ready.set(shape, both);
+    const program = programOf(this.renderer, shape);
+    if (this.programs.has(program)) return void both.catch(() => undefined); // whoever draws the shape hears of it
+    this.programs.add(program);
+    both.then(() => this.progress(++this.finished / this.programs.size)).catch(() => undefined);
+  }
 }
 
-/** Draws every shape in `scene`, hidden ones too, a few at a time. Nothing else may draw or change the scene until it is done. */
-export async function drawAll(renderer: WebGLRenderer, scene: Scene, camera: Camera, nowhere: Nowhere, progress: Progress): Promise<void> {
+/**
+ * Draws every shape in `scene`, hidden ones too, a few at a time, whichever has its shaders first: the graphics card has
+ * its own long work with each of them, and does it while the rest are still compiled. Nothing else may draw or change the scene until it is done.
+ */
+export async function drawAll(
+  renderer: WebGLRenderer, scene: Scene, camera: Camera, nowhere: Nowhere, compiling: Compiling, progress: Progress,
+): Promise<void> {
   scene.updateMatrixWorld();
   camera.updateMatrixWorld();
   const { shapes, restore } = clearStage(scene, camera);
   scene.matrixWorldAutoUpdate = false;
   try {
-    const turns = inTurns(renderer, shapes);
+    const { alone, rest } = inTurns(renderer, shapes);
     let drawn = 0;
-    await inPieces(turns, async (turn) => {
+    const draw = async (turn: readonly Mesh[]): Promise<void> => {
       for (const shape of turn) shape.layers.mask = camera.layers.mask;
       renderer.setRenderTarget(nowhere);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
       for (const shape of turn) shape.layers.mask = 0;
       await cardIdle(renderer);
-      progress(++drawn / turns.length);
-    });
+      progress(++drawn / (alone.length + rest.length));
+    };
+    for await (const shape of asTheyCome(alone, compiling)) {
+      await nextFrame();
+      await draw([shape]);
+    }
+    await inPieces(rest, draw);
   } finally {
     scene.matrixWorldAutoUpdate = true;
     restore();
+  }
+}
+
+async function* asTheyCome(shapes: readonly Mesh[], compiling: Compiling): AsyncGenerator<Mesh> {
+  const waiting = new Map(shapes.map((shape) => [shape, compiling.of(shape).then(() => shape)]));
+  while (waiting.size) {
+    const next = await Promise.race(waiting.values());
+    waiting.delete(next);
+    yield next;
   }
 }
 
@@ -86,7 +133,6 @@ function shadowScene(scene: Scene) {
         shape.material = material;
       }
     },
-    /** Not before three has drawn its own: a shader goes with the last material that uses it. */
     dispose(): void {
       for (const material of made) material.dispose();
     },
@@ -94,20 +140,21 @@ function shadowScene(scene: Scene) {
 }
 const SHADOW_SIDE = { [FrontSide]: BackSide, [BackSide]: FrontSide, [DoubleSide]: DoubleSide } as const;
 
-/** Whatever brings a new shader alone, since the card compiles it at the first drawing; after that the rest, some at a time. */
-function inTurns(renderer: WebGLRenderer, shapes: readonly Mesh[]): Mesh[][] {
+/** The shader three has found for a shape. */
+function programOf(renderer: WebGLRenderer, shape: Mesh): WebGLProgram | undefined {
+  return (renderer.properties.get([shape.material].flat()[0]) as { currentProgram?: WebGLProgram }).currentProgram;
+}
+
+/** Whatever brings a new shader goes alone, since the card has long work with it; the others go some at a time. */
+function inTurns(renderer: WebGLRenderer, shapes: readonly Mesh[]): { alone: Mesh[]; rest: Mesh[][] } {
   const known = new Set<WebGLProgram | undefined>();
-  const alone: Mesh[][] = [];
-  const rest: Mesh[] = [];
+  const [alone, others]: [Mesh[], Mesh[]] = [[], []];
   for (const shape of shapes) {
-    const material = [shape.material].flat()[0];
-    const program = (renderer.properties.get(material) as { currentProgram?: WebGLProgram }).currentProgram;
-    if (known.has(program)) rest.push(shape);
-    else alone.push([shape]);
+    const program = programOf(renderer, shape);
+    (known.has(program) ? others : alone).push(shape);
     known.add(program);
   }
-  for (let i = 0; i < rest.length; i += TOGETHER) alone.push(rest.slice(i, i + TOGETHER));
-  return alone;
+  return { alone, rest: Array.from({ length: Math.ceil(others.length / TOGETHER) }, (_, i) => others.slice(i * TOGETHER, (i + 1) * TOGETHER)) };
 }
 
 /**
