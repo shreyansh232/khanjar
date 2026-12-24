@@ -41,12 +41,12 @@ def clear_of_wall(body, chain, side, goal, pole, limit, aside):
     joint = chain[1] + side
     pole = np.broadcast_to(pole, goal.shape).copy()
     swung = np.zeros(len(goal))
-    for _ in range(12):
+    for _ in range(40):
         bend(body, chain, side, goal, unit(pole + swung[:, None] * aside))
         deep = body.place(joint)[:, 2] > limit
         if not deep.any():
             return
-        swung += .35 * deep
+        swung += .1 * deep
     bend(body, chain, side, goal, unit(pole + np.maximum(smooth(swung, 7), swung)[:, None] * aside))
 
 
@@ -63,13 +63,15 @@ def fit_arm(body, side, wrist, elbow, grip, press=0):
     def every(direction):
         return np.broadcast_to(unit(np.array(direction, float)), (frames, 3))
 
-    # Hanging, the fingers go up onto the ledge and in toward each other a little, the palm against its edge.
-    hung = hand_turn(body, side, every([-.12 * sign, .72, .68]), every([0, -.68, .72]))
-    # Bearing down, the hand lies flat on top of it.
-    flat = hand_turn(body, side, every([-.45 * sign, 0, .9]), every([0, -1, 0]))
+    # Hanging, the palm lies up the ledge's face, the hands turned in a little, and the fingers bend over its edge.
+    hung = hand_turn(body, side, every([-.12 * sign, 1, .03]), every([0, -.03, 1]))
+    # Bearing down, the heel of the hand is on its edge and the fingers lie over the top.
+    flat = hand_turn(body, side, every([-.8 * sign, .6, .1]), every([0, -.15, 1]))
     held = qmix(hung, flat, press[:, None])
-    lay(body, side, qmix(loose_turn(body, side), held, grip[:, None]))
-    relaxed, hooked = np.radians([14, 22, 14]), np.radians([52, 38, 26])
+    # Travelling, the hand is between the wrist as it falls and fingers up toward the hold, so they miss his head.
+    travelling = qmix(loose_turn(body, side), hand_turn(body, side, every([0, 1, .15]), every([0, -.15, 1])), .7)
+    lay(body, side, qmix(travelling, held, grip[:, None]))
+    relaxed, hooked = np.radians([14, 22, 14]), np.radians([74, 40, 28])
     fingers = relaxed + (hooked * (1 - .8 * press[:, None]) - relaxed) * grip[:, None]
     curl(body, side, fingers, np.broadcast_to(np.radians([8, 16, 16]), (frames, 3)))
 

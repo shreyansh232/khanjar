@@ -34,13 +34,14 @@ class Take:
         # Where each bone's joint lies from the one before it, at the capture's rest.
         self.offsets = {bone: capture.offsets[capture.idx[joint]] for bone, joint in JOINTS.items()}
 
-    def span(self, start, end, count):
+    def span(self, start, end, count, clock=lambda share: share):
         """
-        `count` evenly spaced moments from `start` to `end` s, smoothed and turned so that on average he faces +Z.
+        `count` moments from `start` to `end` s, smoothed and turned so that on average he faces +Z. They are evenly
+        spaced, or at the shares of the span that `clock` makes of even ones.
         `places[bone]` is (count, 3) in metres, `turns[bone]` (count, 4) in the world.
         """
         first, last = int(start * FPS) - JITTER, int(np.ceil(end * FPS)) + JITTER + 1
-        at = np.linspace(start * FPS, end * FPS, count) - first
+        at = (start + (end - start) * clock(np.linspace(0, 1, count))) * FPS - first
 
         def sample(track):
             even = smooth(track[first:last], JITTER * 2 + 1)
