@@ -11,6 +11,7 @@ import { Night } from './night';
 import { Operator, type FramedFace } from './operator';
 import type { CutsceneOverlay } from './overlay';
 import type { Space } from './space';
+import type { Performer } from './performer';
 import type { Stage } from './stage';
 import { advance, blackness, lineAt, SkipHold, type Playhead } from './timeline';
 import type { Scene, Shot } from './types';
@@ -54,6 +55,11 @@ export class Director {
 
   /** What is drawn around a point, for scripts that block actors where a scene happens to play. */
   readonly spaceAt = (at: Vector3): Space => this.operator.spaceAt(at);
+
+  /** Everybody in the scene now, by cue id. */
+  get cast(): ReadonlyMap<string, Performer> {
+    return this.stage.cast();
+  }
 
   /** The faces the shot on screen is about and how they sit in the frame (empty for wides and during play). */
   get framing(): FramedFace[] {
