@@ -1,6 +1,7 @@
-// Warm lamplight inside the fort. Real point lights are costly on every pixel, so a handful of them are
-// parked on whichever fort lamps (the pieces drawn in the 'glow' material) are nearest the camera, each frame.
+// Warm lamplight in the fort and the city. Real point lights are costly on every pixel, so a handful of them are
+// parked on whichever lamps (the pieces drawn in the 'glow' material) are nearest the camera, each frame.
 import { Color, PointLight, Vector3, type PerspectiveCamera, type Scene } from 'three';
+import { agraKit } from './agra/registry';
 import { fortKit } from './fortModel';
 
 const COUNT = 4;
@@ -28,7 +29,7 @@ export function hangLamps(places: readonly Vector3[]): () => void {
 
 export function lampPositions(): Lamp[] {
   const lamps: Lamp[] = [];
-  for (const p of fortKit().pieces) {
+  for (const p of [...fortKit().pieces, ...agraKit().pieces]) {
     if (p.mat !== 'glow') continue;
     const [x0, y0, z0, x1, y1, z1] = p.box;
     const at = new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);

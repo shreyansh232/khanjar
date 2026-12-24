@@ -40,7 +40,10 @@ import { isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEv
 /** Mission plus read-only handles for the HUD and e2e tests. */
 export interface KhanjarMission extends Mission {
   readonly target: TargetView;
+  /** The bazaar's street guards and the fort's garrison. */
   readonly guards: readonly GuardView[];
+  /** Guards of the other quarters. */
+  readonly watch: readonly GuardView[];
   readonly combat: CombatView;
   /** The mini-map, so the mission (and tests) can set objective markers and read redraws. */
   readonly minimap: Minimap;
@@ -73,6 +76,8 @@ export interface KhanjarMission extends Mission {
    * rule fires; guards stay blind for a moment after the scene too. `markHeld`: the scene has borrowed the mark.
    */
   ambient(dt: number, markHeld?: boolean): void;
+  /** Fewer people in the streets, for a machine that cannot keep up. */
+  thinCrowd(on: boolean): void;
   /** Starts the contract over. */
   restart(): void;
 }
@@ -104,15 +109,16 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', CLERK);
-  const { guards, havildar } = buildGarrison(ctx, ctx.collision);
+  const { guards: garrison, watch, havildar } = buildGarrison(ctx, ctx.collision);
+  const guards = [...garrison, ...watch];
   const doors = new Doors(ctx.scene);
   const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, FORT_PLAN.breakoutRoute.map(p2));
   const done = new Set<Optional>();
   const opportunities = buildOpportunities({
-    collision: ctx.collision, doors, prisoners, guards, havildar, done, clerk: munshi, markDead: () => !target.alive,
+    collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive,
   });
   const flow = new Flow({
-    ctx, player, guards, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
+    ctx, player, guards: garrison, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
   });
   const interactions = new Interactions([flow.interaction, ...opportunities.interactions]);
   const clerk = new Bystander(ctx, munshi, 'talk');
@@ -280,10 +286,12 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     get blended() { return blended; },
     get restricted() { return restricted; },
     get fleeing() { return crowd.fleeing; },
+    thinCrowd: (on: boolean) => { crowd.strained = on; },
     get ledger() { return done.has('ledger'); },
     get done() { return optionalLines(done); },
     target,
-    guards,
+    guards: garrison,
+    watch,
     combat,
     minimap: overlay.minimap,
     get step() { return flow.step.id; },

@@ -36,6 +36,8 @@ export interface ClusterPlan {
 export interface ChatterPlan {
   x: number;
   z: number;
+  /** Height of the floor, about; the street when left out. */
+  level?: number;
   facing: number;
   seed: number;
 }

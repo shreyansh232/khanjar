@@ -12,6 +12,7 @@ describe('drawing the shadows of the still world', () => {
     player.position.set(-98, 2, -3);
     const drawn: { from: Vector3; seen: boolean }[] = [];
     const renderer = {
+      shadowMap: { render: () => undefined },
       setRenderTarget: () => undefined,
       render: (_: Object3D, camera: Camera) => {
         camera.updateMatrixWorld();

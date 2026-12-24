@@ -6,13 +6,13 @@ import { FacePainter, type Face } from './faces';
 import { banner } from './fortDetail';
 import { cs, type Kit } from './fortKit';
 import { RAMPART, WALLS, type WallSpec } from './fortLayout';
-import { archPanel, pishtaq } from './shapes';
+import { againstWall, archPanel, pishtaq } from './shapes';
 
 const BUFF = new Color('#e0bd92');
 const NICHE_DARK = new Color('#3a2a22');
 const GLOW = new Color(1, 1, 1);
 const NICHE = { w: 1.7, spring: 1.2, border: 0.16, pitch: 3.6 };
-const NICHE_FRAME = pishtaq(NICHE.w, NICHE.spring, NICHE.border, 0.14);
+const NICHE_FRAME = againstWall(pishtaq(NICHE.w, NICHE.spring, NICHE.border, 0.14));
 const NICHE_HOLE = archPanel(NICHE.w, NICHE.spring);
 const NORMALS = [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }];
 

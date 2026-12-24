@@ -116,6 +116,7 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
     debug.cameraOverride?.(camera);
     openView(camera, story.playing || mission.state === 'title' ? null : player.position);
     view.render(scene, camera);
+    mission.thinCrowd(view.strained);
     ctx.input.endFrame();
   });
   titlePage.ready();

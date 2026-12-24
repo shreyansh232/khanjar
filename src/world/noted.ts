@@ -3,6 +3,7 @@
 import { Group, MeshBasicMaterial, type Box3, type BufferGeometry, type Material, type Matrix4, type Mesh } from 'three';
 import { Batcher, type PieceOptions } from './batch';
 import type { MaterialKey } from './materials';
+import { putUp } from './meshes';
 
 /** A square of ground, from its corner with the least x and z, m. */
 export interface Square { readonly x: number; readonly z: number; readonly side: number }
@@ -63,6 +64,6 @@ export function drawn(notes: Iterable<Note>): Mesh[] {
   const batch = new Batcher();
   for (const { key, source, matrix, opts } of notes) batch.add(key, source, matrix, opts);
   const group = new Group();
-  batch.build(group, NAMED, false);
+  putUp(group, batch.rest(), NAMED, false);
   return group.children as Mesh[];
 }

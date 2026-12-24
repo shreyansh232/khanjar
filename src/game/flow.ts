@@ -31,7 +31,10 @@ export interface Now {
 export interface FlowDeps {
   readonly ctx: GameContext;
   readonly player: Player;
+  /** The street guards and the garrison: those whom the death rouses. */
   readonly guards: readonly Guard[];
+  /** The city's watch hunt him too, but never leave their quarters for the fort. */
+  readonly watch: readonly Guard[];
   readonly havildar: Guard;
   readonly done: ReadonlySet<Optional>;
   /** The opportunities taken so far, in order. */
@@ -153,7 +156,7 @@ export class Flow {
     this.track(dt, now.blended);
     this.crossWalls(at);
     this.advance({ state: now.state, at, overlooked: this.flown || this.lessons.knows('overlook') });
-    const hunted = this.deps.guards.some((g) => g.aware);
+    const hunted = this.deps.guards.some((g) => g.aware) || this.deps.watch.some((g) => g.aware);
     const quiet = !hunted && !now.inFight && now.detection < NOTICED;
     const lead = this.eavesdrop.update(dt, { at, unnoticed: quiet && player.gait !== 'run' && now.state === 'stalk' });
     if (lead) this.learn(lead);

@@ -143,6 +143,8 @@ export interface Player {
 
 export interface Renderer {
   readonly renderer: WebGLRenderer;
+  /** Fewer pixels have not been enough: the scene itself is too much for this machine. */
+  readonly strained: boolean;
   /**
    * Begins, in the background, with what is slow the first time for all that stands in `scene` so far, and tells `progress`
    * how far it is (0..1). Every light has to be there already. Call once.

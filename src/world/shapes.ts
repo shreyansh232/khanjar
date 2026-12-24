@@ -1,7 +1,7 @@
 // Reusable unit geometries and Mughal profiles (pointed arch, pishtaq frame, bulbous dome).
 import {
-  BoxGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Path, PlaneGeometry, Shape, ShapeGeometry,
-  SphereGeometry, Vector2, type BufferGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Path, PlaneGeometry, Shape, ShapeGeometry,
+  SphereGeometry, Vector2,
 } from 'three';
 
 export const UNIT_BOX = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0); // base at y = 0
@@ -63,6 +63,22 @@ export function pishtaq(w: number, spring: number, border: number, depth: number
   frame.holes.push(new Path(archOutline(w, spring, 0.02)));
   return new ExtrudeGeometry(frame, { depth: depth - EDGE * 2, bevelThickness: EDGE, bevelSize: EDGE, bevelOffset: -EDGE, bevelSegments: 1, curveSegments: 4 })
     .translate(0, 0, EDGE);
+}
+
+/** A shape that will stand against a wall, facing +Z, without the side nobody can ever see: nearly half of a frame. */
+export function againstWall(shape: BufferGeometry): BufferGeometry {
+  const flat = shape.index ? shape.toNonIndexed() : shape;
+  const position = flat.getAttribute('position');
+  const back = (triangle: number): boolean => [0, 1, 2].every((k) => position.getZ(triangle * 3 + k) < EDGE + 1e-4);
+  const kept = Array.from({ length: position.count / 3 }, (_, i) => i).filter((i) => !back(i));
+  const out = new BufferGeometry();
+  for (const [name, { array, itemSize }] of Object.entries(flat.attributes) as [string, BufferAttribute][]) {
+    const step = itemSize * 3;
+    const values = new Float32Array(kept.length * step);
+    kept.forEach((from, to) => values.set(array.subarray(from * step, (from + 1) * step) as Float32Array, to * step));
+    out.setAttribute(name, new BufferAttribute(values, itemSize));
+  }
+  return out;
 }
 
 export function archHeight(w: number, spring: number): number {

@@ -1,6 +1,6 @@
 // What a scene's camera has to work around: the triangles that are really drawn near the action (curtains, door
 // frames and lamps have no collision box, yet they fill a lens) and the collision boxes no camera may sit in.
-import { Box3, InstancedMesh, Matrix4, Sphere, Vector3, type Material, type Mesh, type Object3D, type SkinnedMesh } from 'three';
+import { Box3, InstancedMesh, Matrix4, Sphere, Vector3, type BatchedMesh, type LOD, type Material, type Mesh, type Object3D, type SkinnedMesh } from 'three';
 import type { Collider } from '../core/collision';
 
 export interface Space {
@@ -182,9 +182,14 @@ class TriangleTree {
 function collect(object: Object3D, near: Sphere, out: number[]): void {
   if (!object.visible || object.name === CHARACTER_ROOT) return;
   const mesh = object as Mesh;
-  if (mesh.isMesh && !(mesh as SkinnedMesh).isSkinnedMesh && isOpaque(mesh.material)) addMesh(mesh, near, out);
-  for (const child of object.children) collect(child, near, out);
+  if (mesh.isMesh && !isBatched(mesh) && !(mesh as SkinnedMesh).isSkinnedMesh && isOpaque(mesh.material)) addMesh(mesh, near, out);
+  // Of something drawn in steps of distance, the shapes for close by: the lens may still be far from where the scene plays.
+  const parts = (object as LOD).isLOD ? [(object as LOD).levels[0].object] : object.children;
+  for (const part of parts) collect(part, near, out);
 }
+
+/** Many shapes in one draw, none of them stored where it stands: far houses, which are read as near ones, and trees. */
+const isBatched = (mesh: Mesh): boolean => (mesh as BatchedMesh).isBatchedMesh;
 
 function isOpaque(material: Material | Material[]): boolean {
   return [material].flat().some((m) => m.visible && (!m.transparent || m.opacity > 0.5) && m.depthWrite);

@@ -1,12 +1,14 @@
-// Collects many small transformed pieces per material and merges them into one mesh per material and plot of
-// ground, so a street costs a few dozen draw calls and whatever is out of sight costs nothing.
+// Collects many small transformed pieces per material and merges them into one shape per material and plot of
+// ground, so a street costs a few dozen draw calls and whatever is out of sight costs nothing. A worker runs this as well
+// (town.worker.ts), so nothing here may need materials or meshes: those are in meshes.ts.
 import {
-  BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Mesh, Quaternion, Vector3, type Box3, type Material, type Object3D,
+  BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vector3, type Box3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dressedBox } from './box';
-import { NO_SHADOW, type MaterialKey } from './materials';
-import { plantAll, type Plant } from './plants';
+import { packed } from './lean';
+import type { MaterialKey } from './materials';
+import type { Plant } from './plants';
 import { UNIT_BOX } from './shapes';
 
 const WHITE = new Color(1, 1, 1);
@@ -19,6 +21,9 @@ const PICTURES: ReadonlySet<MaterialKey> = new Set<MaterialKey>(['jali', 'carpet
 const GRAINED: ReadonlySet<MaterialKey> = new Set<MaterialKey>(['wood', 'timber']);
 const KEEP = new Set(['position', 'normal', 'uv']);
 
+/** Whether a material has a grain that runs along each piece. */
+export const isGrained = (key: MaterialKey): boolean => GRAINED.has(key);
+
 export interface PieceOptions {
   color?: Color;
   /** Replace UVs with a box projection in metres, so textures keep real-world scale. */
@@ -30,8 +35,11 @@ export interface PieceOptions {
 }
 
 export class Batcher {
-  private readonly parts = new Map<MaterialKey, BufferGeometry[]>();
+  protected readonly parts = new Map<MaterialKey, BufferGeometry[]>();
   private readonly plants: Plant[] = [];
+
+  /** `plot`: far scenery wants bigger plots, since most of it is in view at once. */
+  constructor(private readonly plot = PLOT) {}
 
   add(key: MaterialKey, source: BufferGeometry, matrix: Matrix4, opts: PieceOptions = {}): void {
     const metric = !PICTURES.has(key);
@@ -49,24 +57,36 @@ export class Batcher {
     this.plants.push(plant);
   }
 
-  /** Merges everything into meshes under `parent`. `shadows: false` suits distant scenery. */
-  build(parent: Object3D, materials: Record<MaterialKey, Material>, shadows: boolean): void {
-    for (const [key, list] of this.parts) {
-      for (const plot of byPlot(list)) {
-        const merged = mergeGeometries(plot);
-        if (!merged) throw new Error(`Could not merge geometry for ${key}`);
-        const mesh = new Mesh(merged, materials[key]);
-        mesh.name = `world:${key}`;
-        mesh.castShadow = shadows && !NO_SHADOW.has(key);
-        mesh.receiveShadow = shadows;
-        mesh.matrixAutoUpdate = false;
-        parent.add(mesh);
-      }
-      for (const g of list) g.dispose();
-    }
+  /** Everything in it, merged by material and plot, which leaves the batch empty. meshes.ts puts it up. */
+  rest(): Rest {
+    const merged = [...this.parts].flatMap(([key, list]) => [...byPlot(list, this.plot).values()].map((plot) => ({ key, shape: mergedShape(key, plot) })));
     this.parts.clear();
-    if (this.plants.length) parent.add(plantAll(this.plants.splice(0), materials.bark, shadows));
+    return { merged, plants: this.plants.splice(0) };
   }
+}
+
+/** Draws nothing: for whoever only wants what a maker makes solid. */
+export class NoBatch extends Batcher {
+  override add(): void {}
+  override plant(): void {}
+}
+
+/** Many pieces of one material as one shape. */
+export interface Merged {
+  readonly key: MaterialKey;
+  readonly shape: BufferGeometry;
+}
+
+/** What looks the same from everywhere. */
+export interface Rest {
+  readonly merged: readonly Merged[];
+  readonly plants: readonly Plant[];
+}
+
+export function mergedShape(key: MaterialKey, pieces: BufferGeometry[]): BufferGeometry {
+  const merged = mergeGeometries(pieces);
+  if (!merged) throw new Error(`Could not merge geometry for ${key}`);
+  return packed(merged);
 }
 
 /** A copy with only the attributes the batch keeps, and no corner shared between triangles that face apart. */
@@ -83,18 +103,18 @@ function dressed(matrix: Matrix4): BufferGeometry {
   return dressedBox(size.x, size.y, size.z).applyMatrix4(unscaled);
 }
 
-/** Pieces grouped by the plot their middle stands on. */
-function byPlot(pieces: BufferGeometry[]): BufferGeometry[][] {
+/** Pieces grouped by the plot their middle stands on, `side` metres square. */
+export function byPlot(pieces: readonly BufferGeometry[], side = PLOT): Map<string, BufferGeometry[]> {
   const plots = new Map<string, BufferGeometry[]>();
   for (const g of pieces) {
     g.computeBoundingBox();
     g.boundingBox?.getCenter(CENTRE);
-    const id = `${Math.floor(CENTRE.x / PLOT)},${Math.floor(CENTRE.z / PLOT)}`;
+    const id = `${Math.floor(CENTRE.x / side)},${Math.floor(CENTRE.z / side)}`;
     const plot = plots.get(id);
     if (plot) plot.push(g);
     else plots.set(id, [g]);
   }
-  return [...plots.values()];
+  return plots;
 }
 
 /** Translation, Y rotation and scale in one matrix (the common case for props). */
@@ -110,21 +130,13 @@ export function place(x: number, y: number, z: number, ry = 0, sx = 1, sy = 1, s
  * Lays the texture on each triangle along the axis it faces, in metres. With `grain`, the texture's u runs along the
  * piece's longest side, as a carpenter would saw it, and each piece is cut from another part of the board.
  */
-function boxProjectUV(geom: BufferGeometry, grain: boolean): void {
+export function boxProjectUV(geom: BufferGeometry, grain: boolean): void {
   const pos = geom.getAttribute('position');
   const uv = new Float32Array(pos.count * 2);
   geom.computeBoundingBox();
-  const size = (geom.boundingBox as Box3).getSize(new Vector3());
-  const long = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
-  const shift = grain ? pos.getX(0) * 1.37 + pos.getZ(0) * 2.11 : 0;
-  const lay = (i: number, facing: Vector3): void => {
-    const [ax, ay, az] = [Math.abs(facing.x), Math.abs(facing.y), Math.abs(facing.z)];
-    const axes = ay >= ax && ay >= az ? [0, 2] : ax >= az ? [2, 1] : [0, 1];
-    if (grain && axes[1] === long) axes.reverse();
-    P.fromBufferAttribute(pos, i);
-    uv[i * 2] = P.getComponent(axes[0]) + shift;
-    uv[i * 2 + 1] = P.getComponent(axes[1]) + shift;
-  };
+  const { min, max } = geom.boundingBox as Box3;
+  const along = grain ? grainOf([min.toArray(), max.toArray()], pos.getX(0), pos.getZ(0)) : null;
+  const lay = (i: number, facing: Vector3): void => layUV(uv, i, pos.getX(i), pos.getY(i), pos.getZ(i), facing.x, facing.y, facing.z, along);
   if (geom.index) {
     const nor = geom.getAttribute('normal');
     for (let i = 0; i < pos.count; i++) lay(i, N.fromBufferAttribute(nor, i));
@@ -136,6 +148,26 @@ function boxProjectUV(geom: BufferGeometry, grain: boolean): void {
     }
   }
   geom.setAttribute('uv', new BufferAttribute(uv, 2));
+}
+
+/** How the grain of a piece runs: along which axis, and from which part of the board it was cut. */
+export interface Grain { readonly axis: number; readonly shift: number }
+
+/** The grain of a piece with these bounds, one corner of which stands at `x`, `z`. */
+export function grainOf([min, max]: readonly [readonly number[], readonly number[]], x: number, z: number): Grain {
+  const [w, h, d] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+  return { axis: w >= h && w >= d ? 0 : h >= d ? 1 : 2, shift: x * 1.37 + z * 2.11 };
+}
+
+/** Writes corner `i` of `uv` for a corner at x, y, z on a face that looks along nx, ny, nz. */
+export function layUV(uv: Float32Array, i: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, grain: Grain | null): void {
+  const [ax, ay, az] = [Math.abs(nx), Math.abs(ny), Math.abs(nz)];
+  const flat = ay >= ax && ay >= az;
+  const [u, v, vAxis] = flat ? [x, z, 2] : ax >= az ? [z, y, 1] : [x, y, 1];
+  const turned = grain?.axis === vAxis;
+  const shift = grain?.shift ?? 0;
+  uv[i * 2] = (turned ? v : u) + shift;
+  uv[i * 2 + 1] = (turned ? u : v) + shift;
 }
 
 function paint(geom: BufferGeometry, color: Color, grime: number): void {

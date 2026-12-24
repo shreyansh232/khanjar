@@ -1,7 +1,8 @@
 import { Mesh, Scene, type Material } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CollisionWorld } from '../core/collision';
-import { addBackdrop } from './backdrop';
+import { agraKit } from './agra/registry';
+import { terrainMesh } from './agra/terrain';
 import { addBuildings } from './buildings';
 import { addLayoutColliders } from './colliders';
 import { clashes, Faces, places, type Clash } from './coplanar';
@@ -30,7 +31,7 @@ function pieces(): Noted {
   addStalls(town, collision);
   addStreetLife(town, collision);
   addFort(town);
-  addBackdrop(town);
+  agraKit().draw(town);
   return town;
 }
 
@@ -38,6 +39,7 @@ function pieces(): Noted {
 function others(): Mesh[] {
   const scene = new Scene();
   addCellBars(scene, NAMED);
+  scene.add(terrainMesh(NAMED.dirt));
   scene.updateMatrixWorld();
   const meshes: Mesh[] = [];
   scene.traverse((object) => {

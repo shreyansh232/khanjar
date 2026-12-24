@@ -3,6 +3,8 @@
 // x = 0 (x in [-4, 4]); a cross lane runs east-west along z = 0 (z in [-3, 3]).
 // Two rows of buildings sit on each side, separated by 2 m alleys that can be jumped.
 
+import { CITY } from './agra/sites';
+
 export type Vec2 = readonly [x: number, z: number];
 
 export type BuildingStyle = 'sandstone' | 'plaster' | 'brick';
@@ -82,8 +84,11 @@ export const PLANKS: readonly PlankSpec[] = [
   { from: [22, -3], to: [22, 3], y: 7 },
 ];
 
-/** The open world: the bazaar block, the fort road and the fort, inside invisible walls. */
-export const WORLD_BOUNDS = { west: -178, east: 30, north: 42, south: -42 } as const;
+/**
+ * How far the walkable world reaches (`west` is the low end of x, `east` the high end). What stops the player there is
+ * drawn: the river, garden walls, ravines and a thorn fence (agra/edges.ts, agra/river.ts).
+ */
+export const WORLD_BOUNDS = { west: CITY[0], east: CITY[2], north: CITY[3], south: CITY[1] } as const;
 
 export const PLAYER_SPAWN: Vec2 = [0, -38];
 

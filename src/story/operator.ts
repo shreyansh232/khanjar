@@ -1,8 +1,8 @@
 // The camera operator: reads the place and the actors as they stand right now, asks the picker for a setup, and
 // turns it into a slow move toward the face. Remembers which side of two people it is on, so cuts do not flip them.
-import { Vector3, type DirectionalLight, type Object3D } from 'three';
+import { Vector3, type Object3D } from 'three';
 import type { CollisionWorld } from '../core/collision';
-import { SUN_NAME } from '../render/atmosphere';
+import { SUN_DIRECTION } from '../render/sun';
 import type { CameraKey } from './keyframes';
 import { onHisBack, turnedFrom } from './likeness';
 import type { Face, Performer } from './performer';
@@ -202,15 +202,10 @@ export class Operator {
   private surroundings(at: Vector3, faces: ReadonlyMap<string, Face>, without: readonly string[] = []): Surroundings {
     const people = new Map([...this.cast()].map(([id, p]) => [faces.get(id) ?? p.face(), p.limbs()] as const));
     return {
-      space: this.spaceAt(at), people, floor: this.collision.groundAt(at.x, at.z, at.y), aspect: this.lens.aspect, sun: this.sun(),
+      space: this.spaceAt(at), people, floor: this.collision.groundAt(at.x, at.z, at.y), aspect: this.lens.aspect, sun: SUN_DIRECTION,
       sky: (from, toward) => this.collision.lineOfSight(from, from.clone().addScaledVector(toward, HORIZON)),
       without: without.filter((id) => this.cast().has(id)).map((id) => this.performer(id).face()),
     };
-  }
-
-  private sun(): Vector3 | undefined {
-    const light = this.scene.getObjectByName(SUN_NAME) as DirectionalLight | undefined;
-    return light?.isDirectionalLight ? light.position.clone().sub(light.target.position).normalize() : undefined;
   }
 
   private line(a: string, b: string | undefined): Line | undefined {

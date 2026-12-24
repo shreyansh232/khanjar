@@ -90,11 +90,11 @@ check('a run at the next roof up, 1.7 m higher, goes on over its parapet by the 
   { higher, took: took.toFixed(2) });
 check('both hands take the parapet', (await run(() => window.__grips)) === 2);
 
-// The open world is still walled in, beyond the fort.
+// Beyond the fort lies the river: he walks over the bank, wades a few paces and is stopped by deep water, not by air.
 await at(-174, 0, 36, WEST);
 await game.waitGame(0.3);
-const edge = await game.holdUntil(['KeyW'], () => false, 1.5);
-check('invisible walls hold the west edge of the world', edge.x >= -178, edge);
+const wading = await game.holdUntil(['KeyW'], (s) => s.x < -193.5, 9);
+check('the river can be waded to its deep water and no further', wading.x < -193.5 && wading.x > -194.2 && wading.y < 0.05, wading);
 
 // ---- The buildings -------------------------------------------------------------------------------------------
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });

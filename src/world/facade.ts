@@ -4,7 +4,7 @@ import { Color, CylinderGeometry } from 'three';
 import type { FacePainter } from './faces';
 import type { MaterialKey } from './materials';
 import { pick, range, type Rng } from './rand';
-import { UNIT_BOX, UNIT_CYLINDER, archHeight, archPanel, pishtaq } from './shapes';
+import { againstWall, UNIT_BOX, UNIT_CYLINDER, archHeight, archPanel, pishtaq } from './shapes';
 
 export interface FacadePalette {
   bodyKey: MaterialKey;
@@ -13,19 +13,19 @@ export interface FacadePalette {
   wood: Color;
 }
 
-import { GROUND_STOREY } from './ledges';
+import { GROUND_STOREY } from './ledgeRows';
 
 export { GROUND_STOREY };
 
 const SHOP = { w: 1.9, spring: 1.75, border: 0.2, depth: 0.12 };
 const WINDOW = { w: 0.75, spring: 0.65, border: 0.12, depth: 0.08 };
 const BALCONY_ROOF = new CylinderGeometry(0.5, 0.5, 1, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
-const SHOP_FRAME = pishtaq(SHOP.w, SHOP.spring, SHOP.border, SHOP.depth);
+const SHOP_FRAME = againstWall(pishtaq(SHOP.w, SHOP.spring, SHOP.border, SHOP.depth));
 const SHOP_OPENING = archPanel(SHOP.w, SHOP.spring);
-const WINDOW_FRAME = pishtaq(WINDOW.w, WINDOW.spring, WINDOW.border, WINDOW.depth);
+const WINDOW_FRAME = againstWall(pishtaq(WINDOW.w, WINDOW.spring, WINDOW.border, WINDOW.depth));
 const WINDOW_OPENING = archPanel(WINDOW.w, WINDOW.spring);
 const DOOR_OPENING = archPanel(1.1, 1.6);
-const DOOR_FRAME = pishtaq(1.1, 1.6, 0.14, 0.08);
+const DOOR_FRAME = againstWall(pishtaq(1.1, 1.6, 0.14, 0.08));
 
 const INTERIOR_WARM = new Color(0xffd2a0);
 const SHADE = new Color(0x2a2420);

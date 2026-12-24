@@ -1,11 +1,12 @@
 // Who stands guard: a few street guards in the bazaar, then the fort's garrison from FORT_PLAN (patrols by role,
-// plus the manned archer posts). The havildar on the north rampart carries the postern key.
+// plus the manned archer posts), and apart from them the watch of the other quarters from the district data. The havildar on the north rampart carries the postern key.
 import { Volley } from '../ai/bowman';
 import { Guard } from '../ai/guards';
 import { Posse } from '../ai/standoff';
 import type { Archetype } from '../combat/tuning';
 import type { CollisionWorld } from '../core/collision';
 import type { GameContext } from '../core/types';
+import { DISTRICTS } from '../world/agra/districts';
 import { FORT_PLAN, type PatrolRole } from '../world/fortPlan';
 import { GUARD_ROUTES, type Vec2 } from '../world/layout';
 import { ARCHER_POSTS } from './outposts';
@@ -29,6 +30,8 @@ const POST_RADIUS = 0.3;
 
 export interface Garrison {
   readonly guards: Guard[];
+  /** Watchmen and private guards of the other quarters: they fight and spread word, but serve no alarm in the fort. */
+  readonly watch: Guard[];
   /** The havildar, who holds the postern key. */
   readonly havildar: Guard;
   /** Guards stationed in the bazaar (not the fort). */
@@ -56,5 +59,6 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
     guards.push(new Guard(ctx, [spot, spot], guards.length, 'archer', Math.max(level, standing), { facing, volley }));
   }
   if (!havildar) throw new Error('FORT_PLAN has no havildar patrol');
-  return { guards, havildar, streetCount };
+  const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level));
+  return { guards, watch, havildar, streetCount };
 }

@@ -8,6 +8,7 @@ import { addLayoutColliders } from './colliders';
 import { addFort } from './fort';
 import { GATE, GATEHOUSE, INNER_GATE, INNER_GATEHOUSE, TOWERS, WALLS, type WallSpec } from './fortLayout';
 import type { MaterialKey } from './materials';
+import { putUp } from './meshes';
 
 interface Spot {
   at: Vector3;
@@ -24,7 +25,7 @@ function drawnFort(): Group {
   batch.plant = () => undefined;
   addFort(batch);
   const fort = new Group();
-  batch.build(fort, materials, false);
+  putUp(fort, batch.rest(), materials, false);
   fort.updateMatrixWorld(true);
   return fort;
 }
