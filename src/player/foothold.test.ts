@@ -14,7 +14,7 @@ const stand = (y: number, out: number): Vector3 => {
   return at;
 };
 
-describe('where a sole stands on a captured climb', () => {
+describe('where a sole stands under a clip\'s pose', () => {
   it('is against plain stone, at the height the clip has it', () => {
     const at = stand(face.rows[3].y - 0.6, 0.3);
     expect(at.y).toBeCloseTo(face.rows[3].y - 0.6);
@@ -25,6 +25,17 @@ describe('where a sole stands on a captured climb', () => {
     const at = stand(face.rows[3].y + RIG.ankle + 0.15, 0.1);
     expect(at.y).toBeCloseTo(face.rows[3].y + RIG.ankle);
     expect(outAt(face, at)).toBeCloseTo(face.rows[3].out + FOOTHOLD.onCourse);
+  });
+
+  it('never jumps as the clip carries his foot past a course', () => {
+    const top = face.rows[3].y + RIG.ankle;
+    let last = stand(top - 0.5, 0.2);
+    for (let y = top - 0.49; y < top + 0.5; y += 0.01) {
+      const at = stand(y, 0.2);
+      expect(at.distanceTo(last), `at ${(y - top).toFixed(2)}`).toBeLessThan(0.03);
+      expect(at.y).toBeGreaterThanOrEqual(last.y - 1e-9);
+      last = at;
+    }
   });
 
   it('is flat on the chhajja he stands on, short of its lip', () => {

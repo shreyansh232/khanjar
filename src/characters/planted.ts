@@ -1,9 +1,9 @@
-// A sole on a captured climb: it stands where the wall puts what the clip has, and stays there, to the millimetre, for
+// A sole under a climbing clip: it stands where the wall puts what the clip has, and stays there, to the millimetre, for
 // as long as the move keeps it on.
 import { Vector3 } from 'three';
 import type { Wall } from '../core/types';
 
-/** A foot taken over by a captured climb steps across to the clip's place in this long, s, this far off the stone. */
+/** A foot taken over by a climbing clip steps across to the clip's place in this long, s, this far off the stone. */
 export const SETTLE = { time: 0.25, lift: 0.07 } as const;
 
 export class Planted {

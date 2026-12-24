@@ -8,6 +8,7 @@ import { type Joint, solveClear, standingPole, wallPole } from './limbBend';
 import type { Playback } from './motion/clipTable';
 import { Palm } from './palm';
 import { Planted } from './planted';
+import { Release } from './release';
 
 /** How fast the climber's torso pose blends in (when a hold is taken) and out (over the parapet: slower, so he straightens up rather than pops), per second. */
 const BODY_POSE_IN = 9;
@@ -32,6 +33,7 @@ const PELVIS = new Vector3();
 const CHEST = new Vector3();
 const HOLD = new Vector3();
 const ANKLE = new Vector3();
+const HANGS_FROM = new Vector3();
 const AS_POSED = new Quaternion();
 const PARENT = new Quaternion();
 
@@ -52,6 +54,9 @@ export class LimbPins {
   private readonly torso: Torso | null;
   private readonly palms: Partial<Record<LimbKey, Palm>> = {};
   private readonly soles: Partial<Record<LimbKey, Sole>> = { footL: sole(), footR: sole() };
+  private readonly releases = Object.fromEntries(LIMB_KEYS.map((key) => [key, new Release()])) as Record<LimbKey, Release>;
+  /** Shoulder to wrist and hip to ankle, measured when first wanted. */
+  private readonly lengths: Partial<Record<LimbKey, number>> = {};
   private readonly sword: BladeArm | null;
   private bodyWeight = 0;
   /** The torso targets last given, in the root's frame. */
@@ -121,8 +126,8 @@ export class LimbPins {
       const planted = this.footOn(key, limb, share, dt);
       const target = targets?.[key] ?? planted;
       const wanted = target ? share ?? targets?.ease ?? 1 : 0;
-      // A captured climb times its limbs itself.
-      if (wall && share !== undefined) grip.on = wanted;
+      // A clip's climb times its limbs itself, as long as they can reach.
+      if (wall && share !== undefined) grip.on = limb && target ? this.inReach(key, limb, target, wanted, dt) : wanted;
       else grip.on = wanted > grip.on ? Math.min(wanted, grip.on + HOLD_IN * dt) : Math.max(wanted, grip.on - HOLD_OUT * dt);
       if (!limb) continue;
       if (grip.on > 0) {
@@ -131,8 +136,16 @@ export class LimbPins {
         this.bend(this.joints[key]!, limb.end.getWorldPosition(TARGET).lerp(hold, grip.on), ahead, grip.on);
         if (targets?.palm) this.palms[key]?.lay(targets.palm, ahead, grip.on);
       }
-      if (wall && (key === 'footL' || key === 'footR')) limb.end.getWorldPosition(wall.soles[key === 'footL' ? 'L' : 'R']);
+      if (!wall) continue;
+      wall.on[key] = grip.on;
+      if (key === 'footL' || key === 'footR') limb.end.getWorldPosition(wall.soles[key === 'footL' ? 'L' : 'R']);
     }
+  }
+
+  private inReach(key: LimbKey, { root, mid, end }: Limb, hold: Vector3, share: number, dt: number): number {
+    const from = root.getWorldPosition(HANGS_FROM);
+    const length = (this.lengths[key] ??= from.distanceTo(mid.getWorldPosition(TARGET)) + TARGET.distanceTo(end.getWorldPosition(ANKLE)));
+    return this.releases[key].of(share, from.distanceTo(hold), length, dt);
   }
 
   /** Where the climb's wall stands this foot, when the move gives it a share and no place of its own. */
@@ -154,7 +167,7 @@ export class LimbPins {
   }
 
   /**
-   * Bends the limb to `goal`. On a captured climb the joint bends as the clip has it and the hand or sole keeps its
+   * Bends the limb to `goal`. On a clip's climb the joint bends as the clip has it and the hand or sole keeps its
    * turn; a torso posed by hand takes its joints with it for as long as it shows.
    */
   private bend(joint: Joint, goal: Vector3, ahead: Vector3, on: number): void {

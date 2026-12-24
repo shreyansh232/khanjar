@@ -10,6 +10,7 @@ const wall: Wall = {
   face: new Vector3(),
   foothold: (ankle, out) => out.copy(ankle).setZ(0.1),
   soles: { L: new Vector3(), R: new Vector3() },
+  on: { handL: 0, handR: 0, footL: 0, footR: 0 },
 };
 const ankle = (y: number): Vector3 => new Vector3(0, y, 0.3);
 

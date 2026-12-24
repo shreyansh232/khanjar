@@ -50,7 +50,7 @@ export const CLIMB_SCENARIOS = {
   ...views('wallreach', { ...bigWall, frames: 14 }),
   /** The same, free-running (Shift). */
   ...views('wallrun', { ...bigWall, keys: ['ShiftLeft', 'KeyW', 'Space'], frames: 14 }),
-  /** Into the captured climb and out of it: up onto the chhajja, course by course, and over the parapet. */
+  /** Into the clip-played climb and out of it: up onto the chhajja, course by course, and over the parapet. */
   ...views('wallup', { ...bigWall, setup: street, frames: 20, from: (p) => p.position.y > 0.5 }),
   /** Climbs, steps aside along a course, and climbs on. */
   ...views('wallaside', { ...bigWall, frames: 18, during: changeKeys({ 4: { lift: CLIMB_UP, press: ['KeyD'] }, 10: { lift: ['KeyD'], press: CLIMB_UP } }) }),

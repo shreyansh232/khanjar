@@ -94,7 +94,10 @@ node e2e/arrival.e2e.mjs               # a first visit to a production build ove
 node e2e/combat.e2e.mjs                # melee checks
 node e2e/fort.e2e.mjs                  # the fort road, walls, rampart, stairs and garrison
 node e2e/tools/tour.mjs [outDir]       # fixed-camera screenshots of the world for visual review
-node e2e/tools/filmstrip.mjs fight-counter 24 0.08   # slow-motion contact sheet of a move (see scenarios.mjs)
+node e2e/tools/filmstrip.mjs wallreach             # films a move (scenarios.mjs): contact sheet and mp4s, real and quarter speed
+                                       # the tool holds the game's clock, hides HUD, town and crowd (--world keeps them)
+node e2e/tools/compare.mjs wallreach <todayDir> <newDir>  # two such films of one move side by side, today's beside the new
+node e2e/tools/wallMotion.mjs wallreach 4 1.4       # millimetres: hands and soles sliding or out of reach, jumps, knees
 node e2e/tools/coldstart.mjs dist      # what a first visit over 20 Mbit/s fetches, how long it waits, and what the graphics card holds
                                        # its shaders are new to the machine, as a player's are; --warm keeps those the system knows
 npm run build      # static build in dist/ — deploy anywhere (Vercel, Netlify, itch.io)

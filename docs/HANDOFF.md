@@ -65,7 +65,9 @@ play-through: under 10 minutes is not done. Whether the prologue stays as long a
 npm install && npm run dev
 npm run typecheck && npm test          # 1794 unit tests
 npm run test:e2e                       # 15 suites in headless Chrome on the Mac's graphics card, about 25 minutes one after the other
-node e2e/tools/filmstrip.mjs <scenario> # side-camera slow-mo contact sheet → e2e/shots/film-<scenario>.png
+node e2e/tools/filmstrip.mjs <scenario> [--out=<dir>]     # film-<scenario>.png, .mp4, -slow.mp4 (e2e/shots); --world keeps the town
+node e2e/tools/compare.mjs <scenario> <todayDir> <newDir> # the same move from two such folders, side by side
+node e2e/tools/wallMotion.mjs <scenario> [s] [spacing]    # limbs on holds: slide, miss, jumps, knees; spacing moves the courses
 ```
 The user expects every change verified in the browser and the motion actually looked at (filmstrips/screenshots).
 

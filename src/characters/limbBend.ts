@@ -1,4 +1,4 @@
-// Which way a pinned knee or elbow bends: a man on his feet, a climber posed by hand, or as a captured climb has it.
+// Which way a pinned knee or elbow bends: a man on his feet, a climber posed by hand, or as a climbing clip has it.
 import { Quaternion, Vector3 } from 'three';
 import type { Wall } from '../core/types';
 import { type Limb, solveTwoBone } from './ik';

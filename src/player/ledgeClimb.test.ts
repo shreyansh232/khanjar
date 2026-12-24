@@ -27,6 +27,12 @@ function timeToRoof(f: typeof face, u: number): number {
   return Infinity;
 }
 
+/** The body's height, the wrists' and how far each limb is on its hold. */
+function whereHeIs({ position, targets }: LedgeStep): number[] {
+  const share = targets?.share;
+  return [position.y, targets?.handL?.y ?? 0, targets?.handR?.y ?? 0, share?.handL ?? 1, share?.handR ?? 1, share?.footL ?? 1, share?.footR ?? 1];
+}
+
 describe('LedgeClimb', () => {
   it('hangs free from the deep chhajja by both wrists, just under it', () => {
     const climb = new LedgeClimb(face, 0, 0, at(0, 0));
@@ -68,17 +74,18 @@ describe('LedgeClimb', () => {
   it('climbs the whole facade fast and without stopping', () => {
     const climb = new LedgeClimb(face, 0, 0, at(0, 0));
     let last: LedgeStep | 'drop' = climb.update(0, still);
-    const heights: number[] = [];
+    const frames: number[][] = [];
     for (let t = 0; t < 8 && last !== 'drop' && !last.finished; t += 1 / 60) {
       last = climb.update(1 / 60, { ...still, up: true });
-      if (last !== 'drop') heights.push(last.position.y);
+      if (last !== 'drop') frames.push(whereHeIs(last));
     }
-    expect(heights.length / 60).toBeLessThan(5);
-    // No pause: the body never sits still for more than a quarter second until the roof.
+    expect(frames.length / 60).toBeLessThan(5);
+    // No pause: body, hands and soles are never all still for more than a quarter second until the roof.
     let stalled = 0;
     let worst = 0;
-    for (let i = 1; i < heights.length - 1; i++) {
-      stalled = Math.abs(heights[i] - heights[i - 1]) < 1e-4 ? stalled + 1 : 0;
+    for (let i = 1; i < frames.length - 1; i++) {
+      const moved = frames[i].some((value, k) => Math.abs(value - frames[i - 1][k]) > 1e-4);
+      stalled = moved ? 0 : stalled + 1;
       worst = Math.max(worst, stalled);
     }
     expect(worst / 60).toBeLessThan(0.25);

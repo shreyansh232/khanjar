@@ -10,7 +10,7 @@ const [name = 'wallreach', seconds = '4', spacing] = process.argv.slice(2);
 const scenario = SCENARIOS[name];
 const LIMBS = { handL: 'hand_l', handR: 'hand_r', footL: 'foot_l', footR: 'foot_r' };
 const JOINTS = [...Object.values(LIMBS), 'calf_l', 'calf_r', 'lowerarm_l', 'lowerarm_r', 'pelvis', 'Head'];
-/** A foot steps across to the captured climb's place for this many frames after it takes over (planted.ts). */
+/** A foot steps across to the climbing clip's place for this many frames after it takes over (planted.ts). */
 const SETTLING = 16;
 
 const game = await bootGame();
@@ -52,7 +52,8 @@ await game.run(({ joints, release, keys }) => {
     return {
       anim: character.animator.name,
       root: player.position.toArray(),
-      share: wall ? { ...targets.share } : null,
+      // What the pins gave each limb of its hold: the move's share, less for a hold out of reach.
+      share: wall ? { ...wall.on } : null,
       holds: wall ? { handL: targets.handL.toArray(), handR: targets.handR.toArray() } : null,
       knee: knees ? Math.min(...knees) : null,
       at: Object.fromEntries(joints.map((bone) => [bone, where(bone)])),
@@ -94,10 +95,18 @@ for (let i = 1; i < frames.length; i++) {
   }
 }
 const line = ([key, { value, frame, anim }], unit, scale) => `  ${key.padEnd(11)} ${(value * scale).toFixed(1)} ${unit} (frame ${frame}, ${anim})`;
+// Both hands off the wall: the longest such moment.
+let off = 0;
+let longestOff = 0;
+for (const { share } of frames) {
+  off = share && share.handL < 0.5 && share.handR < 0.5 ? off + 1 : 0;
+  longestOff = Math.max(longestOff, off);
+}
 console.log(`${name}${spacing ? ` (courses ${spacing} m apart)` : ''}: ${frames.length} frames, anims ${[...new Set(frames.map((f) => f.anim))].join(' ')}`);
 console.log(`worst slide of a limb on its hold, one frame:\n${Object.entries(slide).map((e) => line(e, 'mm', 1000)).join('\n')}`);
 console.log(`furthest a hand on its hold is from it:\n${Object.entries(miss).map((e) => line(e, 'mm', 1000)).join('\n')}`);
 console.log(`worst one-frame jump of a joint, past the body's own move:\n${Object.entries(jump).map((e) => line(e, 'cm', 100)).join('\n')}`);
+console.log(`longest moment with neither hand on the wall: ${Math.round((longestOff / 60) * 1000)} ms`);
 console.log(`nearest a knee came to the stone: ${(knee * 100).toFixed(1)} cm`);
 if (game.errors.length) console.log(`errors in the page:\n${game.errors.join('\n')}`);
 await game.finish();

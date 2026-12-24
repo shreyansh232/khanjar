@@ -39,13 +39,13 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   /** A cut that lands is turned this much (0..1) onto the man in front of him. */
   aimed?: number;
   /**
-   * A captured climb: the trunk, elbows and knees are the clip's own, and each limb is on its hold exactly as far as
+   * A climb posed by a clip: the trunk, elbows and knees are the clip's own, and each limb is on its hold exactly as far as
    * `share` says. A foot given a share and no point stands where `wall` puts the place the clip has it.
    */
   wall?: Wall;
 };
 
-/** The stone a captured climb is on. */
+/** The stone a clip's climb is on. */
 export interface Wall {
   /** Out of the stone (unit), and a point on its face. */
   readonly normal: Vector3;
@@ -54,6 +54,8 @@ export interface Wall {
   foothold(ankle: Vector3, out: Vector3): void;
   /** Where his ankles are as posed, kept by whoever poses him: the next move starts from there. */
   readonly soles: Record<'L' | 'R', Vector3>;
+  /** How far each limb is on its hold, written by the pins: a hold out of a limb's reach is let go. */
+  readonly on: Record<'handL' | 'handR' | 'footL' | 'footR', number>;
 }
 
 /** A step he throws himself into: the way his body still has to go (world, ground plane) and the seconds until his front foot must be down. */

@@ -50,6 +50,7 @@ describe('LimbPins', () => {
     face: new Vector3(0, 0, z),
     foothold: (ankle, out) => out.copy(ankle).setZ(z - 0.1),
     soles: { L: new Vector3(), R: new Vector3() },
+    on: { handL: 0, handR: 0, footL: 0, footR: 0 },
   });
 
   it('holds a planted sole to the millimetre while the body moves over it', () => {
@@ -66,6 +67,20 @@ describe('LimbPins', () => {
     }
     expect(pins.targets.wall!.soles.L.distanceTo(hold)).toBeLessThan(0.001);
     expect(hold.z).toBeCloseTo(0.3, 2);
+  });
+
+  it('lets a sole come off its hold once the leg is straight, rather than drag it or stretch to it', () => {
+    const { root, pose, at } = climber();
+    const pins = new LimbPins(root);
+    pins.targets = { share: { footL: 1 }, wall: stone(0.4) };
+    for (let i = 0; i < 90; i++) {
+      root.position.set(0, Math.max(0, i - 20) * 0.01, 0);
+      pose();
+      pins.apply(DT, true);
+    }
+    expect(pins.targets.wall!.on.footL).toBe(0);
+    // Back where the clip has it, under the hip.
+    expect(at('foot_l').y).toBeGreaterThan(0.6);
   });
 
   it('keeps the clip\'s bend of the knee, and swings it aside only out of the stone', () => {
