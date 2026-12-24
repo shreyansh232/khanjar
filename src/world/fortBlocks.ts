@@ -9,6 +9,7 @@ const BUFF = '#d9b48a';
 const LIME = '#efe4cc';
 const PLASTER = '#e9dcc0';
 const CLOSED: Side = { wall: false };
+/** Lined but walled by a neighbour: any door of the neighbour's in that wall is listed here too, or the lining hangs across it. */
 const BACKED: Side = { wall: false, lined: true };
 const wall = (doors?: Door[], climb?: Side['climb']): Side => ({ wall: true, doors, climb });
 const at = (...xs: number[]): Door[] => xs.map((x) => ({ at: x }));
@@ -75,7 +76,7 @@ export const DAFTAR_WING: Block = {
 
 export const WEST_BLOCK: Block = {
   ...PALACE, id: 'fp-west', storeys: 1, h: 6, x0: -164, x1: -155, z0: -14, z1: 14,
-  n: BACKED, e: { ...wall(at(-9, 0, 9), 'street'), bare: [10.7, 14] }, s: BACKED, w: BACKED,
+  n: BACKED, e: { ...wall(at(-9, 0, 9), 'street'), bare: [10.7, 14] }, s: { ...BACKED, doors: at(-157) }, w: BACKED,
   parts: [
     { x0: -164, x1: -155.7, z0: 4.5, z1: 4.5, doors: [{ at: -160 }] },
     { x0: -164, x1: -155.7, z0: -4.5, z1: -4.5, doors: [{ at: -160 }] },
@@ -91,7 +92,7 @@ export const SOUTH_WEST: Block = {
 
 export const SOUTH_HALL: Block = {
   ...PALACE, id: 'fp-hall', storeys: 1, h: 6, x0: -150, x1: -132, z0: -26, z1: -14,
-  n: CLOSED, e: wall(at(-20), 'lane'), s: BACKED, w: BACKED,
+  n: CLOSED, e: wall(at(-20), 'lane'), s: BACKED, w: { ...BACKED, doors: at(-20) },
   floors: [{ x0: -150, x1: -132, z0: -26, z1: -14, mat: 'marble', color: '#efe6d4' }],
 };
 

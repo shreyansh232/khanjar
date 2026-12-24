@@ -70,7 +70,8 @@ function plinth(p: FacePainter, w: WallSpec, alongX: boolean, width: number): vo
     const c = (g.to - centre) * sign;
     return [Math.min(a, c) - 0.3, Math.max(a, c) + 0.3];
   });
-  for (const [from, to] of spansAround(width, cuts)) p.box('sandstone', (from + to) / 2, 0, 0, [to - from, 0.8, 0.22], BUFF.clone().multiplyScalar(0.8));
+  // Each run stops 5 mm short, so its end never lies in one plane with the jamb of a gate or a postern.
+  for (const [from, to] of spansAround(width, cuts)) p.box('sandstone', (from + to) / 2, 0, 0, [to - from - 0.01, 0.8, 0.22], BUFF.clone().multiplyScalar(0.8));
 }
 
 /** A heavy stone surround and dark recess where a gap (postern, culvert) opens on this face. */
