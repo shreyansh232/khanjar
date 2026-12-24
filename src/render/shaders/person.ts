@@ -24,7 +24,7 @@ export const PERSON_VERTEX = /* glsl */`
 export const PERSON_VERTEX_DEPTH = /* glsl */`
 	float khSlot = _look.r * 255.0;
 	float khUnder = abs( khSlot - ${SLOTS.indexOf('legs')}.0 ) < 0.5
-		? max( 0.08 * smoothstep( 0.44, 0.56, position.y ), 0.16 * smoothstep( 0.3, 0.45, position.y ) * smoothstep( 0.1, 0.3, position.y - transformed.y ) )
+		? max( 0.08 * smoothstep( 0.44, 0.56, position.y ), 0.16 * smoothstep( 0.3, 0.45, position.y ) * smoothstep( 0.02, 0.07, position.y - transformed.y ) )
 		: abs( khSlot - ${SLOTS.indexOf('sash')}.0 ) < 0.5 ? -0.06 * ( 1.0 - smoothstep( 0.85, 1.0, position.y ) ) : 0.0;
 	if ( khUnder != 0.0 ) {
 		vec4 khMoved = projectionMatrix * ( mvPosition - vec4( 0.0, 0.0, khUnder, 0.0 ) );
