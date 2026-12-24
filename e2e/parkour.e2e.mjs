@@ -1,5 +1,6 @@
 // End-to-end parkour: free-run up walls, ledge grabs, vaults, roof-edge leaps and the drop attack.
 // Camera yaw starts at 0, so W = +Z, S = -Z, D = -X, A = +X.
+import { facadeClimbs, readFacades, sixOf } from './facades.mjs';
 import { bootGame } from './harness.mjs';
 import { onTheFrame } from './onTheFrame.mjs';
 
@@ -138,32 +139,19 @@ try {
     hands.every((h) => Math.abs(h.above) < 0.04 && h.onSlab), hands);
   await game.run(() => window.__khanjar.player.teleport(-3.0, 0, -18, 0));
 
-  // Every climbable facade leads to the roof; the balcony face and stall-fronted facade are climbable too.
+  // Every climbable facade leads to the roof; the balcony face and stall-fronted facade are climbable too. All of them are
+  // climbed without drawing, a few in real time, and one with its holds taken off, which has to be noticed.
   await game.setInvulnerable(true);
-  const faces = await run(async () => {
-    const { LEDGE_FACES } = await import('/src/world/ledges.ts');
-    return LEDGE_FACES.map((f) => ({
-      id: f.buildingId, n: f.normal, o: f.origin, a: f.along, w: f.width, balconyU: f.balconyU, top: f.top,
-    }));
-  });
-  /** Stands `dist` m off the wall at `u`, facing it, and holds free-run up until on the roof (or `seconds` pass). */
-  const climbFrom = async (f, u, seconds = 9, dist = 1.2) => {
-    await game.freshStalk();
-    await run(([f, u, dist]) => window.__khanjar.player.teleport(
-      f.o.x + f.a.x * u + f.n.x * dist, 0, f.o.z + f.a.z * u + f.n.z * dist, Math.atan2(-f.n.x, -f.n.z)), [f, u, dist]);
-    await game.waitGame(0.25);
-    const s = await game.holdUntil(['ShiftLeft', 'Space', 'KeyW'], (p) => p.onRoof, seconds);
-    return s.onRoof && Math.abs(s.y - f.top) < 0.05;
-  };
+  const faces = await readFacades(run);
+  const { climbFrom, stuckOn, stuckUndrawn, without } = facadeClimbs(game);
+  const started = Date.now();
+  const stuck = await stuckUndrawn(faces);
+  check(`all ${faces.length} climbable facades reach the roof`, stuck.length === 0, stuck.join(', ') || `${((Date.now() - started) / 1000).toFixed(0)} s`);
+  const bare = faces.find((f) => f.id === 'b11' && f.n.x === 1);
+  check('a facade without its holds is noticed', (await without(bare, () => stuckUndrawn([bare]))).length === 1);
   await run(() => { window.__khanjar.timeScale = 2; });
-  const stuck = [];
-  for (const f of faces) {
-    const candidates = [f.balconyU ?? 0, f.w / 4, -f.w / 4];
-    let ok = false;
-    for (const u of candidates) if (!ok) ok = await climbFrom(f, u);
-    if (!ok) stuck.push(`${f.id} (${f.n.x},${f.n.z})`);
-  }
-  check(`all ${faces.length} climbable facades reach the roof`, stuck.length === 0, stuck.join(', '));
+  const slow = await stuckOn(sixOf(faces));
+  check('six of them, in the bazaar, the fort and the city, reach the roof in real time too', slow.length === 0, slow.join(', ') || sixOf(faces).map((f) => f.id).join(', '));
   const balcony = faces.find((f) => f.balconyU !== null && f.top >= 7);
   check('the balcony bay is climbable to the roof', await climbFrom(balcony, balcony.balconyU, 12), balcony.id);
   await run(() => { window.__khanjar.timeScale = 1; });
