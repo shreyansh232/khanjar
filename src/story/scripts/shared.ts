@@ -1,5 +1,6 @@
 // Shared cast, names and staging helpers for the scene scripts.
 import type { Vector3 } from 'three';
+import { CLERK, DYE, PRISONERS, seedOf } from '../../game/cast';
 import type { Vec3 } from '../keyframes';
 import type { Vec2 } from '../types';
 
@@ -15,20 +16,20 @@ export const SPEAKER = {
   mason: 'The mason',
 } as const;
 
-/** Variant seeds that give each staged person a fixed look (see characters/variants.ts). */
+/** Seeds that give each staged person a fixed look. The guards' only choose between the garrison's coats. */
 export const SEED = {
-  /** Madder-red coat, white turban and sash: Mirza Jafar Beg, the murdered subahdar. */
-  father: 490,
-  /** An old man in an indigo coat, white turban and shawl, so that nobody takes him for Arman: Dayaram, elder of the Qasid. */
-  elder: 400,
+  /** A man of rank in a madder coat and white turban: Mirza Jafar Beg, the murdered subahdar. */
+  father: seedOf({ person: 'man_jama', coat: DYE.MADDER, turban: DYE.COTTON }),
+  /** An old man in a white turban and shawl, so that nobody takes him for Arman: Dayaram, elder of the Qasid. */
+  elder: seedOf({ person: 'man_old', coat: DYE.INDIGO, turban: DYE.COTTON }),
   killerA: 3,
   killerB: 8,
   deputy: 1,
   watchman: 6,
-  /** Turmeric coat: the clerk who keeps Rai Mukund's book, the same man as at his desk (game/mission.ts). */
-  clerk: 500,
-  /** The mason from the cells who asked too much: the same face as there (game/prisoners.ts). */
-  mason: 79,
+  /** The same man as at Rai Mukund's desk. */
+  clerk: CLERK,
+  /** The mason from the cells: the same man as there. */
+  mason: PRISONERS[PRISONERS.length - 1],
 } as const;
 
 /** Facing (rotation about Y) from `from` toward `to`; 0 faces +Z. */
