@@ -62,3 +62,13 @@ describe('Body.navigate', () => {
     expect(Math.hypot(body.position.x, body.position.z)).toBeGreaterThan(0.1);
   });
 });
+
+describe('a body left in the air', () => {
+  it('comes down, whoever it is', () => {
+    const world = new CollisionWorld();
+    const body = new Body({ ...ctx, collision: world }, 'civilian', 5);
+    body.place(0, 0, 0, 1.2);
+    for (let t = 0; t < 1; t += 1 / 60) body.update(1 / 60);
+    expect(body.position.y).toBe(0);
+  });
+});
