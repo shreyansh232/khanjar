@@ -91,11 +91,10 @@ function dressOutside(batch: Batcher, b: Block, side: SideKey, pal: FacadePalett
   const doors = (b[side].doors ?? []).map((d) => ({ ...d, u: uOfDoor(face, d.at) }));
   const groundDoors = doors.filter((d) => !d.y0);
   const plinth = pal.trim.clone().multiplyScalar(0.78);
-  for (const [from, to] of spansAround(width, groundDoors.map((d) => [d.u - (d.w ?? DOOR.w) / 2 - 0.15, d.u + (d.w ?? DOOR.w) / 2 + 0.15]))) {
-    p.box('sandstone', (from + to) / 2, 0, 0, [to - from, 0.4, 0.08], plinth);
-  }
+  const openings = groundDoors.map((d): [number, number] => [d.u - (d.w ?? DOOR.w) / 2 - 0.15, d.u + (d.w ?? DOOR.w) / 2 + 0.15]);
+  for (const [from, to] of spansAround(width, openings)) p.box('sandstone', (from + to) / 2, 0, 0, [to - from, 0.4, 0.08], plinth);
   p.box('sandstone', 0, b.h - 0.42, 0, [width + 0.12, 0.3, 0.1], pal.trim);
-  if (b.mat === 'plaster') palaceRelief(p, b, width, doors.map((d) => d.u));
+  if (b.mat === 'plaster') palaceRelief(p, b, width, doors.map((d) => d.u), openings);
   const climb = b[side].climb;
   const ledges = climb ? ledgeFace(sideSpec(b, side), NORMALS[side], width, climb) : null;
   if (ledges) climbCourses(p, ledges, pal.trim);
@@ -123,7 +122,7 @@ function lightWindow(p: FacePainter, u: number, y: number, pal: FacadePalette): 
 }
 
 /** Marble-white pilasters between the bays, a red dado stripe and a lotus-bud frieze under the cornice. */
-function palaceRelief(p: FacePainter, b: Block, width: number, doorsU: number[]): void {
+function palaceRelief(p: FacePainter, b: Block, width: number, doorsU: number[], openings: [number, number][]): void {
   const bays = bayCentres(width);
   const bay = width / bays.length;
   const white = new Color('#fbf6ea');
@@ -132,7 +131,8 @@ function palaceRelief(p: FacePainter, b: Block, width: number, doorsU: number[])
     if (doorsU.some((t) => Math.abs(t - u) < 1.2)) continue;
     p.box('marble', u, 0.4, 0, [0.28, b.h - 0.9, 0.09], white);
   }
-  p.box('sandstone', 0, 1.0, 0, [width - 0.01, 0.1, 0.05], new Color('#a9553a')); // short of the corners' own faces
+  // The stripe stops at the doorways, and 5 mm short of each end, which would share the corners' own faces.
+  for (const [from, to] of spansAround(width, openings)) p.box('sandstone', (from + to) / 2, 1.0, 0, [to - from - 0.01, 0.1, 0.05], new Color('#a9553a'));
   for (let u = -width / 2 + 0.4; u < width / 2 - 0.2; u += 0.8) p.box('sandstone', u, b.h - 0.75, 0, [0.14, 0.28, 0.05], new Color('#a9553a'));
 }
 
