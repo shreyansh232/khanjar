@@ -8,7 +8,7 @@ import type { MaterialKey } from './materials';
 
 const painted = (): BufferGeometry => {
   const box = new BoxGeometry(1, 2, 3).rotateY(0.4).rotateX(0.2);
-  const colours = Float32Array.from({ length: box.getAttribute('position').count * 3 }, (_, i) => ((i * 7) % 120) / 100); // some brighter than white
+  const colours = Float32Array.from({ length: box.getAttribute('position').count * 3 }, (_, i) => ((Math.floor(i / 6) * 21 + (i % 3) * 7) % 120) / 100); // in pairs of one colour, some brighter than white
   return box.setAttribute('color', new BufferAttribute(colours, 3));
 };
 /** What three does after it has copied an attribute to the graphics card. */

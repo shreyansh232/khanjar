@@ -4,21 +4,35 @@ import { BufferAttribute, DataUtils, Float16BufferAttribute, type BufferGeometry
 
 /** Directions to within half a degree. */
 const DIRECTION = 127;
+const OPAQUE = DataUtils.toHalfFloat(1);
 
 /** Repacks the shape's normals and colours: 12 bytes a corner instead of 24. Four numbers each, since graphics cards read whole words. */
 export function packed(shape: BufferGeometry): BufferGeometry {
-  const { normal, color } = shape.attributes;
-  shape.setAttribute('normal', new BufferAttribute(inFours(normal.array, new Int8Array(normal.count * 4), (n) => Math.round(n * DIRECTION), 0), 4, true));
-  // Half floats: as fine for dark colours as for light ones, and some trims are painted a little brighter than white.
-  return shape.setAttribute('color', new Float16BufferAttribute(inFours(color.array, new Uint16Array(color.count * 4), DataUtils.toHalfFloat, 1), 4));
+  shape.setAttribute('normal', new BufferAttribute(directions(shape.attributes.normal.array), 4, true));
+  return shape.setAttribute('color', new Float16BufferAttribute(colours(shape.attributes.color.array), 4));
 }
 
-/** Threes of numbers as fours, each written `as` the smaller kind; `last` fills the fourth. */
-function inFours<T extends Int8Array | Uint16Array>(from: ArrayLike<number>, to: T, as: (n: number) => number, last: number): T {
-  const fourth = as(last);
-  for (let i = 0, j = 0; j < to.length; i += 3, j += 4) {
-    for (let k = 0; k < 3; k++) to[j + k] = as(from[i + k]);
-    to[j + 3] = fourth;
+// Both run over some ten million corners while the player waits, hence the plain loops.
+
+function directions(from: ArrayLike<number>): Int8Array {
+  const to = new Int8Array((from.length / 3) * 4);
+  for (let i = 0, j = 0; i < from.length; i += 3, j += 4) {
+    for (let k = 0; k < 3; k++) {
+      const n = from[i + k] * DIRECTION;
+      to[j + k] = n < 0 ? n - 0.5 : n + 0.5; // the array cuts off what follows the point
+    }
+  }
+  return to;
+}
+
+/** Half floats: as fine for dark colours as for light ones, and some trims are painted a little brighter than white. */
+function colours(from: ArrayLike<number>): Uint16Array {
+  const to = new Uint16Array((from.length / 3) * 4);
+  for (let i = 0, j = 0; i < from.length; i += 3, j += 4) {
+    // Most corners have the colour of the one before.
+    const same = i > 0 && from[i] === from[i - 3] && from[i + 1] === from[i - 2] && from[i + 2] === from[i - 1];
+    for (let k = 0; k < 3; k++) to[j + k] = same ? to[j + k - 4] : DataUtils.toHalfFloat(from[i + k]);
+    to[j + 3] = OPAQUE;
   }
   return to;
 }
