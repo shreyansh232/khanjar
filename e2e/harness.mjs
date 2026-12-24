@@ -168,7 +168,8 @@ export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
      */
     setInvulnerable: (on, { blind = on } = {}) => run(({ on, blind }) => {
       const { player: p, mission } = window.__khanjar;
-      if (on) { window.__realKill ??= p.kill.bind(p); p.kill = () => undefined; } else p.kill = window.__realKill;
+      // Switching it off before it was ever on leaves the player as he is: there is nothing to give back.
+      if (on) { window.__realKill ??= p.kill.bind(p); p.kill = () => undefined; } else if (window.__realKill) p.kill = window.__realKill;
       for (const g of mission.guards) {
         g.__update ??= g.update.bind(g);
         g.update = blind ? (dt, sighting) => g.__update(dt, { ...sighting, watching: false }) : g.__update;

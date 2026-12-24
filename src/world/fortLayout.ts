@@ -129,6 +129,19 @@ export function towerBoxes(t: TowerSpec): BoxSpec[] {
 export const GATEHOUSE: BoxSpec = [E - THICK, GATE.soffit, -GATE.half, E, RAMPART, GATE.half];
 export const INNER_GATEHOUSE: BoxSpec = [INNER_WALL.x0, INNER_GATE.soffit, -INNER_GATE.half, INNER_WALL.x1, RAMPART, INNER_GATE.half];
 
+/** The stone arch frames round the gates: how far they reach along the wall beside the passage, and out from its face. */
+export const GATE_ARCH = { border: 1.1, depth: 0.5 } as const;
+export const INNER_ARCH = { border: 0.8, depth: 0.4 } as const;
+
+/** The frames' feet, proud of both faces either side of each passage. */
+export const GATE_JAMBS: readonly BoxSpec[] = ([
+  [GATEHOUSE, GATE.half, GATE_ARCH], [INNER_GATEHOUSE, INNER_GATE.half, INNER_ARCH],
+] as const).flatMap(([[x0, soffit, , x1], half, { border, depth }]) => [[x0 - depth, x0], [x1, x1 + depth]].flatMap(
+  ([from, to]) => [-1, 1].map((end): BoxSpec => {
+    const [z0, z1] = [end * half, end * (half + border)].sort((a, b) => a - b);
+    return [from, 0, z0, to, soffit + border, z1];
+  })));
+
 /** Masonry lining the main passage, between the gate towers' curves. */
 export const GATE_SIDES: readonly BoxSpec[] = [1, -1].map(
   (side): BoxSpec => {

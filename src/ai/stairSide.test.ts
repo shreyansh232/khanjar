@@ -1,5 +1,5 @@
 // The side of the ward's north stair, where a guard coming down to a man in the undercroft used to hang for good.
-import { Object3D, PerspectiveCamera } from 'three';
+import { Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CollisionWorld } from '../core/collision';
 import type { GameContext } from '../core/types';
@@ -28,7 +28,8 @@ function chase(x: number, y: number, z: number): Body {
   return body;
 }
 
-const short = (body: Body): number => Math.hypot(body.position.x - UNDER.x, body.position.z - UNDER.z);
+/** How far he is from the man under the stair; the height counts, or standing on the flight above him would do. */
+const short = (body: Body): number => body.position.distanceTo(new Vector3(UNDER.x, UNDER.y, UNDER.z));
 
 describe('a guard by the side of a stair', () => {
   it('comes down from the landing and gets in under it', () => {
