@@ -8,6 +8,14 @@ export interface Collider {
   /** Walls the player can climb (buildings). */
   readonly climbable: boolean;
   readonly tag?: string;
+  /** Set on a round tower's boxes: sideways it is this circle, which a body slides round without catching on their corners. */
+  readonly round?: Round;
+}
+
+export interface Round {
+  readonly x: number;
+  readonly z: number;
+  readonly r: number;
 }
 
 export interface MoveResult {
@@ -36,8 +44,8 @@ export class CollisionWorld {
     return this.changes;
   }
 
-  add(box: Box3, climbable = false, tag?: string): Collider {
-    const collider = { box, climbable, tag };
+  add(box: Box3, climbable = false, tag?: string, round?: Round): Collider {
+    const collider = { box, climbable, tag, round };
     this.colliders.push(collider);
     this.grid.add(collider);
     this.changes++;
@@ -140,20 +148,28 @@ export class CollisionWorld {
     pos: Vector3, axis: 'x' | 'z', amount: number, radius: number, height: number, result: MoveResult,
   ): void {
     if (amount === 0) return;
+    const [fromX, fromZ] = [pos.x, pos.z];
+    let round: Round | undefined;
     pos[axis] += amount;
     let blocks = this.grid.orderedAround(pos.x, pos.z, radius, 0);
     for (let i = 0; i < blocks.length; i++) {
       const { collider, order } = blocks[i];
       const { box } = collider;
-      if (!overlapsXZ(box, pos.x, pos.z, radius)) continue;
+      // A tower is its circle, also in the notches between its boxes: any box of it that is near stands for it.
+      if (!collider.round && !overlapsXZ(box, pos.x, pos.z, radius)) continue;
       const bodyBottom = pos.y + STEP_HEIGHT;
       if (box.max.y <= bodyBottom || box.min.y >= pos.y + height) continue;
-      pushOut(pos, box, radius);
-      result.wall = collider;
+      round ??= collider.round;
+      if (!collider.round) pushOut(pos, box, radius);
+      else if (!pushOutOfRound(pos, collider.round, radius)) continue;
+      // In the corner between a tower and a flat wall the flat one is told: that is the one which stops him.
+      if (!collider.round || !result.wall) result.wall = collider;
       // A deep push can carry the body among other boxes: look again where it stands now.
       blocks = this.grid.orderedAround(pos.x, pos.z, radius, order);
       i = -1;
     }
+    // Wedged between a tower and a flat thing there is no room for him: he does not go in, rather than be thrown about.
+    if (round && inRound(pos.x, pos.z, round, radius) && !inRound(fromX, fromZ, round, radius)) pos.set(fromX, pos.y, fromZ);
     // Step up onto low boxes we walked into.
     const floor = this.groundAt(pos.x, pos.z, pos.y, radius);
     if (floor > pos.y && floor - pos.y <= STEP_HEIGHT) pos.y = floor;
@@ -183,4 +199,27 @@ function pushOut(pos: Vector3, box: Box3, radius: number): void {
   else if (face === 1) pos.x = box.max.x + radius + EPS;
   else if (face === 2) pos.z = box.min.z - radius - EPS;
   else pos.z = box.max.z + radius + EPS;
+}
+
+/** From the circle's middle to the nearest point of the footprint standing at (px, pz). */
+function toFootprint(px: number, pz: number, { x, z }: Round, radius: number): [number, number] {
+  return [Math.min(px + radius, Math.max(px - radius, x)) - x, Math.min(pz + radius, Math.max(pz - radius, z)) - z];
+}
+
+function inRound(px: number, pz: number, round: Round, radius: number): boolean {
+  return Math.hypot(...toFootprint(px, pz, round, radius)) < round.r;
+}
+
+/** Moves a body straight out from the circle's middle until its footprint is clear; false when it already was. */
+function pushOutOfRound(pos: Vector3, round: Round, radius: number): boolean {
+  const { x, z, r } = round;
+  const [dx, dz] = toFootprint(pos.x, pos.z, round, radius);
+  const near = Math.hypot(dx, dz);
+  if (near >= r) return false;
+  // Over the middle itself there is no nearest point: out the way the body stands from it.
+  const [ux, uz, from] = near > EPS ? [dx, dz, near] : [pos.x - x || 1, pos.z - z, 0];
+  const length = Math.hypot(ux, uz);
+  pos.x += (ux / length) * (r - from + EPS);
+  pos.z += (uz / length) * (r - from + EPS);
+  return true;
 }

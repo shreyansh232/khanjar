@@ -64,6 +64,14 @@ export class PlayerBody {
   private stopAgainstWall(fromX: number, fromZ: number, dt: number): void {
     if (dt <= 0) return;
     const v = this.velocity;
+    if (this.lastWall?.round) {
+      // Round a tower he goes on as he really moved, never faster than he came: axis by axis he would grind to a stop.
+      const [x, z] = [(this.position.x - fromX) / dt, (this.position.z - fromZ) / dt];
+      const kept = Math.min(1, Math.hypot(v.x, v.z) / (Math.hypot(x, z) || 1));
+      v.x = x * kept;
+      v.z = z * kept;
+      return;
+    }
     const keep = (speed: number, moved: number): number => (moved * speed <= 0 ? 0 : Math.sign(speed) * Math.min(Math.abs(speed), Math.abs(moved)));
     v.x = keep(v.x, (this.position.x - fromX) / dt);
     v.z = keep(v.z, (this.position.z - fromZ) / dt);

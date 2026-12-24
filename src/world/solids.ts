@@ -1,7 +1,8 @@
-// What fills space in the drawn world: every box and drum given to a batch, so the search for clashing faces
+// What fills space in the drawn world: every box and drum among some of its pieces, so the search for clashing faces
 // (coplanar.ts) can leave out those buried inside another piece. Used by the world's tests only.
 import { Box3, Vector3, type BufferGeometry, type CylinderGeometry, type Matrix4 } from 'three';
 import type { MaterialKey } from './materials';
+import type { Note } from './noted';
 import { UNIT_BOX } from './shapes';
 
 /** Seen through: nothing behind these is hidden. */
@@ -18,8 +19,12 @@ export class Solids {
   private readonly squares = new Map<string, Solid[]>();
   private readonly local = new Vector3();
 
-  /** Takes note of one piece as the batch is given it; shapes other than boxes and drums hide nothing. */
-  add(key: MaterialKey, source: BufferGeometry, matrix: Matrix4): void {
+  constructor(pieces: Iterable<Note>) {
+    for (const piece of pieces) this.add(piece);
+  }
+
+  /** Shapes other than boxes and drums hide nothing. */
+  private add({ key, source, matrix }: Note): void {
     const inside = SEE_THROUGH.has(key) ? undefined : insideOf(source);
     if (!inside || Math.abs(matrix.determinant()) < 1e-9) return;
     const solid = { toLocal: matrix.clone().invert(), inside };

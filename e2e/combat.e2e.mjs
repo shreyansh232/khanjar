@@ -322,11 +322,11 @@ try {
   await faceOff(2, { gap: 3, x: -2.4 });
   await faceOff(3, { gap: 3, x: 2.4 });
   await game.waitGame(1.5);
+  const three = await run(() => window.__khanjar.mission.guards.filter((g) => g.engaged).length); // before the pictures: on a busy machine he is dead after them
   await game.shot('c08-three-guards.png');
   await page.keyboard.press('KeyE');
   await game.waitGame(0.2);
   await game.shot('c09-three-guards-strike.png');
-  const three = await run(() => window.__khanjar.mission.guards.filter((g) => g.engaged).length);
   check('three guards engage at once', three >= 3, { three });
 
   // Death: standing still against the brute and a guard ends the contract.

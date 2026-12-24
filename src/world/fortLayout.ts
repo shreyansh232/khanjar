@@ -108,14 +108,21 @@ export function wallBoxes(w: WallSpec): BoxSpec[] {
   return boxes;
 }
 
-/** Three overlapping boxes approximate a round tower in a world of axis-aligned colliders. */
+/** How far a tower's boxes may stand out past its stone, and fall short of its walk in the notches between them, m. */
+const PROUD = 0.08;
+const SHORT = 0.05;
+
+/** Nested rectangles with their corners on a circle just outside the tower: together they are its disc, floor and all. */
 export function towerBoxes(t: TowerSpec): BoxSpec[] {
-  const long = t.r * 0.97;
-  const short = t.r * 0.42;
-  const square = t.r * 0.74;
-  return [[long, short], [short, long], [square, square]].map(
-    ([hx, hz]): BoxSpec => [t.x - hx, 0, t.z - hz, t.x + hx, RAMPART, t.z + hz],
-  );
+  const out = t.r + PROUD;
+  // The widest step of angle between two corners that leaves the notch between them, at 45 degrees, no deeper than SHORT.
+  const step = Math.asin(1 - ((t.r - SHORT) / out) ** 2);
+  const count = Math.ceil(Math.PI / 2 / step);
+  return Array.from({ length: count }, (_, i): BoxSpec => {
+    const angle = ((i + 0.5) / count) * (Math.PI / 2);
+    const [hx, hz] = [out * Math.cos(angle), out * Math.sin(angle)];
+    return [t.x - hx, 0, t.z - hz, t.x + hx, RAMPART, t.z + hz];
+  });
 }
 
 /** A gatehouse over a passage: walkable on top, open below. */

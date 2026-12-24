@@ -36,6 +36,10 @@ const LAID = [0.55, 0.25] as const;
 const LIMP = 0.06;
 const SLUMP = 1.4;
 const LAYER = 0.015;
+/** Hips or neck that move farther than this against his feet in one frame, m and m/s, were put there, not thrown: the cloth starts again from rest. */
+const PUT = { least: 0.25, speed: 6 };
+/** Steps in which cloth that starts again on a man who lies falls to the ground, before anyone sees it. */
+const SETTLE = 120;
 
 interface Link {
   readonly bone: Object3D;
@@ -83,6 +87,8 @@ export class HangingCloth {
   private readonly origin = new Vector3(Infinity, 0, 0);
   private readonly root: Object3D;
   private readonly trunk: readonly Object3D[];
+  /** His hips and neck as seen from where he stands, at the last frame. */
+  private readonly was = [new Vector3(), new Vector3()];
   /** 0 on his feet, 1 on the ground. */
   private laid = 0;
   private owed = 0;
@@ -110,20 +116,29 @@ export class HangingCloth {
   update(dt: number): void {
     if (this.chains.length === 0) return;
     ANCHOR.setFromMatrixPosition(this.root.matrixWorld);
-    const fresh = ANCHOR.distanceTo(this.origin) > JUMP;
+    const travelled = ANCHOR.distanceTo(this.origin) > JUMP;
     this.origin.copy(ANCHOR);
-    this.laid = this.howFlat();
+    const put = this.followTrunk(PUT.least + PUT.speed * dt);
+    const fresh = travelled || put;
     this.owed = fresh ? 0 : Math.min(this.owed + dt, STEP * MAX_STEPS);
-    const steps = Math.floor(this.owed / STEP);
+    let steps = Math.floor(this.owed / STEP);
     this.owed -= steps * STEP;
+    if (fresh && this.laid > 0) steps = SETTLE;
     for (const chain of this.chains) this.swing(chain, steps, fresh, dt);
   }
 
-  private howFlat(): number {
-    if (this.trunk.length < 2) return 0;
-    const [hips, neck] = this.trunk;
-    const rise = TIP.setFromMatrixPosition(neck.matrixWorld).sub(FROM.setFromMatrixPosition(hips.matrixWorld)).normalize().y;
-    return 1 - MathUtils.smoothstep(Math.abs(rise), LAID[1], LAID[0]);
+  /** Notes how flat he lies; true if his hips or neck have moved more than `most`. */
+  private followTrunk(most: number): boolean {
+    if (this.trunk.length < 2) return false;
+    let put = false;
+    this.trunk.forEach((bone, i) => {
+      const at = TIP.setFromMatrixPosition(bone.matrixWorld).sub(this.origin);
+      put ||= at.distanceTo(this.was[i]) > most;
+      this.was[i].copy(at);
+    });
+    const [hips, neck] = this.was;
+    this.laid = 1 - MathUtils.smoothstep(Math.abs(TIP.subVectors(neck, hips).normalize().y), LAID[1], LAID[0]);
+    return put;
   }
 
   private swing({ kind, links, outward }: Chain, steps: number, fresh: boolean, dt: number): void {

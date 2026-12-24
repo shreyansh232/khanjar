@@ -103,6 +103,23 @@ describe('HangingCloth', () => {
     expect(tip.y).toBeLessThan(0.05);
     expect(tip.y).toBeGreaterThan(0);
   });
+
+  it('is on the ground at once when he is laid down between two frames', () => {
+    const { root } = skirted();
+    const pelvis = root.getObjectByName('pelvis')!;
+    const neck = new Bone();
+    neck.name = 'neck_01';
+    neck.position.y = 0.5;
+    pelvis.add(neck);
+    root.getObjectByName('thigh_l')!.removeFromParent();
+    const cloth = new HangingCloth(root);
+    pelvis.position.y = 0.12;
+    pelvis.rotation.x = Math.PI / 2; // on his face
+    run(cloth, root, 60);
+    pelvis.rotation.set(-Math.PI / 2, 0, Math.PI); // on his back, head and feet as before
+    run(cloth, root, 1);
+    expect(root.getObjectByName('skirt0_1')!.getWorldPosition(new Vector3()).y).toBeLessThan(0.05);
+  });
 });
 
 /** A hip with one skirt panel, in front or behind, and one leg under it. */
