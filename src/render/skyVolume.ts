@@ -1,13 +1,14 @@
 // How much sky every cubic metre of the world can see, worked out on the graphics card at load: the world's depth is
 // drawn from a few dozen directions across the sky, and each cell counts the directions that reach it.
 import {
-  CustomBlending, Data3DTexture, DepthTexture, DoubleSide, HalfFloatType, LinearFilter, Matrix4, MeshBasicMaterial, OneFactor,
-  OrthographicCamera, Scene, UnsignedByteType, UnsignedIntType, Vector3, WebGL3DRenderTarget, WebGLRenderTarget,
+  CustomBlending, Data3DTexture, DepthTexture, HalfFloatType, LinearFilter, Matrix4, OneFactor, OrthographicCamera, Scene,
+  UnsignedByteType, UnsignedIntType, Vector3, WebGL3DRenderTarget, WebGLRenderTarget,
   type Object3D, type Texture, type WebGLRenderer,
 } from 'three';
 import type { BounceVolume } from './bounce.worker';
 import { ScreenPass } from './fullscreen';
 import { sharedUniforms } from './shaderGlobals';
+import { wearSilhouettes } from './silhouettes';
 
 const DIRECTIONS = 48;
 const DEPTH_SIZE = 1024;
@@ -102,8 +103,7 @@ function countOpenDirections(
   const map = new WebGLRenderTarget(DEPTH_SIZE, DEPTH_SIZE, { depthTexture: new DepthTexture(DEPTH_SIZE, DEPTH_SIZE, UnsignedIntType) });
   const scene = new Scene();
   scene.children.push(world); // borrowed, not re-parented
-  const silhouette = new MeshBasicMaterial({ side: DoubleSide, colorWrite: false });
-  scene.overrideMaterial = silhouette;
+  const undress = wearSilhouettes(world);
   const reach = volume.volumeSize.value.length() / 2 + 4;
   const camera = new OrthographicCamera(-reach, reach, reach, -reach, 1, reach * 2.4);
   const centre = volume.volumeMin.value.clone().addScaledVector(volume.volumeSize.value, 0.5);
@@ -130,7 +130,7 @@ function countOpenDirections(
   }
   renderer.autoClear = autoClear;
   scene.children.length = 0;
-  silhouette.dispose();
+  undress();
   count.material.dispose();
   map.dispose();
 }
