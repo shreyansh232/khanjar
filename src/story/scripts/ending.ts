@@ -32,16 +32,30 @@ const RUMOURS: Record<Rumour, readonly [elder: string, arman: string]> = {
 };
 
 type Who = 'elder' | 'arman' | 'mason';
-/** One of them, close, saying `lines` ([second, text]) to another. */
-const face = (id: Who, duration: number, ...lines: readonly (readonly [at: number, text: string])[]): Shot => ({
+type Line = readonly [at: number, text: string];
+/** One of them, close, saying `lines` to `other`: the lens keeps to one side of those two. */
+const toward = (other: Who, id: Who, duration: number, lines: readonly Line[]): Shot => ({
   duration, focus: id,
-  camera: (op) => op.single(id, { size: SIZE.close, seconds: duration, with: id === 'elder' ? 'arman' : 'elder', without: id === 'mason' ? [] : ['mason'] }),
+  camera: (op) => op.single(id, { size: SIZE.close, seconds: duration, with: other, without: id === 'mason' ? [] : ['mason'] }),
   lines: lines.map(([at, text]) => ({ at, speaker: SPEAKER[id], text })),
 });
-/** The two of them, small against the city. */
+/** Dayaram and Arman speaking to each other. */
+const face = (id: 'elder' | 'arman', duration: number, ...lines: readonly Line[]): Shot => toward(id === 'elder' ? 'arman' : 'elder', id, duration, lines);
+/** Arman and the mason. */
+const asked = (id: 'mason' | 'arman', duration: number, ...lines: readonly Line[]): Shot => toward(id === 'mason' ? 'arman' : 'mason', id, duration, lines);
+/**
+ * Where the two of them stand small against the city, at eye height, on the side the close-ups are taken from. Set by
+ * hand: the pole stands so near that a lens looking for its own place found another one with every breath they took.
+ */
+const ACROSS_THE_ROOF = { from: [22.25, 8.65, 32.95], closer: [22.05, 8.63, 33.07], look: [19.35, 8.36, 34.6], fov: 46 } as const;
+/** The two of them. The operator is still told whom the picture shows, and keeps their side for what follows. */
 const together = (duration: number, ...lines: readonly (readonly [at: number, who: Who, text: string])[]): Shot => ({
   duration,
-  camera: (op) => op.two('arman', 'elder', { size: SIZE.wide, seconds: duration }),
+  camera: (op) => {
+    op.two('arman', 'elder', { size: SIZE.wide, seconds: duration });
+    const { from, closer, look, fov } = ACROSS_THE_ROOF;
+    return [{ t: 0, pos: from, look, fov }, { t: duration, pos: closer, look, fov }];
+  },
   lines: lines.map(([at, who, text]) => ({ at, speaker: SPEAKER[who], text })),
 });
 
@@ -81,17 +95,18 @@ const visitor = (): Shot[] => [
     ],
     camera: (op) => op.single('elder', { size: SIZE.medium, seconds: 4.2, with: 'mason' }),
   },
-  { ...face('mason', 5.2, [0.4, 'I asked what was under the marble. They gave me eleven days to forget it.']), cast: [{ id: 'mason', anims: [{ t: 0.2, anim: 'talk' }] }] },
-  { ...face('arman', 1.8, [0.3, 'What was it?']), cast: [{ id: 'mason', anims: [{ t: 0, anim: 'idle' }] }] },
-  face('mason', 3.2, [0.5, 'Saltpetre. Enough for a war.']),
-  face('arman', 1.7, [0.4, 'Whose?']),
-  face('mason', 3, [0.6, 'That is what I asked them.']),
+  { ...asked('mason', 5.2, [0.4, 'I asked what was under the marble. They gave me eleven days to forget it.']), cast: [{ id: 'mason', anims: [{ t: 0.2, anim: 'talk' }] }] },
+  { ...asked('arman', 1.8, [0.3, 'What was it?']), cast: [{ id: 'mason', anims: [{ t: 0, anim: 'idle' }] }] },
+  asked('mason', 3.2, [0.5, 'Saltpetre. Enough for a war.']),
+  asked('arman', 1.7, [0.4, 'Whose?']),
+  asked('mason', 3, [0.6, 'That is what I asked them.']),
+  // At the cut he is past the lens and on his way: the two of them are as alone as Dayaram says.
   {
     ...together(4, [1.2, 'elder', 'You and I were alone tonight.']),
     cast: [
-      { id: 'mason', at: MASON, y: ROOF_Y, walkTo: [26.4, 30.6], walkTime: 4, look: null, anims: [{ t: 0, anim: 'walk' }] },
-      { id: 'elder', facing: facingToward(ELDER, ARMAN), look: 'mason' },
-      { id: 'arman', facing: facingToward(ARMAN, ELDER), look: 'mason' },
+      { id: 'mason', at: [23.4, 32.9], y: ROOF_Y, walkTo: [26.4, 30.6], walkTime: 2.6, look: null, anims: [{ t: 0, anim: 'walk' }] },
+      { id: 'elder', facing: facingToward(ELDER, ARMAN), look: 'arman' },
+      { id: 'arman', facing: facingToward(ARMAN, ELDER), look: 'elder' },
     ],
   },
 ];
