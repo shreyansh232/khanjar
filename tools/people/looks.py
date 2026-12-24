@@ -194,6 +194,7 @@ def townsman(
     chest=0,
     seed=2,
     skirt_slot="main",
+    grey=False,
 ):
     L = Look(name, targets, sk, faces)
     F = L.F
@@ -249,7 +250,7 @@ def townsman(
         L.add(ribbon_round(F, F._turban))
     elif not tail:
         L.add(turra(F, edge="turban"))
-    L.P += beard(F, length=beardy[0], moustache=beardy[1], shells=6, slot="hair")
+    L.P += beard(F, length=beardy[0], moustache=beardy[1], shells=6, slot="hair", grey=grey)
     tuck(pj, s)
     L.finish(
         thins=dict(paijama=0.25, coat=0.5) if jew else dict(paijama=0.25, coat=0.5),

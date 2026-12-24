@@ -138,6 +138,9 @@ const INDIGO = CIVILIAN_CLOTH[1];
 /** Sashes that would make a man in indigo look like Arman from behind. */
 const REDS: readonly number[] = [CIVILIAN_CLOTH[2], CIVILIAN_CLOTH[6]];
 
+/** An old man's beard and brows, not quite white. */
+const GREY = 0xb9b1a6;
+
 function civilianVariant(seed: number): Variant {
   const female = rand(seed, 4) < 0.35;
   const cloth = pick(CIVILIAN_CLOTH, seed, 5);
@@ -145,7 +148,7 @@ function civilianVariant(seed: number): Variant {
   const person: PersonId = female ? pick(['woman_ghagra', 'woman_peshwaz'] as const, seed, 8) : pick(['man_jama', 'man_dhoti', 'man_jama', 'man_old'] as const, seed, 8);
   const sashes = cloth === INDIGO || other === INDIGO ? CIVILIAN_CLOTH.filter((c) => !REDS.includes(c)) : CIVILIAN_CLOTH;
   return {
-    person, dyes: { main: cloth, second: other, sash: pick(sashes, seed, 13), turban: other, trim: 0xb08a48 },
+    person, dyes: { main: cloth, second: other, sash: pick(sashes, seed, 13), turban: other, trim: 0xb08a48, ...(person === 'man_old' && { hair: GREY }) },
     skin: pick(SKIN_TONES, seed, 9), weapon: null, shield: false, talwar: false, swordLength: 0, girth: 1,
     height: female ? 1.6 : 1.68 + 0.04 * Math.floor(rand(seed, 11) * 3),
     clips: { ...BASE_CLIPS, idle: pick(female ? FEMALE_IDLES : IDLES, seed, 6) },

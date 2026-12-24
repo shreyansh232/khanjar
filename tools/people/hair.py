@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 from makehuman import fit, proxy
 from mesh import Part, compact, normals
 from paths import asset, result
-from skin import paint_stubble
+from skin import BLACK_ROOT, GREY_ROOT, paint_stubble
 
 # ---------- hair: brows, lashes, beard shells, all from one small alpha texture
 HAIR = {"brow": (0, 0.75, 0.5, 1.0), "lash": (0.5, 0.75, 1.0, 1.0), "strand": (0, 0, 1.0, 0.74)}
@@ -90,7 +90,7 @@ def face_marks(F):
     return m, nose, h
 
 
-def beard(F, length=0.02, moustache=0.012, cheek=1.0, chin=1.0, shells=8, droop=0.55, slot="hair", neck=0.0, pts=0.0):
+def beard(F, length=0.02, moustache=0.012, cheek=1.0, chin=1.0, shells=8, droop=0.55, slot="hair", neck=0.0, pts=0.0, grey=False):
     """Layered shells of strands over the jaw and lip. Lengths in metres; `cheek` 0..1 how high it grows; `pts` turns the tips of the moustache up."""
     m, nose, _ = face_marks(F)
     v = F.v[:13380]
@@ -142,7 +142,7 @@ def beard(F, length=0.02, moustache=0.012, cheek=1.0, chin=1.0, shells=8, droop=
     L *= 1 - 0.75 * ss(62, 92, th)
     L = np.maximum(L, M * moustache)
     mask = np.maximum(B, M * 1.0)
-    paint_stubble(F, np.maximum(B * 0.92, M * 0.6))
+    paint_stubble(F, np.maximum(B * 0.92, M * 0.6), root=GREY_ROOT if grey else BLACK_ROOT)
     key = mask > 0.03
     fs = [q for q in F.body_f if key[q].any()]
     bv, bf, ids = compact(v, fs)

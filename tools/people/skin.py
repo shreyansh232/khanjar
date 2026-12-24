@@ -111,7 +111,12 @@ def repaint(change):
     PAINTED[0] = (name, O)
 
 
-def paint_stubble(F, mask, strength=0.62, root=(0.030, 0.021, 0.016)):
+#: The root of a hair under the skin, in linear light: black, and gone grey.
+BLACK_ROOT = (0.030, 0.021, 0.016)
+GREY_ROOT = (0.34, 0.31, 0.28)
+
+
+def paint_stubble(F, mask, strength=0.62, root=BLACK_ROOT):
     """Shadow of the shaven or short hair under a beard, painted on the skin so its edge fades into the cheek hair by hair."""
     S = PAINTED[0][1].width
     M = on_sheet(F, mask, S, 2.2)
