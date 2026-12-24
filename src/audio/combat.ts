@@ -39,8 +39,10 @@ export function listenCombat(engine: AudioEngine, whoIsAt: WhoIsAt): void {
   });
   onGameEvent('block', ({ at }) => engine.play('clash', { at }));
   // A brute smashes through a raised blade: the clash is dead and his weight arrives with it.
-  onGameEvent('parry', ({ at, broken }) => {
-    engine.play(broken ? 'clash' : 'parry', { at, rate: broken ? 0.8 : 1 });
+  // A perfect parry rings higher and louder, with the scrape of his blade sliding off.
+  onGameEvent('parry', ({ at, broken, perfect }) => {
+    engine.play(broken ? 'clash' : 'parry', { at, rate: broken ? 0.8 : perfect ? 1.25 : 1, gain: perfect ? 1.4 : 1 });
+    if (perfect) engine.play('sword_draw', { at, rate: 1.6, gain: 0.7 });
     if (broken) engine.play('hit_body', { at, rate: 0.85 });
   });
   onGameEvent('counter', ({ at }) => engine.play('parry', { at }));

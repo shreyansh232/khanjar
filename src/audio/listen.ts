@@ -8,9 +8,10 @@ export interface Payload {
   victim?: string;
   lethal?: boolean;
   damage?: number;
-  /** A swing's step in the player's chain (0: an enemy's), and whether a parry was smashed through. */
+  /** A swing's step in the player's chain (0: an enemy's), and whether a parry was smashed through, or raised at the last moment. */
   combo?: number;
   broken?: boolean;
+  perfect?: boolean;
   stealth?: boolean;
   /** Why a guard was alerted: sight, shout or body. */
   cause?: string;

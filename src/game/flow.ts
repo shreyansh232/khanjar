@@ -79,7 +79,7 @@ export class Flow {
       available: () => !this.flown, perform: () => this.sendPigeon(),
     };
     events.on('alert', ({ cause }) => { if (cause === 'sight') this.book.seen(); });
-    events.on('parry', () => { this.tally.blocked = true; });
+    for (const turned of ['parry', 'counter'] as const) events.on(turned, () => { this.tally.blocked = true; });
     events.on('kill', ({ victim, how }) => {
       this.book.killed(victim, how);
       this.tally.struck = true;
@@ -162,7 +162,14 @@ export class Flow {
     this.escape.update(dt, this.current.id === 'home');
     const heard = this.eavesdrop.hearing;
     this.hud.hear(heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text });
-    this.hud.teach(this.lessons.update(this.moment(now, hunted)));
+    const lesson = this.lessons.update(this.moment(now, hunted));
+    this.hud.teach(lesson);
+    if (lesson?.id === 'block') this.easeBlows();
+  }
+
+  /** "Raise your blade as he swings. Then strike." While he is told so, it is true of whoever swings at him: one counter fells him. */
+  private easeBlows(): void {
+    for (const { fighter } of this.deps.guards) if (fighter.state === 'windup') fighter.easeForLesson();
   }
 
   private sendPigeon(): void {

@@ -193,17 +193,21 @@ export class PlayerControl {
     this.emitSwing(1);
   }
 
-  /** Attack while blocking, as a blow is about to land (or was just turned aside): a killing counter. */
+  /** Attack while blocking, as a blow is about to land (or was just turned aside): a counter. It kills out of a perfect parry. */
   private counter(): void {
     const foe = this.arena.fighters
       .filter((f) => f.fighter.counterable && this.arena.distanceTo(f.position) <= COUNTER_REACH)
       .sort((a, b) => a.fighter.windupLeft - b.fighter.windupLeft)[0];
     if (!foe) return;
+    const { wound: damage, force, drive } = MOVES.counter;
+    const { weapon } = this.arena;
+    const kills = foe.fighter.fallsToCounter(this.arena.blockedFor);
+    const cut: PlayerStrike = kills ? this.certain('counter') : { weapon, damage, how: 'strike', certain: false, opens: true, force, drive };
     foe.fighter.seize();
     this.arena.lock = foe;
     this.arena.blocking = false;
-    events.emit('counter', { at: chest(foe.position), weapon: this.arena.weapon, archetype: foe.archetype });
-    this.strikeAt(foe, 'counter', MOVES.counter, () => this.land(foe, this.certain('counter'), Infinity), true);
+    events.emit('counter', { at: chest(foe.position), weapon, archetype: foe.archetype, kills });
+    this.strikeAt(foe, 'counter', MOVES.counter, () => this.land(foe, cut, Infinity), true);
   }
 
   /** G / B: shove or hilt-strike the locked enemy, breaking a raised guard. */

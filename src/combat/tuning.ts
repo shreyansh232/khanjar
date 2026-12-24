@@ -74,8 +74,11 @@ export const COMBO = {
 } as const;
 
 export const MOVES = {
-  /** Counter-kill: attack pressed while blocking, from `lead` before a blow lands until `grace` after. */
-  counter: { lead: 0.45, grace: 0.3, duration: 1.15, hitAt: 0.41, contact: 1 },
+  /**
+   * Counter: attack pressed while blocking, from `lead` before a blow lands until `grace` after. Out of a perfect parry it
+   * kills; out of a plain block it takes `wound` off him and leaves him reeling for one more cut, and kills a man with no more than that left.
+   */
+  counter: { lead: 0.45, grace: 0.3, duration: 1.15, hitAt: 0.41, contact: 1, wound: 60, force: 1.6, drive: 0.6 },
   /** Finishing a weakened enemy: a slower, certain killing cut. */
   finisher: { duration: 1.05, hitAt: 0.45, contact: 1.15 },
   /** The khanjar's execution of a staggered or badly hurt enemy: a quick, certain stab. */
@@ -115,7 +118,7 @@ export const READ = { each: 0.3, most: 0.88, memory: 1.3, alone: 0.5, steels: 3,
  */
 export const STREAK = {
   window: 3,
-  chained: 2,
+  chained: 1,
   range: 4.5,
   /** Half-angle of the aim cone, radians. */
   cone: (55 * Math.PI) / 180,
@@ -151,15 +154,15 @@ export interface ArchetypeStats {
 
 export const ARCHETYPES: Readonly<Record<Archetype, ArchetypeStats>> = {
   regular: {
-    health: 100, windup: 0.8, swingImpact: 0.7, damage: 15, block: { sword: 0.3, khanjar: 0.2 }, dodge: 0,
+    health: 130, windup: 0.8, swingImpact: 0.7, damage: 15, block: { sword: 0.3, khanjar: 0.2 }, dodge: 0,
     counterable: true, breaksBlock: false, steady: false, recover: 0.6, stagger: 1.4, approachSpeed: 2.6,
   },
   agile: {
-    health: 70, windup: 0.55, swingImpact: 0.51, damage: 10, block: { sword: 0.1, khanjar: 0.1 }, dodge: 0.45,
+    health: 91, windup: 0.55, swingImpact: 0.51, damage: 10, block: { sword: 0.1, khanjar: 0.1 }, dodge: 0.45,
     counterable: true, breaksBlock: false, steady: false, recover: 0.4, stagger: 1.1, approachSpeed: 3.4,
   },
   brute: {
-    health: 180, windup: 1.05, swingImpact: 0.7, damage: 30, block: { sword: 0.65, khanjar: 0.6 }, dodge: 0,
+    health: 234, windup: 1.05, swingImpact: 0.7, damage: 30, block: { sword: 0.65, khanjar: 0.6 }, dodge: 0,
     counterable: false, breaksBlock: true, steady: true, recover: 0.9, stagger: 1.7, approachSpeed: 2.2,
   },
   /** A weak melee fighter: the archer would rather stand off and shoot (see RANGED). */
@@ -229,6 +232,8 @@ export const FEEL = {
   kickHard: 0.09,
   kickHurt: 0.12,
   kickBlock: 0.04,
+  /** Size of the flash where a perfect parry catches the blade; a wind-up's glint is 1. */
+  parryFlash: 2.4,
 } as const;
 
 /** Bows and thrown knives. Distances in metres, speeds in m/s, times in seconds. */
