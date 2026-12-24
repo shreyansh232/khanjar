@@ -146,4 +146,30 @@ describe('Feet', () => {
     // Both move only in the moments one takes over from the other.
     expect(stood / turning).toBeGreaterThan(0.6);
   });
+
+  it('throws a man into a cut: his back foot holds, the front one is down before the blade and stands under him', () => {
+    const { root, feet, pose } = legs();
+    const ball = (side: string): Vector3 => root.getObjectByName(`ball_${side}`)!.getWorldPosition(new Vector3());
+    const frame = (speed: number, lunge?: { z: number; left: number }): void => {
+      pose();
+      feet.plant(DT, FLAT, OPEN, SAME, true, speed, lunge ? { x: 0, leads: 'right', ...lunge } : null);
+      root.updateMatrixWorld(true);
+    };
+    for (let i = 0; i < 20; i++) frame(0);
+    const back = ball('l');
+    const [way, frames] = [1.2, 12];
+    for (let i = 1; i <= frames; i++) {
+      root.position.z = (way * i) / frames;
+      frame((way / frames) * 60, { z: way - root.position.z, left: (frames - 2 - i) * DT });
+      if (root.position.z < 0.25) expect(ball('l').distanceTo(back)).toBeLessThan(0.02);
+      if (i >= frames - 1) expect(ball('r').z).toBeCloseTo(way + 0.14, 1);
+    }
+    const front = ball('r');
+    for (let i = 0; i < 30; i++) {
+      frame(0);
+      expect(Math.hypot(ball('r').x - front.x, ball('r').z - front.z)).toBeLessThan(0.03);
+    }
+    expect(ball('l').z).toBeCloseTo(way + 0.14, 1);
+    expect(ball('l').y).toBeLessThan(0.05);
+  });
 });

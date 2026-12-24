@@ -2,12 +2,14 @@
 // that stay where they are put (feet), and hands pinned to holds or a bow (pins). It works out how it travels from
 // how its root is moved, so nothing has to tell it whether to walk or run.
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
-import type { AnimName, Character, LimbTargets } from '../core/types';
+import type { AnimName, Character, LimbTargets, LongStep } from '../core/types';
 import { type Build, heightScale } from './build';
 import { Collapse } from './collapse';
 import { Animator, type MoveSet, type Travel } from './motion/animator';
+import { PLAYBACK } from './motion/clipTable';
 import { Feet, type GroundAt } from './motion/feet';
 import type { SolidAt } from './motion/limp';
+import type { Lunge } from './motion/lunge';
 import { Pose, Skeleton } from './motion/pose';
 import { Posture } from './motion/posture';
 import { LimbPins } from './pins';
@@ -58,6 +60,7 @@ export class AnimatedCharacter implements Character {
   private solid: SolidAt = NOTHING;
   private readonly collapse = new Collapse();
   private marching = 0;
+  private lunging: Lunge | null = null;
   private footfall: ((foot: 'left' | 'right', speed: number) => void) | null = null;
 
   constructor(readonly root: Object3D, moves: MoveSet, private readonly build: Build) {
@@ -109,6 +112,10 @@ export class AnimatedCharacter implements Character {
     this.posture.land(impact);
   }
 
+  lunge({ into, ...step }: LongStep): void {
+    this.lunging = { ...step, leads: PLAYBACK[into]?.leads ?? 'left' };
+  }
+
   lookAt(point: { x: number; y: number; z: number } | null): void {
     this.watching = point !== null;
     if (point) this.watched.set(point.x, point.y, point.z);
@@ -125,7 +132,8 @@ export class AnimatedCharacter implements Character {
     this.posture.apply(shown.copy(animator.pose));
     this.skeleton.apply(shown);
     root.updateMatrixWorld(true);
-    if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.solid, this.beforePosture(), standing, this.speed);
+    if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.solid, this.beforePosture(), standing, this.speed, this.lunging);
+    this.lunging = null;
     this.pins.apply(dt, animator.atEase, animator.aim);
     if (this.ground && DEATHS.has(animator.name)) this.collapse.watch(dt, root, this.ground, this.solid);
   }

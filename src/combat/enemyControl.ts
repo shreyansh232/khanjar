@@ -2,7 +2,7 @@
 // steps into his blow; the others circle, always facing the player (see stalking.ts).
 import type { P2 } from '../ai/geometry';
 import { events } from '../core/events';
-import { stepSpeed } from '../player/combatMoves';
+import { LONG_STEP, stepSpeed, stillToGo } from '../player/combatMoves';
 import { type Arena, chest, feet } from './arena';
 import type { Blows } from './blows';
 import type { Combatant } from './combatant';
@@ -22,6 +22,8 @@ export class EnemyControl {
   private readonly stalkers = new Map<Combatant, Stalker>();
   /** Fighters whose swing clip has started during the current wind-up. */
   private readonly swinging = new Set<Combatant>();
+  /** Those who throw themselves into the blow they are winding up. */
+  private readonly lunging = new Set<Combatant>();
   /** How fast each man on his feet is going, m/s. */
   private readonly speeds = new Map<Combatant, number>();
 
@@ -48,6 +50,7 @@ export class EnemyControl {
   reset(): void {
     this.turns.reset();
     this.swinging.clear();
+    this.lunging.clear();
     this.stalkers.clear();
     this.speeds.clear();
   }
@@ -60,7 +63,10 @@ export class EnemyControl {
     }
     const player = this.arena.player.position;
     const state = f.fighter.state;
-    if (state !== 'windup') this.swinging.delete(f);
+    if (state !== 'windup') {
+      this.swinging.delete(f);
+      this.lunging.delete(f);
+    }
     if (state !== 'ready') this.speeds.delete(f);
     if (state === 'ready') {
       if (hasTurn) this.approach(f, dt);
@@ -114,8 +120,14 @@ export class EnemyControl {
 
   /** Steps along the way he faces so that he is at blade's length when the blow lands. */
   private stepIn(f: Combatant, left: number, dt: number): void {
-    const step = stepSpeed(this.arena.distanceTo(f.position) - ENEMY.contact, left, ENEMY.lungeSpeed) * dt;
-    if (step > 0) f.nudge(Math.sin(f.facing) * step, Math.cos(f.facing) * step);
+    const gap = this.arena.distanceTo(f.position) - ENEMY.contact;
+    const step = stepSpeed(gap, left, ENEMY.lungeSpeed) * dt;
+    const [x, z] = [Math.sin(f.facing), Math.cos(f.facing)];
+    if (step > 0) f.nudge(x * step, z * step);
+    if (gap > LONG_STEP) this.lunging.add(f);
+    if (!this.lunging.has(f)) return;
+    const { metres, left: until } = stillToGo(gap - step, left);
+    f.lunge({ x: x * metres, z: z * metres, left: until, into: f.fighter.answering ? 'slash2' : 'heavy' });
   }
 
   /** Waits his turn: circles the player at `bearing` (yaw from him), facing him all the while. */

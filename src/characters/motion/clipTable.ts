@@ -1,6 +1,7 @@
 // How each animation name plays its clip: where it starts and ends, how fast, and what the body may do meanwhile.
 // Melee timings here are matched by combat/tuning.ts: a cut's blow lands when its blade is out in front.
 import type { AnimName } from '../../core/types';
+import type { Lead } from './lunge';
 import { maskOf } from './pose';
 
 export interface Playback {
@@ -15,6 +16,8 @@ export interface Playback {
   reels?: boolean;
   /** Turned this far at the shoulder as it lands, a cut meets a man at blade's length, rad: to his left, downward. */
   aim?: readonly [left: number, down: number];
+  /** The foot he steps into it with. */
+  leads?: Lead;
   /** Once the move is over and he stands still, the clip's own recovery plays out instead of snapping to the stance. */
   recovers?: boolean;
   /** The clip bows deeper than a man does: his back is kept up as when he stands. */
@@ -28,11 +31,11 @@ export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
   jab: { rate: 1.3, recovers: true },
   cross: { from: 0.04, rate: 1.1, recovers: true },
   // The clips hold their last pose for up to half a second before they recover; a fighter does not, so that passes quickly.
-  slash1: { from: 0.062, aim: [-0.17, 0], recovers: true },
-  slash2: { from: 0.063, rate: [[0.34, 1], [0.86, 4], [Infinity, 1.2]], aim: [-0.21, 0.28], recovers: true },
+  slash1: { from: 0.062, leads: 'right', aim: [-0.17, 0], recovers: true },
+  slash2: { from: 0.063, leads: 'right', rate: [[0.34, 1], [0.86, 4], [Infinity, 1.2]], aim: [-0.21, 0.28], recovers: true },
   slash3: { from: 0.37, rate: [[0.82, 1.05], [1.07, 2.5], [Infinity, 1.1]], recovers: true },
   // Raised slowly enough to read (contact 0.7 s in), then down fast.
-  heavy: { rate: [[0.3, 0.5], [Infinity, 1.2]], recovers: true },
+  heavy: { leads: 'right', rate: [[0.3, 0.5], [Infinity, 1.2]], recovers: true },
   counter: { rate: [[0.6, 1.15], [1.1, 3], [Infinity, 1.2]], aim: [-0.35, 0.52], recovers: true },
   finisher: { from: 0.3, rate: [[0.55, 0.75], [Infinity, 1]], aim: [0.24, 0.17], recovers: true },
   shove: { rate: 1.2, recovers: true },

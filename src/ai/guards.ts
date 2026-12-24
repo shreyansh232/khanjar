@@ -5,7 +5,7 @@ import { Armory, type Grip } from '../combat/armory';
 import type { ArrowShot, Combatant } from '../combat/combatant';
 import { EnemyFighter } from '../combat/fighter';
 import { type Archetype, RANGED } from '../combat/tuning';
-import type { AnimName, GameContext, Player } from '../core/types';
+import type { AnimName, GameContext, LongStep, Player } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Archery } from './archery';
 import { Body } from './body';
@@ -268,6 +268,10 @@ export class Guard implements GuardView, Combatant, Watchman {
 
   nudge(dx: number, dz: number): void {
     this.body.nudge(dx, dz);
+  }
+
+  lunge(step: LongStep): void {
+    this.body.character.lunge(step);
   }
 
   setShown(shown: boolean): void {

@@ -3,6 +3,7 @@
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import { type Limb, solveTwoBone } from '../ik';
 import type { SolidAt } from './limp';
+import { LUNGE, type Lunge, LungeFeet } from './lunge';
 import { Sole } from './sole';
 
 /** Height of the ground at (x, z), looking no higher than `y`. */
@@ -72,6 +73,8 @@ interface Foot {
   /** From where the clip has the foot to where it is shown (ground plane). */
   readonly slip: Vector3;
   readonly stepFrom: Vector3;
+  /** Where the ball of the foot was last shown (ground plane). */
+  readonly at: Vector3;
   /** Progress of a corrective step, 0..1; 1 when none is under way, and how high it goes, m. */
   step: number;
   stepHigh: number;
@@ -112,6 +115,7 @@ export class Feet {
   private moving = 0;
   private readonly lastAt = new Vector3();
   private fresh = true;
+  private readonly lunging = new LungeFeet();
 
   /** Null when the skeleton has no legs this can work on. The root must be standing at rest, its soles `sole` m over its origin. */
   static of(root: Object3D, sole: number): Feet | null {
@@ -125,7 +129,7 @@ export class Feet {
       const leg = (at[0].distanceTo(at[1]) + at[1].distanceTo(at[2])) * FEET.straight;
       return {
         limb: { root: thigh, mid: calf, end: foot }, ball, resting, sole: new Sole(foot, ball, floor), leg, held: false, spent: false, step: 1, stepHigh: 0, rise: 0, lift: 0, settled: 0, drawn: 0,
-        spot: new Vector3(), slip: new Vector3(), stepFrom: new Vector3(), lastBall: new Vector3(), goal: new Vector3(), above: 0,
+        spot: new Vector3(), slip: new Vector3(), stepFrom: new Vector3(), at: new Vector3(), lastBall: new Vector3(), goal: new Vector3(), above: 0,
       };
     });
     const pelvis = root.getObjectByName('pelvis');
@@ -153,9 +157,11 @@ export class Feet {
    * back to where the clip alone had it (posture must not drag the feet); `standing` is false in the air or on the floor.
    * Toes are kept out of what `solid` reports.
    */
-  plant(dt: number, ground: GroundAt, solid: SolidAt, unposed: Matrix4, standing: boolean, speed: number): void {
+  plant(dt: number, ground: GroundAt, solid: SolidAt, unposed: Matrix4, standing: boolean, speed: number, told: Lunge | null = null): void {
+    if (this.fresh || !standing) this.lunging.drop();
+    const lunge = this.fresh || !standing ? null : this.lunging.follow(told, dt);
     this.follow(dt, this.root.position.y, standing);
-    if (this.grip > 0.01) this.stand(dt, ground, solid, unposed, speed);
+    if (this.grip > 0.01) this.stand(dt, ground, solid, unposed, speed, lunge);
     this.riseClear(dt, ground, standing);
   }
 
@@ -172,11 +178,11 @@ export class Feet {
     if (this.cleared > 1e-4) this.shiftHips(this.cleared);
   }
 
-  private stand(dt: number, ground: GroundAt, solid: SolidAt, unposed: Matrix4, speed: number): void {
+  private stand(dt: number, ground: GroundAt, solid: SolidAt, unposed: Matrix4, speed: number, lunge: Lunge | null): void {
     let lowest = 0;
     this.moving = speed < FEET.still ? 0 : this.moving + dt;
     this.feet.forEach((foot, i) => {
-      this.track(foot, this.feet[1 - i], dt, ground, unposed, speed);
+      this.track(foot, dt, ground, unposed, speed, lunge);
       this.drawBack(foot, dt, solid);
       SOLES[i].copy(foot.limb.end.getWorldQuaternion(TURN)).premultiply(PARENT.setFromRotationMatrix(unposed));
       lowest = Math.min(lowest, foot.rise + Math.min(0, foot.settled));
@@ -216,14 +222,40 @@ export class Feet {
   }
 
   /** Decides where one foot goes this frame: on its spot, on its way to a new one, or with the clip. */
-  private track(foot: Foot, other: Foot, dt: number, ground: GroundAt, unposed: Matrix4, speed: number): void {
+  private track(foot: Foot, dt: number, ground: GroundAt, unposed: Matrix4, speed: number, lunge: Lunge | null): void {
     const { root } = this;
     foot.limb.end.getWorldPosition(ANKLE).applyMatrix4(unposed);
     foot.ball.getWorldPosition(BALL).applyMatrix4(unposed);
     const pace = this.fresh || dt <= 0 ? 0 : this.stray(foot) / dt;
+    const down = lunge ? this.throwInto(foot, lunge) : this.keep(foot, pace, dt, speed);
+    foot.at.copy(BALL).add(foot.slip);
+    const height = ground(foot.at.x, foot.at.z, root.position.y + FEET.reach) - root.position.y;
+    const rise = Math.abs(height) < FEET.reach ? height : 0;
+    foot.rise += (rise - foot.rise) * (this.fresh ? 1 : follow(FEET.riseFollow, dt));
+    const lift = foot.spent ? FEET.stepLift : down || lunge || speed > FEET.walks ? 0 : Math.max(0, FEET.clears - Math.max(0, foot.above - this.sunk));
+    foot.lift += (lift - foot.lift) * follow(FEET.riseFollow, dt);
+    foot.goal.copy(ANKLE).add(foot.slip);
+    foot.goal.y += this.settle(foot, dt, unposed) + foot.rise + foot.lift + Math.sin(foot.step * Math.PI) * foot.stepHigh;
+  }
+
+  /** A foot of a man who throws himself into a cut; true while it stands. */
+  private throwInto(foot: Foot, lunge: Lunge): boolean {
+    foot.slip.copy(foot.at);
+    foot.step = this.lunging.move(foot === this.feet[0] ? 0 : 1, lunge, foot.slip, BALL, this.shortOf(foot));
+    foot.stepHigh = LUNGE.lift;
+    foot.held = foot.step >= 1;
+    foot.spent = false;
+    foot.slip.sub(BALL).setY(0);
+    foot.spot.copy(BALL).add(foot.slip);
+    return foot.held;
+  }
+
+  /** A foot that walks, stands, or steps after the body; true while the clip has it on the ground. */
+  private keep(foot: Foot, pace: number, dt: number, speed: number): boolean {
+    const other = foot === this.feet[0] ? this.feet[1] : this.feet[0];
     // Once he stands, a foot stays put while the clip shuffles it: he steps to the new spot instead of sliding there.
     const still = speed < FEET.still;
-    const over = BALL.y - root.position.y - foot.resting;
+    const over = BALL.y - this.root.position.y - foot.resting;
     const stands = still || this.moving < FEET.settingOff || pace < FEET.still + speed * 0.3 || (speed < FEET.walks && !other.held);
     const down = over - this.sunk < FEET.contact && stands;
     if (still) foot.spent = false;
@@ -235,13 +267,7 @@ export class Feet {
     }
     this.slide(foot, other, dt, speed);
     if (!foot.held && foot.step < 1) foot.spot.copy(BALL).add(foot.slip);
-    const height = ground(BALL.x + foot.slip.x, BALL.z + foot.slip.z, root.position.y + FEET.reach) - root.position.y;
-    const rise = Math.abs(height) < FEET.reach ? height : 0;
-    foot.rise += (rise - foot.rise) * (this.fresh ? 1 : follow(FEET.riseFollow, dt));
-    const lift = foot.spent ? FEET.stepLift : down || speed > FEET.walks ? 0 : Math.max(0, FEET.clears - Math.max(0, foot.above - this.sunk));
-    foot.lift += (lift - foot.lift) * follow(FEET.riseFollow, dt);
-    foot.goal.copy(ANKLE).add(foot.slip);
-    foot.goal.y += this.settle(foot, dt, unposed) + foot.rise + foot.lift + Math.sin(foot.step * Math.PI) * foot.stepHigh;
+    return down;
   }
 
   /** How far the clip and his travel, but not his turning, moved the ball of the foot this frame: a pivoting foot still stands. */

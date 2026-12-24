@@ -2,7 +2,7 @@
 // Guards implement it (ai/guards.ts); the combat system never touches their patrol logic.
 import type { Vector3 } from 'three';
 import type { P2 } from '../ai/geometry';
-import type { AnimName } from '../core/types';
+import type { AnimName, LongStep } from '../core/types';
 import type { EnemyFighter } from './fighter';
 import type { Archetype } from './tuning';
 
@@ -33,6 +33,8 @@ export interface Combatant {
   push(dx: number, dz: number): void;
   /** Moves him a little under his own feet: like `push`, but never over an edge. */
   nudge(dx: number, dz: number): void;
+  /** Tells his feet of a long step into a blow, every frame he is on his way. */
+  lunge(step: LongStep): void;
   /** World position of the sword hand (for the wind-up glint). */
   swordHand(): Vector3;
   /** Struck or spotted the player at `at`: alerted and engaged at once. */
