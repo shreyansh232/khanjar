@@ -149,7 +149,10 @@ Evidence: session scratchpad `reports/{climb,combat,opus}/` (ephemeral). Status:
 
 - [x] E4 (visuals) Fixed for the old heads: headwear sits higher and tips back; the new people have their own. Was: turbans and helmets sit down over the eyes in every close-up: the prologue, Mukund's own scene,
   the last words. The rebuilt people were not yet in the build played; not checked against them.
-- [ ] E5 (story, visuals) Last words: the shot answering Mukund shows the top of Arman's turban and no face.
+- [x] E5 (story, visuals) Fixed for the new people: both men are in the first and last of the talk, and each close-up
+  shows a face. The cameras suite fails for a man without a head and for a face behind cloth. Was: the shot answering
+  Mukund showed the top of Arman's turban and no face. With the old people Mukund's own turban hid his mouth when he lay
+  the other way round (safehouse, culvert); with the new ones it does not in the rehearsal without a browser.
 - [ ] E6 (render) A scene cutting to a view not yet drawn stalls for up to 2 s (measured with the machine loaded at
   20 to 40; needs a quiet measurement).
 - [ ] E7 (design) The gate stands open with its two guards well to the sides: a man alone walks through unchallenged,
