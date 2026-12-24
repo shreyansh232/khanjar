@@ -40,7 +40,7 @@ export const SURFACE_COLOR = /* glsl */`
 	float khJoint = 0.0;
 	#ifdef KH_SLABS
 		// Laid stone: each slab is cut from another part of the block, with a fine dark joint between.
-		vec2 khGrid = ( khLevel > 0.7 ? khAt.xz : vec2( dot( khAt.xz, vec2( abs( khUp.z ), abs( khUp.x ) ) ), khAt.y ) ) / vec2( KH_SLABS );
+		vec2 khGrid = vMapUv * KH_TILE / vec2( KH_SLABS );
 		vec2 khCell = floor( khGrid );
 		vec2 khLot = khHash2( khCell + 7.0 );
 		vec2 khEdge = ( 0.5 - abs( fract( khGrid ) - 0.5 ) ) * vec2( KH_SLABS );
