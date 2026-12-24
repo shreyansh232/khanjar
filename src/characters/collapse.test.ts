@@ -49,6 +49,14 @@ describe('LimpBody', () => {
     }
   });
 
+  it('gives at the knees at once: his hips are near the ground within half a second', () => {
+    const root = man();
+    const body = new LimpBody(root, jointsOf(root), DT, { x: 0, z: -1, force: 1 }, FLAT, OPEN);
+    for (let t = 0; t < 0.5; t += DT) body.update(DT);
+    root.updateMatrixWorld(true);
+    expect(jointsOf(root).get('pelvis')!.y).toBeLessThan(0.45);
+  });
+
   it('never sinks into the ground, and keeps his limbs their length', () => {
     const { joints } = fall(man(), { x: 0, z: -1, force: 2.2 });
     for (const [name, at] of joints) expect(at.y, name).toBeGreaterThan(-0.02);

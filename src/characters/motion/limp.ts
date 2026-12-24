@@ -18,8 +18,8 @@ export const LIMP = {
   shove: { chest: 1.5, hips: 0.7, limbs: 0.3 },
   /** He carries over at most this much of the speed the clip gave each part, m/s. */
   carries: 2.5,
-  /** Limbs hold their bend for this long, weakening, s; then he is dead weight. */
-  braced: 0.55,
+  /** His arms hold their bend for this long, weakening, s; his knees go almost at once, so he drops where he was struck. */
+  braced: { arms: 0.55, legs: 0.15 },
   bracing: 0.35,
   /** Share of its sliding speed a part keeps per step on the ground, and of its fall when it lands. */
   slide: 0.72,
@@ -50,11 +50,12 @@ const APART: ReadonlyArray<readonly [string, string, number]> = [
   ['calf_l', 'spine_03', 0.35], ['calf_r', 'spine_03', 0.35], ['hand_l', 'spine_03', 0.17], ['hand_r', 'spine_03', 0.17],
 ];
 
-/** `least`: only pushes apart. `braced`: weakens as he goes slack. */
-interface Link { a: number; b: number; length: number; kind: 'bone' | 'trunk' | 'least' | 'braced' }
+/** `least`: only pushes apart. `arms` and `legs`: the bend of a limb, which weakens as he goes slack. */
+interface Link { a: number; b: number; length: number; kind: 'bone' | 'trunk' | 'least' | Limb }
+type Limb = keyof typeof LIMP.braced;
 
 const GAP = new Vector3();
-const STIFF: Record<Link['kind'], number> = { bone: 1, trunk: 0.6, least: 0.8, braced: LIMP.bracing };
+const STIFF: Record<Link['kind'], number> = { bone: 1, trunk: 0.6, least: 0.8, arms: LIMP.bracing, legs: LIMP.bracing };
 
 export class LimpBody {
   private readonly at: Vector3[] = [];
@@ -106,13 +107,18 @@ export class LimpBody {
       p.add(GAP);
       p.y -= LIMP.gravity * LIMP.step * LIMP.step;
     });
-    const slack = Math.max(0, 1 - this.time / LIMP.braced);
-    for (let pass = 0; pass < LIMP.passes; pass++) for (const link of this.links) this.pull(link, slack);
+    const firm = { arms: this.firmness('arms'), legs: this.firmness('legs') };
+    for (let pass = 0; pass < LIMP.passes; pass++) for (const link of this.links) this.pull(link, firm);
     this.at.forEach((p, i) => {
       this.rest(p, this.was[i], POINTS[i][1]);
       fastest = Math.max(fastest, p.distanceTo(this.was[i]) / LIMP.step);
     });
     this.quiet = fastest < LIMP.still ? this.quiet + LIMP.step : 0;
+  }
+
+  /** How firmly he still holds the bend of a limb: 1 at the blow, 0 when it is dead weight. */
+  private firmness(limb: Limb): number {
+    return Math.max(0, 1 - this.time / LIMP.braced[limb]) ** 2;
   }
 
   /** Keeps one part out of the ground and out of walls. */
@@ -132,12 +138,12 @@ export class LimpBody {
     old.z = p.z - (p.z - old.z) * LIMP.slide;
   }
 
-  private pull({ a, b, length, kind }: Link, slack: number): void {
+  private pull({ a, b, length, kind }: Link, firm: Record<Limb, number>): void {
     const [p, q] = [this.at[a], this.at[b]];
     GAP.subVectors(q, p);
     const now = GAP.length();
     if (now < 1e-5 || (kind === 'least' && now >= length)) return;
-    const stiff = STIFF[kind] * (kind === 'braced' ? slack * slack : 1);
+    const stiff = STIFF[kind] * (kind === 'arms' || kind === 'legs' ? firm[kind] : 1);
     const [wa, wb] = [1 / POINTS[a][2], 1 / POINTS[b][2]];
     GAP.multiplyScalar(((now - length) / now) * stiff / (wa + wb));
     p.addScaledVector(GAP, wa);
@@ -156,9 +162,10 @@ export class LimpBody {
       for (const [root, mid, end] of LIMBS.map((limb) => limb.map((bone) => `${bone}_${side}`))) {
         const reach = this.at[indexOf(root)].distanceTo(this.at[indexOf(mid)]) + this.at[indexOf(mid)].distanceTo(this.at[indexOf(end)]);
         link(root, end, 'least', reach * FOLD);
-        link(root, end, 'braced');
-        link(mid, 'pelvis', 'braced');
-        link(mid, 'spine_03', 'braced');
+        const limb = root.startsWith('thigh') ? 'legs' : 'arms';
+        link(root, end, limb);
+        link(mid, 'pelvis', limb);
+        link(mid, 'spine_03', limb);
         link(root, mid, 'bone');
         link(mid, end, 'bone');
       }

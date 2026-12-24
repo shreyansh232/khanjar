@@ -220,7 +220,9 @@ export const FEEL = {
   hardHitStop: 0.09,
   /** Time scale during hit-stop and the slow-motion beat. */
   hitStopScale: 0.04,
-  slowMo: 0.55,
+  /** The slow-motion beat, and how long after the blow it starts: on a body already falling, s. */
+  slowMo: 0.35,
+  slowMoAfter: 0.3,
   slowMoScale: 0.3,
   /** How far each event jolts the camera, m, along the blow. */
   kickHit: 0.045,
