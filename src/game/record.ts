@@ -1,6 +1,7 @@
 // How the contract was carried out: time, blood, how often he was seen, which way he came and went. Kept from the first
 // step to the safehouse roof, for the last page. Pure.
 import type { KillKind } from '../core/events';
+import type { Optional } from './fortRules';
 import type { WayIn } from './places';
 
 export interface Tally {
@@ -67,11 +68,12 @@ export function rows(t: Tally): Row[] {
 const FALLEN = 'The qiladar’s men leave you in the dust. By morning someone will write that a Rajput did it.';
 
 /** The last page's own words: who has the book now, and who has seen his face. */
-export function closing(complete: boolean, { seen }: Tally, book: boolean): string {
+export function closing(complete: boolean, { seen }: Tally, brought: ReadonlySet<Optional>): string {
   if (!complete) return FALLEN;
-  const next = book
+  const left = 'Tonight Ghazanfar, naib-kotwal of Agra, reads the book you left, and finds his own name in it.';
+  const next = brought.has('ledger')
     ? 'Rai Mukund is dead, and you have his book. The next name in it is Ghazanfar, naib-kotwal of Agra: two hundred rupees, for a katar.'
-    : 'Rai Mukund is dead. Tonight Ghazanfar, naib-kotwal of Agra, reads the book you left, and finds his own name in it.';
+    : `Rai Mukund is dead. ${left}${brought.has('page') ? ' He does not know that you have it too, in the clerk’s hand.' : ''}`;
   return seen > 0 ? `${next} By morning the watch will have your face.` : next;
 }
 

@@ -18,6 +18,8 @@ export const MAIDAN: Place = { x: -62, y: 0, z: 0 };
 /** Past the last house of the road, he is on it. */
 export const onTheMaidan = ({ x }: { x: number }): boolean => x < MAIDAN.x + 9;
 export const GATE_FRONT: Place = { x: GATE.x + 3, y: 0, z: 0 };
+/** Sacks against the north wall of the magazine, that came in as part of a load of marble. */
+export const SACKS: Place = { x: -113, y: 0, z: 25.2 };
 export const LOFT: Place = { x: SAFEHOUSE.x, y: SAFEHOUSE.y, z: SAFEHOUSE.z };
 
 /** What a bird over the qila would pick out: the ways in, and the light over Mukund's desk. */

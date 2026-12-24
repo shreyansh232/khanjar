@@ -23,13 +23,15 @@ export function blendCrowd<T>(restricted: boolean, porters: readonly T[], street
   return restricted ? porters : [...porters, ...street];
 }
 
-export type Optional = 'key' | 'cells' | 'backDoor' | 'ledger';
+export type Optional = 'key' | 'cells' | 'sacks' | 'backDoor' | 'ledger' | 'page';
 
 const OPTIONAL_LABELS: Record<Optional, string> = {
   key: 'Lifted the havildar’s key',
   cells: 'Freed the prisoners in the cells',
+  sacks: 'Saw what lies under the marble',
   backDoor: 'Unbarred the daftar’s back door',
   ledger: 'Took Mukund’s ledger',
+  page: 'Had the clerk put it on paper',
 };
 
 /** The optional objectives finished, in a fixed order, as sentences for the end screen. */

@@ -3,6 +3,7 @@
 import { Color, PlaneGeometry } from 'three';
 import { place, type Batcher } from './batch';
 import { SAFEHOUSE } from './layout';
+import { roostingPigeon } from './pigeonShape';
 import { piece } from './props';
 import { UNIT_BOX, UNIT_CYLINDER, UNIT_SPHERE } from './shapes';
 
@@ -10,7 +11,8 @@ const COOP_WOOD = new Color('#9c7a58');
 const BAMBOO = new Color('#c9b07a');
 const INDIGO = new Color('#2a2f7a');
 const SAFFRON = new Color('#e8901e');
-const PIGEON = new Color('#8c8f98');
+/** A bird asleep on its feet, in as few triangles as will do from across the roof; each part has one colour. */
+const ROOSTING = roostingPigeon();
 /** Banner with a little droop: a plane bent along its length. */
 const BANNER = bentPlane(1.6, 0.7);
 
@@ -37,8 +39,7 @@ function pigeonCoop(batch: Batcher, x: number, y: number, z: number): void {
   piece(batch, 'wood', UNIT_BOX, base, [0, 1.76, 0], [1.2, 0.18, 0.9], COOP_WOOD, 0, true);
   const perches: Array<[number, number, number]> = [[-0.5, 1.94, 0.2], [-0.15, 1.94, -0.25], [0.3, 1.94, 0.1], [0.55, 1.76, 0.6]];
   for (const [px, py, pz] of perches) {
-    piece(batch, 'plain', UNIT_SPHERE, base, [px, py + 0.07, pz], [0.14, 0.13, 0.22], PIGEON);
-    piece(batch, 'plain', UNIT_SPHERE, base, [px, py + 0.16, pz + 0.08], [0.08, 0.08, 0.08], PIGEON);
+    for (const [shape, color] of ROOSTING) piece(batch, 'plain', shape, base, [px, py, pz], [1, 1, 1], color, px * 9);
   }
 }
 

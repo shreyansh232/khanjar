@@ -5,6 +5,7 @@ import type { Guard } from '../ai/guards';
 import type { CollisionWorld, Collider } from '../core/collision';
 import { FORT_PLAN } from '../world/fortPlan';
 import type { Doors } from './doors';
+import { buildEvidence, type Witness } from './evidence';
 import { inBox } from './fortRules';
 import type { Optional } from './fortRules';
 import type { Interaction } from './interactions';
@@ -26,7 +27,7 @@ export interface Opportunities {
   reset(): void;
 }
 
-export interface OpportunityDeps {
+export interface OpportunityDeps extends Witness {
   collision: CollisionWorld;
   doors: Doors;
   prisoners: Prisoners;
@@ -133,7 +134,7 @@ export function buildOpportunities(d: OpportunityDeps): Opportunities {
   };
 
   const performed: string[] = [];
-  const interactions = [key, posternDoor, culvert, cellDoor, backDoor, ledger].map((i) => remembering(i, performed));
+  const interactions = [key, posternDoor, culvert, cellDoor, backDoor, ledger, ...buildEvidence(d, d.done)].map((i) => remembering(i, performed));
   return {
     interactions,
     performed,
