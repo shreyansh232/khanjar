@@ -80,7 +80,11 @@ export interface TwoBrief {
   readonly line?: Line;
 }
 
-interface Candidate extends Placing { readonly prior: number }
+interface Candidate extends Placing {
+  readonly prior: number;
+  /** What `inSight` found, once it has looked: with less room for the lens the same views are gone through again. */
+  seen?: number;
+}
 
 const LENSES = [[36, 1], [28, 0.95], [46, 0.88]] as const;
 const HEIGHTS = [[2, 1], [-10, 0.95], [-24, 0.85], [-40, 0.7], [14, 0.95], [30, 0.8], [48, 0.7], [68, 0.6]] as const;
@@ -155,7 +159,7 @@ function best(candidates: Candidate[], subjects: readonly Face[], around: Surrou
     for (const c of candidates) {
       if (c.prior * worth <= score) break;
       if (c.pos.y < around.floor + 0.2 || !subjects.every((s) => framed(s, c, around.aspect, DRIFT))) continue;
-      const seen = Math.min(...subjects.map((s) => visibility(s, c.pos, around, SPARE)));
+      const seen = c.seen ??= inSight(subjects, c.pos, around);
       if (c.prior * worth * seen ** 3 <= score) continue;
       // The camera creeps in during the shot: the view must hold at the end of the move as well.
       const later = Math.min(seen, ...subjects.map((s) => visibility(s, CREPT.copy(c.pos).lerp(c.look, CREEP), around, SPARE)));
@@ -171,6 +175,16 @@ function best(candidates: Candidate[], subjects: readonly Face[], around: Surrou
     if (score >= GOOD) break;
   }
   return { pos: chosen.pos, look: chosen.look, fov: chosen.fov, score, side: line ? sideOf(line, chosen.pos) : 0, shade };
+}
+
+/** How much can be seen of the face that shows least; one that is hidden settles it. */
+function inSight(subjects: readonly Face[], eye: Vector3, around: Surroundings): number {
+  let least = 1;
+  for (const subject of subjects) {
+    least = Math.min(least, visibility(subject, eye, around, SPARE));
+    if (least === 0) break;
+  }
+  return least;
 }
 
 /**
