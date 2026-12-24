@@ -12,7 +12,7 @@ export const KILL_WITNESS_RANGE = 15;
 
 const TRANSITIONS: Partial<Record<MissionState, Partial<Record<MissionEvent, MissionState>>>> = {
   title: { begin: 'stalk' },
-  stalk: { targetKilled: 'escape', died: 'failed', restart: 'stalk' },
+  stalk: { targetKilled: 'escape', died: 'failed', restart: 'stalk', resumeEscape: 'escape' },
   escape: { reachedSafehouse: 'complete', died: 'failed', restart: 'stalk' },
   complete: { restart: 'stalk' },
   failed: { restart: 'stalk', resume: 'stalk', resumeEscape: 'escape' },

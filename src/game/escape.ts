@@ -46,6 +46,8 @@ export class Escape {
     });
   }
 
+  /** How Mukund died, once he has. */
+  get fallen(): Death | null { return this.death; }
   /** The way out she says is quietest, or null. */
   get quiet(): WayIn | null { return this.wheel.over; }
 
@@ -58,6 +60,11 @@ export class Escape {
   killed(death: Death): void {
     this.death = death;
     this.wake(death);
+  }
+
+  /** He died before this page was opened. */
+  recall(death: Death | null): void {
+    this.death = death;
   }
 
   /** Again from the body: the same death, told afresh. */

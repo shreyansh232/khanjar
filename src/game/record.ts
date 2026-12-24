@@ -26,6 +26,8 @@ export class Ledgerbook {
 
   get now(): Tally { return this.tally; }
   reset(): void { this.tally = NOTHING; }
+  /** Goes on with the record an earlier page kept. */
+  recall(tally: Tally): void { this.tally = tally; }
   /** Back to how things stood at a checkpoint; the time and the deaths are not given back. */
   restore(tally: Tally): void {
     this.tally = { ...tally, seconds: this.tally.seconds, deaths: this.tally.deaths };

@@ -19,6 +19,8 @@ const EYE_HEIGHT = 1.6;
 /** Someone this close on the way to his next waypoint is in it, m; he looks at him this long first, s. */
 const IN_WAY = 1.3;
 const LOOK_SECONDS = 1.5;
+/** Any fall is over after this long, s. */
+const FALLEN_BY = 5;
 
 /** Read-only snapshot for the HUD and e2e tests. */
 export interface TargetView {
@@ -68,6 +70,13 @@ export class Target implements TargetView {
   /** Struck down: plays the death and stays where he fell. */
   kill(): void {
     this.body.kill();
+  }
+
+  /** Lies dead at this place: he fell there before this page was opened. */
+  lieAt({ x, z }: P2): void {
+    this.body.place(x, z, this.body.facing);
+    this.body.kill();
+    this.body.update(FALLEN_BY);
   }
 
   flinch(push: { x: number; z: number }, force: number): void {

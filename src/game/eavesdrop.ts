@@ -35,6 +35,8 @@ export class Eavesdrop {
 
   get hearing(): Overheard | null { return this.current; }
   get known(): ReadonlySet<Revealed> { return this.learned; }
+  /** Conversations that have given away what they had to, by id. */
+  get heard(): string[] { return [...this.told.values()].map((lead) => lead.id); }
 
   /** The talk that gave `what` away, once it has been overheard. */
   overheard(what: Revealed): Lead | undefined {
@@ -44,6 +46,11 @@ export class Eavesdrop {
   /** Marks something as known without hearing it (the pigeon saw it). */
   reveal(what: Revealed): void {
     this.learned.add(what);
+  }
+
+  /** Takes these conversations as listened to. */
+  recall(heard: readonly string[]): void {
+    for (const lead of this.leads) if (heard.includes(lead.id)) this.hear(lead);
   }
 
   /** Moves the nearest conversation on by `dt`; returns the lead whose telling line has just been heard, or null. */
@@ -66,10 +73,7 @@ export class Eavesdrop {
     this.current = talk.clock < spoken ? { lead, line } : null;
     if (talk.clock < spoken + GAP_SECONDS) return null;
     const news = talk.line === lead.tells && !this.told.has(lead.reveals);
-    if (news) {
-      this.told.set(lead.reveals, lead);
-      this.learned.add(lead.reveals);
-    }
+    if (news) this.hear(lead);
     Object.assign(talk, { line: talk.line + 1, clock: 0 });
     return news ? lead : null;
   }
@@ -79,6 +83,11 @@ export class Eavesdrop {
     this.told.clear();
     this.talks.clear();
     this.current = null;
+  }
+
+  private hear(lead: Lead): void {
+    this.told.set(lead.reveals, lead);
+    this.learned.add(lead.reveals);
   }
 
   private nearest(at: Listener['at']): Lead | null {

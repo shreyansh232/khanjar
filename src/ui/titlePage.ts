@@ -52,6 +52,13 @@ export class TitlePage {
     document.body.append(this.root);
   }
 
+  /** The last page broke off: says so, and that Begin goes on from `place`, if he had got that far. */
+  goingOn(place: string | null): void {
+    this.button.textContent = place ? 'Go on' : 'Begin again';
+    this.status.textContent = `The graphics card dropped the picture.${place ? ` You go on from ${place}.` : ''}`;
+    this.root.classList.add('kh-goes-on');
+  }
+
   /** What Begin starts. */
   whenBegun(opened: () => void): void {
     this.opened = opened;

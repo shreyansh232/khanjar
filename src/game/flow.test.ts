@@ -64,6 +64,17 @@ describe('overheard leads', () => {
     expect(listen(new Eavesdrop(LEADS), beside('key'), 30, false)).toEqual([]);
     expect(listen(new Eavesdrop(LEADS), spawn, 30)).toEqual([]);
   });
+  it('are still known on a page that was opened again', () => {
+    const before = new Eavesdrop(LEADS);
+    before.reveal('skylight');
+    listen(before, beside('drain'), 60);
+    const after = new Eavesdrop(LEADS);
+    for (const what of before.known) after.reveal(what);
+    after.recall(before.heard);
+    expect(after.known).toEqual(before.known);
+    expect(after.overheard('drain')).toBe(before.overheard('drain'));
+    expect(after.overheard('skylight')).toBeUndefined();
+  });
   it('pick up where they were cut short', () => {
     const ears = new Eavesdrop(LEADS);
     listen(ears, beside('key'), 6);

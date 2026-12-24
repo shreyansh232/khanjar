@@ -1,5 +1,5 @@
 // Where a fallen man starts again: the last quiet moment worth keeping, with what he had done by then. Held in memory
-// only; a new visit starts at the beginning.
+// only (attempt.ts carries it over when the page has to be opened again); a new visit starts at the beginning.
 import type { MissionState } from '../core/types';
 import type { StepId } from './objectives';
 import { GATE_FRONT, MAIDAN, type Place } from './places';
@@ -48,6 +48,11 @@ export class Checkpoints {
     // The way out is kept from its first moment: there is no quiet to wait for.
     if (step !== 'getOut' && this.quietFor < QUIET_SECONDS) return;
     this.last = make(label);
+  }
+
+  /** Goes on with one kept by an earlier page. */
+  restore(checkpoint: Checkpoint): void {
+    this.last = checkpoint;
   }
 
   reset(): void {

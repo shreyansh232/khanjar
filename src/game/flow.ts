@@ -4,6 +4,7 @@ import type { Guard } from '../ai/guards';
 import { events } from '../core/events';
 import type { GameContext, MissionState, Player } from '../core/types';
 import { FlowHud } from '../ui/flowHud';
+import type { Knowledge } from './attempt';
 import { Checkpoints, spotFor, type Checkpoint } from './checkpoint';
 import { Eavesdrop } from './eavesdrop';
 import { Escape } from './escape';
@@ -132,6 +133,28 @@ export class Flow {
     this.settle();
     if (checkpoint.state === 'stalk') this.escape.reset();
     else this.escape.resume();
+  }
+
+  /** What to keep when the page has to be opened again, or null while there is nothing worth going back to. */
+  get knowledge(): Knowledge | null {
+    const checkpoint = this.checkpoints.latest;
+    if (!checkpoint) return null;
+    const death = this.escape.fallen;
+    return {
+      checkpoint, record: this.book.now, flown: this.flown, known: [...this.eavesdrop.known], heard: this.eavesdrop.heard,
+      death: death && { ...death, done: [...death.done] },
+    };
+  }
+
+  /** Knows again what an earlier page kept; `resume` goes on from there. */
+  recall({ checkpoint, record, flown, known, heard, death }: Knowledge): void {
+    this.checkpoints.restore(checkpoint);
+    this.book.recall(record);
+    this.flown = flown;
+    this.basket.home = !flown;
+    for (const what of known) this.eavesdrop.reveal(what);
+    this.eavesdrop.recall(heard);
+    this.escape.recall(death && { ...death, done: new Set(death.done) });
   }
 
   /** Rai Mukund is dead. */

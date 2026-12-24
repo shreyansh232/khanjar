@@ -19,3 +19,5 @@
 .kh-has-failed .kh-status { height: auto; color: var(--vermilion); font-weight: 600; }
 @keyframes kh-breathe { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .kh-is-asked .kh-readying { animation: none; } }
+.kh-goes-on .kh-status { height: auto; }
+.kh-picture-lost p { margin: 0; padding: 14px 34px; font-size: 21px; font-style: italic; color: var(--paper); }

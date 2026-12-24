@@ -23,6 +23,7 @@ import { HoldToRestart } from '../ui/restartHold';
 import { EndScreen } from '../ui/screens';
 import type { TitlePage } from '../ui/titlePage';
 import { Alarms } from './alarms';
+import type { Knowledge } from './attempt';
 import { CLERK } from './cast';
 import { Doors } from './doors';
 import { Flow } from './flow';
@@ -71,6 +72,10 @@ export interface KhanjarMission extends Mission {
    * rule fires; guards stay blind for a moment after the scene too. `markHeld`: the scene has borrowed the mark.
    */
   ambient(dt: number, markHeld?: boolean): void;
+  /** What the next page would have to know to go on from the last checkpoint, or null before the first one. */
+  readonly knowledge: Knowledge | null;
+  /** Begin will go on from what an earlier page kept. */
+  goOnFrom(knowledge: Knowledge): void;
   /** Starts the contract over. */
   restart(): void;
 }
@@ -133,10 +138,15 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   let blindTime = 0;
   placeMunshi();
 
+  let kept: Knowledge | null = null;
   titlePage.whenBegun(() => {
     ctx.input.lockPointer();
     flow.begin();
     dispatch('begin');
+    if (!kept) return;
+    flow.recall(kept);
+    if (kept.death) target.lieAt(kept.death.at);
+    resume();
   });
 
   function placeMunshi(): void {
@@ -308,6 +318,8 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       blindTime = WATCH_GRACE;
       updateActors(dt, false, { markHeld });
     },
+    get knowledge() { return flow.knowledge; },
+    goOnFrom(knowledge: Knowledge) { kept = knowledge; },
     restart,
   };
 }

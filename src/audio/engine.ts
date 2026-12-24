@@ -4,7 +4,7 @@ import type { Point } from '../core/events';
 import { assetUrl } from '../loading/files';
 import { fetchFile, NEED } from '../loading/line';
 import { airCutoff, OPEN_AIR, throughWall, wetness, type Space } from './acoustics';
-import { soundContext } from './context';
+import { onNextGesture, soundContext } from './context';
 import { type Bank, BANKS, type BankName } from './banks';
 import { type Bus, Mixer } from './mixer';
 import { spatialize, vary, type Listener } from './mix';
@@ -196,7 +196,14 @@ export class AudioEngine {
     const fader = new GainNode(ctx, { gain: 0 });
     const panner = new StereoPannerNode(ctx);
     ctx.createMediaElementSource(element).connect(air).connect(fader).connect(panner).connect(this.mixer.input(bus));
-    void element.play().catch(() => this.debug.failed.push(path));
+    const start = (): void => {
+      element.play().catch((err: unknown) => {
+        // Safari wants a press of its own for this, and Begin may have been pressed long before the sound was there.
+        if (err instanceof DOMException && err.name === 'NotAllowedError') onNextGesture(start);
+        else this.debug.failed.push(path);
+      });
+    };
+    start();
     return { fader, air, panner };
   }
 

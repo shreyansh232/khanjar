@@ -22,7 +22,11 @@ export class Input {
       if (!this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);
     });
-    window.addEventListener('keyup', (e) => this.down.delete(e.code));
+    window.addEventListener('keyup', (e) => {
+      this.down.delete(e.code);
+      // A Mac tells nothing of the keys let go while Command was held: they would stay down for ever.
+      if (e.key === 'Meta') this.down.clear();
+    });
     window.addEventListener('blur', () => this.down.clear());
     // Mouse buttons arrive as codes 'Mouse0' (left) / 'Mouse2' (right), only while the pointer is captured,
     // so the click that captures it doesn't also count.
@@ -43,9 +47,12 @@ export class Input {
     });
   }
 
-  /** Call at the start of every frame: samples the first connected gamepad. */
+  /**
+   * Call at the start of every frame: samples the first connected gamepad. One whose layout the browser does not know
+   * is left alone: its triggers may rest where a stick is expected, and he would walk in circles by himself.
+   */
   poll(dt: number): void {
-    const gamepad = navigator.getGamepads?.().find((g) => g?.connected) ?? null;
+    const gamepad = navigator.getGamepads?.().find((g) => g?.connected && g.mapping === 'standard') ?? null;
     const previous = this.pad.held;
     this.pad = gamepad ? readPad(gamepad.buttons, gamepad.axes) : NO_PAD;
     for (const code of this.pad.held) if (!previous.has(code)) this.pressed.add(code);

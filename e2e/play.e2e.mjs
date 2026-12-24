@@ -191,7 +191,7 @@ try {
   await setInvulnerable(true);
   await run(() => {
     const button = () => ({ pressed: false, value: 0 });
-    window.__pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, button) };
+    window.__pad = { mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, button) };
     navigator.getGamepads = () => [window.__pad];
   });
   await teleport(0, 0, -36);

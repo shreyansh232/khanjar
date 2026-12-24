@@ -1,5 +1,6 @@
 // The way in. The title page goes up at once, on its own few kilobytes; the game is fetched and made ready behind it.
 import { soundContext } from './audio/context';
+import { takeAttempt } from './game/attempt';
 import { TitlePage } from './ui/titlePage';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
@@ -10,9 +11,12 @@ const titlePage = new TitlePage(() => {
   canvas?.requestPointerLock()?.catch?.(() => undefined);
 });
 
+const kept = takeAttempt();
+if (kept) titlePage.goingOn(kept.knowledge?.checkpoint.label ?? null);
+
 async function open(): Promise<void> {
   const { startGame } = await import('./main');
-  await startGame(titlePage);
+  await startGame(titlePage, kept);
 }
 
 open().catch((err: unknown) => {

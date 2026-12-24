@@ -8,6 +8,7 @@ import { frameTime } from './core/frameTime';
 import { Input } from './core/input';
 import type { GameContext } from './core/types';
 import { exposeDebug } from './debug';
+import { type Attempt, keepAttempt } from './game/attempt';
 import { createMission } from './game/mission';
 import { breaks } from './loading/frames';
 import { NEED, watchOpening } from './loading/line';
@@ -21,6 +22,7 @@ import { createStory } from './story';
 import { FillLight } from './story/fillLight';
 import { loadSheets } from './story/sheets';
 import { createPause } from './ui/pause';
+import { watchPicture } from './ui/pictureLost';
 import type { TitlePage } from './ui/titlePage';
 import { buildWorld } from './world/build';
 import { addLayoutColliders } from './world/colliders';
@@ -33,7 +35,8 @@ const FETCHING = 0.5;
 /** What stands this near (m) to his first step is there before the game can begin; the rest comes behind the first scene. */
 const STREET = 30;
 
-export async function startGame(titlePage: TitlePage): Promise<void> {
+/** `kept`: what a page that lost its picture left behind, to go on from. */
+export async function startGame(titlePage: TitlePage, kept: Attempt | null = null): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   if (!canvas) throw new Error('#game canvas missing');
 
@@ -65,12 +68,19 @@ export async function startGame(titlePage: TitlePage): Promise<void> {
   const player = createPlayer(ctx, start);
   await breather();
   const mission = createMission(ctx, player, titlePage);
+  if (kept?.knowledge) mission.goOnFrom(kept.knowledge);
   const debug = exposeDebug({ player, mission, collision, camera });
   await breather();
   debug.audio = createAudio({ player, mission, camera, collision });
   debug.renderer = view.renderer;
   await breather();
-  const story = (debug.story = createStory(ctx, player, mission, fill));
+  const story = (debug.story = createStory(ctx, player, mission, fill, kept?.scenes));
+  watchPicture(canvas, () => {
+    view.renderer.setAnimationLoop(null);
+    if (mission.state === 'title') titlePage.fail('The graphics card dropped the picture.');
+    else keepAttempt({ scenes: story.seen, knowledge: mission.knowledge });
+    return mission.state !== 'title';
+  });
 
   const resize = (): void => {
     camera.aspect = window.innerWidth / window.innerHeight;

@@ -102,7 +102,7 @@ try {
   check('another picture is made ready before play goes on', /Preparing/.test(told) && waits && !(await paused()), { told, waits });
   await run(() => {
     const button = () => ({ pressed: false, value: 0 });
-    window.__pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, button) };
+    window.__pad = { mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, button) };
     navigator.getGamepads = () => [window.__pad];
   });
   const tapPad = async (index) => {

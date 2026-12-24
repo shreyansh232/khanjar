@@ -54,10 +54,11 @@ export interface Story extends StoryView {
 /** Scenes that borrow Rai Mukund's body: moved by the world as well, it would lose the pose the scene gave it. */
 const WITH_THE_MARK: ReadonlySet<CutsceneId> = new Set(['target', 'kill']);
 
-export function createStory(ctx: GameContext, player: Player, mission: KhanjarMission, fill: FillLight): Story {
+/** `played`: scenes an earlier page has already shown. */
+export function createStory(ctx: GameContext, player: Player, mission: KhanjarMission, fill: FillLight, played: readonly CutsceneId[] = []): Story {
   const enabled = !new URLSearchParams(window.location.search).has('nocutscenes');
   const director = new Director(ctx, new Stage(ctx, { arman: player.character, mark: mission.target.character }), new CutsceneOverlay(), fill);
-  const seen: CutsceneId[] = [];
+  const seen: CutsceneId[] = [...played];
   /** Scenes that play once per attempt; cleared when the contract restarts. */
   let thisRun = new Set<CutsceneId>();
   let queued: CutsceneId | null = null;
