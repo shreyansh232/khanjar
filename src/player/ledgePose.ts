@@ -1,13 +1,14 @@
 // Where the climber's body, hands and feet go for a given hold on a ledge face (pure geometry).
 // Rig numbers were measured from the character: shoulders 1.36 m up and 0.18 m either side of the
-// spine, arm 0.47 m (0.44 m used so the elbow never locks), knuckles 6 cm above the wrist.
+// spine, arm 0.47 m (0.44 m used so the elbow never locks), knuckles 12 cm above the wrist of a hand hooked on a ledge.
 import { Vector3 } from 'three';
 import { CLIMBER, SHELF_TOP, bodyOutOf } from '../world/ledgeRows';
 import { facePoint, type LedgeFace } from '../world/ledges';
 
 export const RIG = {
   armReach: 0.46,
-  wristBelowGrip: 0.065,
+  /** Which puts the knuckles just over the edge of a hand the clips hook on it. */
+  wristBelowGrip: 0.085,
   wristIntoWall: 0,
   /** Ankle height above the sole. */
   ankle: 0.09,
