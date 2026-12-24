@@ -12,13 +12,15 @@ const PLACES = {
 };
 const MEETINGS = ['desk', 'arcade', 'fountain', 'innerGate', 'ward', 'street'];
 /**
- * Whose face each shot of his last words owes the viewer: the one who speaks in it, or both, each with his whole head.
+ * Who each shot of his last words has to show: the one who speaks in it, or both, each with his whole head.
  * In the first Rai Mukund is still falling and only has to stay in the picture.
  */
 const LAST_WORDS = {
   strike: ['falling', 'both', 'arman', 'mark', 'arman', 'mark', 'arman', 'mark', 'arman', 'both'],
   drop: ['falling', 'both', 'mark', 'arman', 'mark', 'arman', 'both'],
 };
+/** Who the subtitle names, by the names the camera has for them. */
+const VOICES = { Arman: 'arman', 'Rai Mukund': 'mark', 'The clerk': 'clerk' };
 const OWED = { falling: ['mark'], both: ['mark', 'arman'], mark: ['mark'], arman: ['arman'] };
 const SHEET = process.env.SHEET;
 /** No scene may hold the suite up longer than this, ms; one that is photographed runs slower and stops for every picture. */
@@ -68,6 +70,8 @@ async function film(scene, place, [x, y, z], how = 'strike', front = false) {
         const view = s.framing.map((f) => ({ ...f, clear: clearSight(camera, f.at), ...(bodies[f.id] && faceOf(bodies[f.id], camera)) }));
         log.first ??= view;
         log.last = view;
+        const voice = document.querySelector('.kh-subtitle:not(.kh-hidden) .kh-speaker')?.textContent;
+        if (voice) log.voices = [...new Set([...(log.voices ?? []), voice])];
         log.beheaded = [...new Set([...(log.beheaded ?? []), ...beheaded(camera)])];
         log.intruder ||= scene === 'target' && !view.some((f) => f.id === 'arman') && showsArman(camera, player);
       }
@@ -109,6 +113,9 @@ async function photograph(scene, place) {
   }
 }
 
+/** In a picture of more than one, somebody else has the words. */
+const listens = ({ last, voices = [] }, id) => last.length > 1 && voices.length > 0 && !voices.some((name) => VOICES[name] === id);
+
 /** `owed`: whose face each shot must show (see LAST_WORDS); without it, every face the shot is about. */
 function judge(name, film, owed) {
   const unseen = [...film].flatMap((shot, i) => (shot ? [] : [`shot ${i} went by without a frame`]));
@@ -122,8 +129,8 @@ function judge(name, film, owed) {
     if (owed?.[f.shot] === 'falling') return f.id === 'mark' && Math.max(Math.abs(f.x), Math.abs(f.y)) > 0.95;
     // He lies on his back, however he fell.
     if (owed && f.id === 'mark' && f.sky < 0.5) return true;
-    // Nobody speaks from under his turban or from behind his shawl.
-    if (f.eyes < 0.5 || f.mouth < 0.8) return true;
+    // Nobody speaks from under his turban or from behind his shawl. Whoever only listens, in a picture of both, may look away.
+    if (!listens(film[f.shot], f.id) && (f.eyes < 0.5 || f.mouth < 0.8)) return true;
     return !f.inFrame || f.clear < 0.8 || f.seen < 0.8;
   }).map((f) => `shot ${f.shot} ${f.id} x ${f.x.toFixed(2)} y ${f.y.toFixed(2)} seen ${f.seen} clear ${f.clear}${f.sky === undefined ? '' : ` sky ${f.sky.toFixed(2)} eyes ${f.eyes.toFixed(2)} mouth ${f.mouth.toFixed(2)}`}`);
   bad.unshift(...unseen);
