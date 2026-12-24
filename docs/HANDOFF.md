@@ -4,6 +4,62 @@ Repo `/Users/shreyanshpandey/assassins-creed-india` (GitHub `shreyansh232/khanja
 (pushed to origin, not merged; `main` holds the old Godot prototype). `attempt/other-ai` = a rejected attempt, reference only.
 Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genre mechanics, no Assassin's Creed names/look.
 
+## START HERE — round 5: natural movement, then a real first mission (written 2026-12-24, 19:30)
+The user played the merged version (531547d) and said: "there are still so many bugs, how the protagonist moves, fights, climbs, not natural at all.
+the first mission and story is terrible as well. the mission should at least last 10-15 minutes and should be a bit complicated". They were offered the plan
+below, answered "okay", and asked for this handoff. **Nothing of it is built yet.**
+
+How to work with them: one playable piece at a time, pushed to `v1-browser`, with a word on what to try. Not eight hours of agents at once. They judge by
+playing, so watch films of every move yourself; green suites said nothing about any of this. Never run browsers while they may be playing.
+
+**They play in Brave** on a MacBook Air (M4, no fan), full window, and want at least 60 fps. It holds 60 at five places with high quality, but the fort fight
+keeps the graphics chip 88 % busy at 1400 of 1470 MHz: nothing heavier fits there. Safari was dropped by the user ("i don't care about safari if it works on
+brave"). **The Safari claims in 198df00 and 4fa5314 are wrong**: 60 fps was Playwright's WebKit; the installed Safari does 8 to 44.
+
+### What is wrong, as found
+- 36 clips for everybody, listed in `src/characters/variants.ts`. One is a climbing move (`ClimbUp_1m_RM`). **`hang` plays `Idle_Loop`**: on a wall he stands
+  idle and `player/climbPose.ts`, `ledgePose.ts` and IK bend him to the holds. So he freezes in one pose with a leg out, and moves one arm at a time.
+- No clip for: hang, shimmy, reach up, corner, drop to hang, vault, leap and catch, start, stop, turn on the spot, a kill of two bodies.
+- Fights: both stand in one frozen crouch through a wind-up of 0.7 s. Films: `sources-backup/films-2026-12-24/`.
+- The mission is 313 m of running (65 s), one climb and one strike. `game/objectives.ts` moves on by where he stands; key, cells, leads, ledger are optional.
+- Planned, never built (`docs/INSPIRATION.md` P1, P4, P10): guards hear nothing; no whistle or lure; no hiding in hay; bodies cannot be moved; no walking along
+  with a group, sitting or disguise. Built: found bodies, overheard leads, pigeon, last-seen marks, checkpoints.
+
+### Slice 1: he moves and climbs like a man
+Captured motion, not more tuning of poses. `tools/clips` already puts captures on our skeleton: eight walks and jogs come from 100STYLE that way.
+- Source: the CMU library as BVH, `https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/<001>/<01_03>.bvh`. "Free for use in research and
+  commercial" projects, with an acknowledgement (text in its READMEFIRST.txt, line 177 on): add it to `public/assets/characters/ATTRIBUTION.md`.
+- Candidates by name in the index, **none looked at yet**: climb, hang, swing, let down 01_02 to 01_14; off a ledge backwards 81_14, 81_15; run, quick stop, turn
+  127_16 to 127_20, 128_06; jump over 127_26 to 127_28; dive and roll 127_24, 128_10; start and stop 104_53 to 104_57, 16_08; sneak: subject 139; get up:
+  subject 140; swords 02_07 to 02_09, the only three, so fights need hand work. The library says its low numbers may be of poorer quality.
+- Needed in the tool: a second table of joints (CMU: Hips, LowerBack, Spine, Spine1, LeftUpLeg, LeftArm ..., 31 joints, 120 frames a second, other units than
+  100STYLE) and cutting one move out of a take: `capture.py` only finds steady strides. Then clips by name, `clipTable.ts`, and the poses in `player/` reduced
+  to IK that puts hands and feet on the holds.
+- Order: (1) hang and reach up, filmed beside today's; if that does not look clearly better, stop and tell the user: paid packs exist, but the repo is public
+  and most may not be passed on (Mixamo neither). (2) shimmy, pull-up, let down. (3) vault, leap and catch. (4) start, stop, turn.
+- The film tool hides nothing in `run`, `stop` and `fight-*` since the city came in: stalls stand before the lens. Repair that first.
+- Done when: films from side and back read as a man, the user has played it, parkour and play suites pass, Brave holds 60.
+
+### Slice 2: fights
+Weight shifts and steps during wind-ups, guards who circle, killing blows staged for two bodies (both placed, then one timeline), hits that show where they land.
+Lengths wanted: a duel 3.5 to 6 s (2.6 now), three guards 9 to 14 s (6.8 now).
+
+### Slice 3: the mission, 10 to 15 minutes, each step required
+Outline as the user saw it; names, places and lines are still to be written (`DESIGN.md` for the story, `docs/FORT_MISSION.md` for the fort):
+1. Bazaar: find Mukund's clerk, follow him, steal his gate pass. Losing him never fails the mission: he can be found again.
+2. Roofs: his runner has seen Arman. Catch him before he warns the fort; too late means a wary garrison, not a restart.
+3. Way in: the pass opens the outer yard only. The havildar's key or a porter's load is needed to go on.
+4. Inside: proof of what he did (saltpetre under the marble), and the man at the desk is a double.
+5. The real Mukund, by one of three ways, each with its own scene.
+6. Escape: the captain at the gate, then losing the hunt across the city, home to the loft.
+Built along with it: hearing with a whistle (P1), hiding in hay, moving bodies (P4), walking in with porters (P10). Checkpoint at every step. Time a first
+play-through: under 10 minutes is not done. Whether the prologue stays as long as it is (two minutes) is worth asking.
+
+### Tools that outlast a restart: `/Users/shreyanshpandey/khanjar-worktrees/sources-backup/`
+- `speed/brave.mjs`: `node brave.mjs <worktree> nocutscenes probe2.js` plays by itself for a minute in the installed Brave (own window, empty profile) and
+  prints fps and the chip's real clock. The only speed check that counts. Leave the user's own Brave windows and processes alone.
+- `clip-sources/` (the eight files `tools/clips/build.py` wants), `cmu/` (index, terms, four sample takes), `films-2026-12-24/`.
+
 ## Run / verify
 ```sh
 npm install && npm run dev
@@ -31,11 +87,9 @@ The user expects every change verified in the browser and the motion actually lo
   (`core/events.ts`), bazaar → rooftop wind ambience, drums only in combat. CC0 credits in `public/assets/*/ATTRIBUTION.md`.
 
 ## Round 4 (2026-12-23 and 24): everything is in `v1-browser`
-The user plays in **Safari** on a MacBook Air, full window (2205x1260 at 1.5 pixels a point), and wants 60 fps. Their first try was "not playable".
-- **Speed, 198df00 and 4fa5314**: Safari starts no frame before the graphics card is done with the last, so the card stood idle during the game's own work,
-  lowered its clock and fell to 338 MHz: 45 fps, then 19. `core/frameLoop.ts` now draws ahead there; high quality draws 1.25 pixels a point. In Playwright's
-  WebKit: 60 fps at seven places and for two minutes on end, a build included. Not yet confirmed in the real Safari.
-- Judge drawing by chip time x clock / 1470 MHz, not by fps: about 8 ms a frame at the start, 11 in the heaviest places. `BROWSER_ENGINE=webkit node e2e/play.e2e.mjs`.
+- **Speed**: high quality draws 1.25 pixels a point (4fa5314). `core/frameLoop.ts` draws ahead in Safari only (198df00); the installed Safari stayed slow
+  with it, so it may go. If Safari ever matters again: its engine puts a `volatile bool` into every GLSL loop; with constant loops written out a fort frame took 20 ms
+  instead of 139 in a trial.
 - **Suites on 4fa5314**, three at a time, load near 20: play, story, parkour, audio, light, pause, hud, mission, flow whole, combat in WebKit; five with failures:
   - `camera` 9/11, real: a tree trunk (-130, -41) and a bough (-153, 11) hide him, since the city's trees stand elsewhere. Only crowns thin out.
   - `fort` 24/25, the check: at 1.5 m/s nine seconds do not reach the deep water, 19.5 m off. Give it 15.
@@ -50,7 +104,7 @@ The user, Dec 24: "commit everything at the our v1 branch as well, it's fine, we
 **Look at these first**
 1. The kill of Mukund fails now and then: no prompt at his back, or E does nothing (7 of 43 play logs, Chrome and Firefox). Cause unknown; perhaps a guard
    sees Arman. `probe/kill.mjs` logged distance, angle and prompt for each frame; the guards round him are missing in it.
-2. Nobody has tried how the drawing ahead feels in Safari: it puts one more frame between key and picture.
+2. A man can walk through the open gate alone and unchallenged (E7 in `docs/BUGS.md`): the new way in depends on this being closed.
 3. Combat was only measured in a lab: hits, lunge, turns, bent knees and the perfect parry have not been seen in the game. A duel with good blocking lasts
    2.6 s (wanted: 3.5 to 6), three guards with perfect parries 6.8 s (wanted: 9 to 14). Guards have 130 health, a counter out of an early block wounds.
 4. Not seen in the game: the new faces, townsfolk who crouch, the pigeon close up, tower feet, stair rails (a run vaults them and he drops), the last shots
@@ -66,11 +120,10 @@ First visit until the prologue, before the city came in: 12 s at 20 Mbit/s and 3
 (a lost picture comes back, sound and keys in Safari, the sun's shadow kept once: 64 MB less), and in the history of `agent/map` bc25216 (depth in dark
 openings, smaller leaves, birds; undone by ece211b).
 
-Next the old bazaar is rebuilt with crooked lanes and courtyards (`docs/MAP_PLAN.md`, decided by the user).
+Later the old bazaar is rebuilt with crooked lanes and courtyards (`docs/MAP_PLAN.md`, decided by the user).
 Goals for a first visit: title in 2 s, play in 15 s; 5 s on the second; 30 MB in all; 400 MB of graphics memory. A fight: at most 5 % late frames at 80 %
 of the size or more. The user, Dec 24: "use clever tricks to keep the game a browser game, so that it works perfectly on the browser".
-Waiting for the user: how it plays; the three bigger ideas from `docs/INSPIRATION.md`; the fort's ditch, low outer wall and river gate; whether
-Chrome test build 1234 is put back (an install removed it; tests run on 1228); a look at the game in the real Safari.
+Waiting for the user: the fort's ditch, low outer wall and river gate; whether Chrome test build 1234 is put back (an install removed it; tests run on 1228).
 
 Worktrees: `/Users/shreyanshpandey/khanjar-worktrees/<name>`, one per branch (`integration` is `agent/look`). Shared tools:
 `/private/tmp/claude-501/s/328198929104/scratchpad/bin` (`slot`, `quiet`, `suites`, `whoalone`); that folder does not outlive a restart.
