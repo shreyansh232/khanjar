@@ -18,6 +18,7 @@ class Part:
         s.uv = uv
         s.double = double
         s.extra = {}
+        s.thin = False  # muslin and silk, which let light through
 
 
 def compact(v, f):

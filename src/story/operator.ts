@@ -4,15 +4,20 @@ import { Vector3, type DirectionalLight, type Object3D } from 'three';
 import type { CollisionWorld } from '../core/collision';
 import { SUN_NAME } from '../render/atmosphere';
 import type { CameraKey } from './keyframes';
+import { onHisBack, turnedFrom } from './likeness';
 import type { Face, Performer } from './performer';
-import { ELBOW_ROOM, framed, onHisBack, pickSingle, pickTwo, project, visibility, type Line, type Picked, type Surroundings } from './picker';
+import { ELBOW_ROOM, framed, pickSingle, pickTwo, project, visibility, type Line, type Picked, type Surroundings } from './picker';
 import { spaceAround, type Space } from './space';
 
 /** How far around the actors the set is read, m; and how far they may move before it is read again. */
 const REACH = 6.5;
 const REREAD = 2;
-/** A two-shot scoring less than this hides one of the faces. */
+/** A view of one person scoring less than this hides his face. */
 const HOPELESS = 0.05;
+/** A view of two people that shows less of either face than this is given up for one of them alone. */
+const BOTH_SEEN = 0.8;
+/** A close-up taken again uses the setup it had, unless the face has moved farther than this, m. */
+const SAME_PLACE = 0.12;
 /** Nothing solid for this far, m: that is sky. */
 const HORIZON = 60;
 
@@ -33,6 +38,8 @@ export interface FrameOpts {
   readonly fallsTo?: Vector3;
   /** Who should not be seen in this shot, by id. */
   readonly without?: readonly string[];
+  /** He wears a helmet with a mail curtain: a close-up of him is taken from in front, not in profile. */
+  readonly helmet?: boolean;
 }
 
 /** One face the current shot is about, as the camera sees it. */
@@ -41,7 +48,7 @@ export interface FramedFace {
   readonly at: readonly [number, number, number];
   readonly x: number;
   readonly y: number;
-  /** 0..1 of the face in clear view. */
+  /** 0..1 of the face in clear view; 0 for somebody who is not drawn. */
   readonly seen: number;
   readonly inFrame: boolean;
 }
@@ -52,6 +59,8 @@ export class Operator {
   private space: Space | null = null;
   private readonly center = new Vector3();
   private readonly sides = new Map<string, number>();
+  /** The close-ups of this scene so far, by whom they show and how large. */
+  private readonly setups = new Map<string, { readonly picked: Picked; readonly at: Vector3 }>();
   private subjects: string[] = [];
   private shaded = 0;
 
@@ -64,6 +73,7 @@ export class Operator {
   reset(): void {
     this.space = null;
     this.sides.clear();
+    this.setups.clear();
     this.subjects = [];
   }
 
@@ -89,15 +99,26 @@ export class Operator {
     const fall = opts.fallsTo && { a: subject.at, b: opts.fallsTo };
     const around = { ...this.surroundings(subject.at, new Map([[id, subject]]), opts.without), fall };
     const line = this.line(id, opts.with);
-    let picked = withRoom(opts.berth, (berth) => pickSingle({ subject, size: opts.size, line }, { ...around, berth }));
+    const setup = `${id} ${opts.size}`;
+    let picked = this.asBefore(setup, subject, around)
+      ?? withRoom(opts.berth, (berth) => pickSingle({ subject, size: opts.size, line, helmet: opts.helmet }, { ...around, berth }));
     // No such view in a place this tight (a stair): closer up, rather than from behind a wall.
     for (const size of [SIZE.medium, SIZE.close]) {
-      if (picked.score < HOPELESS && size > opts.size) picked = pickSingle({ subject, size, line }, around);
+      if (picked.score < HOPELESS && size > opts.size) picked = pickSingle({ subject, size, line, helmet: opts.helmet }, around);
     }
+    this.setups.set(setup, { picked, at: subject.at });
     this.subjects = [id];
     this.shaded = picked.shade;
     this.keepSide(id, opts.with, picked.side);
     return move(picked, opts);
+  }
+
+  /** The setup this face had before, if it is still there to be seen from it. */
+  private asBefore(setup: string, subject: Face, around: Surroundings): Picked | undefined {
+    const before = this.setups.get(setup);
+    if (!before || around.fall || before.at.distanceTo(subject.at) > SAME_PLACE) return undefined;
+    const { picked } = before;
+    return framed(subject, picked, around.aspect) && visibility(subject, picked.pos, around) >= picked.seen ? picked : undefined;
   }
 
   /** Two faces in one frame, or `a` alone where no place shows both. */
@@ -107,12 +128,20 @@ export class Operator {
     const around = this.surroundings(middle, new Map([[a, faces[0]], [b, faces[1]]]), opts.without);
     const line = this.line(a, b);
     const brief = { subjects: faces, size: opts.size, line: line && { ...line, side: line.side || betterSide(faces, line, around) } };
-    const picked = withRoom(opts.berth, (berth) => pickTwo(brief, { ...around, berth }));
-    // No room for both (a stair, a doorway): the one who matters, alone, beats two halves.
-    if (picked.score < HOPELESS) return this.single(a, { ...opts, size: SIZE.medium, with: b });
+    const showing = (line = brief.line): Picked => withRoom(opts.berth, (berth) => pickTwo({ ...brief, line }, { ...around, berth }));
+    const showsBoth = (p: Picked): boolean => p.seen >= BOTH_SEEN && !faces.some((face) => turnedFrom(face, p.pos));
+    let picked = showing();
+    // It shows afresh where everyone is, so it may cross to their other side rather than show the back of a head.
+    if (line && !showsBoth(picked)) {
+      const across = showing({ ...line, side: 0 });
+      if (showsBoth(across)) picked = across;
+    }
+    // No room for both (a stair, a doorway): the one who matters, alone, and close enough to leave the other out of it.
+    if (picked.seen < BOTH_SEEN) return this.single(a, { ...opts, size: SIZE.close, with: b });
     this.subjects = [a, b];
     this.shaded = picked.shade;
-    this.keepSide(a, b, picked.side);
+    // The close-ups that follow keep to the side that is best for them, even where only the other one had room for both.
+    this.keepSide(a, b, brief.line?.side || picked.side);
     return move(picked, opts);
   }
 
@@ -131,11 +160,12 @@ export class Operator {
     const { position: pos, fov, aspect } = this.lens;
     const look = this.lens.getWorldDirection(new Vector3()).add(pos);
     return this.subjects.map((id) => {
-      const face = this.performer(id).face();
+      const performer = this.performer(id);
+      const face = performer.face();
       const around = this.surroundings(face.at, new Map([[id, face]]));
       const { x, y } = project(face.at, { pos, look, fov }, aspect);
       return {
-        id, at: face.at.toArray(), x, y, seen: visibility(face, pos, around), inFrame: framed(face, { pos, look, fov }, aspect),
+        id, at: face.at.toArray(), x, y, seen: performer.root.visible ? visibility(face, pos, around) : 0, inFrame: framed(face, { pos, look, fov }, aspect),
       };
     });
   }

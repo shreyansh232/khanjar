@@ -1,6 +1,6 @@
 // Small things that make a fortress read as lived-in: chhatri pavilions, wall torches, banners, flag poles
 // and cannons. Solid ones are colliders (fortKit.ts); cloth and flame are ornament.
-import { Color, CylinderGeometry, IcosahedronGeometry, Matrix4 } from 'three';
+import { BoxGeometry, Color, CylinderGeometry, IcosahedronGeometry, Matrix4, type BufferGeometry } from 'three';
 import { place } from './batch';
 import { colour, cs, type Kit } from './fortKit';
 import { chhatri } from './roofs';
@@ -35,12 +35,27 @@ export function torch(kit: Kit, x: number, y: number, z: number, nx: number, nz:
   kit.flame(px, y + 0.02, pz, 0.42);
 }
 
-/** A hanging banner on a cross-pole, in the plane facing (nx, nz). */
+/** Cloth a metre each way hanging from a pole in soft folds, across x or, `turned`, across z. */
+function foldedCloth(turned: boolean): BufferGeometry {
+  const cloth = new BoxGeometry(1, 1, 1, 24, 1, 1).translate(0, 0.5, 0);
+  const at = cloth.getAttribute('position');
+  for (let i = 0; i < at.count; i++) at.setZ(i, at.getZ(i) * 0.25 + 0.375 * Math.sin(at.getX(i) * 23 + Math.sin(at.getX(i) * 9)));
+  cloth.computeVertexNormals();
+  return turned ? cloth.rotateY(Math.PI / 2) : cloth;
+}
+const FACING_Z = foldedCloth(false);
+const FACING_X = foldedCloth(true);
+const GILT = '#d39a3c';
+
+/** A banner with gilt borders on a cross-pole, in the plane facing (nx, nz). */
 export function banner(kit: Kit, x: number, y: number, z: number, nx: number, nz: number, w: number, h: number, color: string): void {
-  const [sx, sz] = nx ? [0.04, w] : [w, 0.04];
+  const shape = nx ? FACING_X : FACING_Z;
+  const strip = (from: number, height: number, thick: number, dye: string): void =>
+    kit.skin(cs(x + nx * 0.09, y + from, z + nz * 0.09, nx ? thick : w, height, nx ? w : thick), 'cloth', dye, { shape });
   kit.skin(cs(x + nx * 0.06, y + h, z + nz * 0.06, nx ? 0.08 : w + 0.3, 0.07, nx ? w + 0.3 : 0.08), 'wood', '#c8a47c');
-  kit.skin(cs(x + nx * 0.06, y, z + nz * 0.06, sx, h, sz), 'cloth', color);
-  kit.skin(cs(x + nx * 0.07, y + h * 0.5 - 0.15, z + nz * 0.07, nx ? 0.05 : w * 0.4, 0.3, nx ? w * 0.4 : 0.05), 'brass', '#ffffff');
+  strip(0, h, 0.1, color);
+  strip(0.06, 0.16, 0.112, GILT);
+  strip(h - 0.3, 0.1, 0.112, GILT);
 }
 
 /** A tall flagstaff with a pennant streaming along +x. */

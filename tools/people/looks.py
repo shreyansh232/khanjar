@@ -1,6 +1,7 @@
 """How each kind of person is dressed: soldier, townsman, porter, woman."""
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from armour import aventail, helmet, plates, quilt, studs
 from assemble import assemble
@@ -8,10 +9,10 @@ from chains import skirt_chains, skirt_weights, strip_chain, strip_weights
 from figure import Figure
 from finery import beads, dhoti, hair_cap, jewel, over, veil
 from garments import coat, paijama, sash, shoes, skirt, vambrace
-from hair import beard, card_parts
+from hair import beard, card_parts, face_marks
 from makehuman import Base
 from paths import asset, result
-from skin import skin_parts, skin_texture
+from skin import paint_kohl_and_lips, skin_parts, skin_texture
 from thinning import thin, thin_uv, tuck
 from wraps import hem, on_ring, ribbon, ribbon_round, scarf, shawl, turban, turra
 
@@ -69,6 +70,7 @@ class Look:
         thins={},
         skin_ratio=1.0,
         budget=None,
+        fine_brows=False,
     ):
         F, B = s.F, s.B
         ny = s.ny
@@ -85,7 +87,7 @@ class Look:
         sk = skin_parts(F, keep)
         if skin_ratio < 1:
             sk[0] = thin_uv(sk[0], skin_ratio)
-        s.P += sk + card_parts(F)
+        s.P += sk + card_parts(F, fine=fine_brows)
         i = 0
         for p in [p for p in s.P if p.name == "sash_end"]:
             c = strip_chain(F, p, f"sash{i}", "pelvis")
@@ -233,10 +235,11 @@ def townsman(
         )
     L.add(shoes(F, toe=0.035 if jew else 0.022))
     if shawled:
-        L.add(shawl(F, "second", front=shawled[0], back=shawled[1]), 1)
+        cloth = L.add(shawl(F, "second", front=shawled[0], back=shawled[1], scoop=0.05 if jew else 0), 1)
     if jew:
-        L.add(beads(F, ny - 0.12, 0.11, fine=True))
-        L.add(beads(F, ny - 0.12, 0.17, 0.004, "gold", fine=True))
+        for string in (beads(F, ny - 0.12, 0.11, fine=True), beads(F, ny - 0.12, 0.17, 0.004, "gold", fine=True)):
+            lie_on(string, cloth)
+            L.add(string)
     tb = turban(F, "turban", turns=turns, height=height, tail=tail, seed=seed)
     L.add(tb)
     if jew:
@@ -254,6 +257,13 @@ def townsman(
         budget=None if jew else PASSER,
     )
     return L
+
+
+def lie_on(piece, cloth):
+    """Moves a small piece with the cloth beneath it. Tied to the body itself it would stand off when the shoulders turn."""
+    far, i = cKDTree(cloth.v).query(piece.v, k=40)
+    share = np.exp(-((far / 0.02) ** 2) / 2) + 1e-9
+    piece.W = np.einsum("pk,pkb->pb", share / share.sum(1, keepdims=True), cloth.W[i])
 
 
 def porter(name, targets, sk, faces={}):
@@ -284,7 +294,7 @@ def woman(name, targets, sk, peshwaz=False, faces={}):
         F,
         wy,
         fl - 0.03 if not peshwaz else fl - 0.10,
-        0.20 if not peshwaz else 0.22,
+        0.30 if not peshwaz else 0.24,
         slot="second" if not peshwaz else "main",
         gathers=30,
         depth=0.016,
@@ -292,6 +302,7 @@ def woman(name, targets, sk, peshwaz=False, faces={}):
         over=0.008,
     )
     hem(s, "trim", 0.93, 0.985)
+    s.thin = True
     L.add(s)
     L.hang(s)
     if peshwaz:
@@ -299,14 +310,23 @@ def woman(name, targets, sk, peshwaz=False, faces={}):
         tuck(pj, s)
     F.wear(s)
     if peshwaz:
-        L.add(sash(F, wy - 0.01, height=0.07, over=0.010, ends=((0.05, 0.42, 0.10),)))
+        belt = L.add(sash(F, wy - 0.01, height=0.07, over=0.010, ends=((0.05, 0.42, 0.10),)))
     else:
-        L.add(sash(F, wy - 0.005, height=0.045, over=0.010, ends=(), slot="trim"))
+        belt = L.add(sash(F, wy - 0.005, height=0.045, over=0.010, ends=(), slot="trim"))
     L.add(shoes(F, tall=0.05, toe=0.02))
     L.P += hair_cap(F, line=0.010, length=0.010)
-    L.add(beads(F, ny - 0.09, 0.06, 0.0045, "gold"))
+    necklace = L.add(beads(F, ny - 0.09, 0.06, 0.0045, "gold"))
     for q in ("_l", "_r"):
         L.add([p for p in vambrace(F, q, a=1.80, b=1.93, straps=2, slot="gold") if p.name != "strap"])
-    L.add(veil(F, "sash", back=0.62 if peshwaz else 0.78))
-    L.finish(bare_arms=False if peshwaz else 0.68, thins=dict(paijama=0.2, coat=0.5), skin_ratio=0.6, budget=PASSER)
+    F.wear(belt, necklace)
+    L.add(veil(F, "sash", back=0.70 if peshwaz else 0.86, side=0.46 if peshwaz else 0.54, seed=3 if peshwaz else 8))
+    lids = next(p for p in card_parts(F) if p.name == "lash").v
+    paint_kohl_and_lips(F, lids, face_marks(F)[1])
+    L.finish(
+        bare_arms=False if peshwaz else 0.68,
+        thins=dict(paijama=0.2, coat=0.5),
+        skin_ratio=0.6,
+        budget=PASSER,
+        fine_brows=True,
+    )
     return L

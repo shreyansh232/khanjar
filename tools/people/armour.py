@@ -12,8 +12,8 @@ def lathe(c, prof, n=36, rx=1.0, rz=1.0):
     return grid([np.stack([c[0] + np.sin(g) * r * rx, np.full(n, y), c[2] + np.cos(g) * r * rz], 1) for r, y in prof])
 
 
-def helmet(F, plume=True, nasal=True, lift=0.0, ribs=True):
-    """Khula-khud: a fluted steel bowl with a gilt rim, spike, sliding nose bar and two plume sockets."""
+def helmet(F, nasal=True, lift=0.0, ribs=True):
+    """Khula-khud: a fluted steel bowl with a gilt rim, spike, sliding nose bar and two sockets for plumes, worn empty."""
     c, rx, rz, top = head_shape(F)
     P = []
     b = c[1] + 0.006 + lift
@@ -59,22 +59,11 @@ def helmet(F, plume=True, nasal=True, lift=0.0, ribs=True):
             scale=w,
         )
         P.append(rigid(F, "nasal", "steel", v, f, "head", metal=0.9, rough=0.32, weave=0))
-    if plume:
-        for s in (-1, 1):
-            x = s * (rx + 0.017) * 0.62
-            z = c[2] + (rz + 0.017) * 0.80
-            v, f = lathe([x, 0, z], [(0.002, b + 0.085), (0.006, b + 0.08), (0.006, b + 0.02), (0.004, b + 0.012)], 8)
-            P.append(rigid(F, "socket", "gold", v, f, "head", metal=0.9, rough=0.35, weave=0))
-            n = 9
-            t = np.linspace(0, 1, n)
-            path = np.stack([x + s * 0.02 * t, b + 0.08 + 0.12 * t - 0.03 * t**3, z - 0.05 * t**2], 1)
-            v, f = sweep(
-                path,
-                np.array([[np.cos(a) * 0.016, np.sin(a) * 0.007] for a in np.linspace(0, 2 * np.pi, 9)[:-1]]),
-                np.tile([1.0, 0, 0.2], (n, 1)),
-                scale=np.stack([0.3 + 0.9 * np.sin(np.pi * np.clip(t * 0.9 + 0.05, 0, 1))] * 2, 1),
-            )
-            P.append(rigid(F, "plume", "dark", v, f, "head", weave=0.6))
+    for s in (-1, 1):
+        x = s * (rx + 0.017) * 0.62
+        z = c[2] + (rz + 0.017) * 0.80
+        v, f = lathe([x, 0, z], [(0.002, b + 0.085), (0.006, b + 0.08), (0.006, b + 0.02), (0.004, b + 0.012)], 8)
+        P.append(rigid(F, "socket", "gold", v, f, "head", metal=0.9, rough=0.35, weave=0))
     return P
 
 

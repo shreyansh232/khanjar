@@ -27,11 +27,24 @@ def skirt_chains(F, p, count=8, segs=1, hang=0.10):
     return out
 
 
+def between_chains(p, chains):
+    """Where each point of a skirt stands round the body, counted in chains: 2.5 is halfway from the third to the fourth.
+
+    Taken from where the cloth lies, not from its place in the weave: folds that touch then hang from the same bones,
+    and the skirt cannot tear when the bones part.
+    """
+    axis = p.v[2 * p.extra["n"] : 3 * p.extra["n"]].mean(0)
+    turn = lambda q: np.arctan2(q[..., 0] - axis[0], q[..., 2] - axis[2]) % (2 * np.pi)
+    at = np.unwrap(turn(np.array([np.mean(c.pts, 0) for c in chains])))
+    here = (turn(p.v) - at[0]) % (2 * np.pi) + at[0]
+    return np.interp(here, np.append(at, at[0] + 2 * np.pi), np.arange(len(chains) + 1)) % len(chains)
+
+
 def skirt_weights(F, p, chains, bones, segs, hang=0.10):
     e = p.extra
     count = len(chains)
     t = e["t"]
-    a = (e["a"] / (2 * np.pi) * count) % count
+    a = between_chains(p, chains)
     i0 = np.floor(a).astype(int) % count
     i1 = (i0 + 1) % count
     w1 = a - np.floor(a)

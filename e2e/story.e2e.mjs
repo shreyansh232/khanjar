@@ -151,8 +151,10 @@ try {
   const met = await waitPlaying('target');
   check('target intro plays when near the mark', met,
     { ...(await story()), after: `${((await game.gameTime()) - near).toFixed(1)} s of play, ${((Date.now() - wall) / 1000).toFixed(1)} s waited` });
-  await page.waitForTimeout(1500);
-  check('the clerk speaks first, Rai Mukund answers him', (await overlay()).speaker === 'The clerk'
+  // The first words, however long a busy machine takes to come to them.
+  const first = await page.waitForFunction(() => !document.querySelector('.kh-subtitle').classList.contains('kh-hidden')
+    && document.querySelector('.kh-speaker').textContent, null, { timeout: 12_000 }).then((h) => h.jsonValue(), () => null);
+  check('the clerk speaks first, Rai Mukund answers him', first === 'The clerk'
     && await page.waitForFunction(() => document.querySelector('.kh-speaker')?.textContent === 'Rai Mukund', null, { timeout: 12_000 }).then(() => true, () => false));
   await shot('s02-target-intro.png');
   check('target intro ends on its own',

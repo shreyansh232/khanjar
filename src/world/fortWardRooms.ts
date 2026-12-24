@@ -1,8 +1,9 @@
 // Furnishing of the outer ward's buildings: guardroom, cells, magazine, barracks and stable.
 import { CELL_BARS, cs, type Kit } from './fortKit';
 import {
-  bench, brazier, charpai, chest, crate, hangingLamp, hayHeap, jar, keg, lampStand, rug, sacks, scrollShelf, table, weaponRack,
+  bench, brazier, charpai, chest, crate, hayHeap, jar, keg, rug, sacks, scrollShelf, table, weaponRack,
 } from './fortFurnish';
+import { hangingLamp, lampStand } from './fortLamps';
 import { GUARDROOM } from './fortBlocks';
 import { arcade } from './fortArcade';
 
@@ -37,8 +38,9 @@ function guardroom(kit: Kit): void {
 
 function cells(kit: Kit): void {
   const { x, z, half } = CELL_DOOR;
-  for (const s of [-1, 1]) kit.skin(cs(x + s * (half + 0.1), 0, z - 0.06, 0.2, 3.0, 0.32), 'wood', '#a88458');
-  kit.skin(cs(x, 2.8, z - 0.06, half * 2 + 0.6, 0.25, 0.32), 'wood', '#a88458');
+  // The frame stands 5 mm into the opening, so it alone is drawn on the jambs and under the head.
+  for (const s of [-1, 1]) kit.skin(cs(x + s * (half + 0.095), 0, z - 0.06, 0.2, 3.0, 0.32), 'wood', '#a88458');
+  kit.skin(cs(x, 2.795, z - 0.06, half * 2 + 0.6, 0.255, 0.32), 'wood', '#a88458');
   kit.skin(cs(x + half - 0.15, 1.2, z - 0.12, 0.3, 0.26, 0.1), 'dark', '#8a8a8a', { tag: CELL_BARS });
   kit.skin(cs(x + half - 0.15, 1.1, z - 0.18, 0.08, 0.16, 0.06), 'brass', '#c8a040', { tag: CELL_BARS });
   for (const y of [0.5, 2.2]) kit.skin(cs(x - half + 0.35, y, z - 0.12, 0.7, 0.1, 0.1), 'dark', '#8a8a8a', { tag: CELL_BARS });
@@ -97,7 +99,7 @@ function barracks(kit: Kit): void {
   hangingLamp(kit, -111, -20, 3.6, 0.8);
   kit.lift(3.9, () => {
     [-16.7, -18.9, -21.1, -23.3].forEach((z, i) => cot(-108.4, z, i + 1));
-    [-17.5, -19.7, -21.9, -24.1].forEach((z, i) => cot(-113.6, z, i + 5));
+    [-17.5, -19.7, -21.905, -24.1].forEach((z, i) => cot(-113.6, z, i + 5));
     sacks(kit, -118, -16.4, 2.2, 0.9);
     bench(kit, -116.5, -23.8, 0);
     weaponRack(kit, -115.1, -17.5, 'w', 1.6);
@@ -120,7 +122,8 @@ function balcony(kit: Kit): void {
 
 function stable(kit: Kit): void {
   const { piers, dividers } = STABLE_BAYS;
-  arcade(kit, { axis: 'x', line: -19.75, from: piers[0], to: piers[piers.length - 1], bays: piers.length - 1, top: 3.4, beam: 5.7, tag: 'fg-stable.n', mat: 'sandstone', color: '#d9b48a', depth: 0.5 });
+  // Its front is 5 mm behind the face of the wall it stands against.
+  arcade(kit, { axis: 'x', line: -19.755, from: piers[0], to: piers[piers.length - 1], bays: piers.length - 1, top: 3.4, beam: 5.7, tag: 'fg-stable.n', mat: 'sandstone', color: '#d9b48a', depth: 0.5 });
   for (const x of dividers) kit.solid(cs(x, 0, -24.7, 0.14, 1.5, 2.6), 'wood', '#d4b088', { tag: 'fort-stall' });
   for (let i = 0; i < piers.length - 1; i++) {
     const mid = (piers[i] + piers[i + 1]) / 2;
