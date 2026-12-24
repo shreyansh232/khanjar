@@ -68,7 +68,9 @@ describe('a fight in the bazaar street', () => {
     for (let k = 0; k < crowd.living.length; k += 4) {
       for (let way = 0; way < 6; way++) {
         crowd.reset();
-        const { x, z } = crowd.living[k].position;
+        const man = crowd.living[k];
+        if (!man) continue; // the people of the quarters come and go
+        const { x, z } = man.position;
         const fight = { x: x + Math.sin((way * Math.PI) / 3) * 2, z: z + Math.cos((way * Math.PI) / 3) * 2 };
         const began = new Map<Body, number>(crowd.living.filter((b) => distanceXZ(b.position, fight) <= 9).map((b) => [b, distanceXZ(b.position, fight)]));
         runners += began.size;

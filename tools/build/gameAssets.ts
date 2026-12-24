@@ -41,6 +41,15 @@ export function gameAssets(): Plugin {
   };
 }
 
+/** For the workers, which share the game's code but fetch nothing: the same module, with no files in it. */
+export function noAssets(): Plugin {
+  return {
+    name: 'no-assets',
+    resolveId: (id) => (id === TABLE ? `\0${TABLE}` : undefined),
+    load: (id) => (id === `\0${TABLE}` ? 'export default {};' : undefined),
+  };
+}
+
 /** The keeper of the game (serviceWorker.js) with the list of what it keeps. A new list makes a new version. */
 function serviceWorker(files: readonly string[]): string {
   const list = JSON.stringify([...files].sort());
