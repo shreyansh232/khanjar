@@ -41,8 +41,9 @@ function outOf(face: LedgeFace, p: Vector3): number {
 }
 
 /** Feet must clear the parapet (a 0.2 m band plus 0.12 m merlons) by this much while going over. */
-export const PARAPET_CLEARANCE = 0.4;
-const ROOF_INSET = 0.7;
+const PARAPET_CLEARANCE = 0.4;
+/** He stands on the roof this far in from the wall's face, m. */
+export const ROOF_INSET = 0.7;
 
 /**
  * Mantle over the parapet: pull straight up until the soles clear it, swing in over it, then settle

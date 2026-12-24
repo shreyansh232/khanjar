@@ -4,7 +4,7 @@ import type { Guard } from '../ai/guards';
 import { events } from '../core/events';
 import type { GameContext, MissionState, Player } from '../core/types';
 import { FlowHud } from '../ui/flowHud';
-import { Checkpoints, type Checkpoint } from './checkpoint';
+import { Checkpoints, spotFor, type Checkpoint } from './checkpoint';
 import { Eavesdrop } from './eavesdrop';
 import { Escape } from './escape';
 import type { Optional } from './fortRules';
@@ -223,7 +223,7 @@ export class Flow {
   private keep(label: string, state: MissionState): Checkpoint {
     const { x, y, z } = this.deps.player.position;
     return {
-      step: this.current.id, label, at: { x, y, z }, yaw: this.deps.player.yaw, state: state === 'escape' ? 'escape' : 'stalk',
+      step: this.current.id, label, ...spotFor(this.current.id, { at: { x, y, z }, yaw: this.deps.player.yaw }), state: state === 'escape' ? 'escape' : 'stalk',
       performed: [...this.deps.performed()], tally: this.book.now,
     };
   }

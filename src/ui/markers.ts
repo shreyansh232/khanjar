@@ -49,7 +49,7 @@ class Marker {
   private readonly label: HTMLElement | null;
 
   constructor(parent: HTMLElement, className: string, inner: string, label?: string) {
-    this.el = element('div', `kh-marker ${className}`, inner);
+    this.el = element('div', `kh-marker kh-hidden ${className}`, inner); // until it has a place
     this.label = label === undefined ? null : element('div', 'kh-marker-label', label);
     if (this.label) this.el.append(this.label);
     parent.append(this.el);
