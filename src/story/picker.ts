@@ -73,6 +73,8 @@ export interface SingleBrief {
   /** How much of the frame's height the head fills. */
   readonly size: number;
   readonly line?: Line;
+  /** He wears a helmet with a mail curtain: past three-quarters there is little to see of him but mail. */
+  readonly helmet?: boolean;
 }
 
 export interface TwoBrief {
@@ -104,15 +106,17 @@ const CREEP = 0.08;
 const SPARE = 0.05;
 /** The edge of a head as the lens sees it, from the middle of the face, m; and what a view is worth with all of it covered. */
 const RIM = 0.1;
+/** Farther round than this, degrees, is behind him. */
+const PROFILE = 90;
 /** A face that looks up this steeply belongs to a man on his back. */
 const TO_THE_SKY = 0.5;
 /** What such a view is still worth when the face of the man bending over him is turned away. */
-const BENT_OVER = 0.15;
+const BENT_OVER = 0.04;
 const GRAZED = 0.2;
 
 /** One face, close or medium. */
 export function pickSingle(brief: SingleBrief, around: Surroundings): Picked {
-  const { subject, size, line } = brief;
+  const { subject, size, line, helmet = false } = brief;
   const candidates: Candidate[] = [];
   for (const [fov, lens] of LENSES) {
     for (const [scale, sizing] of SIZES) {
@@ -121,7 +125,7 @@ export function pickSingle(brief: SingleBrief, around: Surroundings): Picked {
       for (const [height, level] of onHisBack(subject) ? HEIGHTS_OVER_A_FALLEN_MAN : HEIGHTS) {
         for (let i = 0; i < TURNS; i++) {
           const pos = orbit(subject.at, distance, (i / TURNS) * Math.PI * 2, height);
-          const prior = lens * sizing * level * facing(subject, pos) * keepsLine(line, pos);
+          const prior = lens * sizing * level * facing(subject, pos, helmet) * keepsLine(line, pos);
           candidates.push({ pos, look: leadRoom(subject, pos, fov, around.aspect), fov, prior });
         }
       }
@@ -238,11 +242,15 @@ function blockedByPeople(face: Face, eye: Vector3, point: Vector3, people: Surro
  * How well a face reads from `eye`: best at three-quarters, fair in profile, nothing from behind; and from about its own
  * height rather than from over the brow, where the turban begins to cover the eyes at some forty degrees.
  */
-export function facing(face: Face, eye: Vector3): number {
+export function facing(face: Face, eye: Vector3, helmet = false): number {
   const to = TO_EYE.subVectors(eye, face.at).normalize();
   const over = MathUtils.radToDeg(Math.asin(MathUtils.clamp(to.dot(face.up), -1, 1)));
-  return turned(MathUtils.radToDeg(face.dir.angleTo(to))) * brow(over, onHisBack(face) ? -64 : -45);
+  const angle = MathUtils.radToDeg(face.dir.angleTo(to));
+  return (helmet ? pastTheMail(angle) : turned(angle)) * brow(over, onHisBack(face) ? -64 : -45);
 }
+
+/** Whether there is more of his cheek and turban to see from `eye` than of his face. */
+export const turnedFrom = (face: Face, eye: Vector3): boolean => MathUtils.radToDeg(face.dir.angleTo(TO_EYE.subVectors(eye, face.at))) >= PROFILE;
 
 export const onHisBack = (face: Face): boolean => face.dir.y > TO_THE_SKY;
 
@@ -257,8 +265,15 @@ function turned(angle: number): number {
   if (angle < 14) return 0.75;
   if (angle < 50) return 1;
   if (angle < 78) return 0.8;
-  if (angle < 96) return 0.4;
+  if (angle < PROFILE) return 0.4;
   return 0.02;
+}
+
+/** Between the two sides of a mail curtain, which covers the cheeks. */
+function pastTheMail(angle: number): number {
+  if (angle < 38) return 1;
+  if (angle < 55) return 0.6;
+  return 0.05;
 }
 
 /** `under`: from farther below than this, degrees, there is only chin to see. A man on his back holds his head up, and shows more. */

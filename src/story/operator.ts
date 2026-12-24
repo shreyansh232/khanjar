@@ -5,7 +5,7 @@ import type { CollisionWorld } from '../core/collision';
 import { SUN_NAME } from '../render/atmosphere';
 import type { CameraKey } from './keyframes';
 import type { Face, Performer } from './performer';
-import { ELBOW_ROOM, framed, onHisBack, pickSingle, pickTwo, project, visibility, type Line, type Picked, type Surroundings } from './picker';
+import { ELBOW_ROOM, framed, onHisBack, pickSingle, pickTwo, project, turnedFrom, visibility, type Line, type Picked, type Surroundings } from './picker';
 import { spaceAround, type Space } from './space';
 
 /** How far around the actors the set is read, m; and how far they may move before it is read again. */
@@ -37,6 +37,8 @@ export interface FrameOpts {
   readonly fallsTo?: Vector3;
   /** Who should not be seen in this shot, by id. */
   readonly without?: readonly string[];
+  /** He wears a helmet with a mail curtain: a close-up of him is taken from in front, not in profile. */
+  readonly helmet?: boolean;
 }
 
 /** One face the current shot is about, as the camera sees it. */
@@ -98,10 +100,10 @@ export class Operator {
     const line = this.line(id, opts.with);
     const setup = `${id} ${opts.size}`;
     let picked = this.asBefore(setup, subject, around)
-      ?? withRoom(opts.berth, (berth) => pickSingle({ subject, size: opts.size, line }, { ...around, berth }));
+      ?? withRoom(opts.berth, (berth) => pickSingle({ subject, size: opts.size, line, helmet: opts.helmet }, { ...around, berth }));
     // No such view in a place this tight (a stair): closer up, rather than from behind a wall.
     for (const size of [SIZE.medium, SIZE.close]) {
-      if (picked.score < HOPELESS && size > opts.size) picked = pickSingle({ subject, size, line }, around);
+      if (picked.score < HOPELESS && size > opts.size) picked = pickSingle({ subject, size, line, helmet: opts.helmet }, around);
     }
     this.setups.set(setup, { picked, at: subject.at });
     this.subjects = [id];
@@ -125,7 +127,14 @@ export class Operator {
     const around = this.surroundings(middle, new Map([[a, faces[0]], [b, faces[1]]]), opts.without);
     const line = this.line(a, b);
     const brief = { subjects: faces, size: opts.size, line: line && { ...line, side: line.side || betterSide(faces, line, around) } };
-    const picked = withRoom(opts.berth, (berth) => pickTwo(brief, { ...around, berth }));
+    const showing = (line = brief.line): Picked => withRoom(opts.berth, (berth) => pickTwo({ ...brief, line }, { ...around, berth }));
+    const showsBoth = (p: Picked): boolean => p.seen >= BOTH_SEEN && !faces.some((face) => turnedFrom(face, p.pos));
+    let picked = showing();
+    // It shows afresh where everyone is, so it may cross to their other side rather than show the back of a head.
+    if (line && !showsBoth(picked)) {
+      const across = showing({ ...line, side: 0 });
+      if (showsBoth(across)) picked = across;
+    }
     // No room for both (a stair, a doorway): the one who matters, alone, and close enough to leave the other out of it.
     if (picked.seen < BOTH_SEEN) return this.single(a, { ...opts, size: SIZE.close, with: b });
     this.subjects = [a, b];

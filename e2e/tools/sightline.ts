@@ -25,36 +25,49 @@ export function sightAround(scene: Object3D, center: Vector3, reach = 8): (camer
 
 /** From the middle of the face, across and up, m: both eyes; the lips, the corners of the mouth and the chin. */
 const EYES = [[0.032, 0.035], [-0.032, 0.035]] as const;
+/** Cosine between his gaze and the way to the lens, some 95 degrees: from there on a cheek is all there is to see. */
+const PAST_PROFILE = -0.09;
 const MOUTH = [[0, -0.025], [0.02, -0.03], [-0.02, -0.03], [0, -0.035], [0, -0.045], [0, -0.055]] as const;
 
-/** How a man's face lies, and 0..1 of his eyes and of his mouth that the lens can see past his clothes and the rest of his head. */
+/**
+ * How a man's face lies, and 0..1 of his eyes and of his mouth that his clothes leave free: of as much as his bare head
+ * shows from there, for in profile the far eye and the far half of the mouth are hidden by nobody's fault. 0 past his profile.
+ */
 export function faceOf(body: Object3D, camera: Camera): { sky: number; eyes: number; mouth: number } {
   const { at, dir, up } = new Performer(body).face();
   const across = new Vector3().crossVectors(up, dir).normalize();
-  const cloth = clothNear(body, at);
+  const { cloth, skin } = wornNear(body, at);
   const eye = camera.getWorldPosition(new Vector3());
-  const open = (points: readonly (readonly [number, number])[]): number => points.filter(([x, y]) => {
+  const past = (what: readonly Triangle[]) => ([x, y]: readonly [number, number]): boolean => {
     const to = at.clone().addScaledVector(across, x).addScaledVector(up, y).addScaledVector(dir, 0.02);
     const ray = new Ray(eye, to.clone().sub(eye).normalize());
     const far = eye.distanceTo(to) - 0.012;
-    return !cloth.some((t) => (ray.intersectTriangle(t.a, t.b, t.c, false, HIT)?.distanceTo(eye) ?? Infinity) < far);
-  }).length / points.length;
+    return !what.some((t) => (ray.intersectTriangle(t.a, t.b, t.c, false, HIT)?.distanceTo(eye) ?? Infinity) < far);
+  };
+  const turnedAway = dir.dot(eye.clone().sub(at).normalize()) < PAST_PROFILE;
+  const open = (points: readonly (readonly [number, number])[]): number => {
+    if (turnedAway) return 0;
+    const bare = points.filter(past(skin));
+    return bare.length ? bare.filter(past(cloth)).length / bare.length : 0;
+  };
   return { sky: dir.y, eyes: open(EYES), mouth: open(MOUTH) };
 }
 
 /** Cloth farther from the face than this cannot hang before it, m; and how far a man moves before his clothes are read again, m. */
 const DRAPE = 0.6;
 const STIRRED = 0.01;
-const READ = new WeakMap<Object3D, { at: Vector3; cloth: Triangle[] }>();
+interface Worn { readonly at: Vector3; readonly cloth: readonly Triangle[]; readonly skin: readonly Triangle[] }
+const READ = new WeakMap<Object3D, Worn>();
 
-/** What a man wears around his face, turban and shawl, as it hangs now, and his own head, which hides his face from behind. */
-function clothNear(body: Object3D, at: Vector3): Triangle[] {
+/** What a man wears around his face, turban and shawl, as it hangs now; and his own head, which hides his face from behind. */
+function wornNear(body: Object3D, at: Vector3): Worn {
   const known = READ.get(body);
-  if (known && known.at.distanceTo(at) < STIRRED) return known.cloth;
-  const cloth = ['garment', 'skin'].flatMap((part) => asItHangs(body.getObjectByName(part) as SkinnedMesh, at));
-  if (cloth.length === 0) throw new Error('nothing near his face: the check would pass whatever hid it');
-  READ.set(body, { at: at.clone(), cloth });
-  return cloth;
+  if (known && known.at.distanceTo(at) < STIRRED) return known;
+  const [cloth, skin] = ['garment', 'skin'].map((part) => asItHangs(body.getObjectByName(part) as SkinnedMesh, at));
+  if (cloth.length === 0 || skin.length === 0) throw new Error('nothing near his face: the check would pass whatever hid it');
+  const worn = { at: at.clone(), cloth, skin };
+  READ.set(body, worn);
+  return worn;
 }
 
 /** The triangles of a mesh near `at`, moved by its bones. */

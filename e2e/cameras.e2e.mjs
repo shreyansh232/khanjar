@@ -12,13 +12,14 @@ const PLACES = {
 };
 const MEETINGS = ['desk', 'arcade', 'fountain', 'innerGate', 'ward', 'street'];
 /**
- * Whose face each shot of his last words owes the viewer: the one who speaks in it. In the first Rai Mukund is still
- * falling and only has to stay in the picture. In the shots of both he speaks, and Arman only has to be there, whole.
+ * Whose face each shot of his last words owes the viewer: the one who speaks in it, or both, each with his whole head.
+ * In the first Rai Mukund is still falling and only has to stay in the picture.
  */
 const LAST_WORDS = {
-  strike: ['falling', 'mark', 'arman', 'mark', 'arman', 'mark', 'arman', 'mark', 'arman', 'mark'],
-  drop: ['falling', 'mark', 'mark', 'arman', 'mark', 'arman', 'mark'],
+  strike: ['falling', 'both', 'arman', 'mark', 'arman', 'mark', 'arman', 'mark', 'arman', 'both'],
+  drop: ['falling', 'both', 'mark', 'arman', 'mark', 'arman', 'both'],
 };
+const OWED = { falling: ['mark'], both: ['mark', 'arman'], mark: ['mark'], arman: ['arman'] };
 const SHEET = process.env.SHEET;
 /** No scene may hold the suite up longer than this, ms; one that is photographed runs slower and stops for every picture. */
 const SCENE_LIMIT = SHEET ? 75_000 : 25_000;
@@ -113,25 +114,24 @@ function judge(name, film, owed) {
   const unseen = [...film].flatMap((shot, i) => (shot ? [] : [`shot ${i} went by without a frame`]));
   if (owed && film.length !== owed.length) unseen.push(`${film.length} shots instead of ${owed.length}`);
   owed?.forEach((who, i) => {
-    const id = who === 'falling' ? 'mark' : who;
-    if (film[i] && ![film[i].first, film[i].last].every((faces) => faces.some((f) => f.id === id))) unseen.push(`shot ${i} does not show ${id}`);
+    const missing = film[i] ? OWED[who].filter((id) => ![film[i].first, film[i].last].every((faces) => faces.some((f) => f.id === id))) : [];
+    if (missing.length) unseen.push(`shot ${i} does not show ${missing.join(' and ')}`);
   });
   const views = film.flatMap((shot, i) => !shot ? [] : [shot.first, shot.last].flatMap((faces) => (faces ?? []).map((f) => ({ shot: i, ...f }))));
   const bad = views.filter((f) => {
     if (owed?.[f.shot] === 'falling') return f.id === 'mark' && Math.max(Math.abs(f.x), Math.abs(f.y)) > 0.95;
-    if (owed && f.id !== owed[f.shot]) return !f.inFrame;
     // He lies on his back, however he fell.
     if (owed && f.id === 'mark' && f.sky < 0.5) return true;
-    // Nobody speaks from under his turban or from behind his shawl: an eye and both lips, if not the chin.
-    if (f.eyes < 0.5 || f.mouth < 0.6) return true;
+    // Nobody speaks from under his turban or from behind his shawl.
+    if (f.eyes < 0.5 || f.mouth < 0.8) return true;
     return !f.inFrame || f.clear < 0.8 || f.seen < 0.8;
   }).map((f) => `shot ${f.shot} ${f.id} x ${f.x.toFixed(2)} y ${f.y.toFixed(2)} seen ${f.seen} clear ${f.clear}${f.sky === undefined ? '' : ` sky ${f.sky.toFixed(2)} eyes ${f.eyes.toFixed(2)} mouth ${f.mouth.toFixed(2)}`}`);
   bad.unshift(...unseen);
   film.forEach((shot, i) => {
     if (!shot) return;
     if (shot.intruder) bad.push(`shot ${i} has Arman in it`);
-    // While he falls the picture only has to follow him.
-    if (shot.beheaded.length && owed?.[i] !== 'falling') bad.push(`shot ${i} has ${shot.beheaded.join(' and ')} in it without a head`);
+    // In a close-up the other one's knee may be in the picture; in a picture of both nobody goes without his head.
+    if (shot.beheaded.length && owed?.[i] === 'both') bad.push(`shot ${i} has ${shot.beheaded.join(' and ')} in it without a head`);
   });
   check(name, views.length > 6 && bad.length === 0, bad.length ? bad.slice(0, 4).join('; ') : `${film.length} shots, ${views.length} faces checked`);
 }

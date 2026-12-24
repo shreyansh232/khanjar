@@ -82,8 +82,8 @@ export function killScene(refs: StoryRefs): Scene {
 }
 
 /**
- * The three setups the talk is cut from, each framed where they lie. Whoever speaks has the picture: Arman has his lines
- * alone, for beside the dying man he is seen from the side, his mouth behind his shawl.
+ * The three setups the talk is cut from, each framed where they lie. Whoever speaks has the picture, and Arman, who says
+ * little, has it to himself.
  */
 function setups(): Record<'mukund' | 'arman' | 'both', (seconds: number) => Shot> {
   const talk = (seconds: number): Pick<Shot, 'duration' | 'worldSpeed'> => ({ duration: seconds, worldSpeed: SLOW });
