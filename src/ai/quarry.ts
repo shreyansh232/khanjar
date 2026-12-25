@@ -90,8 +90,14 @@ export class Quarry {
   private refuge: P2 = { x: 0, z: 0 };
   private stuckFor = 0;
   private stuckAt: P2 = { x: 0, z: 0 };
+  /** The road's corners and doorways as points, made once: he asks after them every frame. */
+  private readonly corners: readonly P2[];
+  private readonly doorways: readonly P2[];
 
-  constructor(private readonly road: Road) {}
+  constructor(private readonly road: Road) {
+    this.corners = road.waypoints.map((w) => p2(w.at));
+    this.doorways = road.doorways.map(p2);
+  }
 
   get marked(): boolean {
     return this.mode !== 'waiting';
@@ -150,15 +156,15 @@ export class Quarry {
         if (this.timer >= QUARRY.setOffSeconds) this.enter('walking');
         break;
       case 'walking':
-        this.walk(p2(corner.at), QUARRY.pace);
-        if (this.reached(dt, at, p2(corner.at))) return this.atCorner(corner);
+        this.walk(this.corners[this.leg], QUARRY.pace);
+        if (this.reached(dt, at, this.corners[this.leg])) return this.atCorner(corner);
         break;
       case 'stopped':
         this.halt(corner.stop ?? null);
         if (!this.lost && this.timer >= QUARRY.stopSeconds) this.goOn(corner);
         break;
       case 'warning':
-        this.walk(p2(corner.at), QUARRY.slowed);
+        this.walk(this.corners[this.leg], QUARRY.slowed);
         this.orders.headUp = true;
         if (this.timer >= QUARRY.warnSeconds) this.enter('looking');
         break;
@@ -183,8 +189,7 @@ export class Quarry {
 
   /** The way from the corner he has just left to the one before it. */
   private backAlongRoad(): number {
-    const { waypoints } = this.road;
-    return headingTo(p2(waypoints[this.leg - 1].at), p2(waypoints[this.leg - 2].at));
+    return headingTo(this.corners[this.leg - 1], this.corners[this.leg - 2]);
   }
 
   private atCorner(corner: Waypoint): QuarryEvent {
@@ -218,7 +223,7 @@ export class Quarry {
   }
 
   private stepAside(at: P2): void {
-    const doors = this.road.doorways.map(p2).filter((d) => distanceXZ(at, d) <= DOORWAY_REACH);
+    const doors = this.doorways.filter((d) => distanceXZ(at, d) <= DOORWAY_REACH);
     this.refuge = doors.reduce((best, d) => (distanceXZ(at, d) < distanceXZ(at, best) ? d : best), doors[0] ?? { ...at });
     this.clearFor = 0;
     this.enter('aside');

@@ -130,6 +130,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     trail,
   });
   const interactions = new Interactions([flow.interaction, trail.interaction, ...opportunities.interactions]);
+  const doubters = [trail.kesho.ring];
   const clerk = new Bystander(ctx, munshi, 'talk');
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);
   const combat = new Combat(ctx, player, {
@@ -247,8 +248,10 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   }
 
   function playerBlended(): boolean {
-    const hidingIn = blendCrowd(restricted, porters.positions, [...crowd.positions, ...flow.standing]);
-    const neighbours = countWithin(player.position, hidingIn, DETECTION.blendRadius);
+    const hidingIn = blendCrowd(restricted, porters.positions, crowd.positions);
+    // Two men standing to talk are company too, in the street.
+    const neighbours = countWithin(player.position, hidingIn, DETECTION.blendRadius)
+      + (restricted ? 0 : countWithin(player.position, flow.standing, DETECTION.blendRadius));
     return isBlended({ mode: player.mode, gait: player.gait, onRoof: player.onRoof, neighbours });
   }
 
@@ -287,7 +290,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const places = flow.marks(); // what he knows of a place names it better than finding it did
     const known = places.filter((m) => !found.some((f) => f.id === m.id));
     overlay.update(realDt, {
-      state, objective: flow.objective, goal: flow.goal, doubters: [trail.kesho.ring], showMark: state === 'stalk' && flow.showsMark, blended, restricted,
+      state, objective: flow.objective, goal: flow.goal, doubters, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
       marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
       detection: suspicion(), strikeReady: isLive(state) && combat.strikeReady(),
       action: interactions.prompt?.label ?? null, notes: optionalLines(done),
