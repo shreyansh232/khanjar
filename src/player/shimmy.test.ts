@@ -107,3 +107,16 @@ describe('a step sideways', () => {
     expect(steps.at(-1)!.targets!.share).toEqual({ handL: 1, handR: 1 });
   });
 });
+
+describe('after the step', () => {
+  it('lets his hips run a little past and back, with no jump', () => {
+    const climb = hangingOn(2, -4);
+    frames(climb, right, 0.3);
+    const steps = frames(climb, still, 1);
+    const moved = steps.slice(1).map((s, i) => s.position.distanceTo(steps[i].position));
+    expect(Math.max(...moved)).toBeLessThan(0.035);
+    const rest = along(steps.at(-1)!);
+    expect(Math.max(...steps.map(along))).toBeGreaterThan(rest + 0.005);
+    expect(Math.max(...steps.map(along))).toBeLessThan(rest + 0.06);
+  });
+});

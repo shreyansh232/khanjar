@@ -223,7 +223,7 @@ export class LedgeClimb {
     }
     const step = this.output(last, m);
     // His hips go a little past where he stops, and come back.
-    this.carry.start(this.carry.offset, this.velocity);
+    this.carry.start(last.feet.clone().sub(bodyPoint(this.face, this.pose)), this.velocity);
     return step;
   }
 
