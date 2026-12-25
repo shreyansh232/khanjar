@@ -1,7 +1,8 @@
 // Measures what a film cannot show, frame by frame on the fort's curtain wall: how far a hand or sole on its hold slides,
 // how far a hand on its hold is from it (out of reach), how far any joint jumps between two frames, and how near the
 // stone his knees come.
-// Usage: node e2e/tools/wallMotion.mjs [wallreach|wallhang|wallrun|wallup|wallaside|walldown] [seconds] [courseSpacing]
+// A limb is "on its hold" while it has its whole share of one that stays where it is.
+// Usage: node e2e/tools/wallMotion.mjs [wallreach|wallhang|wallrun|wallup|wallaside|walldown|shimmy…] [seconds] [courseSpacing]
 // `courseSpacing` (m) moves the wall's courses apart or together, to try reaches the fort does not have (it has 1.26).
 import { bootGame } from '../harness.mjs';
 import { SCENARIOS } from './scenarios.mjs';
@@ -29,7 +30,8 @@ if (spacing) {
   }, Number(spacing));
 }
 for (const key of scenario.keys) await game.page.keyboard.down(key);
-await game.run((from) => window.__film.advanceUntil(from), String(scenario.from));
+if (scenario.from) await game.run((from) => window.__film.advanceUntil(from), String(scenario.from));
+else await game.run((seconds) => window.__film.advance(seconds), scenario.lead ?? 0.6);
 
 await game.run(({ joints, release, keys }) => {
   const { player } = window.__khanjar;
@@ -54,7 +56,7 @@ await game.run(({ joints, release, keys }) => {
       root: player.position.toArray(),
       // What the pins gave each limb of its hold: the move's share, less for a hold out of reach.
       share: wall ? { ...wall.on } : null,
-      holds: wall ? { handL: targets.handL.toArray(), handR: targets.handR.toArray() } : null,
+      holds: wall ? Object.fromEntries(['handL', 'handR', 'footL', 'footR'].map((k) => [k, targets[k]?.toArray()])) : null,
       knee: knees ? Math.min(...knees) : null,
       at: Object.fromEntries(joints.map((bone) => [bone, where(bone)])),
     };
@@ -84,10 +86,14 @@ for (let i = 1; i < frames.length; i++) {
   const [before, now] = [frames[i - 1], frames[i]];
   settled = now.share ? settled + 1 : 0;
   if (now.knee !== null) knee = Math.min(knee, now.knee);
+  // A hold the move itself carries along (a step sideways) is not one he is on.
+  const stays = (key) => !now.holds?.[key] || !before.holds?.[key] || between(now.holds[key], before.holds[key]) < 1e-6;
   for (const [key, bone] of Object.entries(LIMBS)) {
-    if (settled > SETTLING && before.share?.[key] === 1 && now.share[key] === 1) note(slide[key], between(now.at[bone], before.at[bone]), i);
+    if (settled > SETTLING && before.share?.[key] === 1 && now.share[key] === 1 && stays(key)) note(slide[key], between(now.at[bone], before.at[bone]), i);
   }
-  for (const key of ['handL', 'handR']) if (now.share?.[key] === 1) note(miss[key], between(now.at[LIMBS[key]], now.holds[key]), i);
+  for (const key of ['handL', 'handR']) {
+    if (now.share?.[key] === 1 && stays(key)) note(miss[key], between(now.at[LIMBS[key]], now.holds[key]), i);
+  }
   for (const bone of JOINTS) {
     // Beyond what the whole body moved.
     const moved = now.at[bone].map((v, k) => v - (now.root[k] - before.root[k]));

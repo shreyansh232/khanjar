@@ -42,6 +42,18 @@ const changeKeys = (changes) => async (g, i) => {
   for (const key of changes[i]?.press ?? []) await g.page.keyboard.down(key);
 };
 const CLIMB_UP = ['KeyW', 'Space'];
+/** Up to a string course, the keys let go; then a walk along it with `key`, and a rest. */
+const alongCourse = (key) => ({
+  ...bigWall, frames: 18, release: (p) => p.position.y > 3.5,
+  during: changeKeys({ 6: { press: [key] }, 14: { lift: [key] } }),
+});
+/** The same under a deep chhajja, where his legs hang. */
+const alongChhajja = (key) => ({
+  ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: CLIMB_UP, view: 3.1,
+  from: (p) => p.position.y > 1.55, // at the chhajja: let go now, or he climbs on over it
+  distance: 7, lookUp: 1.2, width: 640, height: 800, step: 0.25, cols: 6, frames: 14,
+  release: (p) => p.position.y > 1.4, during: changeKeys({ 3: { press: [key] }, 10: { lift: [key] } }),
+});
 
 export const CLIMB_SCENARIOS = {
   /** One reach up to a string course, then the keys are let go and he hangs there. */
@@ -52,6 +64,12 @@ export const CLIMB_SCENARIOS = {
   ...views('wallrun', { ...bigWall, keys: ['ShiftLeft', 'KeyW', 'Space'], frames: 14 }),
   /** Into the clip-played climb and out of it: up onto the chhajja, course by course, and over the parapet. */
   ...views('wallup', { ...bigWall, setup: street, frames: 20, from: (p) => p.position.y > 0.5 }),
+  /** Hand over hand along a course, to the right and to the left. */
+  ...views('shimmy', alongCourse('KeyD')),
+  ...views('shimmyleft', alongCourse('KeyA')),
+  /** To and fro without letting go between: the other key held while he is still on his way. */
+  ...views('shimmyturn', { ...alongCourse('KeyD'), during: changeKeys({ 6: { press: ['KeyD'] }, 10: { lift: ['KeyD'], press: ['KeyA'] }, 15: { lift: ['KeyA'] } }) }),
+  ...views('shimmyfree', alongChhajja('KeyD')),
   /** Climbs, steps aside along a course, and climbs on. */
   ...views('wallaside', { ...bigWall, frames: 18, during: changeKeys({ 4: { lift: CLIMB_UP, press: ['KeyD'] }, 10: { lift: ['KeyD'], press: CLIMB_UP } }) }),
   /** Climbs, then straight back down. */
