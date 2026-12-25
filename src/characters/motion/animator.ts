@@ -28,6 +28,7 @@ const AIRBORNE: ReadonlySet<AnimName> = new Set(['jump', 'fall']);
 const RISE_FOLLOW = 22;
 const OFF_HIS_FEET: ReadonlySet<AnimName> = new Set([
   'jump', 'fall', 'roll', 'dodge', 'die', 'knockback', 'climb', 'hang', 'hangFree', 'reachUpR', 'reachUpL',
+  'shimmyR', 'shimmyL', 'shimmyFreeR', 'shimmyFreeL',
 ]);
 /** An inertial blend reads as long as a crossfade when it is given this much more time. */
 const BLEND_PER_FADE = 1.5;

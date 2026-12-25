@@ -6,8 +6,8 @@ export const LEDGE = {
   standingReach: 2.15,
   handSpacing: CLIMBER.handSpacing,
   /** One shimmy step along the ledge, m, and the speed of it, m/s. */
-  shimmyStep: 0.5,
-  shimmySpeed: 1.2,
+  shimmyStep: 0.45,
+  shimmySpeed: 1.04,
   reachTime: 0.55,
   /**
    * A reach up one hold, climbing and free-running. With the way up held, the next takes over before the last step

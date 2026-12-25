@@ -1,6 +1,6 @@
 // The moves a climber makes between holds, as pure frames: where the body and wrists are at progress t.
-// An upward reach is played from a clip (reachUp.ts); a reach moves one hand then the other along or down the wall, and mounts the
-// chhajja; the mantle pulls over the parapet, and lowering goes the other way (lowerMove.ts); a leap crosses a gap in a
+// An upward reach and a step sideways are played from clips (reachUp.ts, shimmy.ts); a reach moves one hand then the
+// other down the wall, and mounts the chhajja; the mantle pulls over the parapet, and lowering goes the other way (lowerMove.ts); a leap crosses a gap in a
 // row; a wrap goes round a corner.
 import { Vector3 } from 'three';
 import { events } from '../core/events';
@@ -11,9 +11,10 @@ import { type Bend, leanedShoulder } from './climbPose';
 import { bodyPath, mantlePath, PARAPET_GRIP, ramp, smooth } from './ledgePath';
 import { lowerFrame } from './lowerMove';
 import { reachUpFrame } from './reachUp';
+import { shimmyFrame } from './shimmy';
 import { type Hand, type Pose, bodyPoint, withinReach, wristTarget } from './ledgePose';
 
-export type MoveKind = 'catch' | 'reach' | 'reachUp' | 'mantle' | 'lower' | 'leap' | 'wrap';
+export type MoveKind = 'catch' | 'reach' | 'reachUp' | 'shimmy' | 'mantle' | 'lower' | 'leap' | 'wrap';
 
 export interface Move {
   kind: MoveKind;
@@ -21,6 +22,10 @@ export interface Move {
   lead: Hand;
   t: number;
   duration: number;
+  /** How fast `t` runs against the clock, and which way: a step sideways can be taken back. */
+  rate: number;
+  /** A step sideways: where his ankles set out from and where they will stand. */
+  soles?: { from: Record<Hand, Vector3>; to: Record<Hand, Vector3> };
   fromPos: Vector3;
   fromHands: Record<Hand, Vector3>;
   /** The body passes the chhajja's level, so it goes round the lip. */
@@ -70,6 +75,7 @@ export function frameOf(face: LedgeFace, m: Move): Frame {
     case 'lower': return lowerFrame(face, m);
     case 'leap': return leapFrame(face, m);
     case 'reachUp': return reachUpFrame(face, m);
+    case 'shimmy': return shimmyFrame(face, m);
     default: return reachFrame(face, m);
   }
 }
@@ -145,7 +151,7 @@ export function wristsHanging(face: LedgeFace, pose: Pose): Record<Hand, Vector3
 export function newMove(kind: MoveKind, to: Pose, lead: Hand, duration: number, from: Vector3, hands: Record<Hand, Vector3>): Move {
   if (kind === 'mantle') events.emit('mantle', { at: from.clone() });
   return {
-    kind, to, lead, duration, t: 0, cross: false, gripped: new Set(), carry: new Vector3(), swing: new Vector3(),
+    kind, to, lead, duration, t: 0, rate: 1, cross: false, gripped: new Set(), carry: new Vector3(), swing: new Vector3(),
     fromPos: from.clone(), fromHands: { L: hands.L.clone(), R: hands.R.clone() },
   };
 }

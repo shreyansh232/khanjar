@@ -39,8 +39,8 @@ const PARENT = new Quaternion();
 
 const NOWHERE = [0, 0] as const;
 
-/** One limb on its hold: how much of it, and where that is in the root's frame, for when it lets go. */
-interface Grip { on: number; readonly at: Vector3 }
+/** One limb on its hold: how much of it, and where that is, in the root's frame for when it lets go and in the world. */
+interface Grip { on: number; readonly at: Vector3; readonly stood: Vector3 }
 
 /** A sole the climb's wall is placing; `taken` while it is. */
 interface Sole extends Planted { taken: boolean }
@@ -50,7 +50,7 @@ export class LimbPins {
   targets: LimbTargets | null = null;
   private readonly limbs: Partial<Record<LimbKey, Limb>> = {};
   private readonly joints: Partial<Record<LimbKey, Joint>> = {};
-  private readonly grips = Object.fromEntries(LIMB_KEYS.map((key) => [key, { on: 0, at: new Vector3() }])) as Record<LimbKey, Grip>;
+  private readonly grips = Object.fromEntries(LIMB_KEYS.map((key) => [key, { on: 0, at: new Vector3(), stood: new Vector3() }])) as Record<LimbKey, Grip>;
   private readonly torso: Torso | null;
   private readonly palms: Partial<Record<LimbKey, Palm>> = {};
   private readonly soles: Partial<Record<LimbKey, Sole>> = { footL: sole(), footR: sole() };
@@ -133,6 +133,7 @@ export class LimbPins {
       if (grip.on > 0) {
         if (target) root.worldToLocal(grip.at.copy(target));
         const hold = root.localToWorld(HOLD.copy(grip.at));
+        grip.stood.copy(hold);
         this.bend(this.joints[key]!, limb.end.getWorldPosition(TARGET).lerp(hold, grip.on), ahead, grip.on);
         if (targets?.palm) this.palms[key]?.lay(targets.palm, ahead, grip.on);
       }
@@ -160,7 +161,8 @@ export class LimbPins {
     limb.end.getWorldPosition(ANKLE);
     if (!sole.taken) {
       const grip = this.grips[key];
-      sole.take(grip.on > 0 ? this.root.localToWorld(HOLD.copy(grip.at)) : ANKLE);
+      // Where it stood, not where that has been carried since by the root.
+      sole.take(grip.on > 0 ? grip.stood : ANKLE);
       sole.taken = true;
     }
     return sole.hold(wall, ANKLE, share, dt);
