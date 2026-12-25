@@ -17,7 +17,7 @@ function rig() {
 }
 
 const asked = (over: Partial<Ground>): Ground =>
-  ({ speed: 0, moving: false, running: false, heading: 0, off: 0, free: true, brake: 9, ...over });
+  ({ speed: 0, moving: false, running: false, planting: false, heading: 0, off: 0, free: true, brake: 9, ...over });
 
 /** Runs straight from standing until the start has handed him over to the stride. */
 function setOff(moves: GroundMoves): void {
@@ -87,5 +87,23 @@ describe('GroundMoves', () => {
     expect(moves.update(DT, asked({ speed: 4.6, free: false }))).toBe(false);
     moves.update(DT, asked({ speed: 0.8, moving: true }));
     expect(moves.update(DT, asked({ speed: 0.6 }))).toBe(false);
+  });
+
+  it('doubles back at a run by sitting into a stop, then drives off with the start once half way round', () => {
+    const { figure, moves } = rig();
+    setOff(moves);
+    const back = { moving: true, running: true, brake: 19 };
+    expect(moves.update(DT, asked({ ...back, speed: 4.8, planting: true, off: 3 }))).toBe(true);
+    expect(figure.showing).toMatch(/^stopSprint/);
+    expect(moves.update(DT, asked({ ...back, speed: 2.4, off: 2 }))).toBe(true);
+    expect(figure.showing).toMatch(/^stopSprint/);
+    expect(figure.time).toBeLessThanOrEqual(momentAt(GROUND_CLIPS.Stop_Sprint, 0.45));
+    expect(moves.update(DT, asked({ ...back, speed: 2.4, off: 1, heading: 2.1 }))).toBe(true);
+    expect(figure.showing).toBe('startRun');
+    expect(figure.time).toBeGreaterThan(0.2);
+    // Still coming round and still losing the old speed: the start stays with him.
+    expect(moves.update(DT, asked({ ...back, speed: 1.2, off: 0.2, heading: 2.9 }))).toBe(true);
+    expect(moves.update(DT, asked({ ...back, speed: 2.4, heading: 3.1 }))).toBe(true);
+    expect(moves.update(DT, asked({ ...back, speed: 2.6, off: 1.5, heading: 3.1 }))).toBe(false);
   });
 });

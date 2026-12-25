@@ -15,6 +15,7 @@ const shot = { setup: street, lead: 0.5, step: 0.1, frames: 18, cols: 6, distanc
 
 const MOVES = {
   setoff: { ...shot, during: keysAt(2, { down: RUN }) },
+  'setoff-back': { ...shot, during: keysAt(2, { down: ['ShiftLeft', 'KeyS'] }) },
   // Let go half a stride apart, so that each foot takes a turn at being down.
   'halt-run': { ...shot, keys: RUN, lead: 0.7, during: keysAt(2, { up: RUN }) },
   'halt-run-other': { ...shot, keys: RUN, lead: 1.06, during: keysAt(2, { up: RUN }) },

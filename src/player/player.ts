@@ -229,7 +229,7 @@ class PlayerController implements Player {
     if (body.lastWall) this.bump(vx, vz);
     this.currentGait = gaitOfSpeed(body.groundSpeed);
     this.asked = {
-      speed: body.groundSpeed, moving, running, heading: body.yaw, off: moving ? Math.abs(wrapAngle(yawOf(dir.x, dir.z) - body.yaw)) : 0,
+      speed: body.groundSpeed, moving, running, planting, heading: body.yaw, off: moving ? wrapAngle(yawOf(dir.x, dir.z) - body.yaw) : 0,
       free: body.mode === 'ground' && !fighting && this.gathering <= 0, brake: accel,
     };
     if (landing > 0) this.touchDown(landing, freeDown);
