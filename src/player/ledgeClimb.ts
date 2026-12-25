@@ -1,21 +1,22 @@
-// Hand-over-hand ledge climbing. Each hand grips a ledge row; hanging still and reaching up are played from
-// clips (reachUp.ts), the leading hand alternating. Moves chain without stopping while the direction stays
+// Hand-over-hand ledge climbing. Each hand grips a ledge row; hanging still, reaching up and stepping sideways are
+// played from clips (reachUp.ts, shimmy.ts), the leading hand of a reach alternating. Moves chain without stopping while the direction stays
 // held, shimmying round balconies on its own. The chhajja is climbed onto and the parapet
 // at the top is mantled over onto the roof (or lowered over, the other way). A climber can also leap along
 // a row across a gap, and wrap round a building's corner. Outputs the body position, the wrist/foot points
 // for IK, and the base animation.
 import { Vector3 } from 'three';
-import type { AnimName, LimbTargets, Wall } from '../core/types';
+import type { AnimName, LimbTargets } from '../core/types';
 import { CLIMBER, climbU, intervalAt, maxGap, spanFrom } from '../world/ledgeRows';
 import { type LedgeFace, uOf } from '../world/ledges';
 import { Carry } from './carry';
-import { FootPlant, footHold, type Soles, torsoTargets } from './climbPose';
-import { wallOf } from './foothold';
+import type { Soles } from './climbPose';
 import { type Frame, type Move, frameOf, newMove, wristsHanging } from './ledgeMoves';
 import { crossesShelf } from './ledgePath';
-import { type Hand, type Pose, bodyPoint, outAt, poseAt } from './ledgePose';
+import { BRACED, BY_THE_HANDS, type Hand, type Pose, bodyPoint, outAt, poseAt } from './ledgePose';
+import { LedgeTargets } from './ledgeTargets';
 import { LEDGE } from './ledgeTuning';
 import { CHAIN_AT } from './reachUp';
+import { SET_OUT, runStep, shimmyFrame, stanceAt } from './shimmy';
 
 export interface ClimbInput { up: boolean; down: boolean; side: number; fast: boolean }
 
@@ -30,13 +31,9 @@ export interface LedgeStep {
 }
 
 export type Entry = 'catch' | 'lower';
-const UP = new Vector3(0, 1, 0);
 /** Where wrists and ankles are. */
 export interface Limbs { hands: Record<Hand, Vector3>; soles: Soles }
 
-/** What the hang's clips hold: braced, everything; under the deep eave, the hands, and the legs hang. */
-const BRACED = { handL: 1, handR: 1, footL: 1, footR: 1 } as const;
-const BY_THE_HANDS = { handL: 1, handR: 1 } as const;
 
 export class LedgeClimb {
   private pose: Pose;
@@ -45,10 +42,7 @@ export class LedgeClimb {
   private input: ClimbInput = { up: false, down: false, side: 0, fast: false };
   private bodyNow: Vector3;
   private handsNow: Record<Hand, Vector3>;
-  private plant: FootPlant;
-  private readonly wall: Wall;
-  /** The last frame's pose was a clip's: the wall has his soles, not `plant`. */
-  private wallHasSoles = false;
+  private readonly pins: LedgeTargets;
   private dt = 0;
   /** How he moved in the last frame, m/s, and what of it the move under way still has in it. */
   private readonly velocity = new Vector3();
@@ -65,8 +59,7 @@ export class LedgeClimb {
     this.bodyNow = from.clone();
     this.handsNow = limbs?.hands ?? this.overheadHands(from);
     // Going over an edge his feet leave the roof for the holds below; otherwise they step there from where they are.
-    this.plant = new FootPlant(face, bodyPoint(face, this.pose), u, entry === 'lower' ? undefined : limbs?.soles);
-    this.wall = wallOf(face);
+    this.pins = new LedgeTargets(face, bodyPoint(face, this.pose), u, entry === 'lower' ? undefined : limbs?.soles);
     this.yawFrom = yaw ?? null;
     if (entry === 'lower') {
       this.move = newMove('lower', this.pose, 'R', LEDGE.lowerTime, this.bodyNow, this.handsNow);
@@ -95,10 +88,7 @@ export class LedgeClimb {
 
   get position(): Vector3 { return this.bodyNow; }
   get wrists(): Record<Hand, Vector3> { return this.handsNow; }
-  get limbs(): Limbs {
-    const { L, R } = this.wall.soles;
-    return { hands: this.handsNow, soles: this.wallHasSoles ? { L: L.clone(), R: R.clone() } : this.plant.soles };
-  }
+  get limbs(): Limbs { return { hands: this.handsNow, soles: this.pins.soles }; }
   get bodyU(): number { return this.pose.bodyU; }
   get bodyRow(): number { return this.pose.bodyRow; }
   get idle(): boolean { return this.move === null; }
@@ -121,8 +111,7 @@ export class LedgeClimb {
    * a hang or from the middle of a sideways shimmy step (the jump key often lands a frame after the direction key).
    */
   leap(direction: -1 | 1): boolean {
-    const shimmying = this.move?.kind === 'reach' && this.move.to.bodyRow === this.pose.bodyRow;
-    if (this.move && !shimmying) return false;
+    if (this.move && this.move.kind !== 'shimmy') return false;
     const row = this.face.rows[this.pose.bodyRow];
     const target = spanFrom(row, uOf(this.face, this.bodyNow), direction, LEDGE.leapRange);
     if (target === null) return false;
@@ -134,7 +123,8 @@ export class LedgeClimb {
 
   /** Still on the wall: both hands on their grips, feet against it, or hanging free below the deep eave. */
   private hanging(): LedgeStep {
-    const feet = bodyPoint(this.face, this.pose);
+    this.carry.update(this.dt);
+    const feet = bodyPoint(this.face, this.pose).add(this.carry.offset);
     const wrists = wristsHanging(this.face, this.pose);
     const { shelf } = this.face.rows[this.pose.bodyRow];
     const share = shelf ? BY_THE_HANDS : BRACED;
@@ -175,7 +165,7 @@ export class LedgeClimb {
 
   private take(move: Move): void {
     this.move = move;
-    if (move.kind === 'reach' || move.kind === 'reachUp') this.lead = move.lead;
+    if (move.kind === 'reach' || move.kind === 'reachUp' || move.kind === 'shimmy') this.lead = move.lead;
   }
 
   /** A vertical move: the leading hand alternates. Up from hold to hold has a clip; mounting and going down do not. */
@@ -198,7 +188,43 @@ export class LedgeClimb {
     const distance = Math.min(LEDGE.shimmyStep, Math.abs(targetU - from.bodyU));
     const u = from.bodyU + Math.sign(targetU - from.bodyU) * distance;
     const lead: Hand = u > from.bodyU ? 'R' : 'L';
-    return this.make('reach', poseAt(from.bodyRow, u), lead, Math.max(0.2, (distance / LEDGE.shimmySpeed) * this.pace()));
+    const to = poseAt(from.bodyRow, u);
+    const move = this.make('shimmy', to, lead, Math.max(0.2, (distance / LEDGE.shimmySpeed) * this.pace()));
+    move.soles = { from: this.pins.soles, to: stanceAt(this.face, this.pins.wall, to) };
+    move.rate = SET_OUT;
+    return move;
+  }
+
+  /**
+   * One frame of a step sideways. When it is done, forwards or taken back, the next begins with the time left over, so
+   * that a key held never stops him.
+   */
+  private sidestep(m: Move, dt: number): LedgeStep {
+    const { side, up, down } = this.input;
+    const way = Math.sign(m.to.bodyU - this.pose.bodyU);
+    // Climbing up or down he steps aside on his own, to where the next course can be reached.
+    runStep(m, way, Math.sign(side) || (up || down ? way : 0), dt);
+    this.carry.update(dt);
+    m.carry.copy(this.carry.offset);
+    if (m.t > 0 && m.t < 1) return this.output(shimmyFrame(this.face, m), m);
+    const over = Math.max(m.t - 1, -m.t) * m.duration;
+    const last = shimmyFrame(this.face, m);
+    if (m.t >= 1) this.pose = m.to;
+    this.move = null;
+    const next = this.chooseMove(this.pose);
+    if (next && next !== 'drop' && next.kind === 'shimmy') {
+      next.fromPos.copy(bodyPoint(this.face, this.pose));
+      next.fromHands = wristsHanging(this.face, this.pose);
+      next.rate = Math.abs(m.rate);
+      next.t = over / next.duration;
+      next.carry.copy(this.carry.offset);
+      this.take(next);
+      return this.output(shimmyFrame(this.face, next), next);
+    }
+    const step = this.output(last, m);
+    // His hips go a little past where he stops, and come back.
+    this.carry.start(last.feet.clone().sub(bodyPoint(this.face, this.pose)), this.velocity);
+    return step;
   }
 
   /** Free-running is quicker than a careful climb. */
@@ -207,6 +233,7 @@ export class LedgeClimb {
   }
 
   private advance(m: Move, dt: number): LedgeStep {
+    if (m.kind === 'shimmy') return this.sidestep(m, dt);
     m.t = Math.min(1, m.t + dt / m.duration);
     this.carry.update(dt);
     m.carry.copy(this.carry.offset);
@@ -214,7 +241,7 @@ export class LedgeClimb {
     if (m.t >= 1) {
       this.pose = m.to;
       this.move = null;
-      if (m.kind === 'leap') this.plant = new FootPlant(this.face, bodyPoint(this.face, m.to), m.to.bodyU);
+      if (m.kind === 'leap') this.pins.replant(bodyPoint(this.face, m.to), m.to.bodyU);
       this.yawFrom = null;
     }
     const step = this.output(frame, m);
@@ -240,42 +267,9 @@ export class LedgeClimb {
     this.bodyNow = frame.feet.clone();
     this.handsNow = frame.wrists;
     const yaw = this.yawFrom !== null && move ? turn(this.yawFrom, this.yaw, move.kind === 'lower' ? move.t / LEDGE.lowerTurn : move.t) : this.yaw;
-    const targets = this.targets(frame, yaw - this.yaw);
+    const goal = this.move ? bodyPoint(this.face, this.move.to) : frame.feet;
+    const targets = this.pins.of(frame, yaw - this.yaw, this.dt, goal);
     return { position: frame.feet, yaw, anim: frame.anim, clipTime: frame.clipTime, targets, finished: frame.finished };
-  }
-
-  /** `turning`: how far he is still turned away from this wall, radians; his trunk turns with him. */
-  private targets(frame: Frame, turning: number): LimbTargets | null {
-    const { feet, wrists, pin, share, soles: placed } = frame;
-    this.handOverSoles(pin === 'clip');
-    if (pin === 'clip') return { handL: wrists.L, handR: wrists.R, share, wall: this.wall };
-    if (pin === 'none') return placed ? { footL: placed.L, footR: placed.R, share } : null;
-    const u = uOf(this.face, feet);
-    const hands = { handL: wrists.L, handR: wrists.R };
-    if (pin === 'hands') return hands;
-    const torso = torsoTargets(this.face, feet, u, frame.bend);
-    for (const point of [torso.pelvis, torso.chest]) point.sub(feet).applyAxisAngle(UP, turning).add(feet);
-    if (pin === 'legs-follow') {
-      return { ...hands, ...torso, footL: footHold(this.face, feet, u, -1), footR: footHold(this.face, feet, u, 1) };
-    }
-    const goal = this.move ? bodyPoint(this.face, this.move.to) : feet;
-    const soles = this.plant.update(this.face, feet, u, this.dt, goal, placed);
-    return { ...hands, ...torso, footL: soles.L, footR: soles.R, share };
-  }
-
-  /** Between a clip's pose and one posed by hand, the feet go on from where the other left them. */
-  private handOverSoles(toWall: boolean): void {
-    if (toWall === this.wallHasSoles) return;
-    this.wallHasSoles = toWall;
-    const { L, R } = this.wall.soles;
-    if (toWall) {
-      const planted = this.plant.soles;
-      L.copy(planted.L);
-      R.copy(planted.R);
-    } else {
-      this.plant.stand(-1, L);
-      this.plant.stand(1, R);
-    }
   }
 
   private overheadHands(feet: Vector3): Record<Hand, Vector3> {

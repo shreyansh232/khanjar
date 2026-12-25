@@ -35,6 +35,13 @@ describe('Planted', () => {
     expect(last).toEqual(new Vector3(0, 1, 0.1));
   });
 
+  it('leaves a foot that already stands near there exactly where it is', () => {
+    const foot = new Planted();
+    const stood = new Vector3(0.05, 1, 0.1);
+    foot.take(stood);
+    for (let t = 0; t <= SETTLE.time; t += DT) expect(foot.hold(wall, ankle(1), 1, DT)).toEqual(stood);
+  });
+
   it('does not slide while the move keeps it on, wherever the clip goes', () => {
     const foot = standing(1);
     for (const y of [1.05, 1.2, 1.4]) expect(foot.hold(wall, ankle(y), 1, DT).y).toBe(1);

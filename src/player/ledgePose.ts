@@ -15,6 +15,10 @@ export const RIG = {
 } as const;
 
 
+/** What the climbing clips hold: braced, everything; under the deep eave, the hands, and the legs hang. */
+export const BRACED = { handL: 1, handR: 1, footL: 1, footR: 1 } as const;
+export const BY_THE_HANDS = { handL: 1, handR: 1 } as const;
+
 export type Hand = 'L' | 'R';
 export interface Grip { row: number; u: number }
 export interface Pose { grips: Record<Hand, Grip>; bodyU: number; bodyRow: number }

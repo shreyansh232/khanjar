@@ -4,9 +4,10 @@ Scripts that build the shipped assets. The game does not need them to run; they 
 
 ## clips
 
-Builds `public/assets/characters/animations.glb`: the skeleton every person shares and all 40 clips. It keeps most clips of
+Builds `public/assets/characters/animations.glb`: the skeleton every person shares and all 44 clips. It keeps most clips of
 the base file, cuts eight gaits out of motion captures, makes six fighting moves out of library clips with shorter lunges,
-and makes four climbing clips out of captures of a man on a climbing frame: two hangs, and a reach up with either hand.
+and makes eight climbing clips out of captures of a man on a climbing frame: two hangs, a reach up with either hand, and
+a step sideways each way, on the wall and hanging free.
 
 ```sh
 python3 -I tools/clips/build.py <folder with the sources> public/assets/characters/animations.glb
@@ -31,14 +32,16 @@ The climbing clips are fitted to the hero's arms and legs, read from `public/ass
 of the game, in `holds.py`: rebuild them when either changes. The two hangs are the captured man's poses, with his hands
 and feet put on the game's holds. The reach is only partly his: the rise, and when and where each hand and foot goes, are
 planned in `push.py`; from the capture come the turning of trunk and head, its time stretched to that plan, and a share of
-the sway of his hips.
+the sway of his hips. The step sideways is planned in `shimmy.py`: there is no recording of a man going along a ledge,
+so its travel, hands and feet are ours, and from one swing of the captured man, played faster and smaller, come the
+movement of his hips and the turns of trunk, head and hanging legs.
 
 To check the tool, write to another file and compare: from these sources the result is the shipped file, byte for byte
 (`cmp new.glb public/assets/characters/animations.glb`).
 
 A changed clip needs its numbers changed in the game too: a gait's speed and the moments its feet land in
 `src/characters/motion/gaits.ts`, a cut's start and speed in `src/characters/motion/clipTable.ts`, and the timing of the
-reach, which the tool prints, in `src/characters/motion/climbClips.ts`.
+reach and of the step, which the tool prints, in `src/characters/motion/climbClips.ts`.
 
 ## people
 

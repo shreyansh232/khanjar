@@ -10,9 +10,11 @@ export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'ha
   | CombatAnim | StoryAnim | MoveAnim;
 /**
  * `land` takes the weight of a hard landing: down on the knees and up again. On a wall, `hangFree` hangs with the legs
- * below him (under a deep eave) and `reachUpR` / `reachUpL` climb one hold up, that hand leading.
+ * below him (under a deep eave), `reachUpR` / `reachUpL` climb one hold up, that hand leading, and `shimmy…` take a
+ * step along the ledge to his right or left.
  */
-export type MoveAnim = 'land' | 'hangFree' | 'reachUpR' | 'reachUpL';
+export type MoveAnim = 'land' | 'hangFree' | 'reachUpR' | 'reachUpL' | ShimmyAnim;
+export type ShimmyAnim = 'shimmyR' | 'shimmyL' | 'shimmyFreeR' | 'shimmyFreeL';
 /** Cutscene poses: `kneel` crouches low beside someone, `talk` gestures while speaking. */
 export type StoryAnim = 'kneel' | 'talk';
 /**
