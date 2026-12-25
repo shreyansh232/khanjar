@@ -142,7 +142,7 @@ export class AnimatedCharacter implements Character {
     root.updateMatrixWorld(true);
     if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.solid, this.beforePosture(), standing, this.speed, this.lunging);
     this.lunging = null;
-    this.pins.apply(dt, animator.atEase, animator.aim);
+    this.pins.apply(dt, animator.atEase, animator.aim, animator.striding);
     if (this.ground && DEATHS.has(animator.name)) this.collapse.watch(dt, root, this.ground, this.solid);
   }
 

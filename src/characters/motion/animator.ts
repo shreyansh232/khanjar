@@ -83,6 +83,8 @@ export class Animator {
   get upright(): boolean { return this.footing === 'standing' || PLAYBACK[this.current]?.upright === true; }
   /** Standing or going about, with no move or blow that has his head. */
   get aboutHisWay(): boolean { return GAITS.has(this.current); }
+  /** Walking, running or standing, his guard down. */
+  get striding(): boolean { return STRIDE.has(this.current); }
   /** Free to look about: he is not in the middle of a move that needs his whole body. */
   get atEase(): boolean {
     const { overLegs, reels, travels } = PLAYBACK[this.current] ?? {};

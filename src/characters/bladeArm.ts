@@ -2,7 +2,7 @@
 // the arm is turned until the blade crosses him. Out of a fight, a drawn blade is kept clear of his own legs.
 import { Euler, type Object3D, Quaternion, Vector3 } from 'three';
 import type { Limb } from './ik';
-import { TALWAR_IN_HAND } from './template';
+import { SPEAR_IN_HAND, TALWAR_IN_HAND } from './template';
 
 /** From the fist to the blade's tip, m (the player's talwar). */
 const LENGTH = 0.8;
@@ -13,6 +13,9 @@ const OUTWARD = 0.12;
 const TURNS = 9;
 /** Fastest a turned arm goes back to its clip, rad/s. */
 const LETS_GO = 6;
+/** A drawn sword or a spear stills that arm to about a quarter of an empty one's swing: this much of the clip's, the rest
+ * where the arm has lately been, followed at this rate, 1/s. */
+const CARRIED = { swing: 0.15, follow: 1, takes: 6 } as const;
 
 const UP = new Vector3(0, 1, 0);
 const GRIP = new Vector3();
@@ -25,7 +28,11 @@ const PARENT = new Quaternion();
 
 export class BladeArm {
   private readonly drawn: Object3D | undefined;
+  private readonly spear: Object3D | undefined;
   private turned = 0;
+  /** How far the arm is being carried rather than swung, 0..1, and where its two bones have lately been. */
+  private carried = 0;
+  private readonly lately = [new Quaternion(), new Quaternion()] as const;
   private readonly aimed = { left: 0, down: 0 };
 
   /** Null when the hand has no fingers to hold a sword with. */
@@ -39,6 +46,7 @@ export class BladeArm {
     private readonly limb: Limb, private readonly index: Object3D, private readonly pinky: Object3D,
   ) {
     this.drawn = limb.end.getObjectByName(TALWAR_IN_HAND);
+    this.spear = limb.end.getObjectByName(SPEAR_IN_HAND);
   }
 
   /**
@@ -60,6 +68,18 @@ export class BladeArm {
     shoulder.getWorldQuaternion(ABOUT).premultiply(TURN);
     shoulder.quaternion.copy(shoulder.parent!.getWorldQuaternion(PARENT).invert().multiply(ABOUT));
     shoulder.updateMatrixWorld(true);
+  }
+
+  /** Stills the arm that carries a drawn sword or a spear while he walks or runs (`striding`). */
+  carry(striding: boolean, dt: number): void {
+    const wanted = striding && (this.drawn?.visible || this.spear?.visible) ? 1 : 0;
+    this.carried += (wanted - this.carried) * (1 - Math.exp(-CARRIED.takes * dt));
+    [this.limb.root, this.limb.mid].forEach((bone, i) => {
+      const lately = this.lately[i];
+      if (this.carried < 1e-3) lately.copy(bone.quaternion);
+      else bone.quaternion.slerp(lately.slerp(bone.quaternion, 1 - Math.exp(-CARRIED.follow * dt)), (1 - CARRIED.swing) * this.carried);
+    });
+    if (this.carried >= 1e-3) this.limb.root.updateMatrixWorld(true);
   }
 
   /**

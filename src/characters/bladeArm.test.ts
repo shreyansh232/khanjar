@@ -105,4 +105,28 @@ describe('BladeArm', () => {
       expect(way.y).toBeCloseTo(across.y, 5);
     }
   });
+
+  it('swings the arm that carries a drawn sword far less than an empty one', () => {
+    const swung = [true, false].map((drawn) => {
+      const { body, hand } = arm();
+      const sword = new Object3D();
+      sword.name = TALWAR_IN_HAND;
+      sword.visible = drawn;
+      hand.add(sword);
+      const shoulder = hand.parent!.parent!;
+      const carrying = BladeArm.of({ root: shoulder, mid: hand.parent!, end: hand })!;
+      const clip = shoulder.quaternion.clone();
+      let furthest = 0;
+      for (let i = 0; i < 240; i++) {
+        // A walk's swing: a second and a bit to a stride.
+        shoulder.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), 0.5 * Math.sin(i / 11)).multiply(clip);
+        body.updateMatrixWorld(true);
+        carrying.carry(true, 1 / 60);
+        if (i > 120) furthest = Math.max(furthest, shoulder.quaternion.angleTo(clip));
+      }
+      return furthest;
+    });
+    expect(swung[1]).toBeCloseTo(0.5, 1);
+    expect(swung[0]).toBeLessThan(0.3);
+  });
 });
