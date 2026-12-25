@@ -3,26 +3,23 @@
 // hand-over-hand ledge climbing, the leap strike, and scripted moves (strikes, blocks, dodges) handed in
 // by the combat system, which also sets the fighting stance.
 import { Vector3 } from 'three';
-import type { Collider } from '../core/collision';
 import { events, type Surface } from '../core/events';
 import type { Character, Gait, GameContext, Player, PlayerAction, PlayerMode, Stance } from '../core/types';
 import { timeWarp } from '../combat/timeWarp';
 import { PLAYER } from '../combat/tuning';
-import { buckle, leapStrike, ROLL_IMPACT, ROLL_IMPACT_CONTROLLED, roll, vault } from './actions';
-import { PlayerBody, RADIUS } from './body';
+import { leapStrike } from './actions';
+import { PlayerBody } from './body';
 import { SpringArmCamera } from './camera';
 import { ClimbLook } from './climbLook';
 import { PlayerFigure } from './figure';
 import { type Ground, GroundMoves } from './groundMoves';
+import { takeLanding } from './landing';
 import { type LensGrid, sceneryOf } from './lensGrid';
-import {
-  type Cushion, landingStagger, MOVE, type Vec2, gaitOfSpeed, inputDirection, turnToward, wrapAngle, yawOf,
-} from './locomotion';
+import { MOVE, type Vec2, gaitOfSpeed, inputDirection, turnToward, wrapAngle, yawOf } from './locomotion';
 import { driveAccel, Momentum, travelDirection, turnFirst, turnRateAt } from './motion';
-import { edgeAhead, PARKOUR, vaultLanding } from './parkour';
-import { scramble } from './scramble';
+import { Obstacles } from './obstacles';
+import { PARKOUR } from './parkour';
 import { brakeFor, roomToDrop, STOP, stopLength } from './stopping';
-import { edgeToTake } from './topEdge';
 import { WallClimbing } from './wallClimbing';
 
 /** How fast the camera swings behind a climber, rad/s, once the mouse has been idle for CLIMB_LOOK_IDLE s. */
@@ -30,8 +27,6 @@ const CLIMB_CAMERA_TURN = 4.5;
 const CLIMB_LOOK_IDLE = 0.35;
 /** The climbing camera sits a little to the climber's right so both arms and the legs show, not a flat back. */
 const CLIMB_CAMERA_SIDE = 0.3;
-/** Slowest ground speed (m/s) a hard landing still rolls out of. */
-const ROLL_MIN_SPEED = 2.5;
 /** Scripted moves reach their drive speed almost at once (a lunge must cover ground before the blade lands). */
 const ACTION_ACCEL = 60;
 /** A move turns him onto its line at once, but not between two frames, rad/s. */
@@ -54,6 +49,7 @@ class PlayerController implements Player {
   private readonly scenery: LensGrid | null;
   private readonly camera: SpringArmCamera;
   private readonly climbing: WallClimbing;
+  private readonly obstacles: Obstacles;
   private hiddenByCamera = false;
   private currentGait: Gait = 'idle';
   private action: PlayerAction | null = null;
@@ -75,6 +71,7 @@ class PlayerController implements Player {
     this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, 0, this.scenery);
     this.camera.snap(this.position);
     this.climbing = new WallClimbing(ctx.collision, ctx.input, this.character.root);
+    this.obstacles = new Obstacles(ctx.collision, this.body, this.climbing);
   }
 
   get character(): Character { return this.figure.character; }
@@ -202,9 +199,9 @@ class PlayerController implements Player {
     if ((!fighting || freeRun) && this.tryScramble(dt, moving ? dir : null, running)) return;
     if (moving && (!fighting || freeRun) && this.climbing.tryGrab(body, dir, freeRun, { forward, strafe })) return;
     const grounded = body.mode === 'ground';
-    if (grounded && freeDown && this.tryFreeRunDown(dir)) return;
-    if (grounded && running && this.tryVault(dir)) return;
-    if (grounded && freeRun && body.onRoof && this.atEdge(dir)) {
+    if (grounded && freeDown && this.obstacles.down(dir)) return;
+    if (grounded && running && this.tryOver(dir)) return;
+    if (grounded && freeRun && body.onRoof && this.obstacles.atEdge(dir)) {
       body.launch({ x: dir.x * PARKOUR.leapSpeed, z: dir.z * PARKOUR.leapSpeed }, PARKOUR.leapLift);
       events.emit('jump', { at: this.position.clone() });
     } else if (!fighting && !this.reserveSpace && input.wasPressed('Space') && body.airTime < MOVE.coyoteTime && body.velocity.y <= 0) {
@@ -232,7 +229,7 @@ class PlayerController implements Player {
       speed: body.groundSpeed, moving, running, planting, heading: body.yaw, off: moving ? wrapAngle(yawOf(dir.x, dir.z) - body.yaw) : 0,
       free: body.mode === 'ground' && !fighting && this.gathering <= 0, brake: accel,
     };
-    if (landing > 0) this.touchDown(landing, freeDown);
+    if (landing > 0) takeLanding(body, this.character, landing, freeDown, (action, keep) => this.startAction(action, keep));
   }
 
   /** What his legs give toward `dir`, m/s²: a step turned straight back, or slowed from a run, is braked first. */
@@ -296,75 +293,21 @@ class PlayerController implements Player {
     this.character.setLimbTargets(this.body.mode === 'climb' ? frame.targets : null);
   }
 
-  /** Colliders near enough to vault, mount or land beyond. */
-  private reachable(): readonly Collider[] {
-    return this.ctx.collision.near(this.position.x, this.position.z, PARKOUR.senseRadius);
+  private tryOver(dir: Vec2): boolean {
+    const over = this.obstacles.over(dir);
+    if (over) this.startAction(over, true);
+    return over !== null;
   }
 
-  private tryVault(dir: Vec2): boolean {
-    const { collision } = this.ctx;
-    const landing = vaultLanding(this.reachable(), this.position, dir, RADIUS);
-    if (!landing) return false;
-    const p = this.position;
-    const rise = collision.groundAt(p.x + dir.x * 0.9, p.z + dir.z * 0.9, p.y + 2) - p.y;
-    this.startAction(vault(p.clone(), landing, Math.max(0, rise)), true);
-    events.emit('vault', { at: p.clone() });
-    return true;
-  }
-
-  /** Gets onto what he runs or jumps at with his hands: goods, a stall, the next roof up. Standing (no `way`), onto what he faces. */
   private tryScramble(dt: number, way: Vec2 | null, running: boolean): boolean {
-    const { body, ctx: { input } } = this;
+    const { input } = this.ctx;
     // A quick tap is over before the frame that hears of it.
     const jumping = (input.isDown('Space') || input.wasPressed('Space') || this.gathering > 0) && (running || !this.reserveSpace);
-    const asked = body.mode === 'air' ? way && this.climbing.handsFree : running || jumping;
-    const dir = way ?? { x: Math.sin(body.yaw), z: Math.cos(body.yaw) };
-    const edge = asked ? edgeToTake(this.reachable(), body, dir, jumping) : null;
-    if (!edge) return false;
-    this.startAction(scramble(body, edge, dir), true);
+    const onto = this.obstacles.onto(way, running, jumping);
+    if (!onto) return false;
+    this.startAction(onto, true);
     this.updateAction(dt);
-    events.emit('mantle', { at: this.position.clone() });
     return true;
-  }
-
-  /** Free-run down at a roof edge: lower into a hang on its wall, or step off and roll out of the drop. */
-  private tryFreeRunDown(dir: Vec2): boolean {
-    if (!this.body.onRoof) return false;
-    if (this.climbing.tryLower(this.body, dir)) return true;
-    if (!this.atEdge(dir)) return false;
-    this.body.launch({ x: dir.x * PARKOUR.hopSpeed, z: dir.z * PARKOUR.hopSpeed }, PARKOUR.hopLift);
-    events.emit('jump', { at: this.position.clone() });
-    return true;
-  }
-
-  private atEdge(dir: Vec2): boolean {
-    const { collision } = this.ctx;
-    return edgeAhead((x, z, y) => collision.groundAt(x, z, y, RADIUS * 0.5), this.position, dir, RADIUS);
-  }
-
-  /** Takes a landing: rolls out of a hard one on the move, buckles under one standing. The event carries the hurt. */
-  private touchDown(impact: number, planned: boolean): void {
-    const { body } = this;
-    // Dropping nearly straight down (through a skylight) lands in a crouch: a somersault needs forward momentum.
-    const rolls = body.groundSpeed >= ROLL_MIN_SPEED && impact > (planned ? ROLL_IMPACT_CONTROLLED : ROLL_IMPACT);
-    const cushion: Cushion = body.onSoftGround ? 'soft' : !rolls ? 'none' : planned ? 'controlled' : 'roll';
-    if (cushion === 'none' || cushion === 'soft') this.character.absorb(impact);
-    if (cushion === 'none') {
-      const lost = Math.min(MOVE.landMost, Math.max(0, (impact - MOVE.landEasy) * MOVE.landLoss));
-      body.velocity.multiplyScalar(1 - lost);
-      const seconds = landingStagger(impact);
-      if (seconds > 0) this.startAction(buckle(seconds));
-    } else if (cushion !== 'soft') {
-      this.rollOut();
-    }
-    events.emit('land', { at: this.position.clone(), speed: impact, surface: body.surface, cushion });
-  }
-
-  private rollOut(): void {
-    const speed = this.body.groundSpeed;
-    const v = this.body.velocity;
-    this.startAction(roll({ x: v.x / speed, z: v.z / speed }, Math.min(speed, MOVE.runSpeed * 0.8)), true);
-    events.emit('roll', { at: this.position.clone() });
   }
 
   private startAction(action: PlayerAction, keepMomentum = false): void {
