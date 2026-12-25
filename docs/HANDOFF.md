@@ -34,7 +34,7 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
   127_16 to 127_20, 128_06; jump over 127_26 to 127_28; dive and roll 127_24, 128_10; start and stop 104_53 to 104_57, 16_08; sneak: subject 139; get up:
   subject 140; swords 02_07 to 02_09, the only three, so fights need hand work. The library says its low numbers may be of poorer quality.
 - The tool reads CMU takes now (`tools/clips/cmu.py`, `climb.py`, `hang.py`, `reach.py`, `push.py`). Spans looked at in subject 1: hang 01_06 7.3 to 10.5 s,
-  free hang 01_12 22.3 to 24.8 s, reach 01_12 29 to 31.3 s, and for the shimmy 01_12 6.4 to 10.6 s (not used yet). `sources-backup/looks/bvh_sheet.py` draws a take.
+  free hang 01_12 22.3 to 24.8 s, reach 01_12 29 to 31.3 s, captured side swing and regrips 01_12 6.4 to 10.6 s. **No take in the library moves sideways along a ledge** (looked through 01, 39, 43, 49_21). `sources-backup/looks/bvh_sheet.py` draws a take.
 - **Step 1 as built**: `Hang_Loop`, `Hang_Free_Loop`, `Reach_Up_R`, `Reach_Up_L`. The hang is captured. In the reach only the turns of trunk and head and part of
   the hips' sway are; rise, timing and the paths of hands and feet are planned by the tool, because the capture did not fit courses 1.3 to 1.4 m apart.
   In the game: `player/reachUp.ts`, `foothold.ts`, `characters/planted.ts`, `release.ts`, `limbBend.ts`. 0.85 s a course, 0.6 s with Shift (0.3 before).
