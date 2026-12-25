@@ -210,7 +210,11 @@ export class Quarry {
   }
 
   private keepInTouch(dt: number, { distance, inView }: Senses): QuarryEvent {
-    if (this.mode === 'arrived') return null;
+    // On the last stretch, or at the end of it (even stepped aside from there), there is nowhere left to lose him to.
+    if (this.leg === this.road.waypoints.length - 1) {
+      this.lost = false;
+      return null;
+    }
     if (this.lost) {
       this.lost = !((inView && distance < QUARRY.foundInSight) || distance < QUARRY.foundAnyway);
       return null;

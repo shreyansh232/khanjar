@@ -27,6 +27,8 @@ const LOOKING = 60;
 /** The steps of which the clerk is the business. */
 const HIS: ReadonlySet<StepId> = new Set(['clerk', 'follow', 'courtyard']);
 const EYE = 1.6;
+/** His marker stands clear above the ring of his doubt, not on it, m. */
+const ABOVE_HIS_RING = 2.7;
 /** Coming this near the desk without a pass, he finds it empty, m. */
 const AT_THE_DESK = 10;
 const DESK = p2(FORT_PLAN.daftar.desk);
@@ -144,7 +146,7 @@ export class ClerkTrail {
     }
     if (step.id === 'follow' && kesho.lost) return this.mark(kesho.waitsAt[0], 1.7, kesho.waitsAt[1], 'Kesho waits');
     const { x, y, z } = kesho.position;
-    return this.mark(x, y + (kesho.alive ? 1.7 : 0.3), z, 'Kesho');
+    return this.mark(x, y + (kesho.alive ? ABOVE_HIS_RING : 0.3), z, 'Kesho');
   }
 
   reset(): void {

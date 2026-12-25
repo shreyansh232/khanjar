@@ -124,6 +124,16 @@ describe('the man who is followed', () => {
     expect([quarry.mode, quarry.lost]).toEqual(['walking', false]);
   });
 
+  it('is not to be lost any more once he is where he was bound', () => {
+    const { quarry, at, events, run, seen } = tail();
+    quarry.mark();
+    run(60, {}, () => quarry.mode === 'arrived');
+    quarry.startle(at);
+    run(QUARRY.lostSeconds + 2, { ...seen, rate: 0, distance: QUARRY.lostBeyond + 1, inView: false });
+    expect(events).toEqual(['arrived']);
+    expect(quarry.lost).toBe(false);
+  });
+
   it('gives up a corner that something keeps him from', () => {
     const quarry = new Quarry(ROAD);
     quarry.mark();

@@ -82,17 +82,21 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
   function due(): CutsceneId | null {
     if (queued) return queued;
     if (!seen.includes('pigeon') && mission.overlooked) return 'pigeon';
-    if (!seen.includes('seal') && mission.state === 'stalk' && mission.hasPass) return 'seal';
+    if (!seen.includes('seal') && mission.state === 'stalk' && mission.hasPass && calm()) return 'seal';
     if (!seen.includes('target') && mission.state === 'stalk' && markInView()) return 'target';
     if (!thisRun.has('ending') && mission.state === 'escape' && onSafehouseRoof(player.position)) return 'ending';
     return null;
   }
 
+  /** Nobody is fighting him or hunting him: a moment a scene may take. */
+  function calm(): boolean {
+    return !mission.combat.inFight && !mission.guards.some((g) => g.state === 'alert');
+  }
+
   /** First proper look at Rai Mukund: calm street, near him or facing him with nothing between. */
   function markInView(): boolean {
-    const { target, guards, combat } = mission;
-    if (!target.present || !target.alive || target.fleeing || combat.inFight || player.mode !== 'ground') return false;
-    if (guards.some((g) => g.state === 'alert')) return false;
+    const { target } = mission;
+    if (!target.present || !target.alive || target.fleeing || player.mode !== 'ground' || !calm()) return false;
     const to = target.position.clone().sub(player.position);
     const distance = Math.hypot(to.x, to.z);
     if (distance > SIGHT_RANGE) return false;
