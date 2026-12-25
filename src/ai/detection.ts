@@ -31,6 +31,15 @@ export interface PlayerExposure {
   blended: boolean;
 }
 
+/** First sight builds suspicion slowly: a share `SIGHT_RAMP.start` of the rate, rising to all of it over `seconds`. */
+const SIGHT_RAMP = { start: 0.3, seconds: 2.5, closeInside: 3.5 };
+
+/** Multiplier on suspicion after `seen` seconds in view at `distance` (close up there is no grace). */
+export function sightRamp(seen: number, distance: number): number {
+  if (distance <= SIGHT_RAMP.closeInside) return 1;
+  return SIGHT_RAMP.start + (1 - SIGHT_RAMP.start) * Math.min(1, seen / SIGHT_RAMP.seconds);
+}
+
 /** True when `point` lies within the guard's horizontal view cone and range. */
 export function inViewCone(eye: P2, facing: number, point: P2): boolean {
   const distance = distanceXZ(eye, point);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOVE } from '../player/locomotion';
 import { GUARD_TUNING, GuardBrain, type Perception } from './guardBrain';
-import { sightRamp } from './guards';
+import { sightRamp } from './detection';
 
 const seen = (rate: number): Perception => ({ rate, playerPos: { x: 1, z: 2 } });
 const unseen = (): Perception => ({ rate: 0, playerPos: { x: 9, z: 9 } });

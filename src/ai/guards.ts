@@ -11,7 +11,7 @@ import { Archery } from './archery';
 import { Body } from './body';
 import { Volley } from './bowman';
 import { REPORT_WITHIN_SECONDS, type Watchman } from './corpses';
-import { detectionRate, inViewCone } from './detection';
+import { detectionRate, inViewCone, sightRamp } from './detection';
 import { headingTo, type P2, wrapAngle } from './geometry';
 import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
 import { GuardDuty } from './guardDuty';
@@ -62,15 +62,6 @@ export interface GuardOptions {
   posse?: Posse;
   /** Carries the postern key (the havildar); `Guard.takeKey` lifts it. */
   keyHolder?: boolean;
-}
-
-/** First sight builds suspicion slowly: a share `SIGHT_RAMP.start` of the rate, rising to all of it over `seconds`. */
-const SIGHT_RAMP = { start: 0.3, seconds: 2.5, closeInside: 3.5 };
-
-/** Multiplier on suspicion after `seen` seconds in view at `distance` (close up there is no grace). */
-export function sightRamp(seen: number, distance: number): number {
-  if (distance <= SIGHT_RAMP.closeInside) return 1;
-  return SIGHT_RAMP.start + (1 - SIGHT_RAMP.start) * Math.min(1, seen / SIGHT_RAMP.seconds);
 }
 
 /** Scratch points for the per-frame sight checks (each use finishes before the next begins). */
