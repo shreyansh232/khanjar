@@ -121,6 +121,12 @@ def scaled(turns, gain):
     return qmix(np.broadcast_to([0, 0, 0, 1.], turns.shape), turns, gain)
 
 
+def from_usual(track, gain):
+    """How each frame is turned from the mean of `track`, `gain` times as large."""
+    usual = qnorm((track * np.sign((track * track[0]).sum(-1, keepdims=True))).sum(0))
+    return scaled(change_from(track, usual), gain)
+
+
 def breathing(phase):
     """Weight going over to one side and back, and a breath, as changes of the trunk a frame."""
     sway, breath = np.sin(2 * np.pi * phase), (1 - np.cos(4 * np.pi * phase)) / 2
@@ -156,10 +162,7 @@ def braced(hero, take, stance, start, end, seconds):
 def free(hero, take, stance, start, end, seconds):
     """Hang_Free_Loop: nothing under his feet, his body swinging a little below his hands."""
     turns, under = captured(take, start, end, seconds, .5)
-    changes = {}
-    for bone in TRUNK + LEGS:
-        usual = qnorm((turns[bone] * np.sign((turns[bone] * turns[bone][0]).sum(-1, keepdims=True))).sum(0))
-        changes[bone] = scaled(change_from(turns[bone], usual), .4)
+    changes = {bone: from_usual(turns[bone], .4) for bone in TRUNK + LEGS}
     body = posed(hero, stance.turns, len(under), changes)
     body.set_hips(stance.hips + .35 * (under - under.mean(0)))
     held = np.ones(len(under))

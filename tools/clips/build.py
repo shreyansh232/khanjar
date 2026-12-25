@@ -138,11 +138,12 @@ def arguments():
 def main():
     args = arguments()
     builder = Builder(args.sources)
-    climbing, timing = climb_clips(args.sources, HERO, builder.rig)
+    climbing, timings = climb_clips(args.sources, HERO, builder.rig)
     size, count = write_glb(args.output, builder.rig, DROPPED, {**builder.clips(), **climbing})
     print(f'{args.output}: {count} clips, {size} bytes')
-    print('REACH_UP.R in src/characters/motion/climbClips.ts:')
-    print(timing)
+    for name, timing in timings.items():
+        print(f'{name} in src/characters/motion/climbClips.ts:')
+        print(timing)
 
 
 if __name__ == '__main__':

@@ -1,6 +1,7 @@
 """The climbing clips, cut from captures of the CMU library and fitted to the hero and the game's holds."""
 import hang
 import reach
+import shimmy
 from body import Hero
 from cmu import Take
 from skeleton import Rig
@@ -15,13 +16,15 @@ TAKES = {
 BRACED = ('01_06', 7.3, 10.5, 3.2)
 FREE = ('01_12', 22.25, 24.75, 2.8)
 REACH = ('01_12', 28.95, 31.3, 1.67)
+# One swing as he hangs, with the fade that closes it into a loop.
+SHIMMY = ('01_12', 7.95, 10.45, 2.1, .4)
 # The moments the two hangs' trunks are taken from.
 BRACED_POSE = ('01_06', 8.1)
 FREE_POSE = ('01_14', 3.1)
 
 
 def climb_clips(sources, hero_path, clip_rig):
-    """Every climbing clip as (R, T, seconds per frame), on `clip_rig`, and the timing of the reach."""
+    """Every climbing clip as (R, T, seconds per frame), on `clip_rig`, and the timings the game needs."""
     hero = Hero(Rig(hero_path), clip_rig)
     takes = {name[:-4]: Take(sources / name) for name in TAKES}
     name, moment = BRACED_POSE
@@ -38,4 +41,8 @@ def climb_clips(sources, hero_path, clip_rig):
     for clip, body in (('Reach_Up_R', right), ('Reach_Up_L', right.mirrored())):
         reach.join_ends(body, bodies['Hang_Loop'])
         bodies[clip] = body
-    return {clip: (*body.on(clip_rig), 1 / hang.FPS) for clip, body in bodies.items()}, timing
+    name, *cut = SHIMMY
+    steps, pace = shimmy.shimmy_clips(hero, takes[name], braced, loose, *cut)
+    bodies.update(steps)
+    clips = {clip: (*body.on(clip_rig), 1 / hang.FPS) for clip, body in bodies.items()}
+    return clips, {'REACH_UP.R': timing, 'SHIMMY.L': pace}
