@@ -7,7 +7,8 @@ Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genr
 ## START HERE — round 5: natural movement, then a real first mission (written 2026-12-24, 19:30)
 The user played the merged version (531547d) and said: "there are still so many bugs, how the protagonist moves, fights, climbs, not natural at all.
 the first mission and story is terrible as well. the mission should at least last 10-15 minutes and should be a bit complicated". They were offered the plan
-below, answered "okay", and asked for this handoff. **Nothing of it is built yet.**
+below, answered "okay", and asked for this handoff. **Built so far: step 1 of slice 1, hanging and reaching up** (below). They asked to see it filmed
+beside the old version before the rest is done.
 
 How to work with them: one playable piece at a time, pushed to `v1-browser`, with a word on what to try. Not eight hours of agents at once. They judge by
 playing, so watch films of every move yourself; green suites said nothing about any of this. Never run browsers while they may be playing.
@@ -17,9 +18,9 @@ keeps the graphics chip 88 % busy at 1400 of 1470 MHz: nothing heavier fits ther
 brave"). **The Safari claims in 198df00 and 4fa5314 are wrong**: 60 fps was Playwright's WebKit; the installed Safari does 8 to 44.
 
 ### What is wrong, as found
-- 36 clips for everybody, listed in `src/characters/variants.ts`. One is a climbing move (`ClimbUp_1m_RM`). **`hang` plays `Idle_Loop`**: on a wall he stands
-  idle and `player/climbPose.ts`, `ledgePose.ts` and IK bend him to the holds. So he freezes in one pose with a leg out, and moves one arm at a time.
-- No clip for: hang, shimmy, reach up, corner, drop to hang, vault, leap and catch, start, stop, turn on the spot, a kill of two bodies.
+- 40 clips for everybody, listed in `src/characters/variants.ts`; `ClimbUp_1m_RM` and the four of step 1 are the climbing ones. Every other move on a wall
+  (shimmy, down, mount, mantle, lower, leap, wrap, catch) is still posed by `player/climbPose.ts`, `ledgePose.ts` and IK.
+- No clip for: shimmy, corner, drop to hang, vault, leap and catch, start, stop, turn on the spot, a kill of two bodies.
 - Fights: both stand in one frozen crouch through a wind-up of 0.7 s. Films: `sources-backup/films-2026-12-24/`.
 - The mission is 313 m of running (65 s), one climb and one strike. `game/objectives.ts` moves on by where he stands; key, cells, leads, ledger are optional.
 - Planned, never built (`docs/INSPIRATION.md` P1, P4, P10): guards hear nothing; no whistle or lure; no hiding in hay; bodies cannot be moved; no walking along
@@ -32,12 +33,15 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
 - Candidates by name in the index, **none looked at yet**: climb, hang, swing, let down 01_02 to 01_14; off a ledge backwards 81_14, 81_15; run, quick stop, turn
   127_16 to 127_20, 128_06; jump over 127_26 to 127_28; dive and roll 127_24, 128_10; start and stop 104_53 to 104_57, 16_08; sneak: subject 139; get up:
   subject 140; swords 02_07 to 02_09, the only three, so fights need hand work. The library says its low numbers may be of poorer quality.
-- Needed in the tool: a second table of joints (CMU: Hips, LowerBack, Spine, Spine1, LeftUpLeg, LeftArm ..., 31 joints, 120 frames a second, other units than
-  100STYLE) and cutting one move out of a take: `capture.py` only finds steady strides. Then clips by name, `clipTable.ts`, and the poses in `player/` reduced
-  to IK that puts hands and feet on the holds.
+- The tool reads CMU takes now (`tools/clips/cmu.py`, `climb.py`, `hang.py`, `reach.py`, `push.py`). Spans looked at in subject 1: hang 01_06 7.3 to 10.5 s,
+  free hang 01_12 22.3 to 24.8 s, reach 01_12 29 to 31.3 s, and for the shimmy 01_12 6.4 to 10.6 s (not used yet). `sources-backup/looks/bvh_sheet.py` draws a take.
+- **Step 1 as built**: `Hang_Loop`, `Hang_Free_Loop`, `Reach_Up_R`, `Reach_Up_L`. The hang is captured. In the reach only the turns of trunk and head and part of
+  the hips' sway are; rise, timing and the paths of hands and feet are planned by the tool, because the capture did not fit courses 1.3 to 1.4 m apart.
+  In the game: `player/reachUp.ts`, `foothold.ts`, `characters/planted.ts`, `release.ts`, `limbBend.ts`. 0.85 s a course, 0.6 s with Shift (0.3 before).
 - Order: (1) hang and reach up, filmed beside today's; if that does not look clearly better, stop and tell the user: paid packs exist, but the repo is public
   and most may not be passed on (Mixamo neither). (2) shimmy, pull-up, let down. (3) vault, leap and catch. (4) start, stop, turn.
-- The film tool hides nothing in `run`, `stop` and `fight-*` since the city came in: stalls stand before the lens. Repair that first.
+- Films: `sources-backup/films-2026-12-24/` (`today/` is the version before step 1, `new2/` step 1, `new2/today-vs-new.mp4` both). Known to look stiff still:
+  the pause before the first reach after mounting the chhajja (0.35 s), the scabbard, and all moves of step 2.
 - Done when: films from side and back read as a man, the user has played it, parkour and play suites pass, Brave holds 60.
 
 ### Slice 2: fights
