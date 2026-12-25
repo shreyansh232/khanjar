@@ -165,3 +165,14 @@ Two minutes before the first step is long. Keep the night walk; cut city and lof
 
 Done, for each: played from the start by a person or by Haiku with its time noted; every step passed in at least two ways; a checkpoint taken and gone on from; nothing fails when
 the player does it badly; 60 fps in Brave; unit tests for the pure parts; the `flow`, `mission` and `story` suites brought up to date with it.
+
+## Built: slice A (2026-12-25)
+Code: `ai/quarry.ts` (his rules), `game/kesho.ts`, `game/clerkTrail.ts`, `game/clerkRoad.ts` (route and court), `game/courtRunner.ts`; suite `e2e/clerk.e2e.mjs`.
+Where the build differs from the course above, or decides what it does not say:
+- **The court** is the merchant's yard west of the mohalla path, about (-23, -91), with roofs at 6.8 to 7.8 m round it, not (0, -88): the route then passes the
+  real well at (-34, -70), so "He was making for the well" is true. Its tree and its gossiping pair moved out; bales stand in it to hide behind.
+- **Before the pass** the contract stays with the clerk wherever Arman goes. Mukund is not at his desk (a toast says so), so the 65 second course is closed.
+- **Among people** Kesho does not see Arman at any distance (guards still do within 4 m).
+- **Struck down** at any time, his body gives the pass. The courtyard talk is then missed.
+- **After a fall** in the courtyard Arman goes on from outside its door, with the talk still to hear.
+- The runner sits on a bale, where the door can see him, and goes up the south wall. His chase is slice B.
