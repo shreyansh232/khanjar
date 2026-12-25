@@ -1,0 +1,167 @@
+# The first mission, rebuilt: "Forty-one carts"
+
+Written 2026-12-25 by the lead. The user: "the first mission and story is terrible as well. the mission should at least last 10-15 minutes and should be a bit
+complicated". Today it is 313 m of running, one climb and one strike: 65 seconds. This replaces its course. Fort, systems and scenes stay (FORT_MISSION.md);
+the story behind it is DESIGN.md. Builders follow this file and note here what they built; story lines are changed by the lead only.
+
+## What it is about
+Arman wants one man. All evening he is handed somebody else: a clerk, a runner, a man in the right coat at the right desk. And every door on the way opens to
+his dead father's seal.
+
+- **The seal.** The prologue says nothing moved in Agra without Jafar Beg's seal, and that his killers took it. The pass Arman steals carries it, in fresh wax.
+  So he walks into the qila on his father's word. This makes the ending worse for him: on the pass it is stolen; in the book it is not.
+- **The double.** Rai Mukund has been warned that the son is about, and has put a sherbet-seller in his coat at his own desk. Mukund himself sits in the one
+  room without a lamp, because of what is stacked in it.
+- **Who warned him** is Ghazanfar, the next name. His letter is in the runner's sash.
+
+## Rules
+- Every step is needed; how it is done is his choice. Each asks for something different: climb, listen, follow, steal, chase, carry, search, question, kill, fight, hide.
+- Nothing fails the mission but death. Whatever goes wrong makes a later step harder and says so at once.
+- Each step ends in a checkpoint. Its objective is one sentence in the corner. No step repeats what the one before asked for.
+- Talk is short and about something else (DESIGN.md, "How it is written"). Nobody explains.
+
+## The course
+Times are for a first play-through without scenes. Positions are world x, z; +x is west, +z north.
+
+| # | Step | What he does | Where | Time |
+|---|---|---|---|---|
+| 1 | The high roof | Climbs, sends the pigeon (as today) | (-26, -20) | 75 s |
+| 2 | The man with the passes | Listens at the crossing to learn who writes them | (0, 0) to (28, 0) | 40 s |
+| 3 | Follow him | Tails the clerk through the bazaar into the mohalla | 136 m | 110 s |
+| 4 | The courtyard | Overhears him and the runner, then lifts the pass from behind | (0, -88) | 45 s |
+| 5 | The runner | Chases Mukund's runner over the roofs | mohalla to maidan | 45 s |
+| 6 | Father's word | Takes up a load and walks in with the porters | maidan to magazine | 90 s |
+| 7 | The forty-first cart | Finds out what is under the marble | magazine (-113, 25) | 75 s |
+| 8 | The second wall | Gets into the palace | x -126 | 80 s |
+| 9 | The man at the desk | Puts a blade to the wrong man | daftar (-156, 21) | 60 s |
+| 10 | Rai Mukund | Finds him in the dark, kills him one of three ways | audience hall (-141, -20) | 110 s |
+| 11 | The captain | Gets out, past the captain of the gate | gate or another way | 70 s |
+| 12 | Lose them | Shakes off the hunt, then goes home | city to (22, 34) | 100 s |
+
+Sum 15 minutes, about 10 for somebody who knows it. Under 10 for a first play-through is not done; over 16 is too long: then cut walking first.
+
+### 1. The high roof
+As today. New: after the flight a slip from Dayaram, tied in the basket: **"The gate wants a pass today. His clerk writes them. He leaves the sarai about now."**
+
+### 2. The man with the passes
+*Objective: "Rai Mukund's clerk writes the passes. Find out who he is."* Goal: the crossing. Two porters talk there (`leads.ts`, but needed):
+> Porter: "Thirty years I have carried stone. Now I need a paper to do it."
+> His brother: "Rai-ji counted his carts and had one too many."
+> Porter: "And who writes the paper?"
+> His brother: "Kesho-ji. White coat, red bag. He is at the sarai gate with his sherbet, wishing nobody a good evening."
+
+He is then marked. Coming upon him at the sarai gate without having listened works too.
+
+### 3. Follow him
+*Objective: "Follow Kesho. Do not let him see your face."* Kesho walks at 1.35 m/s, sarai gate (28, 0), crossing (0, 0), down the bazaar (0, -30), (0, -44), then
+(0.5, -61.5), (-10, -62.5), (-10.3, -87.5), courtyard. Three stops of about 6 s: a stall, the bend at (0, -44), the mohalla well. Before he looks round he
+slows and lifts his head (0.8 s), so it can be read.
+- He sees what is in front of him within 14 m, unless Arman is among people, behind something, or on a roof. Following from the roofs is allowed and good.
+- Seen, his doubt fills like a guard's. Full: "You, there. Do I owe you something?" He steps into a doorway for 12 s and goes on once Arman is out of sight.
+- Lost (over 35 m away and out of sight for 8 s): *"You have lost him. He was making for the well."* He waits at his next stop. It never fails.
+
+### 4. The courtyard
+A closed court off the mohalla path with a roof round it. The runner sits on the parapet. Heard from the doorway, from behind the well or from above:
+> Kesho: "Six passes. Stone, stone, stone, salt, stone, stone."
+> The runner: "You wrote salt."
+> Kesho: "I wrote what he told me. The other word he writes himself."
+> The runner: "He is at his desk tonight?"
+> Kesho: "For whoever comes looking for him. Go, take him his letter."
+> The runner: "And where do I take it?"
+> Kesho: "Where nobody has lit a lamp."
+
+The runner goes up the wall. Kesho turns to count his passes: **E "Lift the pass"** from behind, as with the havildar's key. Struck down, he can be searched; that costs
+two street guards coming to look. Arman holds the pass, close up on the wax (4 s): **"It is his seal. ... It still opens doors."**
+
+### 5. The runner
+He has seen it from the roof: **"Kesho-ji! Your bag!"** and he runs for the qila with Ghazanfar's letter.
+*Objective: "The runner has seen you. Catch him before the gate."*
+Over the mohalla roofs and the planks (6, -58.4 to -65), (8, -40 to -46.2), the bazaar roofs, the plank (-4 to 4, -20), the road houses (-36, -23), (-50, -9), down
+to the maidan. About 150 m; it uses only jumps the player can make, and shows him the way at every one.
+- Pace: 4.6 m/s; slower (3.7, a stumble at an edge) when more than 18 m ahead; one burst of 5.2 for 2 s when Arman first comes within 4 m. A knife slows him.
+- **Caught** (within 1.4 m, or E): both go down on the roof; he gives up the letter and is let go. *"The son has been seen on the roofs. Do not sit where you are
+  looked for. G."* Arman has `letter`.
+- **Not caught**: he reaches the gate. *"Mukund has been warned."* Two more men stand in the hall, sentries read a stranger a third faster, and the way of the
+  letter (10b) is closed. The mission goes on.
+
+### 6. Father's word
+*Objective: "Take up a load and go in with the porters."* Sacks lie on the maidan by the carts: **E "Take up a load"**. With it on his shoulder he walks at 1.3 m/s; running,
+jumping, climbing, fighting or a hit drops it. Fall in with the line. The sentry at the gate stops him (he stands still, nobody else is stopped):
+> Sentry: "Pass."
+> Sentry: "Huzoor's seal. ... They still use it?"
+> Sentry: "He was a fair man. Go on."
+
+Inside, a man under a load is a porter: nobody minds him in the outer ward while he keeps within 5 m of the porters' way and more than 1.5 m from any guard for longer
+than 2 s. Every old way in (walls, drain, postern) still works and also ends this step; he then has no load to hide behind.
+
+### 7. The forty-first cart
+*Objective: "One cart too many. See what came in on it."* The magazine. Putting the load down at its door is natural; the sacks are at the north wall, two men walk by and
+one sits. This is where noise, whistle and hay come in. **E "Look in the sacks"** (needed now):
+> Arman: "Salt." ... "No. Not salt."
+
+Near the well two guards change over; heard, it gives him the word for step 8:
+> "Word for tonight?" / "Marble." / "It was marble yesterday." / "He sells marble."
+
+### 8. The second wall
+*Objective: "The palace is behind the second wall. Get in."* Any of: give the word at the inner gate (**E "Give the word"**, calm and on foot: "Marble." / "Heavier than it
+looks. Go on."); open the cells, so the gate guards run (as today); over the wall or the roofs; the drain side.
+
+### 9. The man at the desk
+*Objective: "Rai Mukund is at his desk. Get to him."* The meeting scene is replaced. The man paces and turns pages as Mukund does today, with the munshi. From behind:
+**E "A blade to his throat"**.
+> Arman: "Rai Mukund. Look at me."
+> The man: "I would sooner not, huzoor. I am paid to look at the book."
+> Arman: "Show me your hands."
+> *(clean hands, held up)*
+> Arman: "He writes everything down. There is no ink on you."
+> The man: "Nathu, huzoor. I sell sherbet. He said: sit, and turn a page now and then."
+> Arman: "Where is he?"
+> Nathu: "Where there is no lamp. He says the lamps and the sacks do not agree."
+
+Struck down instead, the munshi says it from under the desk: **"That was Nathu. He sold sherbet. ... The hall. The dark one. Do not hurt me."** and the palace has heard it. The
+last page counts Nathu among the dead, and Dayaram asks about him.
+
+### 10. Rai Mukund
+*Objective: "He is in the hall with no lamps."* The audience hall, dark, sacks stacked among the pillars, his book on his knees by a window. In the dark guards see half as far.
+- **a. From above.** Over the roof and down through a cracked lattice (new opening) on to the sacks: he never sees who it was.
+- **b. The letter** (needs step 5). Nathu or the desk sends it on: **E "Send him the letter"**. He comes across the court to his desk alone, to see what is written about him.
+- **c. The door.** Through his men. They are two, four if he was warned.
+
+Last words as today, two versions, with one line changed because the book is with him: "It is all here, on my knee. ... Take it. Go." The book is taken from the hall.
+
+### 11. The captain
+*Objective: "He is dead. Get out."* The alarm as today (`rouse.ts`). New: Zorawar, captain of the gate, a brute with a name, comes to whichever way out on the ground is nearest to Arman and
+stands in it: **"I let you in. I will see you out."** (if he came with the pass; otherwise "Nobody let you in."). Beating him, slipping past him, or the walls: all good. A captain left
+alive leads the hunt in step 12.
+
+### 12. Lose them
+*Objective: "Lose them. Do not lead them home."* The loft counts only when nobody has seen him for 20 s; a bar shows it. Crowds, roofs, hay, lanes. Then the report as today, with new exchanges:
+- the pass: "You went in by the gate." / "On his word." / *(a pause)* "Then it was the last thing it was good for.";
+- the letter: Dayaram knows the hand. "Ghazanfar crosses his letters like a policeman.";
+- Nathu alive: "There is a man downstairs selling sherbet. He says it is paid for."; Nathu dead: "He had four daughters. You did not ask him that either."
+
+## The prologue
+Two minutes before the first step is long. Keep the night walk; cut city and loft shots until it is 75 s. One line changes: "He is in the qila until dark. Nobody goes in without his paper."
+
+## Systems it needs
+| System | For | Where |
+|---|---|---|
+| Steps as facts done, not as places reached | all | `game/objectives.ts`, `flow.ts` |
+| A man who walks a road, stops, looks round, hides, waits | 3, 4 | new `ai/quarry.ts` (pure), body as in `ai/porters.ts` |
+| A runner over roofs, with jumps and the vault and leap clips | 5 | new `ai/runner.ts`, route tested against the player's own jump rules |
+| Carrying a load, the check at the gate, who passes for a porter | 6 | new `game/load.ts`, `player/` for speed and what drops it |
+| Hearing and a whistle (INSPIRATION P1), hiding in hay, moving a body (P4) | 7, 12 | new `ai/hearing.ts`, `game/hiding.ts`, `game/carrying.ts` |
+| A hold instead of a strike | 9 | `combat/playerControl.ts`, `game/double.ts` |
+| Mukund somewhere else, coming when called; a dark room | 10 | `ai/target.ts`, `world/fortPalaceRooms.ts`, `ai/detection.ts` |
+| A named fighter who comes to the way out | 11 | `game/captain.ts` |
+| Being lost for so long | 12 | `game/escape.ts` |
+
+## Slices, each playable and pushed by itself
+- **A. The clerk**: steps as facts, 2, 3 and 4. After the pass the mission goes on as today. About 6 minutes to play.
+- **B. The runner**: 5, and what a warned fort changes.
+- **C. The load**: 6, 7, 8, with hearing and the whistle.
+- **D. Two Mukunds**: 9 and 10.
+- **E. The way home**: 11, 12, hay and bodies, new lines in the report, shorter prologue, last page, times measured.
+
+Done, for each: played from the start by a person or by Haiku with its time noted; every step passed in at least two ways; a checkpoint taken and gone on from; nothing fails when
+the player does it badly; 60 fps in Brave; unit tests for the pure parts; the `flow`, `mission` and `story` suites brought up to date with it.

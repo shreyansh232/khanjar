@@ -49,6 +49,7 @@ Weight shifts and steps during wind-ups, guards who circle, killing blows staged
 Lengths wanted: a duel 3.5 to 6 s (2.6 now), three guards 9 to 14 s (6.8 now).
 
 ### Slice 3: the mission, 10 to 15 minutes, each step required
+**Written out in full in [FIRST_MISSION.md](FIRST_MISSION.md)** (2026-12-25): steps, places, lines, systems, five slices A to E. Not built yet. The outline it grew from:
 Outline as the user saw it; names, places and lines are still to be written (`DESIGN.md` for the story, `docs/FORT_MISSION.md` for the fort):
 1. Bazaar: find Mukund's clerk, follow him, steal his gate pass. Losing him never fails the mission: he can be found again.
 2. Roofs: his runner has seen Arman. Catch him before he warns the fort; too late means a wary garrison, not a restart.
