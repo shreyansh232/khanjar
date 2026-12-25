@@ -31,6 +31,7 @@ const hasCollider = (tag) => run((tag) => window.__khanjar.collision.colliders.s
 async function fresh({ blind = true } = {}) {
   await game.holdRestart();
   await game.waitState('stalk', 5000);
+  await game.givePass(); // only with the clerk's pass is Mukund to be had
   await game.waitGame(0.3);
   await run(({ blind }) => {
     const { mission, player } = window.__khanjar;
@@ -303,7 +304,7 @@ try {
     return { live: live.length, hunting: live.filter((g) => window.__woken.has(g)).length, state: window.__khanjar.mission.state, objective: document.querySelector('.kh-objective p').textContent };
   });
   await game.shot('m08-roused.png');
-  check('the kill rouses the whole fort and sets the escape', roused.state === 'escape' && roused.hunting === roused.live && /Get out of the qila/.test(roused.objective), roused);
+  check('the kill rouses the whole fort and sets the escape', roused.state === 'escape' && roused.hunting === roused.live && /He is dead\. Get out\./.test(roused.objective), roused);
   await at(SAFEHOUSE.x, SAFEHOUSE.y + 0.2, SAFEHOUSE.z, NORTH);
   await game.waitGame(0.5);
   const complete = await game.waitState('complete', 4000);

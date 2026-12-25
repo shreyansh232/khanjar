@@ -144,6 +144,11 @@ export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
       for (const k of [...keys].reverse()) await page.keyboard.up(k);
       return s;
     },
+    /** The clerk done with and his pass in Arman's sash: for checks about what comes after (clerk.e2e plays how). */
+    givePass: () => run(() => {
+      const { trail } = window.__khanjar.mission;
+      trail.restore({ ...trail.snapshot(), taken: true });
+    }),
     /** R: one press on an end page, held in play. */
     async holdRestart() {
       await page.keyboard.down('KeyR');
