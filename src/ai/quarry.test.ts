@@ -88,6 +88,16 @@ describe('the man who is followed', () => {
     expect(events).toEqual(['doubted']);
   });
 
+  it('gets off the road when blows are struck, but not before he is out on it', () => {
+    const { quarry, at, run } = tail();
+    quarry.startle(at);
+    expect(quarry.mode).toBe('waiting');
+    quarry.mark();
+    run(10);
+    quarry.startle(at);
+    expect(quarry.mode).toBe('aside');
+  });
+
   it('forgets a glimpse', () => {
     const { quarry, run, seen } = tail();
     quarry.mark();

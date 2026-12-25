@@ -19,6 +19,8 @@ export interface GuardMarkerModel {
   position: Vector3;
   state: GuardState;
   detection: number;
+  /** About to look round: shown as an opening eye, before there is any doubt to fill a ring. */
+  wary?: boolean;
 }
 
 export interface MarkerModel {
@@ -163,9 +165,10 @@ export class Markers {
 
   private placeGuard(camera: PerspectiveCamera, guard: GuardMarkerModel, i: number): void {
     const marker = (this.guards[i] ??= new Marker(this.root, 'kh-guard', '<div class="kh-ring"></div>'));
-    const noticed = guard.state !== 'patrol' || guard.detection > 0.05;
+    const noticed = guard.wary || guard.state !== 'patrol' || guard.detection > 0.05;
     marker.place(camera, noticed ? overHead(guard.position) : null, false);
     marker.el.dataset.state = guard.state;
+    marker.el.classList.toggle('kh-wary', !!guard.wary && guard.detection <= 0.05);
     marker.el.style.setProperty('--fill', guard.state === 'alert' ? '1' : guard.detection.toFixed(3));
   }
 }

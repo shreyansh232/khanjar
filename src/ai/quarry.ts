@@ -52,12 +52,12 @@ export type QuarryMode = 'waiting' | 'settingOff' | 'walking' | 'stopped' | 'war
 export interface Senses {
   readonly at: P2;
   /** The man is in his sight, and doubt fills at this rate while he is. */
-  readonly seen: boolean;
-  readonly rate: number;
+  seen: boolean;
+  rate: number;
   /** To the man, m; which way he is from here; whether the man has him in sight. */
-  readonly distance: number;
-  readonly bearing: number;
-  readonly inView: boolean;
+  distance: number;
+  bearing: number;
+  inView: boolean;
 }
 
 /** What his body should do now. */
@@ -110,6 +110,11 @@ export class Quarry {
 
   reset(): void {
     this.restore(1, 'waiting');
+  }
+
+  /** Blows close by: he gets off the road until they are over. */
+  startle(at: P2): void {
+    if (this.marked && this.mode !== 'aside') this.stepAside(at);
   }
 
   /** Back where he was on his road, bound for corner `leg`, with nothing on his mind. */
