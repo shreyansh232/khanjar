@@ -87,14 +87,16 @@ function clearTown() {
 /**
  * The camera keeps its place beside him: `side` radians round from his facing, `distance` m off, looking `lookUp` m above
  * his feet and `ahead` m in front of him. With `view` (m of height the picture spans at him) it takes a longer lens and
- * follows his height softly.
+ * follows his height softly. A `still` camera stays where it stood round him at the start, however he turns.
  */
-function standCamera({ side, distance, ahead, lookUp, view }) {
+function standCamera({ side, distance, ahead, lookUp, view, still }) {
   const k = window.__khanjar;
   const follow = view ? 1 - Math.exp(-1 / PICTURES_PER_SECOND / GLIDE_SECONDS) : 1;
   let height = k.player.position.y;
+  const first = k.player.yaw;
   k.cameraOverride = (camera) => {
-    const { position, yaw } = k.player;
+    const { position } = k.player;
+    const yaw = still ? first : k.player.yaw;
     height += (position.y - height) * follow;
     const x = position.x + Math.sin(yaw) * ahead;
     const z = position.z + Math.cos(yaw) * ahead;

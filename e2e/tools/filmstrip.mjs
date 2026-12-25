@@ -6,7 +6,8 @@
 // and the same scenario films the same instants before and after a change. Only the canvas is filmed: no HUD.
 // Scenarios live in ./scenarios.mjs; each sets up the player and returns the keys to hold. A scenario may set `distance`
 // (camera, m), `side` (round from his facing, rad), `ahead` (look this far in front of him, m), `lookUp` (aim this far
-// above the feet, m), `view` (m of height the picture spans; a longer lens), `width`/`height` (picture, px), `frames`,
+// above the feet, m), `view` (m of height the picture spans; a longer lens), `still` (the camera does not turn with
+// him), `width`/`height` (picture, px), `frames`,
 // `step`, `cols`, `from` (start filming when this holds, else after `lead` s), `release` (let the keys go when this
 // holds), and `fight: true` to keep the guards fighting (otherwise they ignore the player). Without `world: true` the
 // town and passers-by are taken away and he moves on a ruled floor.
@@ -44,7 +45,7 @@ await game.run((shot) => window.__film.dress(shot), {
   bare: !(scenario.world || flags.includes('--world')),
   camera: {
     side: scenario.side ?? Math.PI / 2, distance: scenario.distance ?? 4.5, ahead: scenario.ahead ?? 0,
-    lookUp: scenario.lookUp ?? 1.0, view: scenario.view ?? 0,
+    lookUp: scenario.lookUp ?? 1.0, view: scenario.view ?? 0, still: Boolean(scenario.still),
   },
 });
 for (const key of scenario.keys ?? []) await game.page.keyboard.down(key);
