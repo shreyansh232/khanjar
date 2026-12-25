@@ -38,6 +38,10 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
 - **Step 1 as built**: `Hang_Loop`, `Hang_Free_Loop`, `Reach_Up_R`, `Reach_Up_L`. The hang is captured. In the reach only the turns of trunk and head and part of
   the hips' sway are; rise, timing and the paths of hands and feet are planned by the tool, because the capture did not fit courses 1.3 to 1.4 m apart.
   In the game: `player/reachUp.ts`, `foothold.ts`, `characters/planted.ts`, `release.ts`, `limbBend.ts`. 0.85 s a course, 0.6 s with Shift (0.3 before).
+- **Sideways as built** (`player/shimmy.ts`, `tools/clips/shimmy.py`): captured body sway, everything else planned; 1.04 m/s, 0.45 m a step (`LEDGE.shimmySpeed`).
+  Weak: modest from behind; corner wraps and going round a balcony not filmed. Films: `sources-backup/films-2026-12-25/side/compare/`.
+- **His arms on the ground** (the user: "he would never move his hands"): walking, the hands swing 15 to 19 cm and never go behind his hips; real people 40 to 57.
+  `restride` lengthened the strides and left the arms. Being replaced with CMU arms on `agent/ground-moves`, with captured starts, stops and turns.
 - Order: (1) hang and reach up, filmed beside today's; if that does not look clearly better, stop and tell the user: paid packs exist, but the repo is public
   and most may not be passed on (Mixamo neither). (2) shimmy, pull-up, let down. (3) vault, leap and catch. (4) start, stop, turn.
 - Films: `sources-backup/films-2026-12-24/` (`today/` is the version before step 1, `new2/` step 1, `new2/today-vs-new.mp4` both). Known to look stiff still:
