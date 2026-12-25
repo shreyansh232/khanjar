@@ -74,6 +74,13 @@ export class Eavesdrop {
     return news ? lead : null;
   }
 
+  /** As if the talk of `lead` had never been heard: its people have been put back. */
+  forget(lead: Lead): void {
+    this.talks.delete(lead.id);
+    this.told.delete(lead.reveals);
+    this.learned.delete(lead.reveals);
+  }
+
   reset(): void {
     this.learned.clear();
     this.told.clear();

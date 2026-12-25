@@ -1,6 +1,8 @@
 // Where a fallen man starts again: the last quiet moment worth keeping, with what he had done by then. Held in memory
 // only; a new visit starts at the beginning.
 import type { MissionState } from '../core/types';
+import { COURT_DOOR } from './clerkRoad';
+import type { TrailState } from './clerkTrail';
 import type { StepId } from './objectives';
 import { GATE_FRONT, MAIDAN, type Place } from './places';
 import type { Tally } from './record';
@@ -15,18 +17,22 @@ export interface Checkpoint {
   /** The opportunities taken, in order, to be taken again. */
   readonly performed: readonly string[];
   readonly tally: Tally;
+  /** Where the business of the clerk stood. */
+  readonly trail: TrailState;
 }
 
 const LABELS: Partial<Record<StepId, string>> = {
-  approach: 'the high roof', enter: 'the maidan', palace: 'inside the walls', strike: 'the palace', getOut: 'Mukund’s side', home: 'outside the walls',
+  clerk: 'the high roof', follow: 'the sarai gate', courtyard: 'the courtyard door', approach: 'the stolen pass', enter: 'the maidan', palace: 'inside the walls', strike: 'the palace', getOut: 'Mukund’s side', home: 'outside the walls',
 };
 export type Spot = Pick<Checkpoint, 'at' | 'yaw'>;
 
 /**
  * The maidan is gone on from at one open spot facing the gate: taken wherever he happened to stand as he walked on to
- * it, the view could open behind a pier or a tree trunk. Elsewhere he goes on from where he stood.
+ * it, the view could open behind a pier or a tree trunk. In the courtyard Kesho may be looking at where he stood, so he
+ * goes on from outside its door. Elsewhere he goes on from where he stood.
  */
 const FIXED: Partial<Record<StepId, Spot>> = {
+  courtyard: COURT_DOOR,
   enter: { at: MAIDAN, yaw: Math.atan2(GATE_FRONT.x - MAIDAN.x, GATE_FRONT.z - MAIDAN.z) },
 };
 export const spotFor = (step: StepId, standing: Spot): Spot => FIXED[step] ?? standing;

@@ -7,10 +7,10 @@ import { huntTrail } from '../ai/trail';
 import type { CombatView } from '../combat/director';
 import type { GameContext, MissionState, Player } from '../core/types';
 import { Hud } from '../ui/hud';
-import { Markers } from '../ui/markers';
+import { type GuardMarkerModel, Markers } from '../ui/markers';
 import { type MapFrame, type MapMarker, Minimap } from '../ui/minimap';
 import { footprintsOf } from '../ui/minimapMath';
-import { goalOf, type Step } from './objectives';
+import type { Step } from './objectives';
 import { KNIFE_CACHES } from './outposts';
 import type { Place } from './places';
 import { isLive } from './rules';
@@ -26,7 +26,11 @@ export interface Mark { readonly id: string; readonly at: Place; readonly label:
 
 export interface OverlayModel {
   readonly state: MissionState;
-  readonly step: Step;
+  readonly objective: string;
+  /** Where to look for it, or null. */
+  readonly goal: Step['goal'];
+  /** Others than guards whose doubt is drawn like a guard's. */
+  readonly doubters: readonly GuardMarkerModel[];
   readonly showMark: boolean;
   readonly marks: readonly Mark[];
   readonly detection: number;
@@ -64,19 +68,19 @@ export class Overlay {
     const live = isLive(m.state);
     const mark = m.showMark && this.target.alive;
     this.hud.update({
-      state: m.state, objective: m.step.text, detection: m.detection, hunted: this.guards.some((g) => g.state === 'alert'),
+      state: m.state, objective: m.objective, detection: m.detection, hunted: this.guards.some((g) => g.state === 'alert'),
       blended: m.blended, strikeReady: m.strikeReady, combat: this.combat, restricted: live && m.restricted, action: m.action, notes: m.notes,
       pad: this.ctx.input.usingPad,
     });
-    const goal = live ? goalOf(m.step, this.player.position) : null;
+    const goal = live ? m.goal : null;
     this.markers.update({
       camera: this.ctx.camera,
       viewer: this.player.position,
       target: live && mark ? this.target.position : null,
       safehouse: goal ? new Vector3(goal.at.x, goal.at.y + 0.5, goal.at.z) : null,
       safehouseLabel: goal?.label,
-      guards: live ? this.visibleGuards(realDt) : [],
-      watcher: live ? this.watcher() : null,
+      guards: live ? [...this.visibleGuards(realDt), ...m.doubters] : [],
+      watcher: live ? this.watcher(m.doubters) : null,
       shooters: live ? this.guards.filter((g) => g.alive && g.drawing).map((g) => g.position) : [],
       lastSeen: live ? huntTrail(this.guards.map((g) => g.trail)) : null,
       points: m.marks.map(({ at, label, far }) => ({ position: new Vector3(at.x, at.y, at.z), label, far })),
@@ -98,9 +102,10 @@ export class Overlay {
   }
 
   /** Whoever is building suspicion hardest, so the HUD can point at the source. */
-  private watcher(): { position: Vector3; detection: number } | null {
-    let best: Guard | null = null;
-    for (const g of this.guards) if (g.alive && g.detection > WATCHER_MIN && (!best || g.detection > best.detection)) best = g;
+  private watcher(doubters: readonly GuardMarkerModel[]): { position: Vector3; detection: number } | null {
+    let best: { position: Vector3; detection: number } | null = null;
+    for (const g of this.guards) if (g.alive && g.detection > (best?.detection ?? WATCHER_MIN)) best = g;
+    for (const d of doubters) if (d.detection > (best?.detection ?? WATCHER_MIN)) best = d;
     return best ? { position: best.position, detection: best.detection } : null;
   }
 
@@ -108,7 +113,8 @@ export class Overlay {
   private updateMinimap(realDt: number, live: boolean, mark: boolean, goal: Place | null, marks: readonly Mark[]): void {
     this.minimap.setVisible(live);
     if (!live) return;
-    const key = `${mark}|${goal?.x},${goal?.z}|${marks.map((f) => `${f.id}${Math.round(f.at.x)},${Math.round(f.at.z)}`).join(' ')}`;
+    // Rounded: a goal that walks moves its dot a metre at a time.
+    const key = `${mark}|${goal && Math.round(goal.x)},${goal && Math.round(goal.z)}|${marks.map((f) => `${f.id}${Math.round(f.at.x)},${Math.round(f.at.z)}`).join(' ')}`;
     if (this.mapKey !== key) {
       this.mapKey = key;
       this.minimap.setMarkers([

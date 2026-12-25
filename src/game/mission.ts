@@ -24,6 +24,7 @@ import { EndScreen } from '../ui/screens';
 import type { TitlePage } from '../ui/titlePage';
 import { Alarms } from './alarms';
 import { CLERK } from './cast';
+import { ClerkTrail } from './clerkTrail';
 import { Doors } from './doors';
 import { Flow } from './flow';
 import { buildGarrison } from './garrison';
@@ -59,6 +60,9 @@ export interface KhanjarMission extends Mission {
   readonly porters: readonly Vector3[];
   /** Live position of the clerk at Mukund's desk. */
   readonly clerk: Vector3;
+  /** The business of the clerk of the passes, and whether his pass is in Arman's sash. */
+  readonly trail: ClerkTrail;
+  readonly hasPass: boolean;
   /** The step of the contract he is at. */
   readonly step: StepId;
   /** The pigeon has been let go on this attempt. */
@@ -89,6 +93,7 @@ const WATCH_GRACE = 1.5;
 /** What the player is told when an opportunity is used. */
 const FEEDBACK: Record<string, string> = {
   pigeon: 'She is up. Four ways in, on your map',
+  pass: 'You have the pass',
   key: 'Key lifted — the postern can be opened',
   postern: 'Postern unlocked',
   cells: 'Cells unlocked — the guards rush the gate',
@@ -109,23 +114,27 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', CLERK);
-  const { guards: garrison, watch, havildar } = buildGarrison(ctx, ctx.collision);
+  const { guards: garrison, watch, havildar, streetCount } = buildGarrison(ctx, ctx.collision);
   const guards = [...garrison, ...watch];
   const doors = new Doors(ctx.scene);
   const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, FORT_PLAN.breakoutRoute.map(p2));
   const done = new Set<Optional>();
+  const trail = new ClerkTrail({
+    ctx, player, around: [...guards, ...porters.living, ...crowd.living], streetGuards: garrison.slice(0, streetCount), toast: (text) => overlay.toast(text),
+  });
   const opportunities = buildOpportunities({
     collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive,
   });
   const flow = new Flow({
     ctx, player, guards: garrison, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
+    trail,
   });
-  const interactions = new Interactions([flow.interaction, ...opportunities.interactions]);
+  const interactions = new Interactions([flow.interaction, trail.interaction, ...opportunities.interactions]);
   const clerk = new Bystander(ctx, munshi, 'talk');
-  const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk]);
+  const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);
   const combat = new Combat(ctx, player, {
     combatants: guards,
-    victims: () => [target, ...guards, ...crowd.living, ...porters.living, ...(munshi.alive ? [munshi] : [])].filter((v) => v.alive),
+    victims: () => [...(target.present ? [target] : []), ...guards, ...crowd.living, ...porters.living, munshi, trail.kesho.body].filter((v) => v.alive),
     kindOf: (v: Victim) => (v === target ? 'target' : guards.includes(v as never) ? 'guard' : 'civilian'),
     onKill: (v: Victim) => {
       if (v === target) targetDown();
@@ -238,25 +247,30 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   }
 
   function playerBlended(): boolean {
-    const hidingIn = blendCrowd(restricted, porters.positions, crowd.positions);
+    const hidingIn = blendCrowd(restricted, porters.positions, [...crowd.positions, ...flow.standing]);
     const neighbours = countWithin(player.position, hidingIn, DETECTION.blendRadius);
     return isBlended({ mode: player.mode, gait: player.gait, onRoof: player.onRoof, neighbours });
   }
 
   function updateActors(dt: number, watching: boolean, scene?: { markHeld: boolean }): void {
-    const obstacles = [player.position, target.position, ...guards.map((g) => g.position)];
+    // Mukund is not at his desk for a man who has not yet taken the clerk's pass.
+    target.present = trail.hasPass;
+    const kesho = trail.kesho.position;
+    const obstacles = [player.position, kesho, ...flow.standing, ...(target.present ? [target.position] : []), ...guards.map((g) => g.position)];
     crowd.update(dt, obstacles);
     porters.update(dt, [
       { position: player.position, space: PLAYER_SPACE },
+      { position: kesho, space: BODY_SPACE },
       ...guards.filter((g) => g.alive).map((g) => ({ position: g.position, space: BODY_SPACE })),
     ]);
     prisoners.update(dt);
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
     for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale, scene: !!scene });
-    keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }], dt);
+    keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }, { position: kesho, space: BODY_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
     if (!scene?.markHeld) target.update(dt, guards, player);
+    trail.update(dt, flow.step.id, watching, blended);
     clerk.update(dt);
     munshi.update(dt);
   }
@@ -273,16 +287,21 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const places = flow.marks(); // what he knows of a place names it better than finding it did
     const known = places.filter((m) => !found.some((f) => f.id === m.id));
     overlay.update(realDt, {
-      state, step: flow.step, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
+      state, objective: flow.objective, goal: flow.goal, doubters: [trail.kesho.ring], showMark: state === 'stalk' && flow.showsMark, blended, restricted,
       marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
-      detection: mostAlert(guards), strikeReady: isLive(state) && combat.strikeReady(),
+      detection: suspicion(), strikeReady: isLive(state) && combat.strikeReady(),
       action: interactions.prompt?.label ?? null, notes: optionalLines(done),
     });
   }
 
+  /** How near anyone is to being sure of him: a guard, or the man he is following. */
+  function suspicion(): number {
+    return Math.max(mostAlert(guards), trail.kesho.doubt);
+  }
+
   return {
     get state() { return state; },
-    get detection() { return mostAlert(guards); },
+    get detection() { return suspicion(); },
     get blended() { return blended; },
     get restricted() { return restricted; },
     get fleeing() { return crowd.fleeing; },
@@ -301,6 +320,8 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     get checkpoint() { return flow.checkpoint?.label ?? null; },
     get porters() { return porters.positions; },
     clerk: munshi.position,
+    trail,
+    get hasPass() { return trail.hasPass; },
     prisoners,
     update(realDt: number) {
       const dt = realDt * timeWarp.factor;
@@ -315,7 +336,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');
-      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: mostAlert(guards), inFight: combat.inFight, strikeReady: combat.foeAtHand() });
+      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: suspicion(), inFight: combat.inFight, strikeReady: combat.foeAtHand() });
       updateOverlay(realDt);
       timeWarp.tick(realDt);
     },

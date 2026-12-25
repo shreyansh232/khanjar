@@ -1,10 +1,13 @@
 // The course of the first contract: which step it is at, what is being taught, overheard and remembered, how the qila
 // wakes after the kill, and where a fallen man starts again. The mission runs the world; this decides what it means.
+// The steps about the clerk have a module of their own (clerkTrail.ts).
+import type { Vector3 } from 'three';
 import type { Guard } from '../ai/guards';
 import { events } from '../core/events';
 import type { GameContext, MissionState, Player } from '../core/types';
 import { FlowHud } from '../ui/flowHud';
 import { Checkpoints, spotFor, type Checkpoint } from './checkpoint';
+import type { ClerkTrail } from './clerkTrail';
 import { Eavesdrop } from './eavesdrop';
 import { Escape } from './escape';
 import type { Optional } from './fortRules';
@@ -41,18 +44,22 @@ export interface FlowDeps {
   readonly performed: () => readonly string[];
   readonly freed: () => boolean;
   readonly toast: (text: string) => void;
+  readonly trail: ClerkTrail;
 }
 
+const PORTERS_TALK = LEADS.find((l) => l.reveals === 'clerk')!;
 /** What the bird sees. */
 const SEEN_FROM_ABOVE: readonly WayIn[] = ['gate', 'drain', 'wall', 'skylight'];
-const WAYS_TO_GO: Record<StepId, readonly Revealed[]> = {
-  overlook: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['drain', 'wall', 'skylight', 'key'], // the gate is where the contract points
+const WAYS_TO_GO: Record<StepId, readonly Exclude<Revealed, 'clerk' | 'court'>[]> = {
+  overlook: [], clerk: [], follow: [], courtyard: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['drain', 'wall', 'skylight', 'key'], // the gate is where the contract points
   palace: ['skylight', 'key', 'cells'], strike: ['skylight'], getOut: [], home: [],
 };
 /** Suspicion above this ends any overhearing, and any quiet moment. */
 const NOTICED = 0.35;
 /** A per-frame jump this long is a teleport, not walking, m. */
 const LONGEST_STEP = 2;
+/** Dayaram's slip is read from this long after the bird has gone, and for this long, s. */
+const SLIP = { after: 0.6, seconds: 9, text: 'The gate wants a pass today. His clerk writes them. He leaves the sarai about now.' };
 
 export class Flow {
   readonly book = new Ledgerbook();
@@ -69,12 +76,14 @@ export class Flow {
   private current: Step = STEPS.overlook;
   private flown = false;
   private wasInside = false;
+  /** Seconds since the clerk became the thing to find. */
+  private slipAge = 0;
   private readonly tally = { walked: 0, roofRun: 0, blendedFor: 0, blocked: false, struck: false };
   private readonly from = { x: NaN, z: NaN };
 
   constructor(private readonly deps: FlowDeps) {
     this.talkers = new Talkers(deps.ctx, LEADS);
-    this.eavesdrop = new Eavesdrop(LEADS, (lead) => (lead.reveals === 'cells' ? !deps.freed() : this.talkers.present(lead)));
+    this.eavesdrop = new Eavesdrop(LEADS, (lead) => this.talking(lead));
     this.basket = new PigeonBasket(deps.ctx.scene);
     this.escape = new Escape({ ...deps, flown: () => this.flown });
     this.interaction = {
@@ -94,6 +103,12 @@ export class Flow {
   /** The pigeon has flown on this attempt. */
   get overlooked(): boolean { return this.flown; }
   get checkpoint(): Checkpoint | null { return this.checkpoints.latest; }
+  /** Whoever stands about talking. */
+  get standing(): readonly Vector3[] { return this.talkers.standing; }
+  get objective(): string { return this.deps.trail.objective(this.current); }
+  get goal(): Step['goal'] {
+    return this.deps.trail.goal(this.current, this.deps.player.position, this.talkers.present(PORTERS_TALK));
+  }
 
   /** Places he knows of and can still use. */
   marks(): Mark[] {
@@ -125,13 +140,18 @@ export class Flow {
     this.basket.home = true;
     this.flown = false;
     this.escape.reset();
+    this.deps.trail.reset();
     this.settle();
     if (this.lessons.knows('overlook')) this.sawFromAbove();
   }
 
   /** Another attempt from the last checkpoint: what he knew he still knows. */
   resume(checkpoint: Checkpoint): void {
+    const { trail } = this.deps;
     this.book.restore(checkpoint.tally);
+    this.steps.rewind(checkpoint.step);
+    trail.restore(checkpoint.trail);
+    for (const lead of LEADS) if (trail.hears(lead) !== undefined) this.eavesdrop.forget(lead);
     this.settle();
     if (checkpoint.state === 'stalk') this.escape.reset();
     else this.escape.resume();
@@ -155,16 +175,18 @@ export class Flow {
     this.basket.update(dt);
     this.track(dt, now.blended);
     this.crossWalls(at);
-    this.advance({ state: now.state, at, overlooked: this.flown || this.lessons.knows('overlook') });
+    this.advance(now.state, at);
     const hunted = this.deps.guards.some((g) => g.aware) || this.deps.watch.some((g) => g.aware);
     const quiet = !hunted && !now.inFight && now.detection < NOTICED;
     const lead = this.eavesdrop.update(dt, { at, unnoticed: quiet && player.gait !== 'run' && now.state === 'stalk' });
     if (lead) this.learn(lead);
     this.talkers.update(dt, this.eavesdrop.hearing, now.inFight ? at : null);
+    this.deps.trail.listen(this.eavesdrop.hearing);
     this.checkpoints.update(realDt, this.current.id, quiet && player.mode === 'ground', (label) => this.keep(label, now.state));
     this.escape.update(dt, this.current.id === 'home');
     const heard = this.eavesdrop.hearing;
-    this.hud.hear(heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text });
+    this.hud.hear(this.deps.trail.saying ?? (heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text }));
+    this.showSlip(dt);
     const lesson = this.lessons.update(this.moment(now, hunted));
     this.hud.teach(lesson);
     if (lesson?.id === 'block') this.easeBlows();
@@ -173,6 +195,20 @@ export class Flow {
   /** "Raise your blade as he swings. Then strike." While he is told so, it is true of whoever swings at him: one counter fells him. */
   private easeBlows(): void {
     for (const { fighter } of this.deps.guards) if (fighter.state === 'windup') fighter.easeForLesson();
+  }
+
+  private talking(lead: Lead): boolean {
+    const hisTalk = this.deps.trail.hears(lead);
+    if (hisTalk !== undefined) return hisTalk && this.talkers.present(lead);
+    return lead.reveals === 'cells' ? !this.deps.freed() : this.talkers.present(lead);
+  }
+
+  private showSlip(dt: number): void {
+    this.slipAge += dt;
+    // Put away as soon as there is somebody to listen to.
+    if (this.eavesdrop.hearing) this.slipAge = Math.max(this.slipAge, SLIP.after + SLIP.seconds);
+    const reading = this.current.id === 'clerk' && this.slipAge > SLIP.after && this.slipAge < SLIP.after + SLIP.seconds;
+    this.hud.note(reading ? SLIP.text : null);
   }
 
   private sendPigeon(): void {
@@ -188,15 +224,20 @@ export class Flow {
   }
 
   private learn(lead: Lead): void {
-    this.book.overheard();
+    // The talk the contract needs is not counted among the leads a sharp ear picked up.
+    if (!this.deps.trail.learn(lead)) this.book.overheard();
     this.deps.toast(lead.learned);
   }
 
-  private advance(facts: { state: MissionState; at: Place; overlooked: boolean }): void {
-    const step = this.steps.update(facts);
+  private advance(state: MissionState, at: Place): void {
+    const { trail } = this.deps;
+    const step = this.steps.update({
+      state, at, overlooked: this.flown || this.lessons.knows('overlook'), marked: trail.marked, atCourt: trail.atCourt, hasPass: trail.hasPass,
+    });
     if (step === this.current && this.announced) return;
     this.current = step;
     this.announced = true;
+    this.slipAge = 0;
     this.hud.announce(step.title);
   }
   private announced = false;
@@ -226,6 +267,7 @@ export class Flow {
     const { player } = this.deps;
     return {
       ...this.tally, climbing: player.mode === 'climb', onRoof: player.onRoof, inFight: now.inFight, watched: now.detection > NOTICED, hunted,
+      doubted: this.deps.trail.kesho.doubt > NOTICED,
       strikeReady: now.strikeReady, opening: now.state === 'stalk' && !this.flown && !onTheRoad(player.position),
     };
   }
@@ -234,7 +276,7 @@ export class Flow {
     const { x, y, z } = this.deps.player.position;
     return {
       step: this.current.id, label, ...spotFor(this.current.id, { at: { x, y, z }, yaw: this.deps.player.yaw }), state: state === 'escape' ? 'escape' : 'stalk',
-      performed: [...this.deps.performed()], tally: this.book.now,
+      performed: [...this.deps.performed()], tally: this.book.now, trail: this.deps.trail.snapshot(),
     };
   }
 

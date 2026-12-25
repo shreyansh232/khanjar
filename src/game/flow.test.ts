@@ -16,23 +16,34 @@ const atDesk = { x: FORT_PLAN.daftar.desk[0], y: 0, z: FORT_PLAN.daftar.desk[1] 
 
 describe('the steps of the contract', () => {
   const steps = new Steps();
-  const at = (p: typeof spawn, overlooked = true, state: 'stalk' | 'escape' = 'stalk') => steps.update({ state, at: p, overlooked }).id;
+  const done = { overlooked: true, marked: true, atCourt: true, hasPass: true };
+  const at = (p: typeof spawn, facts: Partial<typeof done> = {}, state: 'stalk' | 'escape' = 'stalk') => steps.update({ state, at: p, ...done, ...facts }).id;
+  const before = { marked: false, atCourt: false, hasPass: false };
 
   it('go forward one by one, and never back', () => {
-    expect(at(spawn, false)).toBe('overlook');
-    expect(at({ ...OVERLOOK })).toBe('approach');
+    expect(at(spawn, { ...before, overlooked: false })).toBe('overlook');
+    expect(at({ ...OVERLOOK }, before)).toBe('clerk');
+    expect(at(spawn, { ...before, marked: true })).toBe('follow');
+    expect(at(spawn, { hasPass: false })).toBe('courtyard');
+    expect(at(spawn)).toBe('approach');
     expect(at({ x: -62, y: 0, z: 4 })).toBe('enter');
     expect(at(inWard)).toBe('palace');
     expect(at(atDesk)).toBe('strike');
     expect(at(spawn)).toBe('strike');
   });
   it('turn to getting out once he is dead, then to getting home', () => {
-    expect(at(atDesk, true, 'escape')).toBe('getOut');
-    expect(at({ ...GATE_FRONT }, true, 'escape')).toBe('home');
+    expect(at(atDesk, {}, 'escape')).toBe('getOut');
+    expect(at({ ...GATE_FRONT }, {}, 'escape')).toBe('home');
   });
   it('let the overlook be passed by', () => {
     steps.reset();
-    expect(at({ x: -40, y: 0, z: 0 }, false)).toBe('approach');
+    expect(at({ x: -40, y: 0, z: 0 }, { ...before, overlooked: false })).toBe('clerk');
+  });
+  it('stay with the clerk until Arman has the pass, wherever he walks', () => {
+    steps.reset();
+    for (const p of [{ x: -62, y: 0, z: 4 }, inWard, atDesk]) expect(at(p, before)).toBe('clerk');
+    expect(Steps.showsMark(steps.update({ state: 'stalk', at: atDesk, ...done, ...before }))).toBe(false);
+    expect(at(atDesk)).toBe('strike');
   });
 });
 
@@ -76,7 +87,7 @@ describe('overheard leads', () => {
 describe('lessons', () => {
   const moment: Moment = {
     walked: 0, roofRun: 0, blendedFor: 0, climbing: false, onRoof: false, inFight: false, blocked: false, watched: false,
-    hunted: false, strikeReady: false, struck: false, opening: true,
+    hunted: false, doubted: false, strikeReady: false, struck: false, opening: true,
   };
   const store = (known: string[] = []) => ({ load: () => known, save: (ids: readonly string[]) => { known = [...ids]; }, get known() { return known; } });
 
@@ -97,6 +108,13 @@ describe('lessons', () => {
     const kept = store();
     new Lessons(kept).update({ ...moment, opening: false });
     expect(kept.known).toEqual([]);
+  });
+  it('say how to shake off a man’s eye only when he has one on him', () => {
+    const lessons = new Lessons(store(['walk', 'blend', 'climb', 'freerun']));
+    expect(lessons.update(moment)).toBeNull();
+    expect(lessons.update({ ...moment, doubted: true })?.id).toBe('shadow');
+    expect(lessons.update(moment)).toBeNull();
+    expect(lessons.update({ ...moment, doubted: true })).toBeNull();
   });
   it('fit on a strip', () => {
     for (const { text } of LESSONS) expect(text.length).toBeLessThan(76);
