@@ -17,7 +17,8 @@ export type ClipName =
   | 'Hit_Knockback' | 'Sword_Idle' | 'Sword_Block' | 'Idle_Shield_Break' | 'Punch_Jab' | 'Punch_Cross'
   | 'Cut_A' | 'Cut_B' | 'Cut_C' | 'Cut_Overhead' | 'Counter_Cut' | 'Stab_Hook' | 'Crouch_Idle_Loop' | 'Crouch_Fwd_Loop'
   | 'Hang_Loop' | 'Hang_Free_Loop' | 'Reach_Up_R' | 'Reach_Up_L'
-  | 'Shimmy_R' | 'Shimmy_L' | 'Shimmy_Free_R' | 'Shimmy_Free_L';
+  | 'Shimmy_R' | 'Shimmy_L' | 'Shimmy_Free_R' | 'Shimmy_Free_L'
+  | 'Start_Run' | 'Stop_Run' | 'Stop_Run_Mirrored' | 'Stop_Sprint' | 'Stop_Sprint_Mirrored' | 'Stop_Walk' | 'Stop_Walk_Mirrored';
 
 export interface Variant {
   readonly person: PersonId;
@@ -55,6 +56,8 @@ const BASE_CLIPS: Record<AnimName, ClipName> = {
   jab: 'Punch_Jab', cross: 'Punch_Cross', heavy: 'Cut_Overhead', counter: 'Counter_Cut', finisher: 'Cut_C',
   shove: 'Punch_Cross', hitChest: 'Hit_Chest', hitHead: 'Hit_Head', knockback: 'Hit_Knockback',
   stagger: 'Idle_Shield_Break', dodge: 'Roll', land: 'Jump_Land', kneel: 'Crouch_Idle_Loop', talk: 'Idle_Talking_Loop',
+  startRun: 'Start_Run', stopRun: 'Stop_Run', stopRunMirrored: 'Stop_Run_Mirrored', stopSprint: 'Stop_Sprint',
+  stopSprintMirrored: 'Stop_Sprint_Mirrored', stopWalk: 'Stop_Walk', stopWalkMirrored: 'Stop_Walk_Mirrored',
 };
 
 /** Small deterministic hash → [0, 1). */

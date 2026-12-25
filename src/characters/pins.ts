@@ -88,9 +88,10 @@ export class LimbPins {
 
   /**
    * Bends the posed skeleton to the targets. `atEase` is false while a move has his sword arm; `aim` is how far that
-   * move's cut turns to land.
+   * move's cut turns to land, and `striding` that nothing but his walk or run has his arms.
    */
-  apply(dt: number, atEase: boolean, aim?: Playback['aim']): void {
+  apply(dt: number, atEase: boolean, aim?: Playback['aim'], striding = false): void {
+    this.sword?.carry(striding && !this.targets?.handR, dt);
     this.sword?.bear(this.root, atEase && !this.targets?.handR, dt);
     const goal = this.targets?.pelvis && this.targets.chest && this.torso ? 1 : 0;
     const rate = goal > this.bodyWeight ? BODY_POSE_IN : BODY_POSE_OUT;

@@ -101,6 +101,14 @@ export class AnimatedCharacter implements Character {
     this.footfall = listener;
   }
 
+  get stridePhase(): number {
+    return this.animator.stridePhase;
+  }
+
+  stepFrom(phase: number): void {
+    this.animator.stepFrom(phase);
+  }
+
   flinch(push: { x: number; z: number }, force: number): void {
     const size = Math.hypot(push.x, push.z);
     if (size < 1e-6) return;
@@ -127,14 +135,14 @@ export class AnimatedCharacter implements Character {
     const { animator, shown, root } = this;
     animator.update(dt, this.travel);
     const standing = animator.footing === 'standing' && !this.pins.holdsBody;
-    // He leans into a start or a stop of his own, not into a blow that drives him.
-    this.posture.update(dt, animator.reeling ? NO_ACCEL : this.accel, this.speed, this.gaze(), { standing, upright: animator.upright && !this.pins.hangs, headFree: animator.aboutHisWay, crouch: animator.crouch });
+    // He leans into a start or a stop of his own, not into a blow that drives him, nor over a clip that leans itself.
+    this.posture.update(dt, animator.reeling || animator.travels ? NO_ACCEL : this.accel, this.speed, this.gaze(), { standing, upright: animator.upright && !this.pins.hangs, headFree: animator.aboutHisWay, crouch: animator.crouch });
     this.posture.apply(shown.copy(animator.pose));
     this.skeleton.apply(shown);
     root.updateMatrixWorld(true);
     if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.solid, this.beforePosture(), standing, this.speed, this.lunging);
     this.lunging = null;
-    this.pins.apply(dt, animator.atEase, animator.aim);
+    this.pins.apply(dt, animator.atEase, animator.aim, animator.striding);
     if (this.ground && DEATHS.has(animator.name)) this.collapse.watch(dt, root, this.ground, this.solid);
   }
 

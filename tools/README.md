@@ -4,10 +4,11 @@ Scripts that build the shipped assets. The game does not need them to run; they 
 
 ## clips
 
-Builds `public/assets/characters/animations.glb`: the skeleton every person shares and all 44 clips. It keeps most clips of
-the base file, cuts eight gaits out of motion captures, makes six fighting moves out of library clips with shorter lunges,
-and makes eight climbing clips out of captures of a man on a climbing frame: two hangs, a reach up with either hand, and
-a step sideways each way, on the wall and hanging free.
+Builds `public/assets/characters/animations.glb`: the skeleton every person shares and all 51 clips. It keeps most clips of
+the base file, cuts eight gaits out of motion captures, gives the walk, both runs and the sprint the arms and trunk of
+captured people, makes six fighting moves out of library clips with shorter lunges, makes eight climbing clips out of
+captures of a man on a climbing frame (two hangs, a reach up with either hand, and a step sideways each way, on the wall and
+hanging free), and seven clips out of captures of a man setting off and pulling up.
 
 ```sh
 python3 -I tools/clips/build.py <folder with the sources> public/assets/characters/animations.glb
@@ -15,7 +16,7 @@ python3 -I tools/clips/build.py <folder with the sources> public/assets/characte
 
 Python 3.12.4, numpy 2.3.5. No other package.
 
-The sources are not in the project. Put these eleven files into one folder; the tool checks that they are the right ones.
+The sources are not in the project. Put these seventeen files into one folder; the tool checks that they are the right ones.
 
 | File | From | Licence |
 |---|---|---|
@@ -23,9 +24,11 @@ The sources are not in the project. Put these eleven files into one folder; the 
 | `UAL2_Standard.glb` | Universal Animation Library 2 [Standard] by Quaternius, https://quaternius.itch.io/universal-animation-library-2, in the folder `Unreal-Godot/`. Used: `Sword_Regular_A_Rec`, `Sword_Regular_B_Rec`. | CC0 1.0 |
 | `Neutral_FW.bvh`, `Neutral_FR.bvh`, `Neutral_BW.bvh`, `Neutral_BR.bvh`, `Neutral_SW.bvh`, `Neutral_SR.bvh` | 100STYLE by Ian Mason, Sebastian Starke and Taku Komura, https://zenodo.org/records/8127870, in `100STYLE.zip`, folder `100STYLE/Neutral/` | CC BY 4.0 |
 | `01_06.bvh`, `01_12.bvh`, `01_14.bvh` | CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu, subject 1 ("playground"), in Bruce Hahne's BVH conversion (120 frames a second), https://sites.google.com/a/cgspeed.com/cgspeed/motion-capture | Free to use, also commercially; acknowledgement asked for (see `ATTRIBUTION.md`) |
+| `104_54.bvh`, `16_57.bvh`, `127_20.bvh`, `16_33.bvh`, `08_01.bvh`, `104_57.bvh` | The same database, subjects 08, 16, 104 and 127 (the same files at https://github.com/una-dinosauria/cmu-mocap, under `data/`) | The same |
 
 Which source each clip comes from is in `GAITS` and `CUTS` at the top of `build.py` and, for the climbing clips, at the
-top of `climb.py` with the span cut out of each take; credits for the shipped file are in
+top of `climb.py` and, for the starts and stops, of `ground.py` and, for the arms of the forward gaits, of `swing.py`,
+with the span cut out of each take; credits for the shipped file are in
 `public/assets/characters/ATTRIBUTION.md`.
 
 The climbing clips are fitted to the hero's arms and legs, read from `public/assets/characters/arman.glb`, and to the holds
@@ -40,8 +43,9 @@ To check the tool, write to another file and compare: from these sources the res
 (`cmp new.glb public/assets/characters/animations.glb`).
 
 A changed clip needs its numbers changed in the game too: a gait's speed and the moments its feet land in
-`src/characters/motion/gaits.ts`, a cut's start and speed in `src/characters/motion/clipTable.ts`, and the timing of the
-reach and of the step, which the tool prints, in `src/characters/motion/climbClips.ts`.
+`src/characters/motion/gaits.ts`, a cut's start and speed in `src/characters/motion/clipTable.ts`, and what the tool
+prints: the timing of the reach and of the step in `src/characters/motion/climbClips.ts`, the travel of each start and stop in
+`src/characters/motion/groundClips.ts`.
 
 ## people
 

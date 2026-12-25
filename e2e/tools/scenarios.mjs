@@ -1,8 +1,10 @@
 // Scenarios for the filmstrip tool. Teleports face north (W = +Z, D = -X).
 import { CLIMB_SCENARIOS } from './climbScenarios.mjs';
+import { GROUND_SCENARIOS } from './groundScenarios.mjs';
 
 export const SCENARIOS = {
   ...CLIMB_SCENARIOS,
+  ...GROUND_SCENARIOS,
   walk: { setup: (g) => g.teleport(0, 0, -36), keys: ['KeyW'] },
   run: { setup: (g) => g.teleport(0, 0, -36), keys: ['ShiftLeft', 'KeyW'] },
   stop: {

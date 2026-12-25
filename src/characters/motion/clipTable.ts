@@ -22,6 +22,8 @@ export interface Playback {
   recovers?: boolean;
   /** The clip bows deeper than a man does: his back is kept up as when he stands. */
   upright?: boolean;
+  /** A captured way of getting about: it carries its own lean, and leaves his head and hands free. */
+  travels?: boolean;
 }
 
 export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
@@ -47,6 +49,13 @@ export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
   roll: { from: 0.36, to: 1.3, rate: 1.2 },
   land: { from: 0.05, rate: 1.15, recovers: true },
   climb: { rate: 1.3, upright: true },
+  startRun: { travels: true },
+  stopRun: { travels: true },
+  stopRunMirrored: { travels: true },
+  stopSprint: { travels: true },
+  stopSprintMirrored: { travels: true },
+  stopWalk: { travels: true },
+  stopWalkMirrored: { travels: true },
 };
 
 /** What the raised arms and the torso take from a move laid over stepping legs. */
