@@ -14,6 +14,7 @@ from ground import TAKES as GROUND_TAKES, ground_clips
 from reshape import join, raise_hips, restride, smooth_loop
 from retarget import gait
 from skeleton import Rig
+from swing import SWINGS, TAKES as SWING_TAKES, swung
 from write import write_glb
 
 # The hero's model: the climbing clips are fitted to his arms and legs.
@@ -31,6 +32,7 @@ SOURCES = {
     'Neutral_SR.bvh': '804046d4d29109515fa3f6268f85873bab1dc3d08b87dabbe644eddbf00aec71',
     **TAKES,
     **GROUND_TAKES,
+    **SWING_TAKES,
 }
 
 FPS = 60
@@ -70,11 +72,11 @@ class Builder:
         self.rig = Rig(sources / BASE)
         self.library = Rig(sources / LIBRARY_2)
 
-    def take(self, name):
-        """A clip of either library on the game's skeleton, 60 frames a second."""
+    def take(self, name, fps=FPS):
+        """A clip of either library on the game's skeleton, `fps` frames a second."""
         rig = self.rig
         source = rig if name in rig.clips else self.library
-        R0, T0 = source.bake(name, FPS)
+        R0, T0 = source.bake(name, fps)
         R, T = np.repeat(rig.R[None], len(R0), 0), np.repeat(rig.T[None], len(R0), 0)
         for bone, i in rig.idx.items():
             if bone in source.idx:
@@ -97,6 +99,12 @@ class Builder:
                 R[:, i] = hands[0, i]
         return R, T, time / rate / (len(R) - 1)
 
+    def library_gait(self, name):
+        """A gait of the base file as it is, with its seconds per frame."""
+        R, T = self.take(name, 30)
+        length = max(self.rig.accessor(sampler['input'])[-1, 0] for sampler in self.rig.clips[name]['samplers'])
+        return R, T, length / (len(R) - 1)
+
     def balls(self, R, T):
         """Height of the lower foot's ball, per frame."""
         P, _ = self.rig.world(R, T)
@@ -117,6 +125,9 @@ class Builder:
     def clips(self):
         """Every new clip as (R, T, seconds per frame)."""
         made = {name: self.gait(*recipe) for name, recipe in GAITS.items()}
+        made.update({name: self.library_gait(name) for name in SWINGS if name not in made})
+        armed = swung(self.sources, HERO, self.rig, {name: made[name][:2] for name in SWINGS})
+        made.update({name: (*clip, made[name][2]) for name, clip in armed.items()})
         made.update({name: self.cut(*recipe) for name, recipe in CUTS.items()})
         return made
 
@@ -142,7 +153,8 @@ def main():
     builder = Builder(args.sources)
     climbing, timing = climb_clips(args.sources, HERO, builder.rig)
     ground, travels = ground_clips(args.sources, HERO, builder.rig)
-    size, count = write_glb(args.output, builder.rig, DROPPED, {**builder.clips(), **climbing, **ground})
+    made = {**builder.clips(), **climbing, **ground}
+    size, count = write_glb(args.output, builder.rig, DROPPED | set(made), made)
     print(f'{args.output}: {count} clips, {size} bytes')
     print('REACH_UP.R in src/characters/motion/climbClips.ts:')
     print(timing)

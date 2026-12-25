@@ -5,8 +5,8 @@ Scripts that build the shipped assets. The game does not need them to run; they 
 ## clips
 
 Builds `public/assets/characters/animations.glb`: the skeleton every person shares and all 47 clips. It keeps most clips of
-the base file, cuts eight gaits out of motion captures, makes six fighting moves out of library clips with shorter lunges,
-makes four climbing clips out of captures of a man on a climbing frame (two hangs, and a reach up with either hand), and
+the base file, cuts eight gaits out of motion captures, gives the walk, both runs and the sprint the arms and trunk of
+captured people, makes six fighting moves out of library clips with shorter lunges, makes four climbing clips out of captures of a man on a climbing frame (two hangs, and a reach up with either hand), and
 seven clips out of captures of a man setting off and pulling up.
 
 ```sh
@@ -15,7 +15,7 @@ python3 -I tools/clips/build.py <folder with the sources> public/assets/characte
 
 Python 3.12.4, numpy 2.3.5. No other package.
 
-The sources are not in the project. Put these fifteen files into one folder; the tool checks that they are the right ones.
+The sources are not in the project. Put these seventeen files into one folder; the tool checks that they are the right ones.
 
 | File | From | Licence |
 |---|---|---|
@@ -23,10 +23,11 @@ The sources are not in the project. Put these fifteen files into one folder; the
 | `UAL2_Standard.glb` | Universal Animation Library 2 [Standard] by Quaternius, https://quaternius.itch.io/universal-animation-library-2, in the folder `Unreal-Godot/`. Used: `Sword_Regular_A_Rec`, `Sword_Regular_B_Rec`. | CC0 1.0 |
 | `Neutral_FW.bvh`, `Neutral_FR.bvh`, `Neutral_BW.bvh`, `Neutral_BR.bvh`, `Neutral_SW.bvh`, `Neutral_SR.bvh` | 100STYLE by Ian Mason, Sebastian Starke and Taku Komura, https://zenodo.org/records/8127870, in `100STYLE.zip`, folder `100STYLE/Neutral/` | CC BY 4.0 |
 | `01_06.bvh`, `01_12.bvh`, `01_14.bvh` | CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu, subject 1 ("playground"), in Bruce Hahne's BVH conversion (120 frames a second), https://sites.google.com/a/cgspeed.com/cgspeed/motion-capture | Free to use, also commercially; acknowledgement asked for (see `ATTRIBUTION.md`) |
-| `104_54.bvh`, `16_57.bvh`, `127_20.bvh`, `16_33.bvh` | The same database, subjects 104, 16 and 127 (the same files at https://github.com/una-dinosauria/cmu-mocap, under `data/`) | The same |
+| `104_54.bvh`, `16_57.bvh`, `127_20.bvh`, `16_33.bvh`, `08_01.bvh`, `104_57.bvh` | The same database, subjects 08, 16, 104 and 127 (the same files at https://github.com/una-dinosauria/cmu-mocap, under `data/`) | The same |
 
 Which source each clip comes from is in `GAITS` and `CUTS` at the top of `build.py` and, for the climbing clips, at the
-top of `climb.py` and, for the starts and stops, of `ground.py`, with the span cut out of each take; credits for the shipped file are in
+top of `climb.py` and, for the starts and stops, of `ground.py` and, for the arms of the forward gaits, of `swing.py`,
+with the span cut out of each take; credits for the shipped file are in
 `public/assets/characters/ATTRIBUTION.md`.
 
 The climbing clips are fitted to the hero's arms and legs, read from `public/assets/characters/arman.glb`, and to the holds
