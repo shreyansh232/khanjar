@@ -11,9 +11,9 @@ export const GROUND = {
   standing: 0.6,
   /** A start whose line the keys leave by this much is broken off, rad. */
   swerve: 0.45,
-  /** A start is over for a man who loses this much speed in it (he ran into something), m/s, counted once he faces */
+  /** A start is over for a man who loses this much speed in it (he ran into something), m/s, */
   checked: 1,
-  /** within this of the way he sets off, rad: until then he is still coming round. */
+  /** counted only once he faces within this of the way he sets off, rad: until then he is still coming round. */
   ahead: 0.7,
   /** Letting go faster than this is a stop worth showing; faster than `ran` a run's, than `sprinted` a sprint's, m/s. */
   stops: 1,
