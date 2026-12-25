@@ -44,6 +44,11 @@ export class PlayerFigure {
     });
   }
 
+  /** The animation he was last given. */
+  get showing(): AnimName | null {
+    return this.anim;
+  }
+
   /** Shows one frame of a scripted move. */
   act({ anim, clipTime, aimed, limbs, lunge, face = this.body.yaw }: ActionStep): void {
     if (clipTime === undefined) this.play(anim, { once: true, fade: 0.08 });

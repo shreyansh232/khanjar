@@ -70,6 +70,13 @@ export class Animator {
 
   get name(): AnimName { return this.current; }
 
+  /** Where in the stride his legs are, or were when they stopped stepping (0: the left foot lands). */
+  get stridePhase(): number { return this.gait.at; }
+
+  stepFrom(phase: number): void {
+    this.gait.enter(phase);
+  }
+
   get footing(): Footing { return OFF_HIS_FEET.has(this.current) ? 'none' : 'standing'; }
 
   /** His back is kept from bowing as deep as the clip has it. */
@@ -78,9 +85,12 @@ export class Animator {
   get aboutHisWay(): boolean { return GAITS.has(this.current); }
   /** Free to look about: he is not in the middle of a move that needs his whole body. */
   get atEase(): boolean {
-    const { overLegs, reels } = PLAYBACK[this.current] ?? {};
-    return GAITS.has(this.current) || !!overLegs || !!reels;
+    const { overLegs, reels, travels } = PLAYBACK[this.current] ?? {};
+    return GAITS.has(this.current) || !!overLegs || !!reels || !!travels;
   }
+
+  /** The clip itself starts and stops him, lean and all. */
+  get travels(): boolean { return PLAYBACK[this.current]?.travels === true; }
 
   /** Driven by a blow: where he goes is not his own doing. */
   get reeling(): boolean { return PLAYBACK[this.current]?.reels === true; }

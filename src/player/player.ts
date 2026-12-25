@@ -13,6 +13,7 @@ import { PlayerBody, RADIUS } from './body';
 import { SpringArmCamera } from './camera';
 import { ClimbLook } from './climbLook';
 import { PlayerFigure } from './figure';
+import { type Ground, GroundMoves } from './groundMoves';
 import { type LensGrid, sceneryOf } from './lensGrid';
 import {
   type Cushion, landingStagger, MOVE, type Vec2, gaitOfSpeed, inputDirection, turnToward, wrapAngle, yawOf,
@@ -46,6 +47,9 @@ export function createPlayer(ctx: GameContext, spawn: Vector3): Player {
 class PlayerController implements Player {
   private readonly body: PlayerBody;
   private readonly figure: PlayerFigure;
+  private readonly groundMoves: GroundMoves;
+  /** What the keys ask of his legs this frame; null while he is not walking or running. */
+  private asked: Ground | null = null;
   private readonly momentum = new Momentum();
   private readonly scenery: LensGrid | null;
   private readonly camera: SpringArmCamera;
@@ -66,6 +70,7 @@ class PlayerController implements Player {
   constructor(private readonly ctx: GameContext, spawn: Vector3) {
     this.body = new PlayerBody(spawn.clone(), ctx.collision);
     this.figure = new PlayerFigure(ctx, this.body);
+    this.groundMoves = new GroundMoves(this.figure);
     this.scenery = sceneryOf(ctx.scene, ctx.collision);
     this.camera = new SpringArmCamera(ctx.camera, ctx.collision.colliders, 0, this.scenery);
     this.camera.snap(this.position);
@@ -149,7 +154,8 @@ class PlayerController implements Player {
     else this.updateMove(dt);
 
     this.turning = dt > 0 ? wrapAngle(this.body.yaw - yawBefore) / dt : 0;
-    this.figure.move(this.currentGait, this.stance !== null);
+    if (!this.groundMoves.update(dt, this.asked)) this.figure.move(this.currentGait, this.stance !== null);
+    this.asked = null;
     this.figure.update(dt, this.stance);
     const { forward, strafe } = input.moveAxes();
     this.camera.update(dt, {
@@ -222,6 +228,10 @@ class PlayerController implements Player {
     const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
     if (body.lastWall) this.bump(vx, vz);
     this.currentGait = gaitOfSpeed(body.groundSpeed);
+    this.asked = {
+      speed: body.groundSpeed, moving, running, heading: body.yaw, off: moving ? Math.abs(wrapAngle(yawOf(dir.x, dir.z) - body.yaw)) : 0,
+      free: body.mode === 'ground' && !fighting && this.gathering <= 0, brake: accel,
+    };
     if (landing > 0) this.touchDown(landing, freeDown);
   }
 
@@ -239,8 +249,10 @@ class PlayerController implements Player {
     const speed = body.groundSpeed;
     if (speed < MOVE.walkSpeed * 0.5 || this.gathering > 0) return usual;
     const way = { x: body.velocity.x / speed, z: body.velocity.z / speed };
-    const room = roomToDrop((x, z, y) => this.ctx.collision.groundAt(x, z, y), body.position, way, stopLength(speed, usual));
-    const brake = brakeFor(speed, room, usual);
+    // In the open, left to himself, he pulls up over a stride or two; a drop ahead has him check as hard as ever.
+    const easy = usual === MOVE.brake ? MOVE.openBrake : usual;
+    const room = roomToDrop((x, z, y) => this.ctx.collision.groundAt(x, z, y), body.position, way, stopLength(speed, easy));
+    const brake = brakeFor(speed, room, room < Infinity ? usual : easy);
     if (brake > STOP.teeterFrom && room < Infinity && !this.teetering) this.character.flinch(way, STOP.teeterForce);
     this.teetering = brake > STOP.teeterFrom;
     return brake;

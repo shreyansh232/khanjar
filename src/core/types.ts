@@ -7,12 +7,15 @@ import type { Input } from './input';
 
 /** `climb` is one hand-over-hand hop (play once per hold); `hang` holds braced on a wall; `roll` breaks a hard landing. */
 export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die'
-  | CombatAnim | StoryAnim | MoveAnim;
+  | CombatAnim | StoryAnim | MoveAnim | GroundAnim;
 /**
  * `land` takes the weight of a hard landing: down on the knees and up again. On a wall, `hangFree` hangs with the legs
  * below him (under a deep eave) and `reachUpR` / `reachUpL` climb one hold up, that hand leading.
  */
 export type MoveAnim = 'land' | 'hangFree' | 'reachUpR' | 'reachUpL';
+/** Captured starts and stops, shown by the ground covered. A `Mirrored` one comes down on the other foot. */
+export type GroundAnim = 'startRun' | 'stopRun' | 'stopRunMirrored' | 'stopSprint' | 'stopSprintMirrored'
+  | 'stopWalk' | 'stopWalkMirrored';
 /** Cutscene poses: `kneel` crouches low beside someone, `talk` gestures while speaking. */
 export type StoryAnim = 'kneel' | 'talk';
 /**
@@ -78,6 +81,10 @@ export interface Character {
   standOn(ground: ((x: number, z: number, y: number) => number) | null, solid?: (x: number, y: number, z: number) => boolean): void;
   /** Called as each foot lands while he walks or runs, with his ground speed, m/s. */
   onFootfall(listener: (foot: 'left' | 'right', speed: number) => void): void;
+  /** Where in the stride his legs are, or were when a clip took them: 0 as the left foot lands, .5 about as the right does. */
+  readonly stridePhase: number;
+  /** When his legs next step, they take the stride up from `phase`. */
+  stepFrom(phase: number): void;
   /** Rocks the body away from a blow: `push` is the way it drives him (world, ground plane), `force` 1 for a solid cut. */
   flinch(push: { x: number; z: number }, force: number): void;
   /** Takes a landing at `impact` m/s in the knees. */

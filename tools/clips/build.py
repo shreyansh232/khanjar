@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python3 -I` leaves 
 
 from body import FINGERS
 from climb import TAKES, climb_clips
+from ground import TAKES as GROUND_TAKES, ground_clips
 from reshape import join, raise_hips, restride, smooth_loop
 from retarget import gait
 from skeleton import Rig
@@ -29,6 +30,7 @@ SOURCES = {
     'Neutral_SW.bvh': '07225ded6df11c4eb97a7b42e6121a9e985ae7e8d0f56f9ca971429f9c507ad9',
     'Neutral_SR.bvh': '804046d4d29109515fa3f6268f85873bab1dc3d08b87dabbe644eddbf00aec71',
     **TAKES,
+    **GROUND_TAKES,
 }
 
 FPS = 60
@@ -139,10 +141,13 @@ def main():
     args = arguments()
     builder = Builder(args.sources)
     climbing, timing = climb_clips(args.sources, HERO, builder.rig)
-    size, count = write_glb(args.output, builder.rig, DROPPED, {**builder.clips(), **climbing})
+    ground, travels = ground_clips(args.sources, HERO, builder.rig)
+    size, count = write_glb(args.output, builder.rig, DROPPED, {**builder.clips(), **climbing, **ground})
     print(f'{args.output}: {count} clips, {size} bytes')
     print('REACH_UP.R in src/characters/motion/climbClips.ts:')
     print(timing)
+    print('GROUND_CLIPS in src/characters/motion/groundClips.ts:')
+    print('\n'.join(travel.entry(name) for name, travel in travels.items()))
 
 
 if __name__ == '__main__':

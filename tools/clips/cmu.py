@@ -34,10 +34,11 @@ class Take:
         # Where each bone's joint lies from the one before it, at the capture's rest.
         self.offsets = {bone: capture.offsets[capture.idx[joint]] for bone, joint in JOINTS.items()}
 
-    def span(self, start, end, count, clock=lambda share: share):
+    def span(self, start, end, count, clock=lambda share: share, heading=None):
         """
-        `count` moments from `start` to `end` s, smoothed and turned so that on average he faces +Z. They are evenly
-        spaced, or at the shares of the span that `clock` makes of even ones.
+        `count` moments from `start` to `end` s, smoothed and turned so that on average he faces +Z, or so that
+        `heading` (rad about +Y, from +Z) becomes +Z. They are evenly spaced, or at the shares of the span that `clock`
+        makes of even ones.
         `places[bone]` is (count, 3) in metres, `turns[bone]` (count, 4) in the world.
         """
         first, last = int(start * FPS) - JITTER, int(np.ceil(end * FPS)) + JITTER + 1
@@ -50,7 +51,9 @@ class Take:
             return even[i] + (even[i + 1] - even[i]) * k
 
         places, turns = sample(self.places), qnorm(sample(self.turns))
-        facing = qrot(turns[:, 0], np.array([0, 0, 1.]))
-        unturn = yaw_turn(-np.arctan2(facing[:, 0].mean(), facing[:, 2].mean()))
+        if heading is None:
+            facing = qrot(turns[:, 0], np.array([0, 0, 1.]))
+            heading = np.arctan2(facing[:, 0].mean(), facing[:, 2].mean())
+        unturn = yaw_turn(-heading)
         return SimpleNamespace(places={bone: qrot(unturn, places[:, i]) for i, bone in enumerate(JOINTS)},
                                turns={bone: qmul(unturn, turns[:, i]) for i, bone in enumerate(JOINTS)})

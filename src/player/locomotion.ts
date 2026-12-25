@@ -19,6 +19,8 @@ export const MOVE = {
   accel: 17,
   accelFade: 0.6,
   brake: 13,
+  /** Letting go of a walk or run in the open he takes his last strides to pull up, braking only this hard. */
+  openBrake: 9,
   /** Running back the way he came: past this angle (rad) and speed he plants a foot and brakes hard before he turns. */
   plantAngle: 2.2,
   plantSpeed: 2.6,

@@ -84,6 +84,17 @@ export class GaitBlend {
     this.forward = [WALKS[walk] ?? WALKS.Walk_Fwd!, JOG_SLOW];
   }
 
+  get at(): number {
+    return this.phase;
+  }
+
+  /** The legs take the stride up from here, in full step: a clip has brought them to it. */
+  enter(phase: number): void {
+    this.phase = phase;
+    this.stepping = 1;
+    this.resting = true;
+  }
+
   /** Another move has the legs: when they step again they start at the pace of the moment (an inertial blend hides it). */
   rest(): void {
     this.resting = true;
