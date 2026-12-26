@@ -37,6 +37,8 @@ export class PlayerControl {
   striking = false;
   /** A started strike can't be abandoned until its blade lands (a counter or finisher holds his victim). */
   private committed = false;
+  /** The man seized for a killing blow that is under way. */
+  private seized: Combatant | null = null;
   private bladeLanded = false;
   private sinceDodge = Infinity;
   /** Seconds the guard has been down. */
@@ -89,6 +91,8 @@ export class PlayerControl {
     this.arena.blockedFor += dt;
     this.arena.sinceStrained += dt;
     if (player.mode !== 'action' || this.arena.rocked) {
+      // His move is over: struck, dead or done. A man it has not killed is not held any longer.
+      this.letGo();
       this.striking = false;
       this.arena.blocking = this.arena.rocked = false;
     }
@@ -107,6 +111,18 @@ export class PlayerControl {
     this.readButtons(inFight);
     // After the buttons, so a dodge pressed this frame protects against a blow landing this frame.
     this.arena.invulnerable = dodgeProtects(this.sinceDodge);
+  }
+
+  /** Holds `foe` still for a killing blow. */
+  private seize(foe: Combatant): void {
+    foe.fighter.seize();
+    this.seized = foe;
+  }
+
+  /** Lets go of the man seized, if the blow has not ended him. */
+  letGo(): void {
+    this.seized?.fighter.letGo();
+    this.seized = null;
   }
 
   private readButtons(inFight: boolean): void {
@@ -183,7 +199,7 @@ export class PlayerControl {
 
   /** Finisher on a weakened enemy, or a chain kill during a streak: certain and cinematic. */
   private killingMove(foe: Combatant, how: 'finisher' | 'streak'): void {
-    foe.fighter.seize();
+    this.seize(foe);
     this.arena.chain.break();
     const streak = how === 'streak';
     const quick = this.arena.weapon === 'khanjar';
@@ -204,7 +220,7 @@ export class PlayerControl {
     const { weapon } = this.arena;
     const kills = foe.fighter.fallsToCounter(this.arena.blockedFor);
     const cut: PlayerStrike = kills ? this.certain('counter') : { weapon, damage, how: 'strike', certain: false, opens: true, force, drive };
-    foe.fighter.seize();
+    this.seize(foe);
     this.arena.lock = foe;
     this.arena.blocking = false;
     events.emit('counter', { at: chest(foe.position), weapon, archetype: foe.archetype, kills });
