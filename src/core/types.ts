@@ -7,7 +7,9 @@ import type { Input } from './input';
 
 /** `climb` is one hand-over-hand hop (play once per hold); `hang` holds braced on a wall; `roll` breaks a hard landing. */
 export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'hang' | 'roll' | 'stab' | 'die'
-  | CombatAnim | StoryAnim | MoveAnim | GroundAnim;
+  | CombatAnim | StoryAnim | MoveAnim | GroundAnim | VaultAnim;
+/** Over something at a run, named by the leg that leads; with `Hand`, a hand on its top. */
+export type VaultAnim = 'vaultR' | 'vaultL' | 'vaultHandR' | 'vaultHandL';
 /**
  * `land` takes the weight of a hard landing: down on the knees and up again. On a wall, `hangFree` hangs with the legs
  * below him (under a deep eave), `reachUpR` / `reachUpL` climb one hold up, that hand leading, and `shimmy…` take a
@@ -41,6 +43,8 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   ease?: number;
   /** The same for each limb by itself. */
   share?: Partial<Record<'handL' | 'handR' | 'footL' | 'footR', number>>;
+  /** Limbs given a share are that far on their points at once: the move times its holds itself. */
+  firm?: boolean;
   /** A cut that lands is turned this much (0..1) onto the man in front of him. */
   aimed?: number;
   /**
@@ -149,6 +153,8 @@ export interface Player {
   readonly controlYaw: number;
   readonly mode: PlayerMode;
   readonly gait: Gait;
+  /** A hand of his is on a wall, a ledge or an edge he is getting over: nothing can be held in it. */
+  readonly clinging: boolean;
   /** True while standing on a building roof or plank. */
   readonly onRoof: boolean;
   /** What the feet are on (for footstep sounds). */

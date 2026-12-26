@@ -67,6 +67,18 @@ export const CLIMB_SCENARIOS = {
   /** Hand over hand along a course, to the right and to the left. */
   ...views('shimmy', alongCourse('KeyD')),
   ...views('shimmyleft', alongCourse('KeyA')),
+  /** With the talwar drawn: up to a course, along it, let go, and down on his feet. */
+  ...views('armed', {
+    ...bigWall, setup: async (g) => { await curtain(g); await g.page.keyboard.press('KeyQ'); },
+    from: null, lead: 0.25, frames: 24, cols: 8, release: (p) => p.position.y > 3.5,
+    during: changeKeys({ 12: { press: ['KeyD'] }, 15: { lift: ['KeyD'] }, 17: { press: ['KeyC'] }, 18: { lift: ['KeyC'] } }),
+  }),
+  /** On a stall's awning: standing by the house, a walk to its lip, and back. */
+  awning: {
+    ...base, setup: (g) => g.run(() => window.__khanjar.player.teleport(-3.8, 3, -24, -Math.PI / 2)), still: true,
+    side: Math.PI / 2, distance: 4.5, ahead: -0.6, lookUp: 0.4, view: 2.2, width: 520, height: 440, lead: 0.8, step: 0.2, cols: 6,
+    frames: 18, during: changeKeys({ 2: { press: ['KeyS'] }, 7: { lift: ['KeyS'] }, 10: { press: ['KeyW'] }, 15: { lift: ['KeyW'] } }),
+  },
   /** To and fro without letting go between: the other key held while he is still on his way. */
   ...views('shimmyturn', { ...alongCourse('KeyD'), during: changeKeys({ 6: { press: ['KeyD'] }, 10: { lift: ['KeyD'], press: ['KeyA'] }, 15: { lift: ['KeyA'] } }) }),
   ...views('shimmyfree', alongChhajja('KeyD')),

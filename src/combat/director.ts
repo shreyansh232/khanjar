@@ -48,6 +48,8 @@ export class Combat implements CombatView {
   private readonly enemyControl: EnemyControl;
   private readonly rangedFire: Ranged;
   private fighting = false;
+  /** His hands have been on stone since he last stood on his feet: the blades stay where they ride. */
+  private stowed = false;
   /** Who the strike prompt is about (highlighted with a ring), or null. */
   private promptVictim: Victim | null = null;
 
@@ -88,6 +90,7 @@ export class Combat implements CombatView {
     this.arena.vitals.tick(dt, !this.fighting);
     this.player.stance = this.fighting && this.player.mode !== 'dead'
       ? { face: this.arena.lock?.position ?? null, threats: this.arena.fighters.map((f) => f.position) } : null;
+    this.stowed = this.player.clinging || (this.stowed && this.player.mode !== 'ground');
     this.armory.show(this.grip());
     const lock = this.fighting ? this.arena.lock : null;
     const { markMeant } = this.arena;
@@ -162,6 +165,8 @@ export class Combat implements CombatView {
   }
 
   private grip(): Grip {
+    // A blow struck on the way down still shows its blade.
+    if (this.stowed && !this.playerControl.striking) return 'none';
     if (this.arena.weapon === 'sword') return 'talwar';
     return this.fighting || this.playerControl.striking ? 'khanjar' : 'none';
   }

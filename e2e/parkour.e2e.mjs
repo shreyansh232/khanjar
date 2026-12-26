@@ -189,7 +189,8 @@ try {
   await page.keyboard.press('Space');
   const stallRoof = await game.until((s) => s.onRoof, 10);
   await page.keyboard.up('KeyW');
-  check('a stall can be scrambled onto', Math.abs(onStall.y - 2.3) < 0.05, onStall);
+  // On its awning, which rises from 2.2 m at the lip to 2.44 m against the house.
+  check('a stall can be scrambled onto', onStall.y > 2.25 && onStall.y < 2.45, onStall);
   check('from the stall the facade climbs to the roof', stallRoof.onRoof && Math.abs(stallRoof.y - 7) < 0.05, stallRoof);
 
   // Free-run down: Shift + C walking off a roof edge lowers over the parapet into a hang, then climbs down

@@ -7,6 +7,9 @@ import type { Vec2 } from './locomotion';
 export const PARKOUR = {
   /** How far ahead (from the body's edge) the runner looks for walls and obstacles, m. */
   probe: 0.6,
+  /** From this high he puts a hand on the top as he vaults, and takes off from further out, to be up before he gets there, m. */
+  handFrom: 0.8,
+  probeHigh: 1.25,
   /** Everything a vault can cross or land beside is within this far of the runner, m. */
   senseRadius: 4.5,
   /** Obstacles whose top is between these heights above the feet are vaulted. */
@@ -14,7 +17,6 @@ export const PARKOUR = {
   vaultMax: 1.35,
   /** Obstacles deeper than this he gets onto instead of over, m. */
   vaultMaxDepth: 2.6,
-  vaultTime: 0.42,
   /** A roof edge counts once the ground just ahead drops by at least this much, m. */
   edgeDrop: 1.2,
   /** Free-run leap off an edge: forward speed and launch speed, m/s. */
@@ -65,19 +67,45 @@ export function wallAhead(colliders: readonly Collider[], pos: Vec3, dir: Vec2, 
   return null;
 }
 
+/** What a vault goes over, as measured from where it starts. */
+export interface Obstacle {
+  /** Its near and far sides along the way, m. */
+  near: number;
+  far: number;
+  /** Its top over his feet, and how far it reaches to the left and the right of his line, m. */
+  top: number;
+  left: number;
+  right: number;
+}
+
+export interface VaultLanding extends Vec3 {
+  over: Obstacle;
+}
+
+/** The sides of `box`, seen along `dir` from `pos`; `far` as `depthAlong` has it. */
+function measure(box: Box3, pos: Vec3, dir: Vec2, far: number): Obstacle {
+  const enter = (lo: number, hi: number, p: number, d: number): number => (Math.abs(d) > 1e-3 ? ((d > 0 ? lo : hi) - p) / d : -Infinity);
+  const near = Math.max(enter(box.min.x, box.max.x, pos.x, dir.x), enter(box.min.z, box.max.z, pos.z, dir.z));
+  // To his left is (dir.z, -dir.x).
+  const across = [box.min.x, box.max.x].flatMap((x) => [box.min.z, box.max.z].map((z) => (x - pos.x) * dir.z - (z - pos.z) * dir.x));
+  return { near: Math.min(far, Math.max(0, near)), far, top: box.max.y - pos.y, left: Math.max(...across), right: -Math.min(...across) };
+}
+
 /**
  * Where a vault over the low obstacle ahead lands: on its far side. Null when there is none, or it is too long to
  * clear (a cart taken lengthwise) or backs onto a wall: he gets onto those (topEdge.ts). Only props are vaulted.
  */
-export function vaultLanding(colliders: readonly Collider[], pos: Vec3, dir: Vec2, radius: number): Vec3 | null {
+export function vaultLanding(colliders: readonly Collider[], pos: Vec3, dir: Vec2, radius: number): VaultLanding | null {
   for (const c of colliders) {
-    if (c.climbable || !bodyWidthHits(c.box, pos, dir, radius + PARKOUR.probe, radius)) continue;
     const rise = c.box.max.y - pos.y;
-    if (rise < PARKOUR.vaultMin || rise > PARKOUR.vaultMax) continue;
+    if (c.climbable || rise < PARKOUR.vaultMin || rise > PARKOUR.vaultMax) continue;
+    // The longer look is a second point, so that what is thin and already close is not looked past.
+    const probes = rise >= PARKOUR.handFrom ? [PARKOUR.probe, PARKOUR.probeHigh] : [PARKOUR.probe];
+    if (!probes.some((probe) => bodyWidthHits(c.box, pos, dir, radius + probe, radius))) continue;
     const depth = depthAlong(c.box, pos, dir, radius);
     const beyond = ahead(pos, dir, depth + radius * 2 + 0.25);
     const blocked = colliders.some((o) => o !== c && containsXZ(o.box, beyond) && o.box.max.y > pos.y + 0.3);
-    if (depth <= PARKOUR.vaultMaxDepth && !blocked) return { x: beyond.x, y: pos.y, z: beyond.z };
+    if (depth <= PARKOUR.vaultMaxDepth && !blocked) return { x: beyond.x, y: pos.y, z: beyond.z, over: measure(c.box, pos, dir, depth) };
   }
   return null;
 }
