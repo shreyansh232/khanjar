@@ -50,23 +50,31 @@ try {
 
   // Suspicion fills twice as fast inside: a sentry watching the player 8 m off, in each place. Each meter is read
   // after the same half second of game time, stepped in the page from a fresh guard, so load cannot move it.
-  const meter = async (px, pz, gx, gz) => {
+  const [STREET_GUARD, SENTRY] = [0, 4]; // the first four of the garrison walk the bazaar
+  const meter = async (who, px, pz, gx, gz) => {
     await fresh({ blind: false });
-    await run(() => window.__khanjar.mission.guards.forEach((g, i) => { if (i !== 0) { g.__u ??= g.update; g.update = () => undefined; g.position.set(300 + i, 0, 300); } }));
+    await run((who) => window.__khanjar.mission.guards.forEach((g, i) => {
+      g.__u ??= g.update;
+      g.update = i === who ? g.__u : () => undefined;
+      if (i !== who) g.position.set(300 + i, 0, 300);
+    }), who);
     await at(px, 0, pz, NORTH);
-    return run(([gx, gz, px, pz]) => {
+    return run(([who, gx, gz, px, pz]) => {
       const { mission, player } = window.__khanjar;
-      const g = mission.guards[0];
+      const g = mission.guards[who];
       g.reset();
       g.position.set(gx, 0, gz); g.faceToward({ x: px, z: pz }, 100); g.act = () => undefined;
       for (let step = 0; step < 30; step++) { player.update(1 / 60); mission.update(1 / 60); }
       return g.detection;
-    }, [gx, gz, px, pz]);
+    }, [who, gx, gz, px, pz]);
   };
-  const open = await meter(-50, -40, -50, -32);
-  const fort = await meter(-100, -3, -100, 5);
+  const open = await meter(SENTRY, -50, -40, -50, -32);
+  const fort = await meter(SENTRY, -100, -3, -100, 5);
   const ratio = fort / open;
   check('detection fills twice as fast inside the restricted area', open > 0.05 && open < 0.2 && ratio > 1.9 && ratio < 2.1, { open, fort, ratio });
+  const passing = await meter(STREET_GUARD, -50, -40, -50, -32);
+  const trespassing = await meter(STREET_GUARD, -100, -3, -100, 5);
+  check('to the street watch he is a passer-by in the open, and none on the qila’s ground', passing === 0 && Math.abs(trespassing - fort) < 0.01, { passing, trespassing, fort });
 
   // --- Porters and blending ---------------------------------------------------------------------------------------------------
   await fresh();

@@ -91,7 +91,7 @@ play-through: under 10 minutes is not done. Whether the prologue stays as long a
 ## Run / verify
 ```sh
 npm install && npm run dev
-npm run typecheck && npm test          # 1899 unit tests
+npm run typecheck && npm test          # 1904 unit tests
 npm run test:e2e                       # 15 suites in headless Chrome on the Mac's graphics card, about 25 minutes one after the other
 node e2e/tools/filmstrip.mjs <scenario> [--out=<dir>]     # film-<scenario>.png, .mp4, -slow.mp4 (e2e/shots); --world keeps the town
 node e2e/tools/compare.mjs <scenario> <todayDir> <newDir> # the same move from two such folders, side by side

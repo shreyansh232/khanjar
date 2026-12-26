@@ -52,8 +52,8 @@ export interface PlayerSighting {
   scene?: boolean;
   /** Multiplies how fast suspicion fills (trespassers in the fort are read more sharply); 1 when absent. */
   rateScale?: number;
-  /** The mark is dead and every man is looking for him: nowhere is he a passer-by. */
-  wanted?: boolean;
+  /** He is where he must not be, or the mark is dead and every man looks for him: to nobody is he a passer-by. */
+  suspect?: boolean;
 }
 
 /** Optional extras: a post guard stands still facing `facing`; archers share a `volley`, hunters a `posse`. */
@@ -300,7 +300,7 @@ export class Guard implements GuardView, Combatant, Watchman {
     return this.brain.state === 'alert' || this.brain.state === 'search' ? 'talwar' : 'spear';
   }
 
-  private perceive({ player, blended, watching, rateScale, wanted }: PlayerSighting, dt: number): Perception {
+  private perceive({ player, blended, watching, rateScale, suspect }: PlayerSighting, dt: number): Perception {
     const playerPos = { x: player.position.x, y: player.position.y, z: player.position.z };
     const eye = EYE.copy(this.position);
     eye.y += EYE_HEIGHT;
@@ -309,7 +309,7 @@ export class Guard implements GuardView, Combatant, Watchman {
     const visible = watching && inViewCone(this.position, this.facing, playerPos)
       && this.ctx.collision.lineOfSight(eye, chest);
     const hunting = this.brain.state === 'alert' || this.brain.state === 'search';
-    const passerBy = this.ofTheStreet && !wanted && !hunting;
+    const passerBy = this.ofTheStreet && !suspect && !hunting;
     const rate = visible
       ? detectionRate({ distance: eye.distanceTo(chest), gait: player.gait, mode: player.mode, onRoof: player.onRoof, blended, passerBy })
         * (rateScale ?? 1) * sightRamp(this.sightTime, eye.distanceTo(chest))

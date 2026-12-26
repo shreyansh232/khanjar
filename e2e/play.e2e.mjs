@@ -254,7 +254,8 @@ try {
   const after = await run(() => window.__khanjar.mission.guards[0].detection);
   check('guard detection rises in plain sight', after > before, `${before.toFixed(2)} -> ${after.toFixed(2)}`);
   const alerted = () => run(() => window.__khanjar.mission.guards.some((g) => g.state === 'alert'));
-  for (let i = 0; i < 15 && !(await alerted()); i++) await advance(0.2);
+  // The street watch is slow to mind a man who only stands there.
+  for (let i = 0; i < 60 && !(await alerted()); i++) await advance(0.2);
   check('guard becomes alerted', await alerted());
   await page.waitForTimeout(300);
   await shot('08-hunted.png');
