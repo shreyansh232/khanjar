@@ -1,6 +1,6 @@
 // The page's side of the film tool (filmstrip.mjs). Vite serves it into the running game, so it shares the game's three.
 // It takes over the screen's clock, sets the camera and clears the stage, and hands back one picture at a time.
-import { GridHelper, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
+import { Box3, BoxGeometry, GridHelper, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three';
 
 export const PICTURES_PER_SECOND = 60;
 const PICTURE_MS = 1000 / PICTURES_PER_SECOND;
@@ -44,6 +44,18 @@ export function advanceUntil(source, limit = 20) {
 }
 
 const fromText = (source) => new Function('player', `return (${source})(player)`);
+
+/** A crate in his way, `ahead` m in front of him: solid, and unnamed, so that a bare stage keeps it. */
+export function crate({ ahead, height, deep, width = 1.2 }) {
+  const { player, collision } = window.__khanjar;
+  const { x, y, z } = player.position;
+  const box = new Box3(new Vector3(x - width / 2, y, z + ahead), new Vector3(x + width / 2, y + height, z + ahead + deep));
+  collision.add(box, false, 'goods');
+  const mesh = new Mesh(new BoxGeometry(width, height, deep), new MeshStandardMaterial({ color: '#6e4b30', roughness: 1 }));
+  box.getCenter(mesh.position);
+  mesh.castShadow = mesh.receiveShadow = true;
+  player.character.root.parent.add(mesh);
+}
 
 /** Sets the stage for a scenario: who and what stays in view, and where the camera stands. */
 export function dress({ fight, bare, camera }) {

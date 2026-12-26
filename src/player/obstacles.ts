@@ -1,9 +1,9 @@
 // What stands in a runner's way, and the move that deals with it: over it, up onto it, or down off a roof.
 import type { Collider, CollisionWorld } from '../core/collision';
 import { events } from '../core/events';
-import type { PlayerAction } from '../core/types';
-import { vault } from './actions';
+import type { Character, PlayerAction } from '../core/types';
 import { type PlayerBody, RADIUS } from './body';
+import { jumpOver } from './jumpOver';
 import type { Vec2 } from './locomotion';
 import { edgeAhead, PARKOUR, vaultLanding } from './parkour';
 import { scramble } from './scramble';
@@ -13,14 +13,18 @@ import type { WallClimbing } from './wallClimbing';
 export class Obstacles {
   constructor(private readonly collision: CollisionWorld, private readonly body: PlayerBody, private readonly climbing: WallClimbing) {}
 
-  /** The move over what is low ahead of him; null when there is nothing to go over. */
-  over(dir: Vec2): PlayerAction | null {
+  /**
+   * The move over what is low ahead of him; null when there is nothing to go over. He leads with the leg that is not
+   * the one he stands on in `legs`' stride, and his stride goes on from the one he comes down on.
+   */
+  over(dir: Vec2, legs: Pick<Character, 'stridePhase' | 'stepFrom'>): PlayerAction | null {
     const p = this.body.position;
     const landing = vaultLanding(this.reachable(), p, dir, RADIUS);
     if (!landing) return null;
-    const rise = this.collision.groundAt(p.x + dir.x * 0.9, p.z + dir.z * 0.9, p.y + 2) - p.y;
     events.emit('vault', { at: p.clone() });
-    return vault(p.clone(), landing, Math.max(0, rise));
+    // The first half of the stride follows the left foot's landing.
+    const lead = legs.stridePhase < 0.5 ? 'r' : 'l';
+    return jumpOver(p.clone(), landing, this.body.groundSpeed, lead, () => legs.stepFrom(lead === 'r' ? 0.5 : 0));
   }
 
   /**

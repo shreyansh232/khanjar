@@ -127,8 +127,9 @@ export class LimbPins {
       const planted = this.footOn(key, limb, share, dt);
       const target = targets?.[key] ?? planted;
       const wanted = target ? share ?? targets?.ease ?? 1 : 0;
-      // A clip's climb times its limbs itself, as long as they can reach.
+      // A clip's climb times its limbs itself, as long as they can reach; another move may time them too.
       if (wall && share !== undefined) grip.on = limb && target ? this.inReach(key, limb, target, wanted, dt) : wanted;
+      else if (targets?.firm && share !== undefined) grip.on = wanted;
       else grip.on = wanted > grip.on ? Math.min(wanted, grip.on + HOLD_IN * dt) : Math.max(wanted, grip.on - HOLD_OUT * dt);
       if (!limb) continue;
       if (grip.on > 0) {

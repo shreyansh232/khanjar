@@ -1,7 +1,7 @@
-// Timed, scripted moves that take control of the body: the landing roll, the vault, and the leap
-// strike (dropping onto someone from above). Melee moves live in combatMoves.ts.
+// Timed, scripted moves that take control of the body: the landing roll and the leap strike (dropping onto someone from
+// above). Melee moves live in combatMoves.ts, getting over things in jumpOver.ts.
 import type { AnimName, PlayerAction } from '../core/types';
-import { arcPoint, PARKOUR, type Vec3 } from './parkour';
+import { arcPoint, type Vec3 } from './parkour';
 
 /** Landing roll length, s; falls faster than ROLL_IMPACT (m/s) while moving end in a roll. */
 export const ROLL_TIME = 0.75;
@@ -38,17 +38,6 @@ export function buckle(seconds: number): PlayerAction {
     update(dt) {
       time += dt;
       return { position: null, anim: 'land', done: time >= seconds };
-    },
-  };
-}
-
-/** A quick hop over a low obstacle (or, taking `time`, a scramble up onto a tall one). */
-export function vault(from: Vec3, to: Vec3, rise: number, time: number = PARKOUR.vaultTime): PlayerAction {
-  let t = 0;
-  return {
-    update(dt) {
-      t = Math.min(1, t + dt / time);
-      return { position: arcPoint(from, to, t, rise + 0.25), anim: 'jump', done: t >= 1 };
     },
   };
 }

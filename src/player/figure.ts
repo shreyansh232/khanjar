@@ -12,7 +12,7 @@ import { WallHand } from './wallHand';
 const GAZE_DISTANCE = 12;
 const ENEMY_FACE = 1.5;
 /** Seconds each change of motion blends over; anything not named takes its time. */
-const FADES: Partial<Record<AnimName, number>> = { jump: 0.13, run: 0.16 };
+const FADES: Partial<Record<AnimName, number>> = { jump: 0.13, run: 0.16, vaultR: 0.1, vaultL: 0.1, vaultHandR: 0.1, vaultHandL: 0.1 };
 
 const GAZE = new Vector3();
 
@@ -52,7 +52,7 @@ export class PlayerFigure {
   /** Shows one frame of a scripted move. */
   act({ anim, clipTime, aimed, limbs, lunge, face = this.body.yaw }: ActionStep): void {
     if (clipTime === undefined) this.play(anim, { once: true, fade: 0.08 });
-    else this.show(anim, clipTime, 0.2);
+    else this.show(anim, clipTime, FADES[anim] ?? 0.2);
     this.aimed = aimed;
     this.held = limbs;
     if (lunge) this.character.lunge({ x: Math.sin(face) * lunge.metres, z: Math.cos(face) * lunge.metres, left: lunge.left, into: lunge.into });

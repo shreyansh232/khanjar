@@ -56,6 +56,10 @@ export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
   stopSprintMirrored: { travels: true },
   stopWalk: { travels: true },
   stopWalkMirrored: { travels: true },
+  vaultR: { travels: true },
+  vaultL: { travels: true },
+  vaultHandR: { travels: true },
+  vaultHandL: { travels: true },
 };
 
 /** What the raised arms and the torso take from a move laid over stepping legs. */

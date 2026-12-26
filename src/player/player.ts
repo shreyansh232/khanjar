@@ -294,7 +294,7 @@ class PlayerController implements Player {
   }
 
   private tryOver(dir: Vec2): boolean {
-    const over = this.obstacles.over(dir);
+    const over = this.obstacles.over(dir, this.character);
     if (over) this.startAction(over, true);
     return over !== null;
   }
