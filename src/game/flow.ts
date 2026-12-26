@@ -51,7 +51,7 @@ const PORTERS_TALK = LEADS.find((l) => l.reveals === 'clerk')!;
 /** What the bird sees. */
 const SEEN_FROM_ABOVE: readonly WayIn[] = ['gate', 'drain', 'wall', 'skylight'];
 const WAYS_TO_GO: Record<StepId, readonly Exclude<Revealed, 'clerk' | 'court'>[]> = {
-  overlook: [], clerk: [], follow: [], courtyard: [], chase: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['drain', 'wall', 'skylight', 'key'], // the gate is where the contract points
+  overlook: [], pigeon: [], clerk: [], follow: [], courtyard: [], chase: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['drain', 'wall', 'skylight', 'key'], // the gate is where the contract points
   palace: ['skylight', 'key', 'cells'], strike: ['skylight'], getOut: [], home: [],
 };
 /** Suspicion above this ends any overhearing, and any quiet moment. */

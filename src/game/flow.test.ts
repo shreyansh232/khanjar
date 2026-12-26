@@ -5,8 +5,8 @@ import { Eavesdrop } from './eavesdrop';
 import type { Optional } from './fortRules';
 import { LEADS } from './leads';
 import { Lessons, LESSONS, type Moment } from './lessons';
-import { Steps } from './objectives';
-import { GATE_FRONT, MAIDAN, OVERLOOK, wayInAt } from './places';
+import { goalOf, STEPS, Steps } from './objectives';
+import { GATE_FRONT, MAIDAN, OVERLOOK, PIGEON_BASKET, wayInAt } from './places';
 import { closing, Ledgerbook, rows } from './record';
 import { helped, hearsAfter, Rouse, searchesAt, type Death } from './rouse';
 
@@ -45,6 +45,15 @@ describe('the steps of the contract', () => {
   it('let the overlook be passed by', () => {
     steps.reset();
     expect(at({ x: -40, y: 0, z: 0 }, { ...before, overlooked: false })).toBe('clerk');
+  });
+  it('say to let the pigeon go from the moment he is on the high roof until it has flown, or he walks on', () => {
+    steps.reset();
+    const unflown = { ...before, overlooked: false };
+    expect(at({ ...OVERLOOK }, unflown)).toBe('pigeon');
+    expect(at(spawn, unflown)).toBe('pigeon');
+    expect(goalOf(STEPS.pigeon, OVERLOOK)).toEqual({ at: PIGEON_BASKET, label: 'Let the pigeon go' });
+    expect(goalOf(STEPS.pigeon, spawn)?.label).toBe('Climb here');
+    expect(at({ x: -40, y: 0, z: 0 }, unflown)).toBe('clerk');
   });
   it('stay with the clerk until Arman has the pass, wherever he walks', () => {
     steps.reset();

@@ -10,6 +10,8 @@ export interface Place { readonly x: number; readonly y: number; readonly z: num
 export const OVERLOOK = { x: -26.4, y: 8, z: -20, radius: 2.6 } as const;
 /** The wall that goes up to it: the last house on the west side of the bazaar street, two roofs away. */
 export const WAY_UP: Place = { x: -4.2, y: 1.4, z: -32 };
+/** Up on it: anywhere on the roof the basket stands on. */
+export const onTheHighRoof = ({ x, y, z }: Place): boolean => y > 7.5 && x >= -28 && x <= -16 && z >= -26 && z <= -14;
 /** Where the basket with the Qasid's pigeon stands on it. */
 export const PIGEON_BASKET: Place = { x: -27.2, y: 8, z: -20.6 };
 

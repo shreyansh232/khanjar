@@ -2,9 +2,9 @@
 // turning back for something never unsays what was reached. The clerk's pass is a thing done, not a place reached:
 // without it the contract stays with the clerk, wherever Arman walks. Pure: the mission feeds it facts.
 import type { MissionState } from '../core/types';
-import { GATE_FRONT, inPalace, insideWalls, LOFT, MAIDAN, onTheMaidan, onTheRoad, OVERLOOK, WAY_UP, type Place } from './places';
+import { GATE_FRONT, inPalace, insideWalls, LOFT, MAIDAN, onTheHighRoof, onTheMaidan, onTheRoad, OVERLOOK, PIGEON_BASKET, WAY_UP, type Place } from './places';
 
-export type StepId = 'overlook' | 'clerk' | 'follow' | 'courtyard' | 'chase' | 'approach' | 'enter' | 'palace' | 'strike' | 'getOut' | 'home';
+export type StepId = 'overlook' | 'pigeon' | 'clerk' | 'follow' | 'courtyard' | 'chase' | 'approach' | 'enter' | 'palace' | 'strike' | 'getOut' | 'home';
 
 export interface Step {
   readonly id: StepId;
@@ -19,6 +19,10 @@ export const STEPS: Record<StepId, Step> = {
   overlook: {
     id: 'overlook', title: 'The high roof', text: 'Climb to the high roof at the end of the bazaar and look over the qila.',
     goal: { at: { ...OVERLOOK }, label: 'High roof' },
+  },
+  pigeon: {
+    id: 'pigeon', title: 'The pigeon', text: 'Let the pigeon go. Its basket is by the edge.',
+    goal: { at: PIGEON_BASKET, label: 'Let the pigeon go' },
   },
   clerk: {
     id: 'clerk', title: 'The man with the passes', text: 'Rai Mukund’s clerk writes the passes. Find out who he is.',
@@ -40,10 +44,10 @@ const UP = 3;
 
 /** Where to go for `step` from `at`: a roof begins at the wall that can be climbed. */
 export function goalOf(step: Step, at: Place): Step['goal'] {
-  return step.id === 'overlook' && at.y < UP ? { at: WAY_UP, label: 'Climb here' } : step.goal;
+  return (step.id === 'overlook' || step.id === 'pigeon') && at.y < UP ? { at: WAY_UP, label: 'Climb here' } : step.goal;
 }
 
-const BEFORE: readonly StepId[] = ['overlook', 'clerk', 'follow', 'courtyard', 'approach', 'enter', 'palace', 'strike'];
+const BEFORE: readonly StepId[] = ['overlook', 'pigeon', 'clerk', 'follow', 'courtyard', 'approach', 'enter', 'palace', 'strike'];
 /** The mark is shown from the moment Arman is inside with him. */
 const MARK_KNOWN: ReadonlySet<StepId> = new Set(['palace', 'strike']);
 
@@ -92,7 +96,8 @@ function stepAt({ at, overlooked, marked, atCourt, hasPass }: Facts): StepId {
   if (!hasPass) {
     if (atCourt) return 'courtyard';
     if (marked) return 'follow';
-    return overlooked || onTheRoad(at) ? 'clerk' : 'overlook';
+    if (overlooked || onTheRoad(at)) return 'clerk';
+    return onTheHighRoof(at) ? 'pigeon' : 'overlook';
   }
   if (inPalace(at)) return 'strike';
   if (insideWalls(at)) return 'palace';

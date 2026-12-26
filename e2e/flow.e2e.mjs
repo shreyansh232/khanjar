@@ -63,6 +63,9 @@ try {
   await game.waitGame(0.3);
   const top = await game.holdUntil(freerun, (s) => s.x < -18 && s.y > 7.8 && s.mode === 'ground', 8);
   check('two leaps over the alleys lead to the high roof', second.y > 6.8 && top.x < -18 && top.y > 7.8, { second, top });
+  const arrived = await hear((s) => s.step === 'pigeon', 2);
+  const marker = await run(() => document.querySelector('.kh-safehouse:not(.kh-hidden) .kh-marker-label')?.textContent ?? null);
+  check('on the high roof the thing to do is let the pigeon go, and the mark is on its basket', /Let the pigeon go\. Its basket is by the edge\./.test(arrived.objective ?? '') && /Let the pigeon go/.test(marker ?? ''), { arrived, marker });
   await at(-26, 8, -21.4, NORTH);
   const offer = await hear((s) => /pigeon/i.test(s.action ?? ''), 2);
   await game.shot('f02-overlook.png');
