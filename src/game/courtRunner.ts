@@ -11,6 +11,8 @@ const RUN = 3;
 const CLIMB = 2.6;
 const WALK = 1.6;
 const FACING_WALL = Math.PI;
+/** Off his bale and on the ground: a fall may end a hair over it, m. */
+const DOWN = 0.01;
 
 type Stage = 'sitting' | 'crossing' | 'climbing' | 'leaving' | 'gone';
 
@@ -48,7 +50,7 @@ export class CourtRunner {
         return;
       case 'crossing':
         body.animate('run');
-        if (body.stepAlongRoute(p2(COURT.wallFoot), RUN, dt) && position.y === 0) this.stage = 'climbing';
+        if (body.stepAlongRoute(p2(COURT.wallFoot), RUN, dt) && position.y < DOWN) this.stage = 'climbing';
         body.update(dt);
         return;
       case 'climbing':
