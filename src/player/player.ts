@@ -81,6 +81,7 @@ class PlayerController implements Player {
   get controlYaw(): number { return this.camera.yaw; }
   get mode(): PlayerMode { return this.body.mode; }
   get gait(): Gait { return this.currentGait; }
+  get clinging(): boolean { return this.body.mode === 'climb' || this.figure.gripping; }
   get onRoof(): boolean { return this.body.onRoof; }
   get surface(): Surface { return this.body.surface; }
 

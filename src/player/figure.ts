@@ -25,6 +25,8 @@ export class PlayerFigure {
   private aimed: ActionStep['aimed'];
   /** Hands and feet this frame's move holds to the world. */
   private held: ActionStep['limbs'];
+  /** A move of his has a hand on stone. */
+  gripping = false;
 
   constructor(private readonly ctx: GameContext, private readonly body: PlayerBody) {
     this.character = ctx.characters.create('player', 0);
@@ -96,6 +98,7 @@ export class PlayerFigure {
       const hand = this.wallHand.update(dt, this.body, stance === null);
       this.character.setLimbTargets(this.held ?? (this.aimed ? { ...hand, aimed: this.aimed } : hand));
     }
+    this.gripping = (this.held?.share?.handL ?? 0) > 0 || (this.held?.share?.handR ?? 0) > 0;
     this.aimed = undefined;
     this.held = undefined;
     this.character.update(dt);

@@ -153,6 +153,8 @@ export interface Player {
   readonly controlYaw: number;
   readonly mode: PlayerMode;
   readonly gait: Gait;
+  /** A hand of his is on a wall, a ledge or an edge he is getting over: nothing can be held in it. */
+  readonly clinging: boolean;
   /** True while standing on a building roof or plank. */
   readonly onRoof: boolean;
   /** What the feet are on (for footstep sounds). */

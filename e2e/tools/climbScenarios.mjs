@@ -67,6 +67,12 @@ export const CLIMB_SCENARIOS = {
   /** Hand over hand along a course, to the right and to the left. */
   ...views('shimmy', alongCourse('KeyD')),
   ...views('shimmyleft', alongCourse('KeyA')),
+  /** With the talwar drawn: up to a course, along it, let go, and down on his feet. */
+  ...views('armed', {
+    ...bigWall, setup: async (g) => { await curtain(g); await g.page.keyboard.press('KeyQ'); },
+    from: null, lead: 0.25, frames: 24, cols: 8, release: (p) => p.position.y > 3.5,
+    during: changeKeys({ 12: { press: ['KeyD'] }, 15: { lift: ['KeyD'] }, 17: { press: ['KeyC'] }, 18: { lift: ['KeyC'] } }),
+  }),
   /** To and fro without letting go between: the other key held while he is still on his way. */
   ...views('shimmyturn', { ...alongCourse('KeyD'), during: changeKeys({ 6: { press: ['KeyD'] }, 10: { lift: ['KeyD'], press: ['KeyA'] }, 15: { lift: ['KeyA'] } }) }),
   ...views('shimmyfree', alongChhajja('KeyD')),
