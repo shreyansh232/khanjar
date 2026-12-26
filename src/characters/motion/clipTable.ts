@@ -46,7 +46,8 @@ export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
   hitHead: { reels: true },
   stagger: { rate: 0.75, reels: true },
   dodge: { from: 0.12, to: 1.2, rate: 1.9 },
-  roll: { from: 0.36, to: 1.3, rate: 1.2 },
+  // All of a captured roll of 1.33 s in the roll off a landing.
+  roll: { rate: 1.78 },
   land: { from: 0.05, rate: 1.15, recovers: true },
   climb: { rate: 1.3, upright: true },
   startRun: { travels: true },
