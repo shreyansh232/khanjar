@@ -25,8 +25,8 @@ function trail() {
   const ctx = { collision, camera: new PerspectiveCamera(), scene: { add: () => undefined }, characters: { create: character } } as unknown as GameContext;
   const player = { position: new Vector3(-62, 0, 0), gait: 'idle', mode: 'ground', onRoof: false } as unknown as Player;
   const made = new ClerkTrail({ ctx, player, around: [], streetGuards: [], toast: () => undefined });
-  const run = (seconds: number) => {
-    for (let t = 0; t < seconds; t += DT) made.update(DT, 'follow', true, false);
+  const run = (seconds: number, dt = DT) => {
+    for (let t = 0; t < seconds; t += dt) made.update(dt, 'follow', true, false);
   };
   return { made, run, player };
 }
@@ -45,6 +45,18 @@ describe('the runner in the yard', () => {
     expect(made.runner.seated).toBe(false);
     run(10);
     expect(made.runner.gone).toBe(true);
+  });
+
+  it('gets over it at any frame rate', () => {
+    const { made, run } = trail();
+    const stuck: number[] = [];
+    for (let fps = 20; fps <= 240; fps += 0.5) {
+      made.runner.reset(false);
+      made.runner.leave();
+      run(10, 1 / fps);
+      if (!made.runner.gone) stuck.push(fps);
+    }
+    expect(stuck).toEqual([]);
   });
 
   it('is not back on his bale beside a dead man after a fall', () => {
