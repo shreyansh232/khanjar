@@ -22,7 +22,7 @@ export type Footing = 'standing' | 'none';
 
 /** One motion under three names: a standing body with as much of the stride laid over it as he travels. */
 const STRIDE: ReadonlySet<AnimName> = new Set(['idle', 'walk', 'run']);
-const GAITS: ReadonlySet<AnimName> = new Set([...STRIDE, 'guard']);
+const GAITS: ReadonlySet<AnimName> = new Set([...STRIDE, 'guard', 'sneak']);
 const AIRBORNE: ReadonlySet<AnimName> = new Set(['jump', 'fall']);
 /** How fast his pose in the air follows how fast he rises or drops, 1/s: a hand on a ledge stops his fall in one frame, his legs take longer. */
 const RISE_FOLLOW = 22;
@@ -81,7 +81,10 @@ export class Animator {
   get footing(): Footing { return OFF_HIS_FEET.has(this.current) ? 'none' : 'standing'; }
 
   /** His back is kept from bowing as deep as the clip has it. */
-  get upright(): boolean { return this.footing === 'standing' || PLAYBACK[this.current]?.upright === true; }
+  get upright(): boolean {
+    const { upright, stoops } = PLAYBACK[this.current] ?? {};
+    return upright === true || (this.footing === 'standing' && !stoops);
+  }
   /** Standing or going about, with no move or blow that has his head. */
   get aboutHisWay(): boolean { return GAITS.has(this.current); }
   /** Walking, running or standing, his guard down. */
@@ -173,6 +176,7 @@ export class Animator {
       next.blend(layer, 1, UPPER_BODY);
       return;
     }
+    this.gait.creeping = this.current === 'sneak';
     this.gait.apply(next, travel.left, travel.ahead, dt, this.footfall);
     if (overLegs) next.blend(layer, 1, UPPER_BODY);
     else if (this.current === 'guard') {

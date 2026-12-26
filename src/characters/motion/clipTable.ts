@@ -24,6 +24,8 @@ export interface Playback {
   upright?: boolean;
   /** A captured way of getting about: it carries its own lean, and leaves his head and hands free. */
   travels?: boolean;
+  /** He stands in it bent as far as the clip has him: a creeping man. */
+  stoops?: boolean;
 }
 
 export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
@@ -50,6 +52,7 @@ export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
   roll: { rate: 1.78 },
   land: { from: 0.05, rate: 1.15, recovers: true },
   climb: { rate: 1.3, upright: true },
+  sneak: { stoops: true },
   startRun: { travels: true },
   stopRun: { travels: true },
   stopRunMirrored: { travels: true },

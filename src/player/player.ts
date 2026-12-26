@@ -19,6 +19,7 @@ import { MOVE, type Vec2, gaitOfSpeed, inputDirection, turnToward, wrapAngle, ya
 import { driveAccel, Momentum, travelDirection, turnFirst, turnRateAt } from './motion';
 import { Obstacles } from './obstacles';
 import { PARKOUR } from './parkour';
+import { Sneak, SNEAK } from './sneak';
 import { brakeFor, roomToDrop, STOP, stopLength } from './stopping';
 import { WallClimbing } from './wallClimbing';
 
@@ -62,6 +63,7 @@ class PlayerController implements Player {
   stance: Stance | null = null;
   reserveSpace = false;
   private readonly climbLook = new ClimbLook();
+  private readonly sneak = new Sneak();
 
   constructor(private readonly ctx: GameContext, spawn: Vector3) {
     this.body = new PlayerBody(spawn.clone(), ctx.collision);
@@ -125,6 +127,7 @@ class PlayerController implements Player {
     this.body.velocity.set(0, 0, 0);
     this.body.place('ground');
     this.currentGait = 'idle';
+    this.sneak.end();
     this.action = null;
     this.camera.snap(this.position);
     this.gathering = 0;
@@ -150,6 +153,7 @@ class PlayerController implements Player {
     else if (this.body.mode === 'action') this.updateAction(dt);
     else if (this.body.mode === 'dead') this.body.step(dt, { x: 0, z: 0 }, 0);
     else this.updateMove(dt);
+    if (this.body.mode !== 'ground') this.sneak.end();
 
     this.turning = dt > 0 ? wrapAngle(this.body.yaw - yawBefore) / dt : 0;
     if (!this.groundMoves.update(dt, this.asked)) this.figure.move(this.currentGait, this.stance !== null);
@@ -157,7 +161,8 @@ class PlayerController implements Player {
     this.figure.update(dt, this.stance);
     const { forward, strafe } = input.moveAxes();
     this.camera.update(dt, {
-      feet: this.position, running: this.currentGait === 'run', lift: this.climbLook.update(dt, this.position.y, this.body.mode === 'climb'),
+      feet: this.position, running: this.currentGait === 'run',
+      lift: this.climbLook.update(dt, this.position.y, this.body.mode === 'climb') - this.sneak.sink(dt),
       wall: this.climbing.wallFor(this.position) ?? undefined,
       fight: this.stance ? { lock: this.stance.face, threats: this.stance.threats ?? [] } : null,
       steering: forward !== 0 || strafe !== 0,
@@ -183,7 +188,8 @@ class PlayerController implements Player {
     const { forward, strafe } = input.moveAxes();
     const dir = inputDirection(this.camera.yaw, forward, strafe);
     const moving = dir.x !== 0 || dir.z !== 0;
-    const running = moving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight'));
+    const shift = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
+    const running = moving && shift;
     const freeRun = running && (input.isDown('Space') || input.wasPressed('Space'));
     // Shift + C: free-run down (lower over a roof edge into a hang, or hop down with a roll). A tap counts for both.
     const freeDown = running && !freeRun && (input.isDown('KeyC') || input.wasPressed('KeyC'));
@@ -191,6 +197,8 @@ class PlayerController implements Player {
     // In a fight he keeps his front to the man he fights and steps round him.
     const circling = fighting && !!this.stance?.face;
     const body = this.body;
+    // With Shift, C is free-running down.
+    this.sneak.update(input.wasPressed('KeyC') && !shift, body.mode === 'ground' && !running && !fighting);
     const planting = body.mode === 'ground' && this.momentum.plants(body.velocity, dir);
     const turnRate = planting ? MOVE.plantTurnRate : turnRateAt(body.groundSpeed);
     if (circling) this.faceStanceTarget(dt);
@@ -207,6 +215,7 @@ class PlayerController implements Player {
       events.emit('jump', { at: this.position.clone() });
     } else if (!fighting && !this.reserveSpace && input.wasPressed('Space') && body.airTime < MOVE.coyoteTime && body.velocity.y <= 0) {
       this.gathering = MOVE.jumpGather;
+      this.sneak.end();
       this.character.absorb(JUMP_DIP);
     }
     this.leaveGround(dt);
@@ -215,8 +224,9 @@ class PlayerController implements Player {
     const tilt = Math.min(1, Math.hypot(forward, strafe));
     const jog = this.momentum.runSpeed(dt, running, body.groundSpeed, this.turning);
     const backing = Math.sin(body.yaw) * dir.x + Math.cos(body.yaw) * dir.z < -0.5;
-    const top = fighting ? (backing ? PLAYER.stanceBackSpeed : PLAYER.stanceSpeed) * tilt : freeRun ? Math.max(MOVE.freeRunSpeed, jog)
-      : running ? jog : MOVE.walkSpeed * Math.max(0.4, tilt);
+    const top = this.sneak.on ? SNEAK.speed * Math.max(0.4, tilt)
+      : fighting ? (backing ? PLAYER.stanceBackSpeed : PLAYER.stanceSpeed) * tilt : freeRun ? Math.max(MOVE.freeRunSpeed, jog)
+        : running ? jog : MOVE.walkSpeed * Math.max(0.4, tilt);
     const off = moving && running ? Math.abs(wrapAngle(yawOf(dir.x, dir.z) - body.yaw)) : 0;
     const speed = planting ? 0 : top * turnFirst(off);
     const travel = moving && !circling ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
@@ -225,10 +235,10 @@ class PlayerController implements Player {
     const { x: vx, z: vz } = body.velocity;
     const landing = body.step(dt, { x: travel.x * speed, z: travel.z * speed }, accel);
     if (body.lastWall) this.bump(vx, vz);
-    this.currentGait = gaitOfSpeed(body.groundSpeed);
+    this.currentGait = this.sneak.on ? 'sneak' : gaitOfSpeed(body.groundSpeed);
     this.asked = {
       speed: body.groundSpeed, moving, running, planting, heading: body.yaw, off: moving ? wrapAngle(yawOf(dir.x, dir.z) - body.yaw) : 0,
-      free: body.mode === 'ground' && !fighting && this.gathering <= 0, brake: accel,
+      free: body.mode === 'ground' && !fighting && !this.sneak.on && this.gathering <= 0, brake: accel,
     };
     if (landing > 0) takeLanding(body, this.character, landing, freeDown, (action, keep) => this.startAction(action, keep));
   }
@@ -315,6 +325,8 @@ class PlayerController implements Player {
     if (this.body.mode === 'dead' || this.body.mode === 'action') return;
     this.leaveWall();
     this.body.mode = 'action';
+    if (this.sneak.on) this.currentGait = 'idle';
+    this.sneak.end();
     if (!keepMomentum) {
       this.currentGait = 'idle';
       this.body.velocity.set(0, Math.min(this.body.velocity.y, 0), 0);

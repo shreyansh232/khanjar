@@ -19,7 +19,8 @@ export type ClipName =
   | 'Hang_Loop' | 'Hang_Free_Loop' | 'Reach_Up_R' | 'Reach_Up_L'
   | 'Shimmy_R' | 'Shimmy_L' | 'Shimmy_Free_R' | 'Shimmy_Free_L'
   | 'Start_Run' | 'Stop_Run' | 'Stop_Run_Mirrored' | 'Stop_Sprint' | 'Stop_Sprint_Mirrored' | 'Stop_Walk' | 'Stop_Walk_Mirrored'
-  | 'Vault_R' | 'Vault_L' | 'Vault_Hand_R' | 'Vault_Hand_L' | 'Roll_Shoulder';
+  | 'Vault_R' | 'Vault_L' | 'Vault_Hand_R' | 'Vault_Hand_L' | 'Roll_Shoulder'
+  | 'Sneak_Idle' | 'Sneak_Fwd';
 
 export interface Variant {
   readonly person: PersonId;
@@ -59,6 +60,7 @@ const BASE_CLIPS: Record<AnimName, ClipName> = {
   stagger: 'Idle_Shield_Break', dodge: 'Roll', land: 'Jump_Land', kneel: 'Crouch_Idle_Loop', talk: 'Idle_Talking_Loop',
   startRun: 'Start_Run', stopRun: 'Stop_Run', stopRunMirrored: 'Stop_Run_Mirrored', stopSprint: 'Stop_Sprint',
   stopSprintMirrored: 'Stop_Sprint_Mirrored', stopWalk: 'Stop_Walk', stopWalkMirrored: 'Stop_Walk_Mirrored',
+  sneak: 'Sneak_Idle',
   vaultR: 'Vault_R', vaultL: 'Vault_L', vaultHandR: 'Vault_Hand_R', vaultHandL: 'Vault_Hand_L',
 };
 

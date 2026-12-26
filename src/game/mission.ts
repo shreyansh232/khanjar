@@ -274,6 +274,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const known = places.filter((m) => !found.some((f) => f.id === m.id));
     overlay.update(realDt, {
       state, step: flow.step, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
+      creeping: player.gait === 'sneak',
       marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
       detection: mostAlert(guards), strikeReady: isLive(state) && combat.strikeReady(),
       action: interactions.prompt?.label ?? null, notes: optionalLines(done),

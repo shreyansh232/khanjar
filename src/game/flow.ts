@@ -226,6 +226,7 @@ export class Flow {
     const { player } = this.deps;
     return {
       ...this.tally, climbing: player.mode === 'climb', onRoof: player.onRoof, inFight: now.inFight, watched: now.detection > NOTICED, hunted,
+      creeping: player.gait === 'sneak',
       strikeReady: now.strikeReady, opening: now.state === 'stalk' && !this.flown && !onTheRoad(player.position),
     };
   }

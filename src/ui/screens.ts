@@ -9,7 +9,7 @@ export const CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['Shift + Space', 'Free-run'], ['Space', 'Jump · climb · dodge'], ['E / LMB', 'Strike'],
   ['F / RMB', 'Block'], ['F + E', 'Counter'], ['G', 'Break a guard'],
   ['Q', 'Khanjar ↔ talwar'], ['T', 'Throw knife'], ['V', 'Roll from arrows'],
-  ['C', 'Let go'], ['Hold R', 'Restart'], ['P', 'Pause'],
+  ['C', 'Creep · let go'], ['Hold R', 'Restart'], ['P', 'Pause'],
 ];
 
 const TITLES = { complete: 'The First Name', failed: 'Fallen' } as const;

@@ -31,6 +31,7 @@ export interface OverlayModel {
   readonly marks: readonly Mark[];
   readonly detection: number;
   readonly blended: boolean;
+  readonly creeping: boolean;
   readonly restricted: boolean;
   readonly strikeReady: boolean;
   readonly action: string | null;
@@ -66,6 +67,7 @@ export class Overlay {
     this.hud.update({
       state: m.state, objective: m.step.text, detection: m.detection, hunted: this.guards.some((g) => g.state === 'alert'),
       blended: m.blended, strikeReady: m.strikeReady, combat: this.combat, restricted: live && m.restricted, action: m.action, notes: m.notes,
+      creeping: m.creeping,
       pad: this.ctx.input.usingPad,
     });
     const goal = live ? goalOf(m.step, this.player.position) : null;

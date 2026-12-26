@@ -1,7 +1,7 @@
 // What the player is taught, and when: one short prompt at the moment it is useful, gone as soon as he has done it, and
 // never again once learned (kept between visits). Pure apart from the store it is given.
 
-export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide';
+export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide' | 'sneak';
 
 /** What the lessons need to know about this moment. */
 export interface Moment {
@@ -11,6 +11,7 @@ export interface Moment {
   /** Seconds spent unnoticed among people. */
   readonly blendedFor: number;
   readonly climbing: boolean;
+  readonly creeping: boolean;
   readonly onRoof: boolean;
   readonly inFight: boolean;
   readonly blocked: boolean;
@@ -46,6 +47,10 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'strike', keys: ['E'], text: 'Behind him, unseen: one strike is enough.',
     when: (m) => m.strikeReady && !m.inFight, learned: (m) => m.struck,
+  },
+  {
+    id: 'sneak', keys: ['C'], text: 'Creep behind low things: the watch is slow to see a crouched man.',
+    when: (m) => m.watched && !m.onRoof && !m.climbing && !m.inFight, learned: (m) => m.creeping,
   },
   { id: 'walk', keys: ['W', 'A', 'S', 'D'], text: 'Walk. The mouse looks.', when: (m) => m.opening, learned: (m) => m.walked > 5 },
   {
