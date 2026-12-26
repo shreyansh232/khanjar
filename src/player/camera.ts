@@ -57,9 +57,14 @@ export class SpringArmCamera {
   private readonly path: LensPath;
   /** Seconds something has stood between the lens and his chest. */
   private unseenFor = 0;
-  /** Seconds left of watching a moment from his side, and how far round the view has come for it, rad. */
-  private asideFor = 0;
+  /** A glance: seconds left of it and what it watches (nothing: the man from his side). */
+  private glanceFor = 0;
+  private glanceAt: Vector3 | null = null;
+  /** How far round the glance has brought the view, rad, and how far up off him the eyes have gone, 0..1. */
   private aside = 0;
+  private up = 0;
+  /** His hand ended the last glance, so the view gets out of its way quickly. */
+  private takenBack = false;
 
   constructor(private readonly camera: PerspectiveCamera, world: readonly Collider[], yaw: number, drawn: LensGrid | null = null) {
     this.path = new LensPath(world, drawn);
@@ -87,20 +92,30 @@ export class SpringArmCamera {
   look(input: Input, dt: number): void {
     const { x, y } = input.mouseDelta();
     this.sinceLook = x !== 0 || y !== 0 ? 0 : this.sinceLook + dt;
+    if (this.sinceLook === 0 && this.glanceFor > 0) {
+      this.glanceFor = 0;
+      this.takenBack = true;
+    }
     const sensitivity = CAMERA.sensitivity * settings.values.sensitivity;
     this.turned = x * sensitivity;
     this.yaw -= this.turned;
     this.pitch = clampPitch(this.pitch + y * sensitivity + (this.sinceLook === 0 ? this.duel.handOver() : 0));
   }
 
-  /** Comes round to see him from one side for `seconds`, then back: the keys still go by `yaw`. */
-  lookFromAside(seconds: number): void {
-    this.asideFor = seconds;
+  /**
+   * Turns for `seconds` to watch `at`, or without it to see him from one side, then back. A move of the mouse ends it,
+   * and the keys go by `yaw` all along.
+   */
+  glance(seconds: number, at: Vector3 | null = null): void {
+    this.glanceFor = seconds;
+    this.glanceAt = at;
+    this.takenBack = false;
   }
 
   /** Jumps straight to the target with no smoothing (spawn, teleport). */
   snap(feet: Vector3): void {
-    this.asideFor = this.aside = 0;
+    this.glanceFor = this.aside = this.up = 0;
+    this.glanceAt = null;
     this.feet.copy(feet);
     this.pivot.copy(feet).setY(feet.y + CAMERA.pivotHeight);
     this.lean.set(0, 0, 0);
@@ -130,8 +145,7 @@ export class SpringArmCamera {
     if (!fight) this.lean.multiplyScalar(1 - smoothing(CAMERA.leanRate, dt));
     this.wantedLength += (length - this.wantedLength) * smoothing(CAMERA.distanceRate, dt);
     this.surround(wall ?? null);
-    this.asideFor = Math.max(0, this.asideFor - dt);
-    this.aside += ((this.asideFor > 0 ? CAMERA.aside : 0) - this.aside) * smoothing(CAMERA.asideRate, dt);
+    this.turnToGlance(dt);
     if (fight?.lock) this.rival.set(fight.lock.x, feet.y, fight.lock.z);
     this.yaw = this.duel.update(dt, this.yaw, {
       toward: running || wall || !fight ? null : duelWith(feet, fight), sinceLook: this.sinceLook, turned: this.turned, steering, room: this.roomAt,
@@ -175,6 +189,17 @@ export class SpringArmCamera {
     this.path.standClear(this.camera.position);
     if (Math.abs(this.camera.position.x - x) + Math.abs(this.camera.position.z - z) < 1e-3) return;
     this.camera.lookAt(AIM.set(this.pivot.x + Math.cos(this.yaw) * this.shoulder * 0.5, this.pivot.y, this.pivot.z - Math.sin(this.yaw) * this.shoulder * 0.5));
+  }
+
+  /** Eases the view round to a glance, and back again after it. */
+  private turnToGlance(dt: number): void {
+    this.glanceFor = Math.max(0, this.glanceFor - dt);
+    const at = this.glanceFor > 0 ? this.glanceAt : null;
+    let round = this.glanceFor > 0 ? CAMERA.aside : 0;
+    if (at) round = wrapAngle(yawOf(at.x - this.pivot.x, at.z - this.pivot.z) - (this.view - this.aside));
+    const blend = smoothing(this.takenBack ? CAMERA.takeBackRate : CAMERA.asideRate, dt);
+    this.aside += (round - this.aside) * blend;
+    this.up += ((at ? CAMERA.glanceUp : 0) - this.up) * blend;
   }
 
   /** The pitch (+ looks down) an option gives: the mouse's plus the lift, within limits that never undo the mouse's own. */
@@ -254,6 +279,11 @@ export class SpringArmCamera {
     const excess = Math.max(0, off - depth * CAMERA.framing);
     AIM.copy(lens).addScaledVector(VIEW, depth);
     if (off > 1e-4) AIM.addScaledVector(OFF, excess / off);
+    // A glance lifts the eyes off him to what it watches; the lens stays where it is, clear of the ground.
+    if (this.up > 0 && this.glanceAt) {
+      OFF.copy(this.glanceAt).setY(this.glanceAt.y + CAMERA.chest).sub(lens).setLength(depth).add(lens);
+      AIM.lerp(OFF, this.up);
+    }
     this.camera.lookAt(AIM);
   }
 }

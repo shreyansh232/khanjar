@@ -48,9 +48,13 @@ export const CAMERA = {
   fightView: 0.6,
   fightTurn: 1.5,
   swingRate: 5,
-  /** How far round the view comes to see a moment from his side, rad, and how quickly, 1/s. */
+  /** How far round the view comes to see a moment from his side, rad; how quickly a glance turns, and how quickly it
+   * gives way when the mouse moves, 1/s. */
   aside: 1,
   asideRate: 5,
+  takeBackRate: 16,
+  /** A glance at a thing high up lifts the eyes this share of the way from him to it. */
+  glanceUp: 0.8,
   /** Changing shoulders: quickly past a wall, slowly when nothing forces it. */
   shoulderRate: 8,
   shoulderDrift: 2,

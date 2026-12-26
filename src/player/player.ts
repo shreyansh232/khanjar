@@ -141,8 +141,8 @@ class PlayerController implements Player {
     this.camera.reseat(this.position, this.body.yaw);
   }
 
-  lookFromAside(seconds: number): void {
-    this.camera.lookFromAside(seconds);
+  glance(seconds: number, at?: Vector3): void {
+    this.camera.glance(seconds, at);
   }
 
   readScenery(dt: number): void {

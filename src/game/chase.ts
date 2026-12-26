@@ -19,6 +19,8 @@ import { RUNNER_FROM, RUNNER_ROAD } from './runnerRoad';
 const CRY = { who: 'Runner', text: 'Kesho-ji! Your bag!' };
 /** He stands and cries out this long before he turns and runs, s. */
 const CRY_SECONDS = 1.4;
+/** At the cry the view goes up to him this long, so that it is plain where he is, s. */
+const GLANCE_SECONDS = 1.2;
 const LETTER = 'The son has been seen on the roofs. Do not sit where you are looked for. G.';
 const LETTER_SECONDS = 10;
 /** Near enough to lay hold of him, and near enough to reach out for him with E, m; on the same floor, m. */
@@ -115,6 +117,7 @@ export class Chase {
     this.cried = cry;
     this.road.reset();
     this.figure.takeUp();
+    if (cry) this.player.glance(GLANCE_SECONDS, this.body.position);
   }
 
   update(dt: number, watching: boolean): void {
@@ -234,7 +237,7 @@ export class Chase {
     this.time = 0;
     this.body.animate('die', true);
     this.player.perform(this.bearDown(), true);
-    this.player.lookFromAside(DOWN_SECONDS);
+    this.player.glance(DOWN_SECONDS);
     this.takeLetter();
     events.emit('sceneCue', { sound: 'cloth', at: this.body.position });
   }

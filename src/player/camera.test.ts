@@ -114,3 +114,44 @@ describe('SpringArmCamera in tight spaces', () => {
     expect(boxedIn.tooClose).toBe(true);
   });
 });
+
+describe('SpringArmCamera glancing', () => {
+  const still = new Vector3();
+  const high = new Vector3(-8, 7, 8);
+  const run = (cam: SpringArmCamera, seconds: number): void => {
+    for (let i = 0; i < seconds * 60; i++) cam.update(1 / 60, { feet: still, running: false });
+  };
+  const looking = () => {
+    const three = new PerspectiveCamera(60, 16 / 9);
+    const cam = new SpringArmCamera(three, [], 0);
+    cam.snap(still);
+    /** Where the thing glanced at falls in the picture: -1..1 from the middle each way. */
+    const seen = () => {
+      three.updateMatrixWorld();
+      return high.clone().setY(high.y + CAMERA.chest).project(three);
+    };
+    return { three, cam, seen };
+  };
+
+  it('brings a thing high up into the picture, then comes back, and never turns the keys', () => {
+    const { cam, seen } = looking();
+    expect(Math.abs(seen().y)).toBeGreaterThan(1);
+    cam.glance(1.2, high);
+    run(cam, 1);
+    expect(Math.abs(seen().x)).toBeLessThan(0.2);
+    expect(Math.abs(seen().y)).toBeLessThan(0.5);
+    expect(cam.yaw).toBe(0);
+    run(cam, 2);
+    expect(Math.abs(seen().y)).toBeGreaterThan(1);
+  });
+
+  it('gives way to the mouse at once', () => {
+    const { cam, seen } = looking();
+    cam.glance(1.2, high);
+    run(cam, 0.6);
+    const nudge = { mouseDelta: () => ({ x: 1, y: 0 }) } as unknown as Parameters<SpringArmCamera['look']>[0];
+    cam.look(nudge, 1 / 60);
+    run(cam, 0.2);
+    expect(Math.abs(seen().y)).toBeGreaterThan(1);
+  });
+});
