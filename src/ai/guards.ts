@@ -85,6 +85,8 @@ export class Guard implements GuardView, Combatant, Watchman {
   /** Seconds the player has been in continuous view (decays when out of it): suspicion builds slowly at first. */
   private sightTime = 0;
   private fighting = false;
+  /** The frame's dt of a man in a fight whose body is still to be posed (see pose), s. */
+  private unposed = 0;
   private holdsKey: boolean;
   private readonly keyHolder: boolean;
   /** What the brain noticed this frame ('spotted' → shout, 'lostTrail'). */
@@ -208,8 +210,23 @@ export class Guard implements GuardView, Combatant, Watchman {
     if (!this.fighting && archery === 'idle') this.act(intent, dt);
     this.armory.show(this.grip());
     this.body.character.lookAt(this.idle ? null : eyesOf(sighting.player));
+    if (this.fighting) {
+      this.unposed = dt;
+      return;
+    }
     this.body.update(dt);
     if (archery !== 'shooting') this.archery?.carry();
+  }
+
+  /**
+   * Poses a man in a fight, after the combat has moved him. Posed before, his planted feet would be drawn a frame's
+   * travel off their spots, and drift when that changed.
+   */
+  pose(): void {
+    if (this.unposed === 0) return;
+    this.body.update(this.unposed);
+    this.unposed = 0;
+    this.archery?.carry();
   }
 
   /** A scene takes no time from a hunt: blade and bow down, he stands, and his clocks stand with him. */
@@ -228,6 +245,7 @@ export class Guard implements GuardView, Combatant, Watchman {
     this.brain.reset();
     this.fighter.reset();
     this.fighting = false;
+    this.unposed = 0;
     this.duty.reset();
     this.archery?.reset();
     this.holdsKey = this.keyHolder;
