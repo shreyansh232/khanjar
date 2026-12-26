@@ -17,7 +17,7 @@ const TO_THE_BASKET = [
   { to: [-9, -20], until: `p.position.z > -24 && ${onARoof(6.8)}` },
   { to: [-7, -21], gait: 'walk' },
   { to: [-24, -21], until: `p.position.x < -18 && ${onARoof(7.8)}` },
-  { to: [-26, -21], gait: 'walk' },
+  { to: [-27.2, -21.2], gait: 'walk' },
 ];
 /** Down into the street short of the crossing, where a man stands to hear the porters. */
 const DOWN_TO_THE_STREET = [{ to: [-20, -12] }, { to: [-14, -6] }, { to: [-10, 2], until: ON_THE_GROUND }];

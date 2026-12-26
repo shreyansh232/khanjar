@@ -14,7 +14,8 @@ const PICTURES = process.env.CLERK_SHOTS ?? SHOTS;
 mkdirSync(PICTURES, { recursive: true });
 /** On the roof by the sarai gate, at the edge: from farther back the gate is out of sight. */
 const OVER_THE_GATE = [24, 7, 3, Math.PI / 2];
-const INTO_THE_YARD = [{ to: [-22.8, -89], until: "p.position.y < 0.5 && p.mode === 'ground'" }];
+/** Lowers himself off the roof at the back of the passage: a run would carry him over the man's head. */
+const INTO_THE_YARD = [{ to: [-22.8, -89], gait: 'down', until: "p.position.y < 0.5 && p.mode === 'ground'" }];
 const allHeard = (heard, lines) => lines.every((line) => heard.some((h) => line.test(h)));
 
 /** Game seconds since the last lap, printed; scenes are not played time and do not count. */
@@ -41,6 +42,7 @@ async function street(t) {
   check('the contract opens on the high roof', opening.step === 'overlook', opening);
   const climbed = await t.climbAndSend();
   check('he climbs to the basket and lets the pigeon go', climbed.ok && (await now()).step === 'clerk', climbed);
+  if ((await now()).step !== 'clerk') return;
   await clock.lap('start to pigeon');
   const slip = await wait((s) => s.slip !== null, 4);
   check('after the pigeon the thing to do is to find the clerk, and the slip says why', slip.step === 'clerk' && /clerk writes the passes/.test(slip.objective) && /gate wants a pass/.test(slip.slip ?? ''), slip);
@@ -112,6 +114,7 @@ async function roofs(t) {
   await clock.begin();
   const climbed = await t.climbAndSend();
   check('he climbs to the basket and lets the pigeon go', climbed.ok && (await now()).step === 'clerk', climbed);
+  if ((await now()).step !== 'clerk') return;
   await clock.lap('start to pigeon');
   const over = await t.toThePorters('roofs');
   check('he crosses the roofs to where the porters can be heard from above', over.ok && (await now()).me.y > 4, over);
