@@ -23,6 +23,9 @@ export class CourtRunner {
     this.reset(false);
   }
 
+  get seated(): boolean { return this.stage === 'sitting'; }
+  get gone(): boolean { return this.stage === 'gone'; }
+
   /** Back on his bale, or `gone` already. */
   reset(gone: boolean): void {
     const [x, z] = COURT.runner;

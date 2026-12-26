@@ -182,7 +182,8 @@ export class Flow {
     if (lead) this.learn(lead);
     this.talkers.update(dt, this.eavesdrop.hearing, now.inFight ? at : null);
     this.deps.trail.listen(this.eavesdrop.hearing);
-    this.checkpoints.update(realDt, this.current.id, quiet && player.mode === 'ground', (label) => this.keep(label, now.state));
+    const mark = this.current.id === 'follow' ? this.deps.trail.stops : 0;
+    this.checkpoints.update(realDt, this.current.id, quiet && player.mode === 'ground', (label) => this.keep(label, now.state), mark);
     this.escape.update(dt, this.current.id === 'home');
     const heard = this.eavesdrop.hearing;
     this.hud.hear(this.deps.trail.saying ?? (heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text }));

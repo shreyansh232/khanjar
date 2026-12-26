@@ -40,20 +40,28 @@ export const spotFor = (step: StepId, standing: Spot): Spot => FIXED[step] ?? st
 /** Quiet for this long before a moment is worth keeping, s: nobody restarts into a fight. */
 const QUIET_SECONDS = 2;
 
+/** What he is told he goes on from once the man he follows has stopped somewhere on the way. */
+const AT_A_STOP = 'Kesho’s last stop';
+
 export class Checkpoints {
   private last: Checkpoint | null = null;
+  private lastMark = 0;
   private quietFor = 0;
 
   get latest(): Checkpoint | null { return this.last; }
 
-  /** Keeps this moment if it is the first quiet one of a new step. `make` is only called then. */
-  update(dt: number, step: StepId, quiet: boolean, make: (label: string) => Checkpoint): void {
+  /**
+   * Keeps this moment if it is the first quiet one of a new step, or past a new `mark` within it (the stops of a man
+   * being followed). `make` is only called then.
+   */
+  update(dt: number, step: StepId, quiet: boolean, make: (label: string) => Checkpoint, mark = 0): void {
     this.quietFor = quiet ? this.quietFor + dt : 0;
-    const label = LABELS[step];
-    if (!label || this.last?.step === step) return;
+    const label = mark > 0 ? AT_A_STOP : LABELS[step];
+    if (!label || (this.last?.step === step && mark <= this.lastMark)) return;
     // The way out is kept from its first moment: there is no quiet to wait for.
     if (step !== 'getOut' && this.quietFor < QUIET_SECONDS) return;
     this.last = make(label);
+    this.lastMark = mark;
   }
 
   reset(): void {

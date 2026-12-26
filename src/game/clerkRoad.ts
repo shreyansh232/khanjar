@@ -28,10 +28,10 @@ export const CLERK_ROAD: Road = {
   waypoints: [
     { at: SARAI_GATE },
     { at: [26, 0.2] },
-    // The crossing: he turns into the bazaar, and glances back the way he came.
-    { at: [2.5, 0], look: true },
-    // A stall.
-    { at: [1.7, -15.8], stop: WEST },
+    // The crossing. Until here he minds nobody: whoever has just heard of him is let be, until he has walked past.
+    { at: [2.5, 0], heeds: 'behind' },
+    // A stall. From here on he minds anybody, behind him or not.
+    { at: [1.7, -15.8], stop: WEST, heeds: 'anyone' },
     { at: [0.5, -30], look: true },
     // The bend where the bazaar runs into the mohalla.
     { at: [0, -44], stop: WEST },

@@ -4,17 +4,17 @@ import { Quarry, QUARRY, type QuarryEvent, type Road, type Senses } from './quar
 
 /** North along x = 0: a corner to look back from, a stop, and the end. */
 const ROAD: Road = {
-  waypoints: [{ at: [0, 0] }, { at: [0, 10], look: true }, { at: [0, 20], stop: 1.5 }, { at: [0, 30] }],
+  waypoints: [{ at: [0, 0], heeds: 'anyone' }, { at: [0, 10], look: true }, { at: [0, 20], stop: 1.5 }, { at: [0, 30] }],
   doorways: [[3, 5], [3, 18]],
   endFacing: -1,
 };
 const DT = 0.05;
 
-function tail() {
-  const quarry = new Quarry(ROAD);
+function tail(road: Road = ROAD) {
+  const quarry = new Quarry(road);
   const at: P2 = { x: 0, z: 0 };
   const events: QuarryEvent[] = [];
-  const unseen: Omit<Senses, 'at'> = { seen: false, rate: 0, distance: 8, bearing: 2, inView: true };
+  const unseen: Omit<Senses, 'at'> = { seen: false, rate: 0, distance: 8, bearing: 2, behind: false, inView: true };
   /** Runs for `seconds` or until `until`, his body going where it is told. */
   const run = (seconds: number, senses: Partial<Senses> = {}, until?: () => boolean): number => {
     for (let t = 0; t < seconds; t += DT) {
@@ -47,6 +47,54 @@ describe('the man who is followed', () => {
     expect([quarry.doubt, at.z]).toEqual([0, 0]);
     run(2);
     expect(at.z).toBeGreaterThan(1);
+  });
+
+  describe('setting out from where he was pointed out', () => {
+    /** A crossing at 10 m, a stop at 20 m: whoever listened for him stands near the first. */
+    const FROM_THE_CROSSING: Road = {
+      ...ROAD,
+      waypoints: [{ at: [0, 0] }, { at: [0, 10], heeds: 'behind' }, { at: [0, 20], stop: 0, heeds: 'anyone' }, { at: [0, 30] }],
+    };
+
+    it('minds nobody until he is past the crossing and the man is at his back', () => {
+      const { quarry, at, run, seen } = tail(FROM_THE_CROSSING);
+      quarry.mark();
+      run(60, seen, () => at.z > 9);
+      expect(quarry.doubt).toBe(0);
+      run(3, seen);
+      expect([quarry.doubt, at.z > 10]).toEqual([0, true]);
+      run(DT, { behind: true });
+      run(1, seen);
+      expect(quarry.doubt).toBeGreaterThan(0);
+    });
+
+    it('minds anyone he sees once he has left his first stop', () => {
+      const { quarry, at, run, seen } = tail(FROM_THE_CROSSING);
+      quarry.mark();
+      run(60, {}, () => at.z > 21);
+      run(1, seen);
+      expect(quarry.doubt).toBeGreaterThan(0);
+    });
+
+    it('remembers as much when he is put back on his road', () => {
+      const { quarry, run, seen } = tail(FROM_THE_CROSSING);
+      quarry.restore(2, 'walking');
+      run(1, seen);
+      expect(quarry.doubt).toBe(0);
+      quarry.restore(3, 'walking');
+      run(1, seen);
+      expect(quarry.doubt).toBeGreaterThan(0);
+    });
+  });
+
+  it('counts the stops he has come to', () => {
+    const { quarry, run } = tail();
+    quarry.mark();
+    expect(quarry.stopsMade).toBe(0);
+    run(60, {}, () => quarry.mode === 'stopped');
+    expect(quarry.stopsMade).toBe(1);
+    run(60, {}, () => quarry.mode === 'arrived');
+    expect(quarry.stopsMade).toBe(1);
   });
 
   it('lifts his head and slows before he looks back along his road', () => {
@@ -138,7 +186,7 @@ describe('the man who is followed', () => {
     const quarry = new Quarry(ROAD);
     quarry.mark();
     for (let t = 0; t < QUARRY.setOffSeconds + QUARRY.stuckSeconds + 1; t += DT) {
-      quarry.step(DT, { at: { x: 0, z: 4 }, seen: false, rate: 0, distance: 8, bearing: 0, inView: true });
+      quarry.step(DT, { at: { x: 0, z: 4 }, seen: false, rate: 0, distance: 8, bearing: 0, behind: false, inView: true });
     }
     expect(quarry.leg).toBeGreaterThan(1);
   });

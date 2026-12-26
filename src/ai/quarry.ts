@@ -35,7 +35,11 @@ export interface Waypoint {
   readonly stop?: number;
   /** He looks back from here. */
   readonly look?: true;
+  /** Once he has left it he minds who is about: the man only when he has first had him at his back, or anyone at once. */
+  readonly heeds?: Heed;
 }
+
+export type Heed = 'behind' | 'anyone';
 
 export interface Road {
   /** From where he waits to where he is bound. */
@@ -54,9 +58,10 @@ export interface Senses {
   /** The man is in his sight, and doubt fills at this rate while he is. */
   seen: boolean;
   rate: number;
-  /** To the man, m; which way he is from here; whether the man has him in sight. */
+  /** To the man, m; which way he is from here; whether he is at his back; whether the man has him in sight. */
   distance: number;
   bearing: number;
+  behind: boolean;
   inView: boolean;
 }
 
@@ -90,6 +95,8 @@ export class Quarry {
   private refuge: P2 = { x: 0, z: 0 };
   private stuckFor = 0;
   private stuckAt: P2 = { x: 0, z: 0 };
+  /** Whom he has come to mind; until then he sets out thinking of nothing. */
+  private heed: Heed | null = null;
   /** The road's corners and doorways as points, made once: he asks after them every frame. */
   private readonly corners: readonly P2[];
   private readonly doorways: readonly P2[];
@@ -97,10 +104,21 @@ export class Quarry {
   constructor(private readonly road: Road) {
     this.corners = road.waypoints.map((w) => p2(w.at));
     this.doorways = road.doorways.map(p2);
+    this.recallHeed();
   }
 
   get marked(): boolean {
     return this.mode !== 'waiting';
+  }
+
+  /** How many of his stops he has come to. */
+  get stopsMade(): number {
+    const { waypoints } = this.road;
+    let made = 0;
+    for (let i = 0; i < waypoints.length; i++) {
+      if (waypoints[i].stop !== undefined && (i < this.leg || (i === this.leg && this.mode === 'stopped'))) made++;
+    }
+    return made;
   }
 
   /** Where he is bound next, to stand: a stop, or the end of the road. */
@@ -126,6 +144,7 @@ export class Quarry {
   /** Back where he was on his road, bound for corner `leg`, with nothing on his mind. */
   restore(leg: number, mode: QuarryMode): void {
     this.leg = leg;
+    this.recallHeed();
     this.doubt = 0;
     this.lost = false;
     this.lostFor = 0;
@@ -137,7 +156,8 @@ export class Quarry {
   step(dt: number, senses: Senses): QuarryEvent {
     if (this.mode === 'waiting') return null;
     this.timer += dt;
-    const seen = senses.seen && this.mode !== 'settingOff';
+    if (this.heed === 'behind' && senses.behind) this.heed = 'anyone';
+    const seen = senses.seen && this.heed === 'anyone' && this.mode !== 'settingOff';
     this.doubt = stepMeter(this.doubt, seen ? senses.rate : 0, dt);
     this.clearFor = seen ? 0 : this.clearFor + dt;
     const event = this.keepInTouch(dt, senses);
@@ -204,9 +224,20 @@ export class Quarry {
   }
 
   /** Leaves a corner, looking back from it if it is one to look back from and somebody may be there. */
-  private goOn({ look }: Waypoint): void {
+  private goOn(corner: Waypoint): void {
     this.leg++;
-    this.enter(look && !this.lost ? 'warning' : 'walking');
+    this.takeHeed(corner);
+    this.enter(corner.look && !this.lost ? 'warning' : 'walking');
+  }
+
+  /** Whom he minds by the corners already behind him. */
+  private recallHeed(): void {
+    this.heed = null;
+    for (const corner of this.road.waypoints.slice(0, this.leg)) this.takeHeed(corner);
+  }
+
+  private takeHeed({ heeds }: Waypoint): void {
+    if (heeds && this.heed !== 'anyone') this.heed = heeds;
   }
 
   private keepInTouch(dt: number, { distance, inView }: Senses): QuarryEvent {

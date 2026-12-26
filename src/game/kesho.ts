@@ -55,7 +55,7 @@ export class Kesho {
     this.movers = [this.body];
     this.others = [{ position: player.position, space: PLAYER_SPACE }, ...around.map(({ position }) => ({ position, space: BODY_SPACE }))];
     this.ring = { position: this.body.position, state: 'patrol', detection: 0, wary: false };
-    this.senses = { at: this.body.position, seen: false, rate: 0, distance: 0, bearing: 0, inView: true };
+    this.senses = { at: this.body.position, seen: false, rate: 0, distance: 0, bearing: 0, behind: false, inView: true };
     this.reset();
   }
 
@@ -68,6 +68,7 @@ export class Kesho {
   get lost(): boolean { return this.quarry.lost; }
   get doubt(): number { return this.alive ? this.quarry.doubt : 0; }
   get waitsAt(): Vec2 { return this.quarry.nextStop; }
+  get stopsMade(): number { return this.quarry.stopsMade; }
 
   pointOut(): void {
     this.quarry.mark();
@@ -127,6 +128,7 @@ export class Kesho {
     senses.rate = rate * sightRamp(this.sighted, distance);
     senses.distance = distance;
     senses.bearing = headingTo(this.position, player);
+    senses.behind = Math.abs(wrapAngle(senses.bearing - this.body.facing)) > Math.PI / 2;
     // Only a long way off does it matter whether Arman has him in sight.
     senses.inView = !watching || (distance > QUARRY.lostBeyond || this.lost ? this.inSight() : true);
     return senses;

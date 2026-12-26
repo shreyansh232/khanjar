@@ -54,7 +54,7 @@ export class ClerkTrail {
   readonly kesho: Kesho;
   /** E from behind him, or from his body. */
   readonly interaction: Interaction;
-  private readonly runner: CourtRunner;
+  readonly runner: CourtRunner;
   private step: StepId = 'overlook';
   /** The talk in the courtyard has been heard out. */
   private talked = false;
@@ -81,6 +81,8 @@ export class ClerkTrail {
   }
 
   get hasPass(): boolean { return this.taken; }
+  /** Stops of Kesho's road that Arman has stayed with him to, for going on from. */
+  get stops(): number { return this.kesho.alive && !this.kesho.lost ? this.kesho.stopsMade : 0; }
   get marked(): boolean { return this.kesho.marked; }
   get atCourt(): boolean { return this.kesho.arrived; }
   /** What he has just said to Arman's face, or null. */
@@ -133,7 +135,7 @@ export class ClerkTrail {
     if (!this.kesho.alive) return 'Search Kesho for a pass.';
     if (step.id !== 'clerk' && this.kesho.aside) return 'He is watching you. Get out of his sight.';
     if (step.id === 'follow' && this.kesho.lost) return 'Find Kesho again. He waits further on.';
-    if (step.id === 'courtyard' && this.talked) return 'Lift the pass. Come at Kesho from behind.';
+    if (step.id === 'courtyard' && this.talked) return 'Lift the pass. Come up behind Kesho.';
     return step.text;
   }
 
@@ -166,7 +168,7 @@ export class ClerkTrail {
     this.mourned = !kesho.alive;
     this.said.left = 0;
     this.kesho.restore(kesho);
-    this.runner.reset(talked);
+    this.runner.reset(talked || !kesho.alive);
   }
 
   private mark(x: number, y: number, z: number, label: string): Step['goal'] {
@@ -198,9 +200,10 @@ export class ClerkTrail {
     this.deps.toast('His desk is empty. Come with the clerk’s pass');
   }
 
-  /** Struck down: the nearest street guards come to look. */
+  /** Struck down: the nearest street guards come to look, and the runner does not wait to be next. */
   private mourn(): void {
     this.mourned = true;
+    this.runner.leave();
     const body = this.kesho.position;
     const near = this.deps.streetGuards.filter((g) => g.alive)
       .sort((a, b) => distanceXZ(a.position, body) - distanceXZ(b.position, body));
