@@ -43,6 +43,10 @@ async function caughtOnTheRun(game) {
   await game.waitGame(0.5);
   const note = await game.run(() => document.querySelector('.kh-slip:not(.kh-hidden)')?.textContent ?? null);
   check('the letter is there to read', /Do not sit where you are looked for/.test(note ?? ''), note);
+  await game.waitGame(14);
+  const gone = await chaseNow(game);
+  const walked = Math.hypot(gone.runner[0] - slip.runner[0], gone.runner[2] - slip.runner[2]);
+  check('the letter read, he gets up and goes back the way he came', walked > 5, { from: slip.runner, to: gone.runner });
 }
 
 async function caughtAfterAFall(game) {
