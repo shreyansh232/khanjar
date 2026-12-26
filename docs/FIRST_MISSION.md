@@ -205,6 +205,7 @@ the real player; suite `e2e/chase.e2e.mjs`. Where the build differs from step 5,
   the boy is through the gate after 65 s.
 - **E** from a roof over him drops Arman on him. A blade or a knife still kills: he lies there, E takes the letter, and nobody is warned. **A knife does not
   slow him**: what a knife does to a civilian is the fights' code.
-- **The catch**: both go down side by side; the letter is read once Arman is up.
+- **The catch**: both go down, the view comes round to one side of them, and the letter is read once Arman is up.
+- **The high roof** (step 1): standing on it, the objective is to let the pigeon go and the mark is on its basket. He may still walk on without it.
 - **Dying in it** goes on from the middle of the yard, with his cry again.
 - **Warned**: two more men in the audience hall, and the fort's sentries read a stranger a third faster. The way of the letter (10b) is slice D's to close.
