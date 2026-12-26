@@ -80,7 +80,7 @@ export class ClerkTrail {
   constructor(private readonly deps: TrailDeps) {
     this.kesho = new Kesho(deps.ctx, deps.player, deps.around);
     this.runner = new CourtRunner(deps.ctx);
-    this.chase = new Chase(deps.player, this.runner, deps.toast);
+    this.chase = new Chase(deps.ctx, deps.player, this.runner, deps.toast);
     const { kesho } = this;
     const trail = this;
     this.interaction = {

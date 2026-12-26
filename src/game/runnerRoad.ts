@@ -8,8 +8,8 @@ export const RUNNER_FROM = [COURT.wallFoot[0], COURT.roof.y, COURT.roof.z] as co
 
 export const RUNNER_ROAD: readonly Leg[] = [
   // Along the south wing, down on to the west one, up again and over the plank to the west house.
-  { to: [-17, 7.8, -96.6] }, { to: [-16.2, 7.8, -95.2] }, { to: [-16.2, 7, -93.6], by: 'leap' }, { to: [-16.2, 7, -86.7] },
-  { to: [-16.2, 7.4, -86.2] }, { to: [-14.4, 7.4, -82] }, { to: [-13, 7.2, -82] }, { to: [-7.5, 7.2, -82] },
+  { to: [-17, 7.8, -96.6] }, { to: [-16.35, 7.8, -95.2] }, { to: [-16.35, 7, -93.6], by: 'leap' }, { to: [-16.35, 7, -86.7] },
+  { to: [-16.35, 7.4, -86.2] }, { to: [-14.4, 7.4, -82] }, { to: [-13, 7.2, -82] }, { to: [-7.5, 7.2, -82] },
   // Up the west house, over the low wall at its far corner and across the plank to the dyer's roof.
   { to: [-6.6, 6.9, -81] }, { to: [-5.4, 6.9, -79.2] }, { to: [-4.6, 7.6, -77.6], by: 'leap' }, { to: [-4.5, 7.6, -71] },
   { to: [-4.3, 6.8, -69.4], by: 'leap' }, { to: [-3.4, 6.8, -67.3] }, { to: [2.2, 6.8, -67.4] },

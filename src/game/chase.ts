@@ -7,7 +7,8 @@ import { distanceXZ, headingTo, p2 } from '../ai/geometry';
 import { Runner } from '../ai/runner';
 import { GROUND_CLIPS } from '../characters/motion/groundClips';
 import { events } from '../core/events';
-import type { Player, PlayerAction } from '../core/types';
+import type { GameContext, Player, PlayerAction } from '../core/types';
+import { LEAP } from '../player/actions';
 import { momentAt } from '../player/groundMoves';
 import type { CourtRunner } from './courtRunner';
 import type { Interaction } from './interactions';
@@ -22,6 +23,7 @@ const LETTER_SECONDS = 10;
 const CAUGHT = 1.4;
 const GRAB = 2.6;
 const SAME_FLOOR = 1.2;
+const CHEST = 1.2;
 /** Both are down this long; he gives up the letter and is let go, s. */
 const DOWN_SECONDS = 2.6;
 /** He sits where he was let go until Arman is this far off, m. */
@@ -44,7 +46,7 @@ export class Chase {
   /** Ghazanfar's letter is in Arman's sash. */
   letter = false;
   warned = false;
-  /** E at arm's length of him as he runs. */
+  /** E at arm's length of him as he runs, or from a roof over him. */
   readonly grab: Interaction;
   /** E over his body. */
   readonly search: Interaction;
@@ -54,13 +56,19 @@ export class Chase {
   private cried = false;
   private readonly road = new Runner(RUNNER_ROAD, RUNNER_FROM);
   private readonly look = new Vector3();
+  private readonly eye = new Vector3();
+  private readonly chest = new Vector3();
 
-  constructor(private readonly player: Player, private readonly figure: CourtRunner, private readonly toast: (text: string) => void) {
+  constructor(
+    private readonly ctx: GameContext, private readonly player: Player, private readonly figure: CourtRunner,
+    private readonly toast: (text: string) => void,
+  ) {
     const chase = this;
     this.grab = {
-      id: 'catch', at: () => this.body.position, reach: GRAB, discoverAt: 0, label: 'Catch him',
-      available: () => chase.phase === 'running' && !chase.road.airborne,
-      perform: () => this.catch(),
+      id: 'catch', at: () => this.body.position, discoverAt: 0, label: 'Catch him', height: LEAP.maxDrop,
+      get reach() { return chase.above() ? LEAP.reach : GRAB; },
+      available: () => chase.phase === 'running' && !chase.road.airborne && (chase.level() || chase.above()),
+      perform: () => this.seize(),
     };
     this.search = {
       id: 'letter', at: () => this.body.position, reach: BODY_REACH, discoverAt: 0, label: 'Take the letter',
@@ -153,7 +161,7 @@ export class Chase {
     this.pose();
     if (event === 'landed') body.character.absorb(road.impact);
     if (event === 'arrived') this.through();
-    else if (this.near(CAUGHT) && !road.airborne && this.player.mode === 'ground') this.catch();
+    else if (!road.airborne && this.player.mode === 'ground' && this.level() && this.away() <= CAUGHT) this.catch();
   }
 
   /** The captured clip that goes with what he is doing. */
@@ -180,9 +188,27 @@ export class Chase {
     this.body.character.lookAt(this.look);
   }
 
-  private near(reach: number): boolean {
-    const { position } = this.body;
-    return distanceXZ(position, this.player.position) <= reach && Math.abs(position.y - this.player.position.y) < SAME_FLOOR;
+  private away(): number {
+    return distanceXZ(this.body.position, this.player.position);
+  }
+
+  private level(): boolean {
+    return Math.abs(this.body.position.y - this.player.position.y) < SAME_FLOOR;
+  }
+
+  /** On a roof over him with nothing between: from here he is dropped on. */
+  private above(): boolean {
+    const drop = this.player.position.y - this.body.position.y;
+    if (drop < SAME_FLOOR || drop > LEAP.maxDrop) return false;
+    this.eye.copy(this.player.position).y += CHEST;
+    this.chest.copy(this.body.position).y += CHEST;
+    return this.ctx.collision.lineOfSight(this.eye, this.chest);
+  }
+
+  /** E was for catching him, never for a blade: from above Arman comes down on him. */
+  private seize(): void {
+    if (this.above()) this.player.performLeapStrike(this.body.position, () => this.catch());
+    else this.catch();
   }
 
   private catch(): void {

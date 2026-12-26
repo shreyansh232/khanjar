@@ -13,6 +13,8 @@ export interface Interaction {
   readonly label: string;
   /** Metres from `at` within which E works. */
   readonly reach: number;
+  /** How far above or below it E still works, m; on the same storey unless it says otherwise. */
+  readonly height?: number;
   /** Whether it can be done right now from `from` (key conditions, door state...). */
   available(from: Point3): boolean;
   perform(): void;
@@ -46,7 +48,7 @@ export class Interactions {
     for (const i of this.list) {
       const at = i.at();
       const d = Math.hypot(at.x - from.x, at.z - from.z);
-      if (Math.abs(at.y - from.y) > SAME_LEVEL) continue;
+      if (Math.abs(at.y - from.y) > (i.height ?? SAME_LEVEL)) continue;
       if (d <= (i.discoverAt ?? DEFAULT_DISCOVER)) this.found.add(i.id);
       if (d <= i.reach && d < best && i.available(from)) {
         best = d;
