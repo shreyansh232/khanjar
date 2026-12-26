@@ -186,4 +186,6 @@ Where the build differs from the course above, or decides what it does not say:
 - **Struck down** at any time, his body gives the pass. The courtyard talk is then missed, and the last page counts a bystander.
 - **After a fall** in the courtyard Arman goes on from outside its door, with the talk still to hear.
 - The seal scene waits until nobody is fighting or hunting him.
+- After the lift **E does nothing to Kesho for 1.5 s**, counted in play and again from the end of the seal scene, so a second press does not cut him down.
+- The courtyard talk carries 8.5 m (others 7.5 m), to every roof that looks into the yard.
 - The runner sits on a bale, where the door can see him, and goes up the south wall. His chase is slice B, which takes him up from the bale.
