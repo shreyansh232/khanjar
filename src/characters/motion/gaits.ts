@@ -17,6 +17,8 @@ export interface GaitClip {
 const JOG_SLOW: GaitClip = { clip: 'Jog_Slow_Fwd', speed: 2.6, left: 0.01, right: 0.52 };
 const JOG: GaitClip = { clip: 'Jog_Fwd_Loop', speed: 5.2, left: 0.01, right: 0.51 };
 const SPRINT: GaitClip = { clip: 'Sprint_Loop', speed: 7.9, left: 0.99, right: 0.5 };
+/** Creeping is one pace, forward: he turns the way he goes. */
+const CREEP: GaitClip = { clip: 'Sneak_Fwd', speed: 1.03, left: 0, right: 0.52 };
 const WALKS: Partial<Record<ClipName, GaitClip>> = {
   Walk_Fwd: { clip: 'Walk_Fwd', speed: 1.29, left: 0.94, right: 0.48 },
   Walk_Formal_Loop: { clip: 'Walk_Formal_Loop', speed: 0.95, left: 0.96, right: 0.46 },
@@ -31,7 +33,7 @@ const LEFT: readonly GaitClip[] = [
 const RIGHT: readonly GaitClip[] = [
   { clip: 'Walk_Right', speed: 0.83, left: 0.82, right: 0.6 }, { clip: 'Jog_Right', speed: 1.58, left: 0.75, right: 0.35 },
 ];
-export const GAIT_CLIPS: readonly ClipName[] = [JOG_SLOW, JOG, SPRINT, ...BACK, ...LEFT, ...RIGHT].map((g) => g.clip);
+export const GAIT_CLIPS: readonly ClipName[] = [JOG_SLOW, JOG, SPRINT, CREEP, ...BACK, ...LEFT, ...RIGHT].map((g) => g.clip);
 
 /** Cycles per second the legs can turn over at, whatever the ground speed asks. */
 const CADENCE = { slowest: 0.45, fastest: 2.3 } as const;
@@ -66,6 +68,8 @@ interface Part { gait: GaitClip; weight: number }
 export type Footfall = 'left' | 'right';
 
 export class GaitBlend {
+  /** His legs creep, whichever way he goes. */
+  creeping = false;
   /** How far through the cycle he is, 0..1 from the left foot's contact. */
   private phase = 0;
   /** The travel his legs show (own frame, m/s), following the body's. */
@@ -147,6 +151,10 @@ export class GaitBlend {
   /** Chooses the clips for a direction and speed: up to two directions, two speeds of each. */
   private mix(left: number, ahead: number, speed: number): void {
     this.parts.length = 0;
+    if (this.creeping) {
+      this.parts.push({ gait: CREEP, weight: 1 });
+      return;
+    }
     this.addDirection(ahead >= 0 ? this.forward : BACK, ahead * ahead, speed);
     this.addDirection(left >= 0 ? LEFT : RIGHT, left * left, speed);
   }

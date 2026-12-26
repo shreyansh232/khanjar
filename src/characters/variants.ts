@@ -19,7 +19,8 @@ export type ClipName =
   | 'Hang_Loop' | 'Hang_Free_Loop' | 'Reach_Up_R' | 'Reach_Up_L'
   | 'Shimmy_R' | 'Shimmy_L' | 'Shimmy_Free_R' | 'Shimmy_Free_L'
   | 'Start_Run' | 'Stop_Run' | 'Stop_Run_Mirrored' | 'Stop_Sprint' | 'Stop_Sprint_Mirrored' | 'Stop_Walk' | 'Stop_Walk_Mirrored'
-  | 'Vault_R' | 'Vault_L' | 'Vault_Hand_R' | 'Vault_Hand_L';
+  | 'Vault_R' | 'Vault_L' | 'Vault_Hand_R' | 'Vault_Hand_L' | 'Roll_Shoulder'
+  | 'Sneak_Idle' | 'Sneak_Fwd';
 
 export interface Variant {
   readonly person: PersonId;
@@ -52,13 +53,14 @@ const BASE_CLIPS: Record<AnimName, ClipName> = {
   idle: 'Idle_Loop', walk: 'Walk_Fwd', run: 'Jog_Fwd_Loop', jump: 'Jump_Start', fall: 'Jump_Loop',
   climb: 'ClimbUp_1m_RM', hang: 'Hang_Loop', hangFree: 'Hang_Free_Loop', reachUpR: 'Reach_Up_R', reachUpL: 'Reach_Up_L',
   shimmyR: 'Shimmy_R', shimmyL: 'Shimmy_L', shimmyFreeR: 'Shimmy_Free_R', shimmyFreeL: 'Shimmy_Free_L',
-  roll: 'Roll', stab: 'Stab_Hook', die: 'Death01',
+  roll: 'Roll_Shoulder', stab: 'Stab_Hook', die: 'Death01',
   guard: 'Sword_Idle', block: 'Sword_Block', slash1: 'Cut_A', slash2: 'Cut_B', slash3: 'Cut_C',
   jab: 'Punch_Jab', cross: 'Punch_Cross', heavy: 'Cut_Overhead', counter: 'Counter_Cut', finisher: 'Cut_C',
   shove: 'Punch_Cross', hitChest: 'Hit_Chest', hitHead: 'Hit_Head', knockback: 'Hit_Knockback',
   stagger: 'Idle_Shield_Break', dodge: 'Roll', land: 'Jump_Land', kneel: 'Crouch_Idle_Loop', talk: 'Idle_Talking_Loop',
   startRun: 'Start_Run', stopRun: 'Stop_Run', stopRunMirrored: 'Stop_Run_Mirrored', stopSprint: 'Stop_Sprint',
   stopSprintMirrored: 'Stop_Sprint_Mirrored', stopWalk: 'Stop_Walk', stopWalkMirrored: 'Stop_Walk_Mirrored',
+  sneak: 'Sneak_Idle',
   vaultR: 'Vault_R', vaultL: 'Vault_L', vaultHandR: 'Vault_Hand_R', vaultHandL: 'Vault_Hand_L',
 };
 

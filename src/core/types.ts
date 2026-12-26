@@ -11,11 +11,11 @@ export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'ha
 /** Over something at a run, named by the leg that leads; with `Hand`, a hand on its top. */
 export type VaultAnim = 'vaultR' | 'vaultL' | 'vaultHandR' | 'vaultHandL';
 /**
- * `land` takes the weight of a hard landing: down on the knees and up again. On a wall, `hangFree` hangs with the legs
- * below him (under a deep eave), `reachUpR` / `reachUpL` climb one hold up, that hand leading, and `shimmy…` take a
- * step along the ledge to his right or left.
+ * `land` takes the weight of a hard landing: down on the knees and up again; `sneak` creeps. On a wall, `hangFree` hangs
+ * with the legs below him (under a deep eave), `reachUpR` / `reachUpL` climb one hold up, that hand leading, and
+ * `shimmy…` take a step along the ledge to his right or left.
  */
-export type MoveAnim = 'land' | 'hangFree' | 'reachUpR' | 'reachUpL' | ShimmyAnim;
+export type MoveAnim = 'land' | 'sneak' | 'hangFree' | 'reachUpR' | 'reachUpL' | ShimmyAnim;
 export type ShimmyAnim = 'shimmyR' | 'shimmyL' | 'shimmyFreeR' | 'shimmyFreeL';
 /** Captured starts and stops, shown by the ground covered. A `Mirrored` one comes down on the other foot. */
 export type GroundAnim = 'startRun' | 'stopRun' | 'stopRunMirrored' | 'stopSprint' | 'stopSprintMirrored'
@@ -141,7 +141,8 @@ export interface ActionStep {
 export interface PlayerAction {
   update(dt: number): ActionStep;
 }
-export type Gait = 'idle' | 'walk' | 'run';
+/** `sneak` is creeping, still or on the move. */
+export type Gait = 'idle' | 'walk' | 'run' | 'sneak';
 
 export interface Player {
   readonly character: Character;

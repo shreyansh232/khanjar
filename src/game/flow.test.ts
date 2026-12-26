@@ -93,6 +93,7 @@ describe('lessons', () => {
   const moment: Moment = {
     walked: 0, roofRun: 0, blendedFor: 0, climbing: false, onRoof: false, inFight: false, blocked: false, watched: false,
     hunted: false, doubted: false, strikeReady: false, struck: false, opening: true,
+    creeping: false,
   };
   const store = (known: string[] = []) => ({ load: () => known, save: (ids: readonly string[]) => { known = [...ids]; }, get known() { return known; } });
 

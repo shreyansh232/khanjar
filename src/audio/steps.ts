@@ -9,6 +9,8 @@ import { insideFort } from './places';
 
 const RUN_SPEED = 4;
 const RUN_RUSTLE_CHANCE = 0.5;
+/** A creeping man's feet are this much quieter. */
+const SNEAK_HUSH = 0.35;
 /** A per-frame jump this long is a teleport, not walking. */
 const TELEPORT_DISTANCE = 2;
 /** Only guards this near are heard walking, and only this many at once, m. */
@@ -29,7 +31,7 @@ export function startSteps(engine: AudioEngine, player: Player, guards: () => re
   const playerStep = (surface: Surface, speed: number): void => {
     const { x, z } = player.position;
     const { bank, rate, gain } = footstepFor(surface, insideFort(x, z) > 0.5);
-    engine.play(bank, { rate, gain: gain * loudness(speed) });
+    engine.play(bank, { rate, gain: gain * loudness(speed) * (player.gait === 'sneak' ? SNEAK_HUSH : 1) });
     if (speed > RUN_SPEED && Math.random() < RUN_RUSTLE_CHANCE) engine.play('cloth', { gain: 0.3 });
   };
   events.on('footstep', ({ at, surface, speed, by }) => {

@@ -4,8 +4,8 @@ import { type AnimationClip, type Object3D, Vector3 } from 'three';
 import { BONE_COUNT, BONES, nlerp, type Pose } from './pose';
 
 const FPS = 30;
-/** Clips that travel along the floor. The roll was made as a dive with 70 cm of air under it. */
-const ON_THE_FLOOR: ReadonlySet<string> = new Set(['Roll']);
+/** Clips that travel along the floor. The library's roll was made as a dive with 70 cm of air under it. */
+const ON_THE_FLOOR: ReadonlySet<string> = new Set(['Roll', 'Roll_Shoulder']);
 /** How far the body reaches below each joint, m: what is lowest rests on the floor. */
 const FLESH: Partial<Record<string, number>> = { pelvis: 0.11, spine_01: 0.1, spine_02: 0.1, spine_03: 0.1, neck_01: 0.07, Head: 0.1 };
 const LIMB = 0.02;

@@ -3,7 +3,7 @@
 import { Vector3 } from 'three';
 import { Body } from '../ai/body';
 import { sees } from '../ai/bystander';
-import { detectionRate, inViewCone, sightRamp } from '../ai/detection';
+import { chestHeight, detectionRate, inViewCone, sightRamp } from '../ai/detection';
 import { distanceXZ, headingTo, wrapAngle, type P2 } from '../ai/geometry';
 import { Quarry, QUARRY, type QuarryEvent, type QuarryMode, type Senses } from '../ai/quarry';
 import { BODY_SPACE, type Fixed, keepApart, PLAYER_SPACE } from '../ai/separation';
@@ -18,7 +18,6 @@ import { AT_THE_GATE, CLERK_ROAD, COUNTING, SARAI_GATE } from './clerkRoad';
 const LOOKS = seedOf({ person: 'man_jama', coat: DYE.COTTON, turban: DYE.MADDER });
 const BAG = 0xb3241b;
 const EYE = 1.6;
-const CHEST = 1.2;
 const FROM = new Vector3();
 const TO = new Vector3();
 
@@ -148,7 +147,7 @@ export class Kesho {
 
   private inSight(): boolean {
     FROM.copy(this.position).y += EYE;
-    TO.copy(this.player.position).y += CHEST;
+    TO.copy(this.player.position).y += chestHeight(this.player.gait);
     return this.ctx.collision.lineOfSight(FROM, TO);
   }
 

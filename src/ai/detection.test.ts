@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DETECTION, countWithin, detectionRate, inViewCone, isBlended, stepMeter, type PlayerExposure } from './detection';
+import { chestHeight, DETECTION, countWithin, detectionRate, inViewCone, isBlended, stepMeter, type PlayerExposure } from './detection';
 
 const origin = { x: 0, z: 0 };
 const exposure = (over: Partial<PlayerExposure>): PlayerExposure => ({
@@ -63,8 +63,18 @@ describe('blending', () => {
     const base = { mode: 'ground', gait: 'walk', onRoof: false, neighbours: 2 } as const;
     expect(isBlended(base)).toBe(true);
     expect(isBlended({ ...base, gait: 'run' })).toBe(false);
+    expect(isBlended({ ...base, gait: 'sneak' })).toBe(false);
     expect(isBlended({ ...base, onRoof: true })).toBe(false);
     expect(isBlended({ ...base, neighbours: 1 })).toBe(false);
     expect(isBlended({ ...base, mode: 'air' })).toBe(false);
+  });
+});
+
+describe('a man who creeps', () => {
+  it('is slower to be noticed than one who walks or stands, and is looked for lower down', () => {
+    const rate = (gait: PlayerExposure['gait']) => detectionRate(exposure({ gait }));
+    expect(rate('sneak')).toBeLessThan(rate('idle'));
+    expect(rate('sneak')).toBeLessThan(rate('walk'));
+    expect(chestHeight('sneak')).toBeLessThan(chestHeight('walk') - 0.25);
   });
 });

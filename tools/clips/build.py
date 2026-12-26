@@ -14,6 +14,8 @@ from ground import TAKES as GROUND_TAKES, ground_clips
 from over import TAKES as OVER_TAKES, over_clips
 from reshape import join, raise_hips, restride, smooth_loop
 from retarget import gait
+from roll import TAKES as ROLL_TAKES, roll_clips
+from sneak import TAKES as SNEAK_TAKES, sneak_clips
 from skeleton import Rig
 from swing import SWINGS, TAKES as SWING_TAKES, swung
 from write import write_glb
@@ -35,6 +37,8 @@ SOURCES = {
     **GROUND_TAKES,
     **SWING_TAKES,
     **OVER_TAKES,
+    **ROLL_TAKES,
+    **SNEAK_TAKES,
 }
 
 FPS = 60
@@ -156,7 +160,8 @@ def main():
     climbing, timings = climb_clips(args.sources, HERO, builder.rig)
     ground, travels = ground_clips(args.sources, HERO, builder.rig)
     over, leaps = over_clips(args.sources, HERO, builder.rig)
-    made = {**builder.clips(), **climbing, **ground, **over}
+    creeping, creep = sneak_clips(args.sources, HERO, builder.rig)
+    made = {**builder.clips(), **climbing, **ground, **over, **roll_clips(args.sources, HERO, builder.rig), **creeping}
     size, count = write_glb(args.output, builder.rig, DROPPED | set(made), made)
     print(f'{args.output}: {count} clips, {size} bytes')
     for name, timing in timings.items():
@@ -166,6 +171,8 @@ def main():
     print('\n'.join(travel.entry(name) for name, travel in travels.items()))
     print('VAULT_CLIPS in src/characters/motion/vaultClips.ts:')
     print('\n'.join(leap.entry(name) for name, leap in leaps.items()))
+    print('In src/characters/motion/gaits.ts:')
+    print(creep)
 
 
 if __name__ == '__main__':

@@ -6,7 +6,7 @@ import { element } from './theme';
 const PAD_CONTROLS: ReadonlyArray<readonly [key: string, action: string]> = [
   ['Left stick', 'Move'], ['Right stick', 'Look'], ['RT', 'Run'],
   ['RT + A', 'Free-run'], ['A', 'Jump · climb · dodge'], ['X', 'Strike'],
-  ['LB', 'Block'], ['B', 'Break a guard'], ['Y', 'Khanjar ↔ talwar'],
+  ['LB', 'Block'], ['B', 'Creep · break a guard'], ['Y', 'Khanjar ↔ talwar'],
   ['RB', 'Throw knife'], ['D-pad down', 'Roll'], ['Menu', 'Pause'], ['Hold View', 'Restart'],
 ];
 

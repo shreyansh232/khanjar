@@ -269,6 +269,7 @@ export class Flow {
     return {
       ...this.tally, climbing: player.mode === 'climb', onRoof: player.onRoof, inFight: now.inFight, watched: now.detection > NOTICED, hunted,
       doubted: this.deps.trail.kesho.doubt > NOTICED,
+      creeping: player.gait === 'sneak',
       strikeReady: now.strikeReady, opening: now.state === 'stalk' && !this.flown && !onTheRoad(player.position),
     };
   }

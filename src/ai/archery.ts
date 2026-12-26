@@ -9,11 +9,11 @@ import type { GameContext, Player } from '../core/types';
 import { ArcherGear } from './archerGear';
 import type { Body } from './body';
 import { BowMachine, type BowEvent, type Volley } from './bowman';
+import { chestHeight } from './detection';
 import { headingTo } from './geometry';
 
 const { archer, arrow } = RANGED;
 /** Chest height of the player aimed at, and of the archer's own eye line, m. */
-const PLAYER_CHEST = 1.2;
 const ARCHER_EYE = 1.5;
 /** How quickly the estimate of the player's velocity follows his movement, 1/s. */
 const VELOCITY_SMOOTHING = 8;
@@ -30,6 +30,8 @@ export class Archery {
   private shot: ArrowShot | null = null;
   private readonly playerVelocity = new Vector3();
   private readonly lastPlayer = new Vector3();
+  /** Where his chest is over his feet, as he carries it now, m. */
+  private chest = chestHeight('idle');
   private readonly aim = new Vector3();
   /** Replaced in tests for deterministic scatter. */
   rand: () => number = Math.random;
@@ -79,7 +81,8 @@ export class Archery {
     const { position } = this.body;
     this.trackPlayer(player.position, dt);
     const distance = Math.hypot(player.position.x - position.x, player.position.z - position.z);
-    const visible = hunting && distance <= archer.maxRange && this.canSee(player.position, PLAYER_CHEST);
+    this.chest = chestHeight(player.gait);
+    const visible = hunting && distance <= archer.maxRange && this.canSee(player.position, this.chest);
     const event = this.bow.step(dt, visible && distance >= archer.minRange);
     if (this.bow.busy) {
       this.pose(player.position, dt);
@@ -104,7 +107,7 @@ export class Archery {
   }
 
   private solve(from: V3, target: Vector3): { velocity: V3 } {
-    const mark = { x: target.x, y: target.y + PLAYER_CHEST, z: target.z };
+    const mark = { x: target.x, y: target.y + this.chest, z: target.z };
     return leadAim(from, mark, this.playerVelocity, arrow.speed, arrow.gravity, archer.lead);
   }
 

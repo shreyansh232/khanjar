@@ -11,7 +11,7 @@ import { Archery } from './archery';
 import { Body } from './body';
 import { Volley } from './bowman';
 import { REPORT_WITHIN_SECONDS, type Watchman } from './corpses';
-import { detectionRate, inViewCone, sightRamp } from './detection';
+import { chestHeight, detectionRate, inViewCone, sightRamp } from './detection';
 import { headingTo, type P2, wrapAngle } from './geometry';
 import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
 import { GuardDuty } from './guardDuty';
@@ -20,7 +20,6 @@ import { Posse } from './standoff';
 import type { Trail } from './trail';
 
 const EYE_HEIGHT = 1.6;
-const PLAYER_CHEST = 1.2;
 /** How long men search round a building for someone last seen up on it, or round a body, s. */
 const SWEEP_SECONDS = 12;
 /** A hunting guard engages within this distance (and about the same height), and breaks off beyond `DISENGAGE`. */
@@ -300,7 +299,7 @@ export class Guard implements GuardView, Combatant, Watchman {
     const eye = EYE.copy(this.position);
     eye.y += EYE_HEIGHT;
     const chest = TARGET_POINT.copy(player.position);
-    chest.y += PLAYER_CHEST;
+    chest.y += chestHeight(player.gait);
     const visible = watching && inViewCone(this.position, this.facing, playerPos)
       && this.ctx.collision.lineOfSight(eye, chest);
     const rate = visible
