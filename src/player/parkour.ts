@@ -7,6 +7,9 @@ import type { Vec2 } from './locomotion';
 export const PARKOUR = {
   /** How far ahead (from the body's edge) the runner looks for walls and obstacles, m. */
   probe: 0.6,
+  /** From this high he puts a hand on the top as he vaults, and takes off from further out, to be up before he gets there, m. */
+  handFrom: 0.8,
+  probeHigh: 1.25,
   /** Everything a vault can cross or land beside is within this far of the runner, m. */
   senseRadius: 4.5,
   /** Obstacles whose top is between these heights above the feet are vaulted. */
@@ -94,9 +97,11 @@ function measure(box: Box3, pos: Vec3, dir: Vec2, far: number): Obstacle {
  */
 export function vaultLanding(colliders: readonly Collider[], pos: Vec3, dir: Vec2, radius: number): VaultLanding | null {
   for (const c of colliders) {
-    if (c.climbable || !bodyWidthHits(c.box, pos, dir, radius + PARKOUR.probe, radius)) continue;
     const rise = c.box.max.y - pos.y;
-    if (rise < PARKOUR.vaultMin || rise > PARKOUR.vaultMax) continue;
+    if (c.climbable || rise < PARKOUR.vaultMin || rise > PARKOUR.vaultMax) continue;
+    // The longer look is a second point, so that what is thin and already close is not looked past.
+    const probes = rise >= PARKOUR.handFrom ? [PARKOUR.probe, PARKOUR.probeHigh] : [PARKOUR.probe];
+    if (!probes.some((probe) => bodyWidthHits(c.box, pos, dir, radius + probe, radius))) continue;
     const depth = depthAlong(c.box, pos, dir, radius);
     const beyond = ahead(pos, dir, depth + radius * 2 + 0.25);
     const blocked = colliders.some((o) => o !== c && containsXZ(o.box, beyond) && o.box.max.y > pos.y + 0.3);

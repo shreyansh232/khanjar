@@ -33,6 +33,15 @@ describe('vaultLanding', () => {
     expect(landing!.x).toBeLessThan(-3);
   });
 
+  it('starts on a high thing from further out than on a low one', () => {
+    const found = (height: number) => {
+      const w = new CollisionWorld();
+      w.add(new Box3(new Vector3(-1, 0, 1.4), new Vector3(1, height, 2)), false, 'goods');
+      return vaultLanding(w.colliders, { x: 0, y: 0, z: 0 }, { x: 0, z: 1 }, R) !== null;
+    };
+    expect([found(0.6), found(1.1)]).toEqual([false, true]);
+  });
+
   it('does not vault a tall stall', () => {
     expect(vaultLanding(world().colliders, { x: -4.5, y: 0, z: 0 }, west, R)).toBeNull();
   });

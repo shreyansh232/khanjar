@@ -3,22 +3,24 @@
 import { Vector3 } from 'three';
 import { VAULT_CLIPS, type VaultClip } from '../characters/motion/vaultClips';
 import type { LimbTargets, PlayerAction, VaultAnim } from '../core/types';
-import type { Vec3, VaultLanding } from './parkour';
+import { PARKOUR, type Vec3, type VaultLanding } from './parkour';
 
 export const OVER = {
   /** Seconds it takes: what his own speed needs, between these. */
   quickest: 0.5,
   slowest: 0.7,
-  /** From this high he puts a hand on the top, m. */
-  hand: 0.8,
   /** His lowest foot or knee clears the top by this, m. */
   clear: 0.08,
   /** His take-off foot leaves the ground this far past where it stood, m, and is let go over this much before that. */
   push: 0.25,
   letGo: 0.12,
+  /** A take-off foot that is still on its way down is set on its spot over this much, m. */
+  set: 0.1,
   /** The top of the leap is at least this far after the take-off and this far before the landing, m. */
   rising: 0.35,
   falling: 0.5,
+  /** Over something high the leap is at its top this far before the near side where there is room: his leading leg is over, m. */
+  lead: 0.3,
   /** The hand: how far past the near side it goes, how long before and after it is on the top, m of his way. */
   reachIn: 0.2,
   onTop: { from: -0.55, held: -0.3, held2: 0.2, gone: 0.45 },
@@ -39,12 +41,15 @@ export interface Course {
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 
-export function courseOver(clip: VaultClip, { over }: VaultLanding, length: number): Course {
-  const off = clip.plant[2] + OVER.push;
+/** `planted`: how far ahead of where he starts his take-off ankle stands, m. */
+export function courseOver(clip: VaultClip, { over }: VaultLanding, length: number, planted: number): Course {
+  // A foot that stands behind him he leaves sooner, but not before he can let go of it.
+  const off = clamp(planted + OVER.push, 2 * OVER.letGo, clip.plant[2] + OVER.push);
   const middle = clamp((over.near + over.far) / 2, off + OVER.rising, length - OVER.falling);
   // A deep thing he stays over for as long as it lasts.
   const half = Math.max(0, (over.far - over.near) / 2 - OVER.reachIn);
-  const up = Math.max(off + OVER.rising, middle - half);
+  const early = over.top >= PARKOUR.handFrom ? over.near - OVER.lead : Infinity;
+  const up = Math.max(off + OVER.rising, Math.min(middle - half, early));
   const down = Math.max(up, Math.min(length - OVER.falling, middle + half));
   return { off, up, down, length, height: Math.max(0, over.top + OVER.clear - clip.clear) };
 }
@@ -68,24 +73,30 @@ function window(s: number, from: number, full: number, until: number, gone: numb
   return clamp(Math.min((s - from) / (full - from), (gone - s) / (gone - until)), 0, 1);
 }
 
-/**
- * From `from` over to `landing` at `speed` m/s or near it, the leg `lead` in front; `landed` is told as his feet come
- * down.
- */
-export function jumpOver(from: Vec3, landing: VaultLanding, speed: number, lead: 'l' | 'r', landed: () => void): PlayerAction {
+/** The step he takes off on. */
+export interface TakeOff {
+  /** The leg that goes first; he pushes off the other. */
+  lead: 'l' | 'r';
+  /** Where the ankle of the foot he pushes off stands; null while it is off the ground. */
+  stance: Vector3 | null;
+}
+
+/** From `from` over to `landing` at `speed` m/s or near it; `landed` is told as his feet come down. */
+export function jumpOver(from: Vec3, landing: VaultLanding, speed: number, { lead, stance }: TakeOff, landed: () => void): PlayerAction {
   const { over } = landing;
   const length = Math.hypot(landing.x - from.x, landing.z - from.z);
   const dir = { x: (landing.x - from.x) / length, z: (landing.z - from.z) / length };
-  const handed = over.top >= OVER.hand;
+  const handed = over.top >= PARKOUR.handFrom;
   const side = lead === 'r' ? 'R' : 'L';
   const clip: VaultClip = VAULT_CLIPS[`${handed ? 'Vault_Hand' : 'Vault'}_${side}`];
   const anim: VaultAnim = `${handed ? 'vaultHand' : 'vault'}${side}`;
-  const course = courseOver(clip, landing, length);
   const duration = clamp(length / Math.max(speed, 1), OVER.quickest, OVER.slowest);
   // To his left is (dir.z, -dir.x).
   const at = (left: number, up: number, ahead: number): Vector3 =>
     new Vector3(from.x + dir.x * ahead + dir.z * left, from.y + up, from.z + dir.z * ahead - dir.x * left);
-  const plant = at(...clip.plant);
+  // He pushes off the spot he stands on; a foot in the air comes down where the capture has it.
+  const plant = stance ?? at(...clip.plant);
+  const course = courseOver(clip, landing, length, (plant.x - from.x) * dir.x + (plant.z - from.z) * dir.z);
   // He leads with one leg, pushes off the other and leans on the hand of the leg he pushes off.
   const foot = lead === 'r' ? 'footL' : 'footR';
   const hand = lead === 'r' ? 'handL' : 'handR';
@@ -95,7 +106,8 @@ export function jumpOver(from: Vec3, landing: VaultLanding, speed: number, lead:
   const onTop = at(lead === 'r' ? out : -out, over.top + OVER.wrist, press);
 
   const limbs = (s: number): LimbTargets | undefined => {
-    const planted = window(s, -1, 0, course.off - OVER.letGo, course.off);
+    const set = stance ? [-1, 0] : [0, OVER.set];
+    const planted = window(s, set[0], set[1], course.off - OVER.letGo, course.off);
     const { onTop: when } = OVER;
     const leaning = handed ? window(s - press, when.from, when.held, when.held2, when.gone) : 0;
     if (!planted && !leaning) return undefined;
