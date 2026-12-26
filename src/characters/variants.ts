@@ -40,6 +40,8 @@ export interface Variant {
   readonly girth: number;
   readonly height: number;
   readonly clips: Readonly<Record<AnimName, ClipName>>;
+  /** How fast he shifts about on guard, as a share of another man's; missing: as they do. */
+  readonly stancePace?: number;
 }
 
 /** Period dyes: saffron, indigo, madder, undyed cotton, turmeric, henna green, safflower rose, lac purple, walnut. */
@@ -114,7 +116,7 @@ function guardVariant(seed: number): Variant {
 function bruteVariant(seed: number): Variant {
   return {
     ...guardVariant(seed), person: 'brute', shield: true, dyes: { main: 0x4a1714, second: 0x2a1c1a, sash: 0x1f1a1c, turban: 0x4a1714, trim: 0xc09a4a },
-    swordLength: 0.95, girth: 1.12, height: 1.95,
+    swordLength: 0.95, girth: 1.12, height: 1.95, stancePace: 0.6,
   };
 }
 

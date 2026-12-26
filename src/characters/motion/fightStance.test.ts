@@ -19,7 +19,7 @@ function held(angle: number): BakedClip {
 }
 
 const ANGLES: Partial<Record<ClipName, number>> = { Fight_Stance: 0.2, Fight_Gather: 0.6, Fight_Gather_Back: -0.6 };
-const stance = (rand = 0.5): FightStance => new FightStance((name) => held(ANGLES[name] ?? 0), () => rand);
+const stance = (rand = 0.5): FightStance => new FightStance((name) => held(ANGLES[name] ?? 0), 1, () => rand);
 const angleOf = (pose: Pose, bone: string): number => {
   const at = boneIndex(bone) * 4;
   return 2 * Math.atan2(pose.rotations[at], pose.rotations[at + 3]);
@@ -91,5 +91,13 @@ describe('FightStance', () => {
     one.advance(5);
     other.advance(5);
     expect(one.time - other.time).not.toBeCloseTo(apart, 1);
+  });
+
+  it('plays a heavy man’s slower', () => {
+    const [light, heavy] = [1, 0.6].map((pace) => new FightStance(() => held(0), pace, () => 0.5));
+    const from = [light.time, heavy.time];
+    light.advance(5);
+    heavy.advance(5);
+    expect(heavy.time - from[1]).toBeCloseTo((light.time - from[0]) * 0.6);
   });
 });

@@ -16,6 +16,8 @@ export interface Travel { left: number; ahead: number; up: number }
 export interface MoveSet {
   clip(name: ClipName): BakedClip;
   of(anim: AnimName): ClipName;
+  /** How fast he shifts about in his fighting stance, as a share of another man's: a heavy one is slow. */
+  stancePace?: number;
 }
 
 /** What a body is doing with its feet: on them, or thrown about by the clip (a roll, a fall, a climb). */
@@ -76,7 +78,7 @@ export class Animator {
   constructor(private readonly moves: MoveSet, stature: number, private readonly footfall: (foot: Footfall) => void) {
     this.gait = new GaitBlend((name) => moves.clip(name), moves.of('walk'), stature);
     this.clip = moves.clip(moves.of('idle'));
-    this.stance = new FightStance((name) => moves.clip(name));
+    this.stance = new FightStance((name) => moves.clip(name), moves.stancePace);
   }
 
   get name(): AnimName { return this.current; }
