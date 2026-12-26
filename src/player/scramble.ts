@@ -72,7 +72,7 @@ function pressShown(height: number): Key[] {
 const PULL: Way = {
   anim: 'mantle',
   clip: pressShown,
-  holds: { handL: [0, 0.22, 0.66, 0.82], handR: [0.04, 0.25, 0.5, 0.68], footL: [0.02, 0.2, 0.3, 0.42], footR: [0.3, 0.42, 0.84, 0.96] },
+  holds: { handL: [0, 0.22, 0.66, 0.82], handR: [0.04, 0.25, 0.5, 0.68], footL: [0.02, 0.2, 0.3, 0.42], footR: [0.52, 0.66, 0.84, 0.96] },
   footOff: [[0.42, 0.3], [0.56, 0.24], [0.66, -0.25]],
   footOver: [[0.42, -0.45], [0.55, 0.08], [0.6, 0.16]],
   onTop: 0.67,
