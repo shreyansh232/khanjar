@@ -12,6 +12,8 @@ export const DETECTION = {
   blendedRange: 4,
   blendRadius: 2.5,
   blendNeighbours: 2,
+  /** Two who stand and talk make company for a man this near them, as he must be to hear them. */
+  companyRadius: 4,
   /** Fill per second at the edge of range and the extra added up close. */
   baseRate: 0.15,
   closeRate: 1.6,
@@ -27,7 +29,7 @@ const GAIT_FACTOR: Record<Gait, number> = { idle: 0.5, walk: 0.7, run: 1.6, snea
  * To the watch of a public street a man on foot is a passer-by: walking or standing alone he is minded only this near, and
  * slowly; running, from farther. Among people he is nobody.
  */
-const STREET = { calmWithin: 4, calmShare: 0.35, runWithin: 10 };
+const STREET = { calmWithin: 3, calmShare: 0.2, runWithin: 7, runShare: 0.4 };
 
 /** Where the watch's eyes aim on him, over his feet, m: his chest, as high as he carries it. */
 export const chestHeight = (gait: Gait): number => (gait === 'sneak' ? 0.9 : 1.2);
@@ -73,7 +75,7 @@ export function detectionRate(e: PlayerExposure): number {
 /** How much of the usual attention a passer-by draws. */
 function streetShare({ mode, gait, onRoof, blended, distance }: PlayerExposure): number {
   if (onRoof || mode === 'climb') return 1;
-  if (gait === 'run' || mode === 'air') return distance <= STREET.runWithin ? 1 : 0;
+  if (gait === 'run' || mode === 'air') return distance <= STREET.runWithin ? STREET.runShare : 0;
   return !blended && distance <= STREET.calmWithin ? STREET.calmShare : 0;
 }
 

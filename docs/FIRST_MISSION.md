@@ -183,7 +183,7 @@ Where the build differs from the course above, or decides what it does not say:
 - **Before the pass** the contract stays with the clerk wherever Arman goes. Mukund is not at his desk (*"His desk is empty. Come with the clerk's pass"*),
   so the 65 second course is closed.
 - **Among people** Kesho does not see Arman at any distance; nor does the street watch (the fort's guards still do within 4 m).
-- **The street watch** minds a man who walks or stands alone only within 4 m and slowly, a running one within 10 m (`STREET` in `ai/detection.ts`). With the rule of the
+- **The street watch** minds a man who walks or stands alone only within 3 m and slowly, a running one within 7 m (`STREET` in `ai/detection.ts`). With the rule of the
   fort, 18 m whatever he does, Arman was caught in 44 of 45 tries on the plain ways from the high roof to the porters (2026-12-26). Climbing, roofs, a hunt under way
   and the escape are as strict as ever.
 - **Struck down** at any time, his body gives the pass. The courtyard talk is then missed, and the last page counts a bystander.

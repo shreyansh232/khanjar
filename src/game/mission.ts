@@ -252,7 +252,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const hidingIn = blendCrowd(restricted, porters.positions, crowd.positions);
     // Two men standing to talk are company too, in the street.
     const neighbours = countWithin(player.position, hidingIn, DETECTION.blendRadius)
-      + (restricted ? 0 : countWithin(player.position, flow.standing, DETECTION.blendRadius));
+      + (restricted ? 0 : countWithin(player.position, flow.standing, DETECTION.companyRadius));
     return isBlended({ mode: player.mode, gait: player.gait, onRoof: player.onRoof, neighbours });
   }
 
