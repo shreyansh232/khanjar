@@ -24,11 +24,11 @@ export type GroundAnim = 'startRun' | 'stopRun' | 'stopRunMirrored' | 'stopSprin
 export type StoryAnim = 'kneel' | 'talk';
 /**
  * Melee. `guard` is the fighting stance; `slash1..3` the talwar chain and `stab`, `jab`, `cross` the khanjar
- * chain; `heavy` a slow telegraphed blow; `counter` and `finisher` are killing moves; `shove` breaks a guard;
- * `stagger` is a broken guard; `dodge` a quick evasive roll.
+ * chain; `heavy` a slow telegraphed blow and `answer` a guard's quick cut back; `counter` and `finisher` are
+ * killing moves; `shove` breaks a guard; `stagger` is a broken guard; `dodge` a quick evasive roll.
  */
 export type CombatAnim = 'guard' | 'block' | 'slash1' | 'slash2' | 'slash3' | 'jab' | 'cross' | 'heavy' | 'counter'
-  | 'finisher' | 'shove' | 'hitChest' | 'hitHead' | 'knockback' | 'stagger' | 'dodge';
+  | 'answer' | 'finisher' | 'shove' | 'hitChest' | 'hitHead' | 'knockback' | 'stagger' | 'dodge';
 /** `brute`, `agile` and `archer` are guard archetypes with their own look and fighting style. */
 export type CharacterRole = 'player' | 'civilian' | 'guard' | 'brute' | 'agile' | 'archer' | 'target';
 

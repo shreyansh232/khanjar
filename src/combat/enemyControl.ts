@@ -110,7 +110,7 @@ export class EnemyControl {
     if (windupLeft > ENEMY.commit) f.faceToward(player, dt);
     if (windupLeft < ENEMY.lungeTime) this.stepIn(f, windupLeft, dt);
     const { answering } = f.fighter;
-    const into = answering ? 'slash2' : 'heavy';
+    const into = answering ? 'answer' : 'heavy';
     f.gather(windupLeft, answering ? READ.answer : stats.windup, into);
     // His blade goes for where the player is; once the blow is committed, for where he was.
     const { on, fromLeft } = GUARD_CUTS[answering ? 'answer' : 'heavy'];
@@ -135,7 +135,7 @@ export class EnemyControl {
     if (gap > LONG_STEP) this.lunging.add(f);
     if (!this.lunging.has(f)) return;
     const { metres, left: until } = stillToGo(gap - step, left);
-    f.lunge({ x: x * metres, z: z * metres, left: until, into: f.fighter.answering ? 'slash2' : 'heavy' });
+    f.lunge({ x: x * metres, z: z * metres, left: until, into: f.fighter.answering ? 'answer' : 'heavy' });
   }
 
   /** Waits his turn: circles the player at `bearing` (yaw from him), facing him all the while. */

@@ -58,7 +58,7 @@ const BASE_CLIPS: Record<AnimName, ClipName> = {
   shimmyR: 'Shimmy_R', shimmyL: 'Shimmy_L', shimmyFreeR: 'Shimmy_Free_R', shimmyFreeL: 'Shimmy_Free_L',
   roll: 'Roll_Shoulder', stab: 'Stab_Hook', die: 'Death01',
   guard: 'Sword_Idle', block: 'Sword_Block', slash1: 'Cut_A', slash2: 'Cut_B', slash3: 'Cut_C',
-  jab: 'Punch_Jab', cross: 'Punch_Cross', heavy: 'Cut_Overhead', counter: 'Counter_Cut', finisher: 'Cut_C',
+  jab: 'Punch_Jab', cross: 'Punch_Cross', heavy: 'Cut_Overhead', answer: 'Cut_B', counter: 'Counter_Cut', finisher: 'Cut_C',
   shove: 'Punch_Cross', hitChest: 'Hit_Chest', hitHead: 'Hit_Head', knockback: 'Hit_Knockback',
   stagger: 'Idle_Shield_Break', dodge: 'Roll', land: 'Jump_Land', kneel: 'Crouch_Idle_Loop', talk: 'Idle_Talking_Loop',
   startRun: 'Start_Run', stopRun: 'Stop_Run', stopRunMirrored: 'Stop_Run_Mirrored', stopSprint: 'Stop_Sprint',

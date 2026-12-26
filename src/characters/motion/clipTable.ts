@@ -40,6 +40,8 @@ export const PLAYBACK: Partial<Record<AnimName, Playback>> = {
   slash1: { from: 0.062, leads: 'right', recovers: true },
   slash2: { from: 0.063, leads: 'right', rate: [[0.34, 1], [0.86, 4], [Infinity, 1.2]], recovers: true },
   slash3: { from: 0.37, rate: [[0.82, 1.05], [1.07, 2.5], [Infinity, 1.1]], recovers: true },
+  // A guard's cut back out of his block: the second cut, but he comes back on guard after it, not flung wide.
+  answer: { from: 0.063, leads: 'right', rate: [[0.34, 1], [Infinity, 1.2]], recovers: true, settles: 0.22 },
   // Raised slowly enough to read (contact 0.7 s in), then down fast.
   heavy: { leads: 'right', rate: [[0.3, 0.5], [Infinity, 1.2]], recovers: true, settles: 0.48 },
   counter: { rate: [[0.6, 1.15], [1.1, 3], [Infinity, 1.2]], recovers: true },
