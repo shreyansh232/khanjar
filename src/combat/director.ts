@@ -84,6 +84,7 @@ export class Combat implements CombatView {
     this.updateFightState();
     this.playerControl.choose(this.fighting);
     if (live) this.playerControl.update(dt, this.fighting);
+    else this.playerControl.letGo();
     this.enemyControl.update(dt);
     this.rangedFire.update(dt);
     this.arena.streak.tick(dt);

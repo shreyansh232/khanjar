@@ -52,7 +52,8 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
   ground (B on a pad) creeps at 1.3 m/s (139_33, 139_34): guards' meters fill at 0.4 (a walk 0.7), eyes aim at 0.9 m, steps are hushed, no crowd hides him.
   Weak: from behind the coat hides the legs; one pace; no sideways creep.
 - **Climbing down as built** (2026-12-26): both hands and feet take turns down the courses. Films: `films-2026-12-26/wall/`.
-- **Over the top, letting himself down, up onto a stall**: accepted on film, on `agent/wall-rest`, not merged yet. No take gives a whole move: trunk, head and arms are captured,
+- **Over the top, letting himself down, up onto a stall as built** (2026-12-26, `player/mantle.ts`, `tools/clips/top.py`; no slower than before). Weak: climbing down, the reaching
+  hand snatches (a course in 3 frames); the stall is a modest gain. No take gives a whole move: trunk, head and arms are captured,
   hands, feet and hips planned. After that still posed by code: mounting the chhajja, the leap along a ledge, the catch, the corner wrap.
 - Order: (1) hang and reach up, filmed beside today's; if that does not look clearly better, stop and tell the user: paid packs exist, but the repo is public
   and most may not be passed on (Mixamo neither). (2) shimmy, pull-up, let down. (3) vault, leap and catch. (4) start, stop, turn.
@@ -63,7 +64,11 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
 ### Slice 2: fights
 **Written out in [FIGHTS.md](FIGHTS.md)** (2026-12-26). **Step A, the living stance, is built** (2026-12-26): nobody stands still, feet
 step one at a time, a guard gathers himself before a blow; hit times as they were. Weak: blades and hands go through bodies a little more often (for step C), and the
-wind-up is slight from behind. Step B, hits that show where they land, is being built on `agent/fights`. The library's three sword takes are too slow to use.
+wind-up is slight from behind. **Step B, hits that show where they land, is built** (2026-12-26): four reactions (head,
+body, leg, blade) with a step to catch himself, laid over whatever he does; cuts turned onto the spot, blades meet within 3 cm on a block or a parry. Planned by hand, none captured.
+Weak: Arman's own arm hardly gives on a block; from behind his back hides where the blades meet. Films: `films-2026-12-26/fights-hits/`. A man seized for a kill that never lands is let go.
+Step C, killing blows for two bodies, is begun and paused on `agent/fights` (8d440cb, its FIGHTS.md says how far): on 2026-12-27 the user asked for one task at a time, and the
+mission comes first. The library's three sword takes are too slow to use.
 Weight shifts and steps during wind-ups, guards who circle, killing blows staged for two bodies (both placed, then one timeline), hits that show where they land.
 Lengths wanted: a duel 3.5 to 6 s (2.6 now), three guards 9 to 14 s (6.8 now).
 
@@ -95,7 +100,7 @@ play-through: under 10 minutes is not done. Whether the prologue stays as long a
 ## Run / verify
 ```sh
 npm install && npm run dev
-npm run typecheck && npm test          # 1963 unit tests
+npm run typecheck && npm test          # 1999 unit tests
 npm run test:e2e                       # 15 suites in headless Chrome on the Mac's graphics card, about 25 minutes one after the other
 node e2e/tools/filmstrip.mjs <scenario> [--out=<dir>]     # film-<scenario>.png, .mp4, -slow.mp4 (e2e/shots); --world keeps the town
 node e2e/tools/compare.mjs <scenario> <todayDir> <newDir> # the same move from two such folders, side by side

@@ -1,8 +1,9 @@
 // Turns the player's buttons into melee moves: the attack chain (with stealth kills, finishers and
 // chain kills), the drop attack, block and counter-kill, the guard-breaking shove, the dodge, and
 // switching blades. Outcomes are resolved by Blows.
+import type { Vector3 } from 'three';
 import { events } from '../core/events';
-import type { AnimName, GameContext } from '../core/types';
+import type { AnimName, GameContext, Landing } from '../core/types';
 import { block, dodge, strike } from '../player/combatMoves';
 import { inputDirection } from '../player/locomotion';
 import { type Arena, chest, feet, type Victim } from './arena';
@@ -14,8 +15,8 @@ import { victimAtHand, victimBelow, victimInReach } from './reach';
 import type { Intent } from './targeting';
 import { CHAIN, COMBO, FEEL, MOVES, PARRY, PLAYER, STREAK, type PlayerWeapon } from './tuning';
 
-/** When a move's blade lands, how long it takes, and how far apart the bodies are then. */
-interface Timing { hitAt: number; duration: number; contact: number }
+/** When a move's blade lands, how long it takes, how far apart the bodies are then, and where on a man it lands. */
+interface Timing { hitAt: number; duration: number; contact: number; on?: Landing; across?: number }
 
 const CHAIN_ANIMS: Record<PlayerWeapon, readonly AnimName[]> = {
   sword: ['slash1', 'slash2', 'slash3'],
@@ -36,6 +37,8 @@ export class PlayerControl {
   striking = false;
   /** A started strike can't be abandoned until its blade lands (a counter or finisher holds his victim). */
   private committed = false;
+  /** The man seized for a killing blow that is under way. */
+  private seized: Combatant | null = null;
   private bladeLanded = false;
   private sinceDodge = Infinity;
   /** Seconds the guard has been down. */
@@ -88,6 +91,8 @@ export class PlayerControl {
     this.arena.blockedFor += dt;
     this.arena.sinceStrained += dt;
     if (player.mode !== 'action' || this.arena.rocked) {
+      // His move is over: struck, dead or done. A man it has not killed is not held any longer.
+      this.letGo();
       this.striking = false;
       this.arena.blocking = this.arena.rocked = false;
     }
@@ -106,6 +111,18 @@ export class PlayerControl {
     this.readButtons(inFight);
     // After the buttons, so a dodge pressed this frame protects against a blow landing this frame.
     this.arena.invulnerable = dodgeProtects(this.sinceDodge);
+  }
+
+  /** Holds `foe` still for a killing blow. */
+  private seize(foe: Combatant): void {
+    foe.fighter.seize();
+    this.seized = foe;
+  }
+
+  /** Lets go of the man seized, if the blow has not ended him. */
+  letGo(): void {
+    this.seized?.fighter.letGo();
+    this.seized = null;
   }
 
   private readButtons(inFight: boolean): void {
@@ -182,12 +199,12 @@ export class PlayerControl {
 
   /** Finisher on a weakened enemy, or a chain kill during a streak: certain and cinematic. */
   private killingMove(foe: Combatant, how: 'finisher' | 'streak'): void {
-    foe.fighter.seize();
+    this.seize(foe);
     this.arena.chain.break();
     const streak = how === 'streak';
     const quick = this.arena.weapon === 'khanjar';
     const anim: AnimName = streak ? 'slash3' : quick ? 'stab' : 'finisher';
-    const move = streak ? { hitAt: STREAK.dash, duration: STREAK.duration, contact: MOVES.finisher.contact }
+    const move = streak ? { hitAt: STREAK.dash, duration: STREAK.duration, contact: MOVES.finisher.contact, on: MOVES.finisher.on }
       : quick ? MOVES.quickKill : MOVES.finisher;
     this.strikeAt(foe, anim, move, () => this.land(foe, this.certain(how), Infinity), true);
     this.emitSwing(1);
@@ -203,7 +220,7 @@ export class PlayerControl {
     const { weapon } = this.arena;
     const kills = foe.fighter.fallsToCounter(this.arena.blockedFor);
     const cut: PlayerStrike = kills ? this.certain('counter') : { weapon, damage, how: 'strike', certain: false, opens: true, force, drive };
-    foe.fighter.seize();
+    this.seize(foe);
     this.arena.lock = foe;
     this.arena.blocking = false;
     events.emit('counter', { at: chest(foe.position), weapon, archetype: foe.archetype, kills });
@@ -290,11 +307,18 @@ export class PlayerControl {
     const { lungeSpeed: stepSpeed, runInSpeed: runSpeed } = PLAYER;
     const runIn = Math.max(0, gap() - stepSpeed * move.hitAt * 0.8) / runSpeed;
     const { hitAt, duration } = move;
-    if (!player.perform(strike({ anim, hitAt, duration, face, gap, stepSpeed, runIn, runSpeed, aimed: target !== null, onHit: landed }), true)) return;
+    const cutsAt = this.pointOf(target, move);
+    if (!player.perform(strike({ anim, hitAt, duration, face, gap, stepSpeed, runIn, runSpeed, cutsAt, onHit: landed }), true)) return;
     this.arena.chain.extend(runIn);
     this.striking = true;
     this.committed = committed;
     this.bladeLanded = false;
+  }
+
+  /** Where on a fighter `move` lands, for his blade to be turned there; a shove has no blade. */
+  private pointOf(target: Victim | null, { on, across = 0 }: Timing): (() => Vector3) | undefined {
+    if (!on || !target || !this.arena.isCombatant(target)) return undefined;
+    return () => target.part(on, across <= 0);
   }
 
   /** The blade arrives: resolves on the target if still within `reach`, else it cuts air. */

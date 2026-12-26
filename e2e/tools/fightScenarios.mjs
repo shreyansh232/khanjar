@@ -1,23 +1,10 @@
 // Film scenes of the fights (see scenarios.mjs): how men stand, circle and wind up, each from the side and from behind.
 // The bare stage of filmstrip.mjs is the open place: no stall between the camera and the men, and a ruled floor under them.
 
-/**
- * A fight on the open street south of the bazaar: the player at (0, -32) facing north, guard `index` `gap` m ahead
- * facing him and provoked. `passive` stops him attacking; `defend` forces his block/dodge roll.
- */
-export async function faceOff(g, index, { gap = 2.2, passive = false, defend = 0.999, x = 0 } = {}) {
-  await g.teleport(0, 0, -32);
-  await g.run(({ index, gap, passive, defend, x }) => {
-    const { mission } = window.__khanjar;
-    const guard = mission.guards[index];
-    guard.position.set(x, 0, -32 + gap);
-    guard.faceToward({ x: 0, z: -40 }, 100);
-    guard.fighter.rand = () => defend;
-    if (passive) guard.fighter.beginAttack = () => false;
-    else delete guard.fighter.beginAttack; // back to the class method after an earlier passive scene
-    guard.provoke({ x: 0, z: -32 });
-  }, { index, gap, passive, defend, x });
-}
+import { faceOff } from './faceOff.mjs';
+import { HIT_SCENES } from './hitScenarios.mjs';
+
+export { faceOff };
 
 /**
  * A long lens, so that the men fill the picture. `view` is what the whole canvas (720 high) spans at them, m: a picture
@@ -76,6 +63,6 @@ const SCENES = {
   },
 };
 
-export const FIGHT_SCENARIOS = Object.fromEntries(Object.entries(SCENES).flatMap(([name, scene]) => [
+export const FIGHT_SCENARIOS = Object.fromEntries(Object.entries({ ...SCENES, ...HIT_SCENES }).flatMap(([name, scene]) => [
   [name, scene], [`${name}-behind`, { ...scene, side: BEHIND }],
 ]));

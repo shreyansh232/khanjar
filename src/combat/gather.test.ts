@@ -50,7 +50,7 @@ function windUp(start: (fighter: EnemyFighter) => void): { told: Told[]; swungWi
 describe('a guard’s wind-up', () => {
   it.each([
     ['his own blow', (fighter: EnemyFighter) => fighter.beginAttack(), ARCHETYPES.regular.windup, 'heavy', ARCHETYPES.regular.swingImpact],
-    ['an answer', (fighter: EnemyFighter) => { fighter.receive({ weapon: 'sword', damage: 1 }); fighter.answer(); }, READ.answer, 'slash2', READ.swing],
+    ['an answer', (fighter: EnemyFighter) => { fighter.receive({ weapon: 'sword', damage: 1 }); fighter.answer(); }, READ.answer, 'answer', READ.swing],
   ] as const)('tells his body of %s every frame, and swings when it did', (_, start, of, into, swingAt) => {
     const { told, swungWith } = windUp(start);
     expect(told.length).toBeCloseTo(of / DT, -0.5);

@@ -46,7 +46,7 @@ export async function loadCharacters(): Promise<CharacterFactory> {
       shareSkeleton(root);
       const mesh = (name: string): SkinnedMesh => root.getObjectByName(name) as SkinnedMesh;
       enter(root, NEAR_MESHES.map(mesh), mesh(FAR_MESH));
-      return new AnimatedCharacter(root, { clip, of: (anim) => variant.clips[anim] }, build);
+      return new AnimatedCharacter(root, { clip, of: (anim) => variant.clips[anim], stancePace: variant.stancePace }, build);
     },
   };
 }

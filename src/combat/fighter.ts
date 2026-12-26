@@ -203,6 +203,11 @@ export class EnemyFighter {
     if (this.alive) this.state = 'seized';
   }
 
+  /** The blow he was caught for never came: he is back on his guard. */
+  letGo(): void {
+    if (this.state === 'seized') this.state = 'ready';
+  }
+
   kill(): void {
     this.die();
   }

@@ -34,17 +34,19 @@ export class LedgeTargets {
   /** `turning`: how far he is still turned away from this wall, radians. `goal`: where the move under way takes him. */
   of(frame: Frame, turning: number, dt: number, goal: Vector3): LimbTargets | null {
     const { feet, wrists, pin, share, soles: placed } = frame;
-    this.handOverSoles(pin === 'clip');
+    this.handOverSoles(pin === 'clip' || pin === 'over');
+    const played = { handL: wrists.L, handR: wrists.R, footL: placed?.L, footR: placed?.R, share };
     if (pin === 'clip') {
       // Soles the move places itself; the next one sets out from them.
       if (placed?.L) this.wall.soles.L.copy(placed.L);
       if (placed?.R) this.wall.soles.R.copy(placed.R);
-      return { handL: wrists.L, handR: wrists.R, footL: placed?.L, footR: placed?.R, share, wall: this.wall };
+      return { ...played, wall: this.wall };
     }
+    // Over the top there is no wall to keep his knees out of: the clip and its shares are all.
+    if (pin === 'over') return { ...played, firm: true, posed: true };
     if (pin === 'none') return placed ? { footL: placed.L, footR: placed.R, share } : null;
     const u = uOf(this.face, feet);
     const hands = { handL: wrists.L, handR: wrists.R };
-    if (pin === 'hands') return hands;
     const torso = torsoTargets(this.face, feet, u, frame.bend);
     for (const point of [torso.pelvis, torso.chest]) point.sub(feet).applyAxisAngle(UP, turning).add(feet);
     if (pin === 'legs-follow') {

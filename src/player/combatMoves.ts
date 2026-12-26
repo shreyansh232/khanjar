@@ -1,6 +1,7 @@
 // Scripted melee moves for the player's body: strikes (footwork that brings him to blade's length as the blow
 // lands), the held block, the dodge roll and being driven back. Each is a PlayerAction; the combat system decides
 // when to start them.
+import type { Vector3 } from 'three';
 import type { ActionStep, AnimName, PlayerAction } from '../core/types';
 
 /** The front foot is down this long before the blade arrives, s. */
@@ -24,8 +25,8 @@ export interface StrikeSpec {
   /** Runs in this long at `runSpeed` before the swing starts, s. */
   runIn?: number;
   runSpeed?: number;
-  /** There is a man in front of him for the blade to land on. */
-  aimed?: boolean;
+  /** The point of the man in front of him that the blade is to cross, while there is one. */
+  cutsAt?: () => Vector3;
   onHit: () => void;
 }
 
@@ -46,19 +47,25 @@ export function strike(spec: StrikeSpec): PlayerAction {
   let face = spec.face();
   let pending: (() => void) | null = spec.onHit;
   const lunges = spec.gap() > LONG_STEP;
+  /** Followed until the blade lands; then the blade stays on the spot it was going for. */
+  let at: Vector3 | undefined;
   return {
     update(dt) {
       time += dt;
-      if (pending) face = spec.face();
+      if (pending) {
+        face = spec.face();
+        at = spec.cutsAt?.();
+      }
       if (pending && time >= spec.hitAt) {
         pending();
         pending = null;
       }
       const running = time < 0;
       const speed = running ? runSpeed : pending ? stepSpeed(spec.gap(), spec.hitAt - time, spec.stepSpeed) : 0;
-      const aimed = spec.aimed ? aimedAt(time - spec.hitAt) : 0;
+      const weight = aimedAt(time - spec.hitAt);
+      const cut = at && weight > 0 ? { at, weight } : undefined;
       const lunge = lunges && pending ? { ...stillToGo(spec.gap() - speed * dt, spec.hitAt - time), into: spec.anim } : undefined;
-      return { position: null, drive: along(face, speed), face, anim: running ? 'run' : spec.anim, aimed, lunge, done: time >= spec.duration };
+      return { position: null, drive: along(face, speed), face, anim: running ? 'run' : spec.anim, cut, lunge, done: time >= spec.duration };
     },
   };
 }

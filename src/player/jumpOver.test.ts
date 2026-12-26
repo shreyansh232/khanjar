@@ -44,6 +44,16 @@ describe('jumpOver', () => {
     for (const { position } of arriving) expect(position!.y).toBeGreaterThan(full - 0.03);
   });
 
+  it('started beside a high thing, is up before he is at it', () => {
+    const near = 0.9;
+    const { steps } = over(1.3, 0.7, { near });
+    const full = 1.3 + OVER.clear - VAULT_CLIPS.Vault_Hand_R.clear;
+    // His leading foot goes this far ahead of him.
+    const arriving = steps.filter(({ position }) => position!.z > near - 0.45 && position!.z < near);
+    expect(arriving.length).toBeGreaterThan(1);
+    for (const { position } of arriving) expect(position!.y).toBeGreaterThan(full - 0.03);
+  });
+
   it('takes between half a second and seven tenths, longer over a deeper thing', () => {
     const thin = over(0.6, 0.2).seconds;
     const deep = over(0.6, 1.6).seconds;

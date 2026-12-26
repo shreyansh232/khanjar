@@ -66,13 +66,16 @@ describe('a fighter on guard', () => {
     expect(played('idle', 0.3).fighting).toBe(false);
   });
 
-  it('takes his legs back from a swing that would leave him crouched, once the blade has landed', () => {
-    const during = played('heavy', 0.5, 0, true);
+  it('takes him back from a swing that would leave him crouched and flung open, once the blade has landed', () => {
+    // Contact is at 0.42 s of the clip.
+    const during = played('heavy', 0.4, 0, true);
     expect(angleOf(during.pose, 'thigh_l')).toBeCloseTo(1.2, 2);
+    expect(angleOf(during.pose, 'upperarm_r')).toBeCloseTo(0.8, 2);
     expect(during.fighting).toBe(false);
     const after = played('heavy', 1.3, 0, true);
     expect(angleOf(after.pose, 'thigh_l')).toBeCloseTo(0.4, 2);
-    expect(angleOf(after.pose, 'upperarm_r')).toBeCloseTo(0.8, 2);
+    // Most of the way from the swing's arm (0.8) to the guard's (0.5).
+    expect(angleOf(after.pose, 'upperarm_r')).toBeCloseTo(0.56, 2);
     expect(after.fighting).toBe(true);
   });
 

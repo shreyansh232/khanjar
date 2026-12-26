@@ -133,13 +133,14 @@ def hips_path(at, span, hero):
     return wander
 
 
-def join_ends(body, hung, frames=5):
-    """The first and last poses are `hung`'s; what differs is taken up over `frames`."""
+def join_ends(body, hung, frames=5, last=None):
+    """The first pose is `hung`'s and the last `last`'s, or `hung`'s again; what differs is taken up over `frames`."""
     t = np.linspace(0, 1, frames, endpoint=False)
     w = (t * t * (3 - 2 * t))[:, None, None]
-    for ends in (slice(0, frames), slice(len(body) - 1, len(body) - 1 - frames, -1)):
-        body.R[ends] = qmix(np.broadcast_to(hung.R[0], body.R[ends].shape), body.R[ends], w)
-        body.T[ends] = hung.T[0] + (body.T[ends] - hung.T[0]) * w
+    ends_in = hung if last is None else last
+    for pose, ends in ((hung, slice(0, frames)), (ends_in, slice(len(body) - 1, len(body) - 1 - frames, -1))):
+        body.R[ends] = qmix(np.broadcast_to(pose.R[0], body.R[ends].shape), body.R[ends], w)
+        body.T[ends] = pose.T[0] + (body.T[ends] - pose.T[0]) * w
 
 
 def going_down(body, hung):

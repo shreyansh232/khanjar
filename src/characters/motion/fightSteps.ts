@@ -28,6 +28,9 @@ export const STEP = {
   still: 0.45,
   /** How fast the pace of a foot's place is taken up, 1/s. */
   paceFollow: 14,
+  /** The step that catches him after a blow takes this long, and the foot then stays where it landed this long, s. */
+  catching: 0.16,
+  rests: 0.35,
 } as const;
 
 /** What the footwork reads and writes of a foot as feet.ts keeps it. */
@@ -63,6 +66,10 @@ interface Foot extends Paw {
   readonly pace: Vector3;
   /** Seconds the step under way takes. */
   takes: number;
+  /** How far past its place the step under way goes: a foot thrown out to catch him. */
+  readonly past: Vector3;
+  /** Seconds it still stands where it caught him. */
+  rest: number;
 }
 
 /**
@@ -94,15 +101,25 @@ const OFF = new Vector3();
 export class FightSteps {
   private readonly feet: readonly [Foot, Foot];
   private fresh = true;
+  /** Where a blow has thrown him and no foot has gone yet (ground plane, m); zero with none. */
+  private readonly thrown = new Vector3();
 
   constructor() {
-    const foot = (): Foot => ({ spot: new Vector3(), from: new Vector3(), home: new Vector3(), pace: new Vector3(), through: 1, takes: STEP.longest });
+    const foot = (): Foot => ({
+      spot: new Vector3(), from: new Vector3(), home: new Vector3(), pace: new Vector3(), past: new Vector3(), through: 1, takes: STEP.longest, rest: 0,
+    });
     this.feet = [foot(), foot()];
+  }
+
+  /** A blow has driven him toward (x, z), unit: the foot on that side goes `reach` m farther to take his weight. */
+  catch(x: number, z: number, reach: number): void {
+    this.thrown.set(x, 0, z).multiplyScalar(reach);
   }
 
   /** Something else has his feet: when he fights again they start from where they are then. */
   drop(): void {
     this.fresh = true;
+    this.thrown.set(0, 0, 0);
   }
 
   /** Moves both feet on by `dt`; he travels at `speed` m/s. `landed` hears of each step as it ends. */
@@ -112,10 +129,12 @@ export class FightSteps {
       if (this.fresh) this.adopt(foot, home, shown);
       else if (dt > 0) foot.pace.lerp(OFF.copy(home).sub(foot.home).setY(0).divideScalar(dt), rate(STEP.paceFollow, dt));
       foot.home.copy(home);
+      foot.rest = Math.max(0, foot.rest - dt);
       if (foot.through < 1) this.swing(foot, dt, () => landed(i === 0 ? 'left' : 'right'));
     });
     this.fresh = false;
-    this.lift(speed);
+    if (this.thrown.lengthSq() > 0) this.stumble();
+    else this.lift(speed);
     return this.feet;
   }
 
@@ -123,16 +142,35 @@ export class FightSteps {
     foot.spot.copy(shown);
     foot.home.copy(home);
     foot.pace.set(0, 0, 0);
+    foot.past.set(0, 0, 0);
     foot.through = 1;
+    foot.rest = 0;
   }
 
   /** On its way to where its place will be shortly after it lands. */
   private swing(foot: Foot, dt: number, landed: () => void): void {
     foot.through = Math.min(1, foot.through + dt / foot.takes);
-    GOAL.copy(foot.home).addScaledVector(foot.pace, foot.takes * (1 + STEP.beyond - foot.through));
+    GOAL.copy(foot.home).addScaledVector(foot.pace, foot.takes * (1 + STEP.beyond - foot.through)).add(foot.past);
     const t = foot.through;
     foot.spot.copy(foot.from).lerp(GOAL, t * t * (3 - 2 * t));
-    if (t >= 1) landed();
+    if (t < 1) return;
+    if (foot.past.lengthSq() > 0) foot.rest = STEP.rests;
+    foot.past.set(0, 0, 0);
+    landed();
+  }
+
+  /** Sends the foot that is the way he is thrown out after him, once the other is down. */
+  private stumble(): void {
+    const [left, right] = this.feet;
+    const [foot, other] = OFF.copy(left.home).sub(right.home).dot(this.thrown) > 0 ? [left, right] : [right, left];
+    if (other.through < STEP.overlap) return;
+    if (foot.through >= 1) {
+      foot.from.copy(foot.spot);
+      foot.through = 0;
+    }
+    foot.takes = STEP.catching;
+    foot.past.copy(this.thrown);
+    this.thrown.set(0, 0, 0);
   }
 
   /** Picks up the foot that has been left the furthest behind, if it has been left far enough. */
@@ -151,7 +189,7 @@ export class FightSteps {
       const other = foot === left ? right : left;
       const away = OFF.copy(foot.home).sub(foot.spot).setY(0).length();
       const down = speed > STEP.brisk ? STEP.overlap : 1;
-      if (foot.through < 1 || away <= slack || (other.through < down && away < STEP.torn)) continue;
+      if (foot.through < 1 || away <= slack || ((other.through < down || foot.rest > 0) && away < STEP.torn)) continue;
       foot.from.copy(foot.spot);
       foot.through = 0;
       foot.takes = Math.min(STEP.longest, Math.max(STEP.shortest, STEP.stride / Math.max(speed, 1e-3)));

@@ -2,6 +2,7 @@
 // strides on. A lower one he strides up onto. The body follows a path through those stations; the clip gives the pose, and hands and
 // feet are held to the stone.
 import { Vector3 } from 'three';
+import { MANTLE } from '../characters/motion/climbClips';
 import { events } from '../core/events';
 import type { LimbTargets, PlayerAction } from '../core/types';
 import type { PlayerBody } from './body';
@@ -40,8 +41,9 @@ type LimbName = 'handL' | 'handR' | 'footL' | 'footR';
 type Hold = readonly [from: number, there: number, leave: number, free: number];
 
 interface Way {
-  /** Moments of the clip (a stride, a hand down and a foot up, a stride out) over the move, s. */
-  clip: readonly Key[];
+  anim: 'mantle' | 'climb';
+  /** Moments of that clip over the move, s, for an edge `height` above his soles. */
+  clip: (height: number) => readonly Key[];
   holds: Partial<Record<LimbName, Hold>>;
   /**
    * The foot that goes on top: up before the wall, over the edge and down behind it. Its ankle's distance from the hands'
@@ -54,15 +56,30 @@ interface Way {
 
 /** Stations of a pull: hands on the edge, pulled up, foot on top. */
 const [GRIP, PULLED, STEPPED] = [0.2, 0.52, 0.68];
+/**
+ * The pull is shown by the way over a parapet (the mantle). The shares of that clip its stations show: on an edge at his
+ * chest he presses straight up, one over his head he hangs from first; `from`, `to`: the heights of the two, m.
+ */
+const SHOWS = { chest: [0.4, 0.6, 0.72], overhead: [0.16, 0.55, 0.72], from: 1.1, to: 1.6 } as const;
+
+function pressShown(height: number): Key[] {
+  const up = smooth((height - SHOWS.from) / (SHOWS.to - SHOWS.from));
+  const [grip, pulled, stepped] = SHOWS.chest.map((share, i) => share + (SHOWS.overhead[i] - share) * up);
+  const keys: Key[] = [[0, grip - 0.1], [GRIP, grip], [PULLED, pulled], [STEPPED, stepped], [1, 1]];
+  return keys.map(([t, share]) => [t, share * MANTLE.duration]);
+}
+
 const PULL: Way = {
-  clip: [[0, 0], [GRIP, 0.05], [PULLED, 0.13], [STEPPED, 0.25], [1, 0.6]],
-  holds: { handL: [0, 0.22, 0.66, 0.82], handR: [0.04, 0.25, 0.5, 0.68], footL: [0.02, 0.2, 0.3, 0.42], footR: [0.3, 0.42, 0.84, 0.96] },
+  anim: 'mantle',
+  clip: pressShown,
+  holds: { handL: [0, 0.22, 0.66, 0.82], handR: [0.04, 0.25, 0.5, 0.68], footL: [0.02, 0.2, 0.3, 0.42], footR: [0.52, 0.66, 0.84, 0.96] },
   footOff: [[0.42, 0.3], [0.56, 0.24], [0.66, -0.25]],
   footOver: [[0.42, -0.45], [0.55, 0.08], [0.6, 0.16]],
   onTop: 0.67,
 };
 const STRIDE: Way = {
-  clip: [[0, 0.06], [0.42, 0.25], [1, 0.62]],
+  anim: 'climb',
+  clip: () => [[0, 0.06], [0.42, 0.25], [1, 0.62]],
   holds: { footR: [0, 0.3, 0.7, 0.92] },
   footOff: [[0, 0.4], [0.24, 0.2], [0.42, -0.25]],
   footOver: [[0, -0.3], [0.24, 0.12], [0.32, 0.16]],
@@ -127,13 +144,15 @@ export class Scramble implements PlayerAction {
     this.up = new Track([[0, 0], ...(pulls ? pullUp(height, landing.y - from.y) : []), [1, landing.y - from.y]], velocity.y * this.time, 0);
     this.off = new Track([[0, from2.off], ...(pulls ? pullIn(from2.off) : []), [1, to2.off]], in2.off, out2.off);
     this.along = new Track([[0, from2.along], ...(pulls ? [[GRIP, 0], [STEPPED, 0]] as const : []), [1, to2.along]], in2.along, out2.along);
-    this.clip = new Track(this.way.clip);
+    this.clip = new Track(this.way.clip(height));
     this.footOff = new Track(this.way.footOff, 0, 0);
     this.footOver = new Track([...this.way.footOver, [this.way.onTop, landing.y + ANKLE - grip.y]], 0, 0);
     this.limbs = {
       handL: this.point(0, hands, WRIST), handR: this.point(0, -hands, WRIST),
       footL: this.point(SCRAMBLE.off + 0.08, HIP, ANKLE - height), footR: new Vector3(),
       palm: new Vector3(0, 1, 0), share: { handL: 0, handR: 0, footL: 0, footR: 0 },
+      // The clip of the press has knees and elbows where they belong.
+      posed: pulls,
     };
   }
 
@@ -150,7 +169,7 @@ export class Scramble implements PlayerAction {
     const { x, z } = this.point(this.off.at(this.t), this.along.at(this.t), 0);
     return {
       position: { x, y: start.from.y + this.up.at(t), z },
-      face: Math.atan2(-normal.x, -normal.z), anim: 'climb', clipTime: this.clip.at(t), limbs, done: t >= 1,
+      face: Math.atan2(-normal.x, -normal.z), anim: way.anim, clipTime: this.clip.at(t), limbs, done: t >= 1,
     };
   }
 

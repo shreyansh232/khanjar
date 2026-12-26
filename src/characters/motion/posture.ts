@@ -1,7 +1,7 @@
 // What a living body adds to any clip: it leans into its own acceleration, gives under a landing, rocks when struck,
 // looks at what matters, and breathes harder after a sprint. Worked out as small turns of the pelvis, spine and head.
 import { Quaternion, Vector3 } from 'three';
-import { boneIndex, type Pose } from './pose';
+import { boneIndex, type Pose, turnBone } from './pose';
 
 export const POSTURE = {
   /** Lean per m/s² of acceleration, rad, and its cap; the hips sink a little too, m per m/s². */
@@ -71,7 +71,6 @@ const LEAN = new Quaternion();
 const DELTA = new Quaternion();
 const OWN = new Quaternion();
 const PARENT = new Quaternion();
-const INVERSE = new Quaternion();
 const TRUNK = new Vector3();
 const RISE = new Vector3();
 const FACE = new Vector3();
@@ -171,7 +170,7 @@ export class Posture {
       TURN.x += this.lookPitch * look * Math.cos(this.lookYaw) + inhale * breath;
       TURN.z -= this.lookPitch * look * Math.sin(this.lookYaw);
       TURN.addScaledVector(RISE, rise);
-      turnBone(pose, bone, TURN);
+      turnBone(pose, bone, TURN, PARENT);
     }
     this.liftFace(pose);
   }
@@ -184,8 +183,8 @@ export class Posture {
     if (low <= 0 || flat < 0.1) return;
     TURN.set(-FACE.z, 0, FACE.x).multiplyScalar((Math.min(low, POSTURE.headRise) * this.attention) / 2 / flat);
     PARENT.copy(SHOULDERS);
-    turnBone(pose, NECK, TURN);
-    turnBone(pose, HEAD, TURN);
+    turnBone(pose, NECK, TURN, PARENT);
+    turnBone(pose, HEAD, TURN, PARENT);
   }
 
   /** Works out the turn (RISE) that brings a trunk the clip bows too far back up. */
@@ -240,19 +239,6 @@ export class Posture {
     this.flinchRate.addScaledVector(this.flinch, -f * f * dt).multiplyScalar(1 - 2 * flinchDamping * f * dt);
     this.flinch.addScaledVector(this.flinchRate, dt).clampLength(0, POSTURE.maxFlinch);
   }
-}
-
-/** Turns one bone by the scaled axis `turn` (character frame). PARENT is the frame above it, and moves on to the next bone. */
-function turnBone(pose: Pose, bone: number, turn: Vector3): void {
-  const at = bone * 4;
-  OWN.fromArray(pose.rotations, at);
-  const angle = turn.length();
-  if (angle > 1e-5) {
-    DELTA.setFromAxisAngle(AXIS.copy(turn).divideScalar(angle), angle);
-    OWN.premultiply(PARENT).premultiply(DELTA).premultiply(INVERSE.copy(PARENT).invert());
-    OWN.toArray(pose.rotations, at);
-  }
-  PARENT.multiply(OWN);
 }
 
 function mix([from, to]: readonly [number, number], k: number): number {
