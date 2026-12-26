@@ -57,6 +57,9 @@ export class SpringArmCamera {
   private readonly path: LensPath;
   /** Seconds something has stood between the lens and his chest. */
   private unseenFor = 0;
+  /** Seconds left of watching a moment from his side, and how far round the view has come for it, rad. */
+  private asideFor = 0;
+  private aside = 0;
 
   constructor(private readonly camera: PerspectiveCamera, world: readonly Collider[], yaw: number, drawn: LensGrid | null = null) {
     this.path = new LensPath(world, drawn);
@@ -90,8 +93,14 @@ export class SpringArmCamera {
     this.pitch = clampPitch(this.pitch + y * sensitivity + (this.sinceLook === 0 ? this.duel.handOver() : 0));
   }
 
+  /** Comes round to see him from one side for `seconds`, then back: the keys still go by `yaw`. */
+  lookFromAside(seconds: number): void {
+    this.asideFor = seconds;
+  }
+
   /** Jumps straight to the target with no smoothing (spawn, teleport). */
   snap(feet: Vector3): void {
+    this.asideFor = this.aside = 0;
     this.feet.copy(feet);
     this.pivot.copy(feet).setY(feet.y + CAMERA.pivotHeight);
     this.lean.set(0, 0, 0);
@@ -121,6 +130,8 @@ export class SpringArmCamera {
     if (!fight) this.lean.multiplyScalar(1 - smoothing(CAMERA.leanRate, dt));
     this.wantedLength += (length - this.wantedLength) * smoothing(CAMERA.distanceRate, dt);
     this.surround(wall ?? null);
+    this.asideFor = Math.max(0, this.asideFor - dt);
+    this.aside += ((this.asideFor > 0 ? CAMERA.aside : 0) - this.aside) * smoothing(CAMERA.asideRate, dt);
     if (fight?.lock) this.rival.set(fight.lock.x, feet.y, fight.lock.z);
     this.yaw = this.duel.update(dt, this.yaw, {
       toward: running || wall || !fight ? null : duelWith(feet, fight), sinceLook: this.sinceLook, turned: this.turned, steering, room: this.roomAt,
@@ -200,7 +211,7 @@ export class SpringArmCamera {
 
   /** The way the picture looks before the arm swings round an obstacle; the keys go by `yaw` alone. */
   private get view(): number {
-    return this.yaw + this.duel.off + this.viewSideNow;
+    return this.yaw + this.duel.off + this.viewSideNow + this.aside;
   }
 
   /** The lens would not see him from `along` the arm as it stands. */

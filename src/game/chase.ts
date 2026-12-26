@@ -221,6 +221,7 @@ export class Chase {
     this.time = 0;
     this.body.animate('die', true);
     this.player.perform(this.bearDown(), true);
+    this.player.lookFromAside(DOWN_SECONDS);
     this.takeLetter();
     events.emit('sceneCue', { sound: 'cloth', at: this.body.position });
   }

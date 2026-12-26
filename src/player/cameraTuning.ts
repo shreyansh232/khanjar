@@ -48,6 +48,9 @@ export const CAMERA = {
   fightView: 0.6,
   fightTurn: 1.5,
   swingRate: 5,
+  /** How far round the view comes to see a moment from his side, rad, and how quickly, 1/s. */
+  aside: 1,
+  asideRate: 5,
   /** Changing shoulders: quickly past a wall, slowly when nothing forces it. */
   shoulderRate: 8,
   shoulderDrift: 2,

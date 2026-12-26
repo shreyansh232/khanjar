@@ -184,6 +184,8 @@ export interface Player {
    * smoothing lag (call when a cutscene hands control back).
    */
   resetCamera(): void;
+  /** Shows him from one side for `seconds`, for something that cannot be seen over his shoulder. */
+  lookFromAside(seconds: number): void;
   /** Tells the camera a little more of the scenery round him: call every frame, on the title and in cutscenes too. */
   readScenery(dt: number): void;
   update(dt: number): void;

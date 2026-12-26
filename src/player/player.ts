@@ -141,6 +141,10 @@ class PlayerController implements Player {
     this.camera.reseat(this.position, this.body.yaw);
   }
 
+  lookFromAside(seconds: number): void {
+    this.camera.lookFromAside(seconds);
+  }
+
   readScenery(dt: number): void {
     this.scenery?.readOn(this.position.x, this.position.z, dt);
   }
