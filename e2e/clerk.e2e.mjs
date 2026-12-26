@@ -104,8 +104,12 @@ async function street(t) {
   await page.keyboard.press('KeyE');
   await game.waitGame(0.6);
   check('a second press as play comes back does the man no harm, and no strike is offered', handedBack.strike === null && (await now()).alive, { handedBack, after: await now() });
-  const after = await wait((s) => s.step === 'approach', 5);
-  check('with the pass, the west road', after.step === 'approach' && /west road/.test(after.objective) && after.mukund, after);
+  const off = await wait((s) => s.step === 'chase', 5);
+  check('the boy has seen it: the thing to do is catch him', off.step === 'chase' && /Catch him before the gate/.test(off.objective), off);
+  await t.speed(4); // the chase itself is chase.e2e's: here he is let go
+  const after = await wait((s) => s.step === 'approach', 90);
+  await t.speed(1);
+  check('left to go, he is gone, and the west road is what is left', after.step === 'approach' && /west road/.test(after.objective) && after.mukund, after);
   check('and a fallen man would go on from there', (await wait((s) => s.checkpoint === 'the stolen pass', 8)).checkpoint === 'the stolen pass', (await now()).checkpoint);
 }
 
@@ -150,8 +154,8 @@ async function roofs(t) {
   await page.keyboard.press('KeyE');
   await clock.lap('courtyard to pass');
   await t.skipScene();
-  const after = await wait((s) => s.step === 'approach', 5);
-  check('he drops in behind the man and takes the pass', down.ok && /Lift the pass/.test(offered.action ?? '') && after.hasPass && after.step === 'approach', { down, offered, after });
+  const after = await wait((s) => s.step === 'chase', 5);
+  check('he drops in behind the man and takes the pass, and the boy is off', down.ok && /Lift the pass/.test(offered.action ?? '') && after.hasPass && after.step === 'chase', { down, offered, after });
 }
 
 // --- Done badly -------------------------------------------------------------------------------------------------------
