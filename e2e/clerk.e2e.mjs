@@ -14,8 +14,8 @@ const PICTURES = process.env.CLERK_SHOTS ?? SHOTS;
 mkdirSync(PICTURES, { recursive: true });
 /** On the roof by the sarai gate, at the edge: from farther back the gate is out of sight. */
 const OVER_THE_GATE = [24, 7, 3, Math.PI / 2];
-/** Lowers himself off the roof at the back of the passage: a run would carry him over the man's head. */
-const INTO_THE_YARD = [{ to: [-22.8, -89], gait: 'down', until: "p.position.y < 0.5 && p.mode === 'ground'" }];
+/** Walks off the roof at the back of the passage: a run would carry him over the man's head. */
+const INTO_THE_YARD = [{ to: [-22.8, -89], gait: 'walk', until: "p.position.y < 0.5 && p.mode === 'ground'" }];
 const allHeard = (heard, lines) => lines.every((line) => heard.some((h) => line.test(h)));
 
 /** Game seconds since the last lap, printed; scenes are not played time and do not count. */
@@ -101,6 +101,10 @@ async function street(t) {
   check('his father’s seal fills the picture', scene.scene === 'seal' && scene.hasPass, scene);
   await page.screenshot({ path: join(PICTURES, '10-seal.png') });
   await t.skipScene();
+  const handedBack = await now();
+  await page.keyboard.press('KeyE');
+  await game.waitGame(0.6);
+  check('a second press as play comes back does the man no harm, and no strike is offered', handedBack.strike === null && (await now()).alive, { handedBack, after: await now() });
   const after = await wait((s) => s.step === 'approach', 5);
   check('with the pass, the west road', after.step === 'approach' && /west road/.test(after.objective) && after.mukund, after);
   check('and a fallen man would go on from there', (await wait((s) => s.checkpoint === 'the stolen pass', 8)).checkpoint === 'the stolen pass', (await now()).checkpoint);
@@ -135,7 +139,7 @@ async function roofs(t) {
   check('and there is nearly always a roof to watch him from', above.unseen < above.looks / 10, { unseen: above.unseen, looks: above.looks });
   await clock.lap('the tail');
 
-  await t.at(-23, 7.4, -83, Math.PI);
+  await t.at(-23, 7.4, -85.6, Math.PI); // at the roof's edge: farther back the yard is out of sight and hearing
   const court = [];
   await wait((s) => s.heard !== null, 8, court);
   await picture('13-courtyard-from-above', 0.95);

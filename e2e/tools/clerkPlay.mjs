@@ -37,7 +37,7 @@ export function clerkPlay(game, pictures) {
     const k = mission.trail.kesho;
     return {
       step: mission.step, state: mission.state, kesho: { x: k.position.x, z: k.position.z }, mode: k.quarry.mode, leg: k.quarry.leg, doubt: k.doubt, lost: k.lost,
-      alive: k.alive, objective: text('.kh-objective p'), heard: text('.kh-overheard'), toast: text('.kh-toast'), slip: text('.kh-slip'), action: text('.kh-action'),
+      alive: k.alive, objective: text('.kh-objective p'), heard: text('.kh-overheard'), toast: text('.kh-toast'), slip: text('.kh-slip'), action: text('.kh-action'), strike: text('.kh-prompt:not(.kh-action)'),
       goal: document.querySelector('.kh-safehouse:not(.kh-hidden) .kh-marker-label')?.textContent ?? null, hasPass: mission.hasPass, runnerGone: mission.trail.runner.gone,
       checkpoint: mission.checkpoint, scene: story.playing, mukund: mission.target.present, me: { x: player.position.x, y: player.position.y, z: player.position.z },
     };
