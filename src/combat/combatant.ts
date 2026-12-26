@@ -2,7 +2,7 @@
 // Guards implement it (ai/guards.ts); the combat system never touches their patrol logic.
 import type { Vector3 } from 'three';
 import type { P2 } from '../ai/geometry';
-import type { AnimName, LongStep } from '../core/types';
+import type { AnimName, Landing, LongStep } from '../core/types';
 import type { EnemyFighter } from './fighter';
 import type { Archetype } from './tuning';
 
@@ -25,8 +25,12 @@ export interface Combatant {
   readonly engaged: boolean;
   /** Walks/runs toward `goal` around obstacles, facing `watch` if given, else where he goes; true on arrival. */
   moveToward(goal: P2, speed: number, dt: number, watch?: P2): boolean;
-  /** Rocks his body the way of a blow (unit `push`, ground plane; `force` 1: a solid cut). */
-  flinch(push: P2, force: number): void;
+  /** Rocks his body the way of a blow (unit `push`, ground plane; `force` 1: a solid cut) that lands `on` him; see Character. */
+  flinch(push: P2, force: number, on?: Landing, met?: Vector3): void;
+  /** Where on him, in the world, a blow that lands `on` him goes; `left`: it comes from his left. */
+  part(on: Landing, left: boolean): Vector3;
+  /** His own blow is due in `left` s, and is to cross `at`; without a point, the one he was told before. */
+  cutFor(left: number, at?: Vector3): void;
   faceToward(point: P2, dt: number): void;
   animate(name: AnimName, opts?: { once?: boolean; restart?: boolean }): void;
   /** Displaces him through the collision world (knockback, sidestep). */

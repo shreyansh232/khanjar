@@ -10,7 +10,7 @@ import type { FighterState } from './fighter';
 import { pace, Stalker } from './stalking';
 import { offAim } from './targeting';
 import { AttackTurns, type Contender, spreadBearings } from './turns';
-import { ENEMY, READ } from './tuning';
+import { ENEMY, GUARD_CUTS, READ } from './tuning';
 
 /** Farther than this from where he should be, a man runs there, m and m/s. */
 const RUNS_FROM = 2.2;
@@ -112,6 +112,9 @@ export class EnemyControl {
     const { answering } = f.fighter;
     const into = answering ? 'slash2' : 'heavy';
     f.gather(windupLeft, answering ? READ.answer : stats.windup, into);
+    // His blade goes for where the player is; once the blow is committed, for where he was.
+    const { on, fromLeft } = GUARD_CUTS[answering ? 'answer' : 'heavy'];
+    f.cutFor(windupLeft, windupLeft > ENEMY.commit ? this.arena.player.character.part(on, fromLeft) : undefined);
     if (this.swinging.has(f)) return;
     if (windupLeft > (answering ? READ.swing : stats.swingImpact)) {
       // An answer comes straight out of the block or the wound he is still showing.

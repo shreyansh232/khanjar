@@ -2,7 +2,7 @@
 // that stay where they are put (feet), and hands pinned to holds or a bow (pins). It works out how it travels from
 // how its root is moved, so nothing has to tell it whether to walk or run.
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
-import type { AnimName, Character, LimbTargets, LongStep } from '../core/types';
+import type { AnimName, Character, Landing, LimbTargets, LongStep } from '../core/types';
 import { type Build, heightScale } from './build';
 import { Collapse } from './collapse';
 import { Animator, type MoveSet, type Travel } from './motion/animator';
@@ -12,6 +12,8 @@ import type { SolidAt } from './motion/limp';
 import type { Lunge } from './motion/lunge';
 import { Pose, Skeleton } from './motion/pose';
 import { Posture } from './motion/posture';
+import { Reel } from './motion/reel';
+import { partOf } from './parts';
 import { LimbPins } from './pins';
 
 const DEFAULT_FADE = 0.2;
@@ -30,6 +32,9 @@ function faceOf(root: Object3D): Vector3 {
   return new Vector3(0, 0, 1).applyQuaternion(root.getWorldQuaternion(new Quaternion())).applyQuaternion(head.invert());
 }
 
+/** A blow of force 1 has him catch himself this far off, m, and a little farther for each more; no farther than the last. */
+const CATCH = { from: 0.16, each: 0.08, most: 0.3 } as const;
+
 /** The bones of the trunk above the pelvis, upward. */
 const SPINE = ['spine_01', 'spine_02', 'spine_03', 'neck_01'];
 
@@ -46,6 +51,7 @@ export class AnimatedCharacter implements Character {
   private readonly animator: Animator;
   private readonly skeleton: Skeleton;
   private readonly posture: Posture;
+  private readonly reel: Reel;
   private readonly feet: Feet | null;
   private readonly pins: LimbPins;
   private readonly pelvis: Object3D;
@@ -70,6 +76,7 @@ export class AnimatedCharacter implements Character {
     const frame = root.getWorldQuaternion(new Quaternion()).invert().multiply(parent.getWorldQuaternion(TURN));
     const spine = SPINE.map((name) => root.getObjectByName(name)!.position.clone());
     this.posture = new Posture(frame, heightScale(root) * build.legRatio, spine, faceOf(root));
+    this.reel = new Reel(frame, heightScale(root) * build.legRatio);
     this.skeleton = new Skeleton(root, build);
     this.feet = Feet.of(root, build.sole);
     if (this.feet) this.feet.stepped = (foot) => this.footfall?.(foot, this.speed);
@@ -110,11 +117,25 @@ export class AnimatedCharacter implements Character {
     this.animator.stepFrom(phase);
   }
 
-  flinch(push: { x: number; z: number }, force: number): void {
+  flinch(push: { x: number; z: number }, force: number, on?: Landing, met?: Vector3): void {
     const size = Math.hypot(push.x, push.z);
     if (size < 1e-6) return;
-    this.collapse.struck({ x: push.x / size, z: push.z / size, force });
-    this.posture.strike(this.toOwn(PUSH.set(push.x / size, 0, push.z / size)), force);
+    const [x, z] = [push.x / size, push.z / size];
+    this.collapse.struck({ x, z, force });
+    const own = this.toOwn(PUSH.set(x, 0, z));
+    if (!on) {
+      this.posture.strike(own, force);
+      return;
+    }
+    this.reel.strike(own, force, on);
+    this.feet?.catch(x, z, Math.min(CATCH.most, CATCH.from + CATCH.each * force));
+    // Steel on steel holds his blade where the two met; a blow on him ends the turning of his own cut onto a man.
+    if (met) this.pins.meet(met);
+    else this.pins.dropCut();
+  }
+
+  part(on: Landing, left: boolean): Vector3 {
+    return partOf(this.root, on, left);
   }
 
   absorb(impact: number): void {
@@ -143,11 +164,13 @@ export class AnimatedCharacter implements Character {
     // He leans into a start or a stop of his own, not into a blow that drives him, nor over a clip that leans itself.
     this.posture.update(dt, animator.reeling || animator.travels ? NO_ACCEL : this.accel, this.speed, this.gaze(), { standing, upright: animator.upright && !this.pins.hangs, headFree: animator.aboutHisWay, crouch: animator.crouch });
     this.posture.apply(shown.copy(animator.pose));
+    this.reel.update(dt);
+    this.reel.apply(shown);
     this.skeleton.apply(shown);
     root.updateMatrixWorld(true);
     if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.solid, this.beforePosture(), standing, this.speed, this.lunging, animator.fighting);
     this.lunging = null;
-    this.pins.apply(dt, animator.atEase, animator.aim, animator.striding);
+    this.pins.apply(dt, animator.atEase, animator.striding);
     if (this.ground && DEATHS.has(animator.name)) this.collapse.watch(dt, root, this.ground, this.solid);
   }
 

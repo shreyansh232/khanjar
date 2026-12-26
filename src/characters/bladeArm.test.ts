@@ -1,4 +1,4 @@
-import { Object3D, Vector3 } from 'three';
+import { BoxGeometry, Line3, Mesh, Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BladeArm } from './bladeArm';
 import { TALWAR_IN_HAND } from './template';
@@ -31,45 +31,134 @@ function arm(): { body: Object3D; hand: Object3D; blade: BladeArm; tip: () => Ve
   return { body, hand: end, blade, tip };
 }
 
+/** The arm with a talwar of 0.8 m in the fist, and how near its blade comes to a point. */
+function armed(): ReturnType<typeof arm> & { off: (at: Vector3) => number } {
+  const held = arm();
+  const sword = new Mesh(new BoxGeometry(0.02, 0.8, 0.02).translate(0, 0.4, 0));
+  sword.name = TALWAR_IN_HAND;
+  sword.position.z = 0.1;
+  held.hand.add(sword);
+  const blade = BladeArm.of({ root: held.hand.parent!.parent!, mid: held.hand.parent!, end: held.hand })!;
+  const off = (at: Vector3): number => {
+    held.body.updateMatrixWorld(true);
+    const grip = sword.getWorldPosition(new Vector3());
+    const tip = sword.localToWorld(new Vector3(0, 0.8, 0));
+    return new Line3(grip, tip).closestPointToPoint(at, true, new Vector3()).distanceTo(at);
+  };
+  return { ...held, blade, off };
+}
+
+/** One frame: the clip puts the arm back, then the cut turns it. */
+function frames(body: Object3D, shoulder: Object3D, blade: BladeArm): (at: Vector3, weight: number) => number {
+  const clip = shoulder.quaternion.clone();
+  return (at, weight) => {
+    const before = shoulder.quaternion.clone();
+    shoulder.quaternion.copy(clip);
+    body.updateMatrixWorld(true);
+    blade.seek(body, { at, weight }, 1 / 60);
+    return shoulder.quaternion.angleTo(before);
+  };
+}
+
 describe('BladeArm', () => {
-  it('turns a cut by the whole arm, in his own frame: elbow and grip stay as the clip has them', () => {
+  it('lays the blade on the point of a cut by the whole arm: elbow and grip stay as the clip has them', () => {
     for (const facing of [0, 2]) {
-      const { body, hand, blade, tip } = arm();
+      const { body, hand, blade, off } = armed();
       body.rotation.y = facing;
       body.updateMatrixWorld(true);
       const [elbow, grip] = [hand.parent!.quaternion.clone(), hand.quaternion.clone()];
-      const from = body.worldToLocal(tip());
-      blade.turn(body, [0.3, 0.2], 1, 1 / 60);
-      const to = body.worldToLocal(tip());
-      expect(to.x).toBeGreaterThan(from.x + 0.1);
-      expect(to.y).toBeLessThan(from.y - 0.05);
+      const at = body.localToWorld(new Vector3(0.35, 1.75, 0.65));
+      expect(off(at)).toBeGreaterThan(0.25);
+      blade.seek(body, { at, weight: 1 }, 1 / 60);
+      expect(off(at)).toBeLessThan(0.08);
       expect(hand.parent!.quaternion.angleTo(elbow)).toBeCloseTo(0, 6);
       expect(hand.quaternion.angleTo(grip)).toBeCloseTo(0, 6);
     }
   });
 
-  it('leaves the arm where the clip has it before the cut turns', () => {
-    const { body, blade, tip } = arm();
-    const from = tip();
-    blade.turn(body, [0.3, 0.2], 0, 1 / 60);
-    expect(tip().distanceTo(from)).toBeLessThan(1e-6);
+  it('is on the point as the cut lands, however far off the swing was a few frames before', () => {
+    const { body, hand, blade, off } = armed();
+    const shoulder = hand.parent!.parent!;
+    const clip = shoulder.quaternion.clone();
+    const at = new Vector3(0.35, 1.75, 0.65);
+    for (let frame = 0; frame <= 6; frame++) {
+      // The swing comes across from his right.
+      shoulder.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), -0.2 * (6 - frame)).multiply(clip);
+      body.updateMatrixWorld(true);
+      blade.seek(body, { at, weight: Math.min(1, 0.2 + frame / 6) }, 1 / 60);
+    }
+    expect(off(at)).toBeLessThan(0.08);
+  });
+
+  it('leaves the arm where the clip has it with no weight on the cut, and with no blade in the hand', () => {
+    const { body, hand, blade } = armed();
+    const shoulder = hand.parent!.parent!;
+    const clip = shoulder.quaternion.clone();
+    blade.seek(body, { at: new Vector3(1, 1, 1), weight: 0 }, 1 / 60);
+    expect(shoulder.quaternion.angleTo(clip)).toBeCloseTo(0, 6);
+    hand.getObjectByName(TALWAR_IN_HAND)!.visible = false;
+    blade.seek(body, { at: new Vector3(1, 1, 1), weight: 1 }, 1 / 60);
+    expect(shoulder.quaternion.angleTo(clip)).toBeCloseTo(0, 6);
+  });
+
+  it('turns no farther than an arm would for a point it cannot meet', () => {
+    const { body, hand, blade } = armed();
+    const shoulder = hand.parent!.parent!;
+    const clip = shoulder.quaternion.clone();
+    blade.seek(body, { at: new Vector3(0, 1.4, -1), weight: 1 }, 1 / 60);
+    expect(shoulder.quaternion.angleTo(clip)).toBeLessThan(0.91);
   });
 
   it('lets go of a cut that is broken off over a few frames, not in one', () => {
-    const { body, hand, blade, tip } = arm();
+    const { body, hand, blade } = armed();
     const shoulder = hand.parent!.parent!;
     const clip = shoulder.quaternion.clone();
-    const from = tip();
-    const frame = (weight: number): number => {
-      const before = shoulder.quaternion.clone();
-      shoulder.quaternion.copy(clip);
-      body.updateMatrixWorld(true);
-      blade.turn(body, weight ? [-0.35, 0.52] : [0, 0], weight, 1 / 60);
-      return shoulder.quaternion.angleTo(before);
-    };
-    frame(1);
-    for (let i = 0; i < 12; i++) expect(frame(0)).toBeLessThan(0.11);
-    expect(tip().distanceTo(from)).toBeLessThan(1e-6);
+    const frame = frames(body, shoulder, blade);
+    const at = new Vector3(0.35, 1.75, 0.65);
+    frame(at, 1);
+    for (let i = 0; i < 12; i++) expect(frame(at, 0)).toBeLessThan(0.11);
+    expect(shoulder.quaternion.angleTo(clip)).toBeCloseTo(0, 6);
+  });
+
+  it('holds the blade where it met another for a moment, then lets go and leaves its own cut be', () => {
+    const { body, hand, blade, off } = armed();
+    const shoulder = hand.parent!.parent!;
+    const clip = shoulder.quaternion.clone();
+    const frame = frames(body, shoulder, blade);
+    const at = new Vector3(0.35, 1.75, 0.65);
+    const itsOwn = new Vector3(-0.6, 1.2, 0.6);
+    // A cut of his own is under way when steel meets it.
+    frame(itsOwn, 1);
+    blade.meet(at);
+    frame(itsOwn, 1);
+    expect(off(at)).toBeLessThan(0.08);
+    for (let i = 0; i < 40; i++) frame(itsOwn, 1);
+    expect(shoulder.quaternion.angleTo(clip)).toBeCloseTo(0, 6);
+  });
+
+  it('gives the arm to a new cut of its own, though the blades have only just met', () => {
+    const { body, hand, blade, off } = armed();
+    const frame = frames(body, hand.parent!.parent!, blade);
+    const next = new Vector3(0.35, 1.75, 0.65);
+    blade.meet(new Vector3(-0.6, 1.2, 0.6));
+    frame(next, 0);
+    frame(next, 1);
+    expect(off(next)).toBeLessThan(0.08);
+  });
+
+  it('does not take up again a cut that was met, until the next one', () => {
+    const { body, hand, blade } = armed();
+    const shoulder = hand.parent!.parent!;
+    const clip = shoulder.quaternion.clone();
+    const frame = frames(body, shoulder, blade);
+    const at = new Vector3(0.35, 1.75, 0.65);
+    frame(at, 1);
+    blade.drop();
+    for (let i = 0; i < 20; i++) frame(at, 1);
+    expect(shoulder.quaternion.angleTo(clip)).toBeCloseTo(0, 6);
+    frame(at, 0);
+    frame(at, 1);
+    expect(shoulder.quaternion.angleTo(clip)).toBeGreaterThan(0.2);
   });
 
   it('turns a drawn sword that hangs across his legs until it points ahead, and leaves an empty hand alone', () => {

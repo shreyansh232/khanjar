@@ -186,6 +186,11 @@ export class Feet {
     if (this.cleared > 1e-4) this.shiftHips(this.cleared);
   }
 
+  /** A blow has driven him toward (x, z), unit: if he has a fighter's feet, one goes `reach` m to catch him. */
+  catch(x: number, z: number, reach: number): void {
+    this.fightSteps.catch(x, z, reach);
+  }
+
   /** Where a fighter's footwork has each foot this frame; null when his feet are a walker's. */
   private footwork(dt: number, unposed: Matrix4, speed: number, fighting: boolean): readonly [Paw, Paw] | null {
     if (!fighting) {

@@ -5,7 +5,6 @@ import { findTorso, leanSpine, placePelvis, type Torso } from './bodyPose';
 import { BladeArm } from './bladeArm';
 import { type Limb, solveTwoBone } from './ik';
 import { type Joint, solveClear, standingPole, wallPole } from './limbBend';
-import type { Playback } from './motion/clipTable';
 import { Palm } from './palm';
 import { Planted } from './planted';
 import { Release } from './release';
@@ -36,8 +35,6 @@ const ANKLE = new Vector3();
 const HANGS_FROM = new Vector3();
 const AS_POSED = new Quaternion();
 const PARENT = new Quaternion();
-
-const NOWHERE = [0, 0] as const;
 
 /** One limb on its hold: how much of it, and where that is, in the root's frame for when it lets go and in the world. */
 interface Grip { on: number; readonly at: Vector3; readonly stood: Vector3 }
@@ -86,11 +83,21 @@ export class LimbPins {
     return this.bodyWeight > 0 || !!(this.targets?.footL || this.targets?.footR || this.targets?.pelvis);
   }
 
+  /** A cut under way is no longer turned onto its man: a blow has landed on him. */
+  dropCut(): void {
+    this.sword?.drop();
+  }
+
+  /** His blade has met another's at `at`. */
+  meet(at: Vector3): void {
+    this.sword?.meet(at);
+  }
+
   /**
-   * Bends the posed skeleton to the targets. `atEase` is false while a move has his sword arm; `aim` is how far that
-   * move's cut turns to land, and `striding` that nothing but his walk or run has his arms.
+   * Bends the posed skeleton to the targets. `atEase` is false while a move has his sword arm, and `striding` that
+   * nothing but his walk or run has his arms.
    */
-  apply(dt: number, atEase: boolean, aim?: Playback['aim'], striding = false): void {
+  apply(dt: number, atEase: boolean, striding = false): void {
     this.sword?.carry(striding && !this.targets?.handR, dt);
     this.sword?.bear(this.root, atEase && !this.targets?.handR, dt);
     const goal = this.targets?.pelvis && this.targets.chest && this.torso ? 1 : 0;
@@ -98,7 +105,7 @@ export class LimbPins {
     this.bodyWeight += Math.sign(goal - this.bodyWeight) * Math.min(Math.abs(goal - this.bodyWeight), rate * dt);
     this.hangTorso();
     this.pinLimbs(dt);
-    this.sword?.turn(this.root, aim ?? NOWHERE, this.targets?.aimed ?? 0, dt);
+    this.sword?.seek(this.root, this.targets?.cut, dt);
   }
 
   /**

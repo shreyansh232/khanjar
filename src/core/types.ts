@@ -32,6 +32,12 @@ export type CombatAnim = 'guard' | 'block' | 'slash1' | 'slash2' | 'slash3' | 'j
 /** `brute`, `agile` and `archer` are guard archetypes with their own look and fighting style. */
 export type CharacterRole = 'player' | 'civilian' | 'guard' | 'brute' | 'agile' | 'archer' | 'target';
 
+/** Where a cut has to cross, in the world, and how far the arm is turned that way (0..1: all the way at contact). */
+export interface Cut { at: Vector3; weight: number }
+
+/** Where a blow lands on a man: head and shoulder, the body, a leg, or the blade he meets it with. */
+export type Landing = 'high' | 'mid' | 'low' | 'blade';
+
 /** World-space points for hands and feet to reach (climbing); missing limbs keep their animated pose. */
 export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', Vector3>> & {
   /** Where the pelvis goes, and the point the torso leans toward (a climber hugging a wall). */
@@ -45,8 +51,8 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   share?: Partial<Record<'handL' | 'handR' | 'footL' | 'footR', number>>;
   /** Limbs given a share are that far on their points at once: the move times its holds itself. */
   firm?: boolean;
-  /** A cut that lands is turned this much (0..1) onto the man in front of him. */
-  aimed?: number;
+  /** A cut that lands is turned onto the man in front of him. */
+  cut?: Cut;
   /**
    * A climb posed by a clip: the trunk, elbows and knees are the clip's own, and each limb is on its hold exactly as far as
    * `share` says. A foot given a share and no point stands where `wall` puts the place the clip has it.
@@ -91,8 +97,13 @@ export interface Character {
   readonly stridePhase: number;
   /** When his legs next step, they take the stride up from `phase`. */
   stepFrom(phase: number): void;
-  /** Rocks the body away from a blow: `push` is the way it drives him (world, ground plane), `force` 1 for a solid cut. */
-  flinch(push: { x: number; z: number }, force: number): void;
+  /**
+   * Rocks the body: `push` is the way he is driven (world, ground plane), `force` 1 for a solid cut. A blow says where it
+   * lands `on` him, and he gives there; without one it is a bump or a stumble. `met`: where his blade met another's.
+   */
+  flinch(push: { x: number; z: number }, force: number, on?: Landing, met?: Vector3): void;
+  /** Where on him, in the world, a blow that lands `on` him goes; `left`: it comes from his left. */
+  part(on: Landing, left: boolean): Vector3;
   /** Takes a landing at `impact` m/s in the knees. */
   absorb(impact: number): void;
   /** Tells his feet of a long step into the move `into`, every frame he is on his way: how far he still goes, and in how long, s. */
@@ -133,8 +144,8 @@ export interface ActionStep {
   clipTime?: number;
   /** Hands and feet held to the world this frame. */
   limbs?: LimbTargets;
-  /** How much his cut is turned onto the man in front of him (0..1, all the way at contact). */
-  aimed?: number;
+  /** His cut, turned onto the man in front of him. */
+  cut?: Cut;
   /** True once the move is over and normal control resumes. */
   done: boolean;
 }

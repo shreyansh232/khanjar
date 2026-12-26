@@ -4,8 +4,9 @@ import { Vector3 } from 'three';
 import { Armory, type Grip } from '../combat/armory';
 import type { ArrowShot, Combatant } from '../combat/combatant';
 import { EnemyFighter } from '../combat/fighter';
+import { SwingCut } from '../combat/swingCut';
 import { type Archetype, RANGED } from '../combat/tuning';
-import type { AnimName, GameContext, LongStep, Player } from '../core/types';
+import type { AnimName, GameContext, Landing, LongStep, Player } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Archery } from './archery';
 import { Body } from './body';
@@ -90,6 +91,7 @@ export class Guard implements GuardView, Combatant, Watchman {
   private fighting = false;
   /** The frame's dt of a man in a fight whose body is still to be posed (see pose), s. */
   private unposed = 0;
+  private readonly cut = new SwingCut();
   private holdsKey: boolean;
   private readonly keyHolder: boolean;
   private readonly ofTheStreet: boolean;
@@ -229,6 +231,7 @@ export class Guard implements GuardView, Combatant, Watchman {
    */
   pose(): void {
     if (this.unposed === 0) return;
+    this.cut.turn(this.body.character, this.unposed);
     this.body.update(this.unposed);
     this.unposed = 0;
     this.archery?.carry();
@@ -264,8 +267,8 @@ export class Guard implements GuardView, Combatant, Watchman {
     return this.body.navigate(this.ctx.collision, goal, speed, dt, watch);
   }
 
-  flinch(push: P2, force: number): void {
-    this.body.character.flinch(push, force);
+  flinch(push: P2, force: number, on?: Landing, met?: Vector3): void {
+    this.body.character.flinch(push, force, on, met);
   }
 
   faceToward(point: P2, dt: number): void {
@@ -282,6 +285,14 @@ export class Guard implements GuardView, Combatant, Watchman {
 
   nudge(dx: number, dz: number): void {
     this.body.nudge(dx, dz);
+  }
+
+  part(on: Landing, left: boolean): Vector3 {
+    return this.body.character.part(on, left);
+  }
+
+  cutFor(left: number, at?: Vector3): void {
+    this.cut.due(left, at);
   }
 
   lunge(step: LongStep): void {

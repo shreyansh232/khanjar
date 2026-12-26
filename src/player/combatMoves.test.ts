@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { driven, strike } from './combatMoves';
 
@@ -29,14 +30,27 @@ describe('strike', () => {
   });
 
   it('turns the cut onto its man for the moment of contact, all the way as it lands', () => {
+    const man = new Vector3(0, 1.2, 1.2);
     const move = strike({
-      anim: 'slash1', hitAt: 0.18, duration: 0.48, face: () => 0, gap: () => 0, stepSpeed: 8, aimed: true, onHit: () => {},
+      anim: 'slash1', hitAt: 0.18, duration: 0.48, face: () => 0, gap: () => 0, stepSpeed: 8, cutsAt: () => man.clone(), onHit: () => {},
     });
     const drawn: number[] = [];
-    for (let step = move.update(DT); !step.done; step = move.update(DT)) drawn.push(step.aimed ?? 0);
+    for (let step = move.update(DT); !step.done; step = move.update(DT)) drawn.push(step.cut?.weight ?? 0);
     expect(drawn[0]).toBe(0);
     expect(drawn[Math.ceil(0.18 / DT) - 1]).toBeCloseTo(1, 1);
     expect(drawn.at(-1)).toBe(0);
+  });
+
+  it('follows its man until the blade lands, and stays on that spot after', () => {
+    let z = 1.2;
+    const move = strike({
+      anim: 'slash1', hitAt: 0.18, duration: 0.48, face: () => 0, gap: () => 0, stepSpeed: 8,
+      cutsAt: () => new Vector3(0, 1.2, z), onHit: () => { z = 3; },
+    });
+    const points: number[] = [];
+    for (let step = move.update(DT); !step.done; step = move.update(DT)) if (step.cut) points.push(step.cut.at.z);
+    expect(points.length).toBeGreaterThan(4);
+    expect(new Set(points)).toEqual(new Set([1.2]));
   });
 
   it('runs in first at a man too far for one step', () => {

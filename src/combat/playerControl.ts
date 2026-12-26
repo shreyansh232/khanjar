@@ -1,8 +1,9 @@
 // Turns the player's buttons into melee moves: the attack chain (with stealth kills, finishers and
 // chain kills), the drop attack, block and counter-kill, the guard-breaking shove, the dodge, and
 // switching blades. Outcomes are resolved by Blows.
+import type { Vector3 } from 'three';
 import { events } from '../core/events';
-import type { AnimName, GameContext } from '../core/types';
+import type { AnimName, GameContext, Landing } from '../core/types';
 import { block, dodge, strike } from '../player/combatMoves';
 import { inputDirection } from '../player/locomotion';
 import { type Arena, chest, feet, type Victim } from './arena';
@@ -14,8 +15,8 @@ import { victimAtHand, victimBelow, victimInReach } from './reach';
 import type { Intent } from './targeting';
 import { CHAIN, COMBO, FEEL, MOVES, PARRY, PLAYER, STREAK, type PlayerWeapon } from './tuning';
 
-/** When a move's blade lands, how long it takes, and how far apart the bodies are then. */
-interface Timing { hitAt: number; duration: number; contact: number }
+/** When a move's blade lands, how long it takes, how far apart the bodies are then, and where on a man it lands. */
+interface Timing { hitAt: number; duration: number; contact: number; on?: Landing; across?: number }
 
 const CHAIN_ANIMS: Record<PlayerWeapon, readonly AnimName[]> = {
   sword: ['slash1', 'slash2', 'slash3'],
@@ -187,7 +188,7 @@ export class PlayerControl {
     const streak = how === 'streak';
     const quick = this.arena.weapon === 'khanjar';
     const anim: AnimName = streak ? 'slash3' : quick ? 'stab' : 'finisher';
-    const move = streak ? { hitAt: STREAK.dash, duration: STREAK.duration, contact: MOVES.finisher.contact }
+    const move = streak ? { hitAt: STREAK.dash, duration: STREAK.duration, contact: MOVES.finisher.contact, on: MOVES.finisher.on }
       : quick ? MOVES.quickKill : MOVES.finisher;
     this.strikeAt(foe, anim, move, () => this.land(foe, this.certain(how), Infinity), true);
     this.emitSwing(1);
@@ -290,11 +291,18 @@ export class PlayerControl {
     const { lungeSpeed: stepSpeed, runInSpeed: runSpeed } = PLAYER;
     const runIn = Math.max(0, gap() - stepSpeed * move.hitAt * 0.8) / runSpeed;
     const { hitAt, duration } = move;
-    if (!player.perform(strike({ anim, hitAt, duration, face, gap, stepSpeed, runIn, runSpeed, aimed: target !== null, onHit: landed }), true)) return;
+    const cutsAt = this.pointOf(target, move);
+    if (!player.perform(strike({ anim, hitAt, duration, face, gap, stepSpeed, runIn, runSpeed, cutsAt, onHit: landed }), true)) return;
     this.arena.chain.extend(runIn);
     this.striking = true;
     this.committed = committed;
     this.bladeLanded = false;
+  }
+
+  /** Where on a fighter `move` lands, for his blade to be turned there; a shove has no blade. */
+  private pointOf(target: Victim | null, { on, across = 0 }: Timing): (() => Vector3) | undefined {
+    if (!on || !target || !this.arena.isCombatant(target)) return undefined;
+    return () => target.part(on, across <= 0);
   }
 
   /** The blade arrives: resolves on the target if still within `reach`, else it cuts air. */

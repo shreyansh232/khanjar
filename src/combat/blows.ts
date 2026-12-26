@@ -3,7 +3,7 @@
 // jolt) and emits events.
 import type { Vector3 } from 'three';
 import { events, type KillKind } from '../core/events';
-import type { PlayerAction } from '../core/types';
+import type { Landing, PlayerAction } from '../core/types';
 import { driven } from '../player/combatMoves';
 import { type Arena, chest, feet, toVector, type Victim } from './arena';
 import type { Combatant } from './combatant';
@@ -11,7 +11,7 @@ import type { StrikeResult } from './fighter';
 import { wantsSlowMo } from './rules';
 import { offAim } from './targeting';
 import { timeWarp } from './timeWarp';
-import { ENEMY, FEEL, HARD_BLOW, MOVES, PARRY, type PlayerWeapon } from './tuning';
+import { ENEMY, FEEL, GUARD_CUTS, HARD_BLOW, MOVES, PARRY, type PlayerWeapon } from './tuning';
 
 export interface BlowHooks {
   kindOf(victim: Victim): 'guard' | 'civilian' | 'target';
@@ -33,8 +33,11 @@ export interface PlayerStrike {
   across?: number;
   force?: number;
   strain?: number;
+  on?: Landing;
 }
 
+/** Two blades meet this far out from what was struck at, toward the man who struck, m. */
+const MEET_OUT = 0.4;
 /** What a killing blow does to the body (a great one throws him), and what an enemy's does to the player: force, and share of the push sideways. */
 const KILLING_FORCE = 1.5;
 const THROWING_FORCE = 2.2;
@@ -49,6 +52,22 @@ const BLOCK_CONE = (100 * Math.PI) / 180;
 const AMBUSH_DAMAGE = 2;
 /** A brute's blow through a raised block still does this share of its damage. */
 const BROKEN_BLOCK_DAMAGE = 0.5;
+
+/** Where the blade met on its way to `part` from a man at `from`: `part` is moved there and returned. */
+function meeting(part: Vector3, from: Vector3): Vector3 {
+  return part.add(from.clone().sub(part).setY(0).setLength(MEET_OUT));
+}
+
+/** The clip a man takes a blow in from the waist up. */
+function hitAnim(on: Landing): 'hitHead' | 'hitChest' {
+  return on === 'high' ? 'hitHead' : 'hitChest';
+}
+
+/** Where the cut `foe` has under way lands, and how it goes across (as a strike's `across`, seen from the player). */
+function guardCut(foe: Combatant): { on: Landing; across: number } {
+  const { on, fromLeft } = GUARD_CUTS[foe.fighter.answering ? 'answer' : 'heavy'];
+  return { on, across: fromLeft ? -ENEMY_BLOW.across : ENEMY_BLOW.across };
+}
 
 export class Blows {
   constructor(private readonly arena: Arena, private readonly hooks: BlowHooks) {}
@@ -128,13 +147,13 @@ export class Blows {
     const p = this.arena.player.position;
     foe.provoke({ x: p.x, z: p.z });
     if (result === 'hit') this.wounds(foe, strike, damage);
-    else if (result === 'blocked') this.meetsBlade(foe);
+    else if (result === 'blocked') this.meetsBlade(foe, strike);
     else if (result === 'broken') this.battersDown(foe, strike);
     else if (result === 'dodged') this.slips(foe);
   }
 
   private wounds(foe: Combatant, strike: PlayerStrike, damage: number): void {
-    const { drive = 0.3, across = 0, force = 1, weapon } = strike;
+    const { drive = 0.3, across = 0, force = 1, on = 'mid', weapon } = strike;
     const { effects } = this.arena;
     const hard = force >= HARD_BLOW;
     const way = this.wayTo(foe, across);
@@ -142,23 +161,24 @@ export class Blows {
     effects.burst('blood', toVector(chest(foe.position)), hard ? 26 : 18);
     effects.kick(way, hard ? FEEL.kickHard : FEEL.kickHit);
     timeWarp.hitStop(hard ? FEEL.hardHitStop : FEEL.hitStop);
-    foe.flinch(way, force);
+    foe.flinch(way, force, on);
     if (foe.fighter.state !== 'hurt' && !strike.opens) return;
-    foe.animate(hard ? 'stagger' : across < 0 ? 'hitHead' : 'hitChest', { once: true, restart: true });
+    foe.animate(hard ? 'stagger' : hitAnim(on), { once: true, restart: true });
     this.arena.knock(foe, Math.atan2(way.x, way.z), drive, hard ? 0.45 : 0.24);
     this.cutsBack(foe);
   }
 
-  /** Steel on steel: sparks, his guard gives a little, and the jolt stops the player's blade. */
-  private meetsBlade(foe: Combatant): void {
+  /** Steel on steel: sparks, his guard gives, and the player is thrown back from it. */
+  private meetsBlade(foe: Combatant, { on = 'mid', across = 0 }: PlayerStrike): void {
     const { arena } = this;
+    const met = meeting(foe.part(on, across <= 0), arena.player.position);
     events.emit('block', { at: chest(foe.position, 1.3), by: 'guard', archetype: foe.archetype });
-    this.clash(foe, FEEL.hitStop);
+    this.clash(foe, met, FEEL.hitStop);
     foe.animate('block', { once: true, restart: true });
-    foe.flinch(this.wayTo(foe), 0.4);
+    foe.flinch(this.wayTo(foe, across), 0.8, 'blade', met);
     arena.knock(foe, arena.yawTo(foe.position), 0.2, 0.2);
     arena.chain.break();
-    this.jolted(foe, 0.5);
+    this.jolted(foe, 0.8, across, 'blade', met);
     this.rock(driven('hitChest', arena.yawTo(foe.position) + Math.PI, MOVES.recoil.push, MOVES.recoil.duration));
     this.cutsBack(foe);
   }
@@ -169,11 +189,12 @@ export class Blows {
   }
 
   /** His guard gives way under one blow too many. */
-  private battersDown(foe: Combatant, strike: PlayerStrike): void {
+  private battersDown(foe: Combatant, { on = 'mid', across = 0 }: PlayerStrike): void {
+    const met = meeting(foe.part(on, across <= 0), this.arena.player.position);
     events.emit('guardBreak', { at: chest(foe.position), archetype: foe.archetype, staggered: true });
-    this.clash(foe, FEEL.hardHitStop);
+    this.clash(foe, met, FEEL.hardHitStop);
     foe.animate('stagger', { once: true, restart: true });
-    foe.flinch(this.wayTo(foe, strike.across), HARD_BLOW);
+    foe.flinch(this.wayTo(foe, across), HARD_BLOW, 'blade', met);
     this.arena.knock(foe, this.arena.yawTo(foe.position), 0.8, 0.4);
   }
 
@@ -186,30 +207,32 @@ export class Blows {
     this.arena.chain.break();
   }
 
-  /** Sparks where two blades meet between them, and a small jolt. */
-  private clash(foe: Combatant, stop: number): void {
-    const { effects, player } = this.arena;
-    const between = foe.position.clone().add(player.position).multiplyScalar(0.5);
-    effects.burst('sparks', toVector(chest(between, 1.35)));
+  /** Sparks where the two blades meet, and a small jolt. */
+  private clash(foe: Combatant, met: Vector3, stop: number): void {
+    const { effects } = this.arena;
+    effects.burst('sparks', met);
     effects.kick(this.wayTo(foe), FEEL.kickBlock);
     timeWarp.hitStop(stop);
   }
 
-  /** Rocks the player away from `foe`. */
-  private jolted(foe: Combatant, force: number, across = 0): void {
+  /** Rocks the player away from `foe`, as a blow that lands `on` him does, or blades that meet at `met`. */
+  private jolted(foe: Combatant, force: number, across: number, on: Landing, met?: Vector3): void {
     const way = this.wayTo(foe, across);
-    this.arena.player.character.flinch({ x: -way.x, z: -way.z }, force);
+    this.arena.player.character.flinch({ x: -way.x, z: -way.z }, force, on, met);
   }
 
   /** A regular blow met the player's block: the attacker is thrown back, reeling if the parry was perfectly timed. */
   private turnAside(foe: Combatant, perfect: boolean): void {
+    const { player } = this.arena;
+    const { on, across } = guardCut(foe);
+    const met = meeting(player.character.part(on, across < 0), foe.position);
     foe.fighter.blocked(perfect);
-    this.clash(foe, perfect ? FEEL.hardHitStop : FEEL.hitStop);
+    this.clash(foe, met, perfect ? FEEL.hardHitStop : FEEL.hitStop);
     if (perfect) this.arena.effects.flash(toVector(chest(this.arena.player.position, 1.4)), FEEL.parryFlash);
     foe.animate(perfect ? 'stagger' : 'hitChest', { once: true, restart: true });
-    foe.flinch(this.wayTo(foe), perfect ? 1.2 : 0.7);
+    foe.flinch(this.wayTo(foe, across), perfect ? 1.8 : 1.1, 'blade', met);
     this.arena.knock(foe, this.arena.yawTo(foe.position), perfect ? 0.7 : 0.35, 0.3);
-    this.jolted(foe, perfect ? 0.2 : 0.5);
+    this.jolted(foe, perfect ? 0.4 : 0.9, across, 'blade', met);
   }
 
   /**
@@ -227,7 +250,7 @@ export class Blows {
       return 'blocked';
     }
     const away = Math.atan2(direction.x, direction.z);
-    player.character.flinch(direction, ENEMY_BLOW.force);
+    player.character.flinch(direction, ENEMY_BLOW.force, 'mid');
     this.damagePlayer(damage, driven('hitChest', away, MOVES.hurt.push * 0.4, MOVES.hurt.duration));
     return 'hit';
   }
@@ -236,10 +259,11 @@ export class Blows {
     const { hurt } = MOVES;
     const brute = foe.archetype === 'brute';
     const back = this.arena.yawTo(foe.position) + Math.PI;
-    this.jolted(foe, brute ? ENEMY_BLOW.bruteForce : ENEMY_BLOW.force, ENEMY_BLOW.across);
+    const { on, across } = guardCut(foe);
+    this.jolted(foe, brute ? ENEMY_BLOW.bruteForce : ENEMY_BLOW.force, across, on);
     this.arena.effects.kick({ x: Math.sin(back), z: Math.cos(back) }, FEEL.kickHurt);
     this.damagePlayer(damage, brute ? driven('stagger', back, hurt.brutePush, hurt.bruteDuration)
-      : driven(damage > 12 ? 'hitHead' : 'hitChest', back, hurt.push, hurt.duration));
+      : driven(hitAnim(on), back, hurt.push, hurt.duration));
   }
 
   /** A bad landing: `share` of the player's full health gone, with no blow to be pushed by. */

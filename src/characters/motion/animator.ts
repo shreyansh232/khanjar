@@ -3,7 +3,7 @@
 import type { AnimName } from '../../core/types';
 import type { ClipName } from '../variants';
 import type { BakedClip } from './bakedClip';
-import { PLAYBACK, type Playback, rateAt, STANCE, UPPER_BODY } from './clipTable';
+import { PLAYBACK, rateAt, STANCE, SWORD_ARM, UPPER_BODY } from './clipTable';
 import { FightStance } from './fightStance';
 import { type Footfall, GaitBlend, smoothstep } from './gaits';
 import { Inertia } from './inertia';
@@ -27,6 +27,8 @@ export type Footing = 'standing' | 'none';
 const HURRIED = { from: 2.8, full: 3.3, follow: 8 } as const;
 /** His legs are back in the fighting stance this long after a swing lets them go, s of its clip. */
 const SETTLE = 0.35;
+/** His sword arm comes this far back on guard after it, of the way: the clip leaves it flung out wide. */
+const ARM_BACK = 0.8;
 /** One motion under three names: a standing body with as much of the stride laid over it as he travels. */
 const STRIDE: ReadonlySet<AnimName> = new Set(['idle', 'walk', 'run']);
 const GAITS: ReadonlySet<AnimName> = new Set([...STRIDE, 'guard', 'sneak']);
@@ -116,9 +118,6 @@ export class Animator {
   /** How far his hips should sink so that he steps about in his fighting stance, in the pose's own unit. */
   get crouch(): number { return this.above; }
 
-  /** How far the move's cut turns onto a man, if it does. */
-  get aim(): Playback['aim'] { return PLAYBACK[this.current]?.aim; }
-
   /** His legs are a fighter's, to step as one does (see fightSteps.ts). */
   get fighting(): boolean {
     const { overLegs, reels, settles = Infinity } = PLAYBACK[this.current] ?? {};
@@ -187,7 +186,7 @@ export class Animator {
       this.fly(travel, dt);
       return;
     }
-    const { overLegs, reels, settles } = PLAYBACK[this.current] ?? {};
+    const { overLegs, reels, settles, shows = 1 } = PLAYBACK[this.current] ?? {};
     const held = Math.min(this.time, PLAYBACK[this.current]?.to ?? Infinity);
     const onGuard = this.current === 'guard' || !!overLegs || !!reels;
     const base = STRIDE.has(this.current) ? this.moves.clip(this.moves.of('idle')) : this.clip;
@@ -195,7 +194,7 @@ export class Animator {
     this.gait.creeping = this.current === 'sneak';
     if (!onGuard && !GAITS.has(this.current)) {
       this.gait.rest();
-      if (settles !== undefined) this.stance.lay(next, smoothstep((this.time - settles) / SETTLE), true);
+      if (settles !== undefined) this.settle(smoothstep((this.time - settles) / SETTLE));
       return;
     }
     if (!onGuard) {
@@ -208,7 +207,15 @@ export class Animator {
     this.stance.lay(next, 1, this.current === 'guard');
     if (reels) this.gait.rest();
     else this.hurry(dt, travel);
-    if (this.current !== 'guard') next.blend(layer, 1, UPPER_BODY);
+    if (this.current !== 'guard') next.blend(layer, shows, UPPER_BODY);
+  }
+
+  /** Comes back on guard after a great cut, `share` of the way: hips, legs, trunk and both arms. */
+  private settle(share: number): void {
+    if (share <= 0) return;
+    this.moves.clip(this.moves.of('guard')).sample(this.stance.time, true, this.layer);
+    this.next.blend(this.layer, share * ARM_BACK, SWORD_ARM);
+    this.stance.lay(this.next, share, true);
   }
 
   /** On guard he steps as a fighter does; only a man in a hurry strides, his arms and back still on guard. */
