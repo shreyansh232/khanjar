@@ -25,6 +25,8 @@ export interface Lead {
   readonly speakers: readonly { readonly name: string; readonly at: readonly [x: number, z: number]; readonly seed?: number }[];
   /** The speakers are people already in the world (the prisoners in their cell), not placed for this. */
   readonly present?: boolean;
+  /** Heard from this far, m, where the usual would not reach every place that overlooks them. */
+  readonly earshot?: number;
   readonly lines: readonly LeadLine[];
   /** The line that gives it away, and what it reveals. */
   readonly tells: number;
@@ -101,6 +103,7 @@ export const LEADS: readonly Lead[] = [
     id: 'court',
     speakers: [{ name: 'Kesho', at: COURT.clerk }, { name: 'The runner', at: COURT.runner }],
     present: true,
+    earshot: 8.5,
     lines: [
       { who: 0, text: 'Six passes. Stone, stone, stone, salt, stone, stone.' },
       { who: 1, text: 'You wrote salt.' },

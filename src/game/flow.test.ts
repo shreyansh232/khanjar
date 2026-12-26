@@ -75,6 +75,11 @@ describe('overheard leads', () => {
     expect(listen(new Eavesdrop(LEADS), beside('key'), 30, false)).toEqual([]);
     expect(listen(new Eavesdrop(LEADS), spawn, 30)).toEqual([]);
   });
+  it('carry from the courtyard to the farthest roof that looks into it', () => {
+    const ears = new Eavesdrop(LEADS.filter((l) => l.id === 'court'));
+    ears.update(0.05, { at: { x: -28.5, y: 7.4, z: -85.5 }, unnoticed: true });
+    expect(ears.hearing?.line.text).toMatch(/Six passes/);
+  });
   it('pick up where they were cut short', () => {
     const ears = new Eavesdrop(LEADS);
     listen(ears, beside('key'), 6);

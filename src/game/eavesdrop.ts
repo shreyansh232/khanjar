@@ -90,14 +90,14 @@ export class Eavesdrop {
 
   private nearest(at: Listener['at']): Lead | null {
     let best: Lead | null = null;
-    let reach = EARSHOT;
+    let closest = Infinity;
     for (const lead of this.leads) {
       if (!this.still(lead)) continue;
       const [x, z] = lead.speakers[0].at;
       const d = Math.hypot(at.x - x, at.z - z);
-      if (d > reach || at.y > ABOVE) continue;
+      if (d > (lead.earshot ?? EARSHOT) || d > closest || at.y > ABOVE) continue;
       best = lead;
-      reach = d;
+      closest = d;
     }
     return best;
   }
