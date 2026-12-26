@@ -192,3 +192,19 @@ Where the build differs from the course above, or decides what it does not say:
 - After the lift **E does nothing to Kesho for 1.5 s**, counted in play and again from the end of the seal scene, so a second press does not cut him down.
 - The courtyard talk carries 8.5 m (others 7.5 m), to every roof that looks into the yard.
 - The runner sits on a bale, where the door can see him, and goes up the south wall. His chase is slice B, which takes him up from the bale.
+
+## Built: slice B (2026-12-27)
+Code: `ai/runner.ts` (his pace and jumps), `game/chase.ts`, `game/runnerRoad.ts` (the road), `game/warnedFort.ts`; `game/chasePace.test.ts` plays the chase with
+the real player; suite `e2e/chase.e2e.mjs`. Where the build differs from step 5, or decides what it does not say:
+- **When it begins**: as the pass is taken from a living Kesho. Struck down after he reached the court, the boy saw it and runs without a cry; struck down
+  before, the boy never saw: no chase, no letter, nobody warned.
+- **The road** is 192 m, from the court's south roof to the gate.
+- **The pace**: 4.8 m/s. Over 13 m ahead he eases to 3.6; over 16 m he all but stops (2.0) and is winded, never again quicker than 3.6 (a boy slow to
+  start is not winded by it in his first 40 m). Over 40 m he has shaken his man off and goes on at 3.6. At an edge he looks back for 0.9 s, or gets his breath
+  for 2.2 s. A free-runner catches him two thirds of the way after about 30 s; six seconds lost can be made up; a man who does not free-run never does, and
+  the boy is through the gate after 65 s.
+- **E** from a roof over him drops Arman on him. A blade or a knife still kills: he lies there, E takes the letter, and nobody is warned. **A knife does not
+  slow him**: what a knife does to a civilian is the fights' code.
+- **The catch**: both go down side by side; the letter is read once Arman is up.
+- **Dying in it** goes on from the middle of the yard, with his cry again.
+- **Warned**: two more men in the audience hall, and the fort's sentries read a stranger a third faster. The way of the letter (10b) is slice D's to close.
