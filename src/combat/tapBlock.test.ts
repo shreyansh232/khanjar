@@ -31,7 +31,7 @@ function fight(fps: number) {
   });
   const ctx = {
     camera: new PerspectiveCamera(), scene: new Scene(), collision: new CollisionWorld(), input,
-    characters: { create: () => fake<Character>({ root: new Object3D(), part: () => new Vector3() }) },
+    characters: { create: () => fake<Character>({ root: new Object3D(), part: () => new Vector3(), bladeSpan: () => null }) },
   } as unknown as GameContext;
   const player = createPlayer(ctx, new Vector3());
   const arena = new Arena(player, fake<Effects>({}), (_): _ is Combatant => true);
@@ -39,7 +39,7 @@ function fight(fps: number) {
   const control = new PlayerControl(ctx, arena, blows, fake<Ranged>({ underFire: false }), () => [], () => []);
   const blocked = vi.fn<(perfect: boolean) => void>();
   const foe = fake<Combatant>({
-    position: new Vector3(0, 0, 1.4), facing: Math.PI, alive: true, archetype: 'regular', part: () => new Vector3(0, 1.3, 1.4),
+    position: new Vector3(0, 0, 1.4), facing: Math.PI, alive: true, archetype: 'regular', part: () => new Vector3(0, 1.3, 1.4), bladeSpan: () => null,
     fighter: fake({ stats: { damage: 10, breaksBlock: false }, blocked }),
   });
   const dt = 1 / fps;

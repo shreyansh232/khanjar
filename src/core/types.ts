@@ -35,6 +35,9 @@ export type CharacterRole = 'player' | 'civilian' | 'guard' | 'brute' | 'agile' 
 /** Where a cut has to cross, in the world, and how far the arm is turned that way (0..1: all the way at contact). */
 export interface Cut { at: Vector3; weight: number }
 
+/** What a man's drawn blade can be laid on: whatever is from `near` to `far` m of his sword shoulder. */
+export interface Span { shoulder: Vector3; near: number; far: number }
+
 /** Where a blow lands on a man: head and shoulder, the body, a leg, or the blade he meets it with. */
 export type Landing = 'high' | 'mid' | 'low' | 'blade';
 
@@ -104,6 +107,8 @@ export interface Character {
   flinch(push: { x: number; z: number }, force: number, on?: Landing, met?: Vector3): void;
   /** Where on him, in the world, a blow that lands `on` him goes; `left`: it comes from his left. */
   part(on: Landing, left: boolean): Vector3;
+  /** What his blade reaches as he stands now; null with none drawn. */
+  bladeSpan(): Span | null;
   /** Takes a landing at `impact` m/s in the knees. */
   absorb(impact: number): void;
   /** Tells his feet of a long step into the move `into`, every frame he is on his way: how far he still goes, and in how long, s. */

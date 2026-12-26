@@ -38,7 +38,7 @@ function counterAfter(before: number, ready = (_: EnemyFighter): void => undefin
   });
   const ctx = {
     camera: new PerspectiveCamera(), scene: new Scene(), collision: new CollisionWorld(), input,
-    characters: { create: () => fake<Character>({ root: new Object3D(), part: () => new Vector3() }) },
+    characters: { create: () => fake<Character>({ root: new Object3D(), part: () => new Vector3(), bladeSpan: () => null }) },
   } as unknown as GameContext;
   const player = createPlayer(ctx, new Vector3());
   let flashes = 0;
@@ -48,7 +48,7 @@ function counterAfter(before: number, ready = (_: EnemyFighter): void => undefin
   const fighter = new EnemyFighter('regular', () => 0.999);
   const foe = fake<Combatant>({
     id: 1, position: new Vector3(0, 0, 1.4), facing: Math.PI, archetype: 'regular', aware: true, fighter,
-    part: () => new Vector3(0, 1.3, 1.4),
+    part: () => new Vector3(0, 1.3, 1.4), bladeSpan: () => null,
     get alive() { return fighter.alive; }, kill: () => fighter.kill(),
   });
   arena.fighters = [foe];

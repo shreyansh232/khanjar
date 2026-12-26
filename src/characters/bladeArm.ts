@@ -1,7 +1,7 @@
 // The sword arm. A clip cuts at nobody in particular, over a man's head or past his shoulder: round the moment of contact
 // the arm is turned until the blade crosses him. Out of a fight, a drawn blade is kept clear of his own legs.
 import { Box3, Matrix4, type Mesh, type Object3D, Quaternion, Vector3 } from 'three';
-import type { Cut } from '../core/types';
+import type { Cut, Span } from '../core/types';
 import type { Limb } from './ik';
 import { BLADE_IN_HAND, SPEAR_IN_HAND, TALWAR_IN_HAND } from './template';
 
@@ -24,7 +24,9 @@ const SEEK = { most: 0.9, skin: 0.05, from: 0.35 } as const;
  * along them from the guard outward (steel may meet close to the hilt, where a cut into a man does not land), and the
  * arm turns farther for it: a guard carries his blade down to meet a cut at his legs.
  */
-const MET = { held: 0.08, fall: 0.2, most: 1.6, skin: 0, from: 0.1 } as const;
+const MET = { held: 0.08, fall: 0.2, most: 2, skin: 0, from: 0.1 } as const;
+/** A blade is looked along in steps of this share of its length. */
+const SHARE_STEP = 0.02;
 /** How far a blade may be turned for a point, how short of it it stops, and how near the grip it may meet it. */
 interface Reach { most: number; skin: number; from: number }
 /** A drawn sword or a spear stills that arm to about a quarter of an empty one's swing: this much of the clip's, the rest
@@ -98,20 +100,29 @@ export class BladeArm {
     this.weight = weight;
     if (weight > 0) this.sought.identity().slerp(this.full, weight);
     else this.sought.rotateTowards(NONE, LETS_GO * dt);
-    if (this.sought.angleTo(NONE) < 1e-4) return;
+    this.turnArm(root, this.sought);
+  }
+
+  /** Turns the posed arm by `turn`, which is in his own frame. */
+  private turnArm(root: Object3D, turn: Quaternion): void {
+    if (turn.angleTo(NONE) < 1e-4) return;
     const { root: shoulder } = this.limb;
-    // The turn is made in his own frame, so it goes in between his facing and the arm.
-    const facing = PARENT.copy(root.quaternion);
-    TURN.copy(this.sought).premultiply(facing).multiply(facing.invert());
-    shoulder.getWorldQuaternion(ABOUT).premultiply(TURN);
-    shoulder.quaternion.copy(shoulder.parent!.getWorldQuaternion(PARENT).invert().multiply(ABOUT));
+    // How the shoulder's parent lies in his frame, from the turns between them: read in the world, his girth skews it.
+    ABOUT.identity();
+    for (let bone = shoulder.parent; bone && bone !== root; bone = bone.parent) ABOUT.premultiply(bone.quaternion);
+    shoulder.quaternion.premultiply(TURN.copy(ABOUT).invert().multiply(turn).multiply(ABOUT));
     shoulder.updateMatrixWorld(true);
   }
 
-  /** His blade and another's have met at `at`: there it is for a moment, whatever his own cut was going for. */
-  meet(at: Vector3): void {
+  /**
+   * His blade and another's have met at `at`: there it is at once and for a moment after, whatever his own cut was
+   * going for. At once, because he may have been posed for this frame already, and it is this frame that is held.
+   */
+  meet(root: Object3D, at: Vector3): void {
     this.met = { at, since: 0 };
     this.dropped = false;
+    this.toward(root, at, MET, this.full);
+    this.turnArm(root, this.full);
   }
 
   /** The cut that holds him to where the blades met, while it does. */
@@ -131,31 +142,55 @@ export class BladeArm {
     this.dropped = true;
   }
 
+  /** What the blade in his hand reaches from his shoulder, as he is posed; null with none out. */
+  span(): Span | null {
+    const blade = this.held();
+    if (!blade) return null;
+    this.lay(blade);
+    const shoulder = this.limb.root.getWorldPosition(new Vector3());
+    let [near, far] = [Infinity, 0];
+    for (let share: number = MET.from; share <= 1.001; share += SHARE_STEP) {
+      const away = ACROSS.copy(GRIP).lerp(TIP, share).distanceTo(shoulder);
+      [near, far] = [Math.min(near, away), Math.max(far, away)];
+    }
+    return { shoulder, near, far };
+  }
+
+  /** The blade he has out. */
+  private held(): Object3D | undefined {
+    return [this.drawn, this.dagger].find((blade) => blade?.visible);
+  }
+
+  /** Sets GRIP and TIP to the two ends of `blade`, in the world. */
+  private lay(blade: Object3D): void {
+    blade.getWorldPosition(GRIP);
+    blade.localToWorld(TIP.set(0, this.lengthOf(blade), 0));
+  }
+
   /**
    * The turn, in his own frame, that brings the blade in his hand onto `at`, `skin` short of it and no nearer the grip
    * than `from` of its length, turning no farther than `most`; none with no blade out.
    */
   private toward(root: Object3D, at: Vector3, { most, skin, from }: Reach, out: Quaternion): void {
     out.identity();
-    const blade = [this.drawn, this.dagger].find((held) => held?.visible);
+    const blade = this.held();
     if (!blade) return;
     this.limb.root.getWorldPosition(SHOULDER);
-    blade.getWorldPosition(GRIP);
-    blade.localToWorld(TIP.set(0, this.lengthOf(blade), 0));
+    this.lay(blade);
+    TARGET.copy(at);
+    // All of it in his own frame, where he is no wider than he is tall: a turn worked out across that would miss.
+    for (const point of [SHOULDER, GRIP, TIP, TARGET]) root.worldToLocal(point);
     // The part of the blade that is as far from his shoulder as the man is can be laid on him; past reach, the tip.
-    const away = SHOULDER.distanceTo(at) - skin;
+    const away = SHOULDER.distanceTo(TARGET) - skin;
     let off = Infinity;
-    for (let share: number = from; share <= 1.001; share += 0.05) {
+    for (let share: number = from; share <= 1.001; share += SHARE_STEP) {
       const miss = Math.abs(ACROSS.copy(GRIP).lerp(TIP, share).distanceTo(SHOULDER) - away);
       if (miss >= off) continue;
       off = miss;
       POINT.copy(ACROSS);
     }
-    TARGET.copy(at).sub(SHOULDER).normalize();
-    TURN.setFromUnitVectors(POINT.sub(SHOULDER).normalize(), TARGET);
-    const share = Math.min(1, most / Math.max(TURN.angleTo(NONE), 1e-6));
-    const facing = root.quaternion;
-    out.slerp(TURN.premultiply(ABOUT.copy(facing).invert()).multiply(facing), share);
+    TURN.setFromUnitVectors(POINT.sub(SHOULDER).normalize(), TARGET.sub(SHOULDER).normalize());
+    out.slerp(TURN, Math.min(1, most / Math.max(TURN.angleTo(NONE), 1e-6)));
   }
 
   private lengthOf(blade: Object3D): number {

@@ -129,18 +129,48 @@ describe('BladeArm', () => {
     const itsOwn = new Vector3(-0.6, 1.2, 0.6);
     // A cut of his own is under way when steel meets it.
     frame(itsOwn, 1);
-    blade.meet(at);
+    blade.meet(body, at);
     frame(itsOwn, 1);
     expect(off(at)).toBeLessThan(0.08);
     for (let i = 0; i < 40; i++) frame(itsOwn, 1);
     expect(shoulder.quaternion.angleTo(clip)).toBeCloseTo(0, 6);
   });
 
+  it('is where the blades met at once: the frame they meet on may be posed already', () => {
+    const { body, blade, off } = armed();
+    const at = new Vector3(0.35, 1.75, 0.65);
+    blade.meet(body, at);
+    expect(off(at)).toBeLessThan(0.02);
+  });
+
+  it('meets a point exactly on a man who is broader than he is deep or tall', () => {
+    const { body, blade, off } = armed();
+    body.scale.set(1.2, 1, 1.2);
+    body.rotation.y = 2;
+    body.updateMatrixWorld(true);
+    const at = body.localToWorld(new Vector3(-0.3, 1.2, 0.6));
+    blade.meet(body, at);
+    expect(off(at)).toBeLessThan(0.02);
+  });
+
+  it('reaches from his shoulder as far as the near and far ends of the blade he has out', () => {
+    const { body, hand, blade } = armed();
+    const shoulder = hand.parent!.parent!.getWorldPosition(new Vector3());
+    const tip = hand.getObjectByName(TALWAR_IN_HAND)!.localToWorld(new Vector3(0, 0.8, 0));
+    const span = blade.span()!;
+    expect(span.shoulder.distanceTo(shoulder)).toBeCloseTo(0);
+    expect(span.far).toBeGreaterThanOrEqual(tip.distanceTo(shoulder) - 0.01);
+    expect(span.near).toBeLessThan(span.far);
+    body.updateMatrixWorld(true);
+    hand.getObjectByName(TALWAR_IN_HAND)!.visible = false;
+    expect(blade.span()).toBeNull();
+  });
+
   it('gives the arm to a new cut of its own, though the blades have only just met', () => {
     const { body, hand, blade, off } = armed();
     const frame = frames(body, hand.parent!.parent!, blade);
     const next = new Vector3(0.35, 1.75, 0.65);
-    blade.meet(new Vector3(-0.6, 1.2, 0.6));
+    blade.meet(body, new Vector3(-0.6, 1.2, 0.6));
     frame(next, 0);
     frame(next, 1);
     expect(off(next)).toBeLessThan(0.08);

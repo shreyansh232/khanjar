@@ -8,6 +8,7 @@ import { driven } from '../player/combatMoves';
 import { type Arena, chest, feet, toVector, type Victim } from './arena';
 import type { Combatant } from './combatant';
 import type { StrikeResult } from './fighter';
+import { bladeMeeting } from './meeting';
 import { wantsSlowMo } from './rules';
 import { offAim } from './targeting';
 import { timeWarp } from './timeWarp';
@@ -36,8 +37,6 @@ export interface PlayerStrike {
   on?: Landing;
 }
 
-/** Two blades meet this far out from what was struck at, toward the man who struck, m. */
-const MEET_OUT = 0.4;
 /** What a killing blow does to the body (a great one throws him), and what an enemy's does to the player: force, and share of the push sideways. */
 const KILLING_FORCE = 1.5;
 const THROWING_FORCE = 2.2;
@@ -52,11 +51,6 @@ const BLOCK_CONE = (100 * Math.PI) / 180;
 const AMBUSH_DAMAGE = 2;
 /** A brute's blow through a raised block still does this share of its damage. */
 const BROKEN_BLOCK_DAMAGE = 0.5;
-
-/** Where the blade met on its way to `part` from a man at `from`: `part` is moved there and returned. */
-function meeting(part: Vector3, from: Vector3): Vector3 {
-  return part.add(from.clone().sub(part).setY(0).setLength(MEET_OUT));
-}
 
 /** The clip a man takes a blow in from the waist up. */
 function hitAnim(on: Landing): 'hitHead' | 'hitChest' {
@@ -171,7 +165,7 @@ export class Blows {
   /** Steel on steel: sparks, his guard gives, and the player is thrown back from it. */
   private meetsBlade(foe: Combatant, { on = 'mid', across = 0 }: PlayerStrike): void {
     const { arena } = this;
-    const met = meeting(foe.part(on, across <= 0), arena.player.position);
+    const met = this.meeting(foe, foe.part(on, across <= 0), arena.player.position);
     events.emit('block', { at: chest(foe.position, 1.3), by: 'guard', archetype: foe.archetype });
     this.clash(foe, met, FEEL.hitStop);
     foe.animate('block', { once: true, restart: true });
@@ -190,7 +184,7 @@ export class Blows {
 
   /** His guard gives way under one blow too many. */
   private battersDown(foe: Combatant, { on = 'mid', across = 0 }: PlayerStrike): void {
-    const met = meeting(foe.part(on, across <= 0), this.arena.player.position);
+    const met = this.meeting(foe, foe.part(on, across <= 0), this.arena.player.position);
     events.emit('guardBreak', { at: chest(foe.position), archetype: foe.archetype, staggered: true });
     this.clash(foe, met, FEEL.hardHitStop);
     foe.animate('stagger', { once: true, restart: true });
@@ -205,6 +199,11 @@ export class Blows {
     foe.animate('dodge', { once: true, restart: true });
     this.arena.knock(foe, side, SIDESTEP, ENEMY.dodge);
     this.arena.chain.break();
+  }
+
+  /** Where the player's blade and `foe`'s meet, on the way to `struck` from a man at `from`. */
+  private meeting(foe: Combatant, struck: Vector3, from: Vector3): Vector3 {
+    return bladeMeeting(struck, from, [foe.bladeSpan(), this.arena.player.character.bladeSpan()]);
   }
 
   /** Sparks where the two blades meet, and a small jolt. */
@@ -225,7 +224,7 @@ export class Blows {
   private turnAside(foe: Combatant, perfect: boolean): void {
     const { player } = this.arena;
     const { on, across } = guardCut(foe);
-    const met = meeting(player.character.part(on, across < 0), foe.position);
+    const met = this.meeting(foe, player.character.part(on, across < 0), foe.position);
     foe.fighter.blocked(perfect);
     this.clash(foe, met, perfect ? FEEL.hardHitStop : FEEL.hitStop);
     if (perfect) this.arena.effects.flash(toVector(chest(this.arena.player.position, 1.4)), FEEL.parryFlash);

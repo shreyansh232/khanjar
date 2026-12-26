@@ -6,7 +6,7 @@ import type { ArrowShot, Combatant } from '../combat/combatant';
 import { EnemyFighter } from '../combat/fighter';
 import { SwingCut } from '../combat/swingCut';
 import { type Archetype, RANGED } from '../combat/tuning';
-import type { AnimName, GameContext, Landing, LongStep, Player } from '../core/types';
+import type { AnimName, GameContext, Landing, LongStep, Player, Span } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Archery } from './archery';
 import { Body } from './body';
@@ -289,6 +289,10 @@ export class Guard implements GuardView, Combatant, Watchman {
 
   part(on: Landing, left: boolean): Vector3 {
     return this.body.character.part(on, left);
+  }
+
+  bladeSpan(): Span | null {
+    return this.body.character.bladeSpan();
   }
 
   cutFor(left: number, at?: Vector3): void {

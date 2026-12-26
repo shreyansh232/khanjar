@@ -1,6 +1,6 @@
 // Hands and feet pinned to world points on top of the animation, and the torso hung between them: climbing, drawing a bow.
 import { Object3D, Quaternion, Vector3 } from 'three';
-import type { LimbTargets } from '../core/types';
+import type { LimbTargets, Span } from '../core/types';
 import { findTorso, leanSpine, placePelvis, type Torso } from './bodyPose';
 import { BladeArm } from './bladeArm';
 import { type Limb, solveTwoBone } from './ik';
@@ -88,9 +88,14 @@ export class LimbPins {
     this.sword?.drop();
   }
 
+  /** What his drawn blade reaches. */
+  span(): Span | null {
+    return this.sword?.span() ?? null;
+  }
+
   /** His blade has met another's at `at`. */
   meet(at: Vector3): void {
-    this.sword?.meet(at);
+    this.sword?.meet(this.root, at);
   }
 
   /**

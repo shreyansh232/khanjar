@@ -2,7 +2,7 @@
 // Guards implement it (ai/guards.ts); the combat system never touches their patrol logic.
 import type { Vector3 } from 'three';
 import type { P2 } from '../ai/geometry';
-import type { AnimName, Landing, LongStep } from '../core/types';
+import type { AnimName, Landing, LongStep, Span } from '../core/types';
 import type { EnemyFighter } from './fighter';
 import type { Archetype } from './tuning';
 
@@ -29,6 +29,8 @@ export interface Combatant {
   flinch(push: P2, force: number, on?: Landing, met?: Vector3): void;
   /** Where on him, in the world, a blow that lands `on` him goes; `left`: it comes from his left. */
   part(on: Landing, left: boolean): Vector3;
+  /** What his blade reaches as he stands now; see Character. */
+  bladeSpan(): Span | null;
   /** His own blow is due in `left` s, and is to cross `at`; without a point, the one he was told before. */
   cutFor(left: number, at?: Vector3): void;
   faceToward(point: P2, dt: number): void;
