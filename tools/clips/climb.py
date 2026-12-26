@@ -41,8 +41,14 @@ def climb_clips(sources, hero_path, clip_rig):
     for clip, body in (('Reach_Up_R', right), ('Reach_Up_L', right.mirrored())):
         reach.join_ends(body, bodies['Hang_Loop'])
         bodies[clip] = body
+    # Climbing down is the reach backwards; named by the hand that goes first, which going up went last.
+    down = reach.going_down(right, bodies['Hang_Loop'])
+    for clip, body in (('Reach_Down_L', down), ('Reach_Down_R', down.mirrored())):
+        reach.join_ends(body, bodies['Hang_Loop'], 3)
+        bodies[clip] = body
     name, *cut = SHIMMY
     steps, pace = shimmy.shimmy_clips(hero, takes[name], braced, loose, *cut)
     bodies.update(steps)
-    clips = {clip: (*body.on(clip_rig), 1 / hang.FPS) for clip, body in bodies.items()}
+    # The reaches down have every other frame of the reaches up.
+    clips = {clip: (*body.on(clip_rig), (2 if clip.startswith('Reach_Down') else 1) / hang.FPS) for clip, body in bodies.items()}
     return clips, {'REACH_UP.R': timing, 'SHIMMY.L': pace}

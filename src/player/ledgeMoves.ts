@@ -1,6 +1,6 @@
 // The moves a climber makes between holds, as pure frames: where the body and wrists are at progress t.
-// An upward reach and a step sideways are played from clips (reachUp.ts, shimmy.ts); a reach moves one hand then the
-// other down the wall, and mounts the chhajja; the mantle pulls over the parapet, and lowering goes the other way (lowerMove.ts); a leap crosses a gap in a
+// An upward reach and a step sideways are played from clips (reachUp.ts, shimmy.ts), and so is a reach down
+// (reachUp.ts); a reach onto the chhajja moves one hand then the other; the mantle pulls over the parapet, and lowering goes the other way (lowerMove.ts); a leap crosses a gap in a
 // row; a wrap goes round a corner.
 import { Vector3 } from 'three';
 import { events } from '../core/events';
@@ -10,7 +10,7 @@ import { type LedgeFace, facePoint, uOf } from '../world/ledges';
 import { type Bend, leanedShoulder } from './climbPose';
 import { bodyPath, mantlePath, PARAPET_GRIP, ramp, smooth } from './ledgePath';
 import { lowerFrame } from './lowerMove';
-import { reachUpFrame } from './reachUp';
+import { reachDownFrame, reachUpFrame } from './reachUp';
 import { shimmyFrame } from './shimmy';
 import { type Hand, type Pose, bodyPoint, withinReach, wristTarget } from './ledgePose';
 
@@ -87,6 +87,7 @@ function reachFrame(face: LedgeFace, m: Move): Frame {
   if (m.kind === 'catch') feet.y += 0.18 * Math.sin(Math.PI * m.t) - 0.05 * Math.sin(Math.PI * ramp(m.t, 0.75, 1));
   // A pull: the body sags on the arms as the reach starts, then drives up past the hold.
   if (m.kind === 'reach' && toFeet.y > m.fromPos.y) feet.y -= PULL_SAG * Math.sin(Math.PI * Math.min(1, m.t * 1.3));
+  if (m.kind === 'reach' && !m.cross && toFeet.y < m.fromPos.y) return reachDownFrame(face, m);
   const wrists = handPath(face, m, feet);
   const anim: AnimName = m.kind === 'catch' && m.t < 0.5 ? 'jump' : 'hang';
   return { feet, wrists, anim, pin: 'all', finished: false };

@@ -16,7 +16,7 @@ export type ClipName =
   | 'Jump_Start' | 'Jump_Loop' | 'Jump_Land' | 'Roll' | 'ClimbUp_1m_RM' | 'Death01' | 'Hit_Chest' | 'Hit_Head'
   | 'Hit_Knockback' | 'Sword_Idle' | 'Sword_Block' | 'Idle_Shield_Break' | 'Punch_Jab' | 'Punch_Cross'
   | 'Cut_A' | 'Cut_B' | 'Cut_C' | 'Cut_Overhead' | 'Counter_Cut' | 'Stab_Hook' | 'Crouch_Idle_Loop' | 'Crouch_Fwd_Loop'
-  | 'Hang_Loop' | 'Hang_Free_Loop' | 'Reach_Up_R' | 'Reach_Up_L'
+  | 'Hang_Loop' | 'Hang_Free_Loop' | 'Reach_Up_R' | 'Reach_Up_L' | 'Reach_Down_R' | 'Reach_Down_L'
   | 'Shimmy_R' | 'Shimmy_L' | 'Shimmy_Free_R' | 'Shimmy_Free_L'
   | 'Start_Run' | 'Stop_Run' | 'Stop_Run_Mirrored' | 'Stop_Sprint' | 'Stop_Sprint_Mirrored' | 'Stop_Walk' | 'Stop_Walk_Mirrored'
   | 'Vault_R' | 'Vault_L' | 'Vault_Hand_R' | 'Vault_Hand_L' | 'Roll_Shoulder'
@@ -53,6 +53,7 @@ const SKIN_TONES = [0xffffff, 0xe2d2c4, 0xc4aa96, 0xf6e6d6] as const;
 const BASE_CLIPS: Record<AnimName, ClipName> = {
   idle: 'Idle_Loop', walk: 'Walk_Fwd', run: 'Jog_Fwd_Loop', jump: 'Jump_Start', fall: 'Jump_Loop',
   climb: 'ClimbUp_1m_RM', hang: 'Hang_Loop', hangFree: 'Hang_Free_Loop', reachUpR: 'Reach_Up_R', reachUpL: 'Reach_Up_L',
+  reachDownR: 'Reach_Down_R', reachDownL: 'Reach_Down_L',
   shimmyR: 'Shimmy_R', shimmyL: 'Shimmy_L', shimmyFreeR: 'Shimmy_Free_R', shimmyFreeL: 'Shimmy_Free_L',
   roll: 'Roll_Shoulder', stab: 'Stab_Hook', die: 'Death01',
   guard: 'Sword_Idle', block: 'Sword_Block', slash1: 'Cut_A', slash2: 'Cut_B', slash3: 'Cut_C',
