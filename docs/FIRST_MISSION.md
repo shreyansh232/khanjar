@@ -50,17 +50,24 @@ As today. New: after the flight a slip from Dayaram, tied in the basket: **"The 
 > Porter: "And who writes the paper?"
 > His brother: "Kesho-ji. White coat, red bag. He is at the sarai gate with his sherbet, wishing nobody a good evening."
 
-He is then marked. Coming upon him at the sarai gate without having listened works too.
+He is then marked (*"Kesho: white coat, red bag, at the sarai gate"*). Coming upon him at the sarai gate without having listened works too
+(*"White coat, red bag. That is Kesho."*).
 
 ### 3. Follow him
 *Objective: "Follow Kesho. Do not let him see your face."* Kesho walks at 1.35 m/s, sarai gate (28, 0), crossing (0, 0), down the bazaar (0, -30), (0, -44), then
 (0.5, -61.5), (-10, -62.5), (-10.3, -87.5), courtyard. Three stops of about 6 s: a stall, the bend at (0, -44), the mohalla well. Before he looks round he
 slows and lifts his head (0.8 s), so it can be read.
+- He minds nobody until he is past the crossing and Arman is at his back; once he has left the stall he minds anybody.
+- A fall on the way goes on from the last stop he reached (*"Go on from Kesho's last stop"*).
 - He sees what is in front of him within 14 m, unless Arman is among people, behind something, or on a roof. Following from the roofs is allowed and good.
-- Seen, his doubt fills like a guard's. Full: "You, there. Do I owe you something?" He steps into a doorway for 12 s and goes on once Arman is out of sight.
-- Lost (over 35 m away and out of sight for 8 s): *"You have lost him. He was making for the well."* He waits at his next stop. It never fails.
+- Seen, his doubt fills like a guard's, and a line says once how to shake it off: *"He is looking. Get among people, behind a wall or up on a roof."*
+  Full: "You, there. Do I owe you something?" He steps into a doorway for 12 s and goes on once Arman is out of sight
+  (*objective meanwhile: "He is watching you. Get out of his sight."*).
+- Lost (over 35 m away and out of sight for 8 s): *"You have lost him. He was making for the well."* He waits at his next stop
+  (*objective: "Find Kesho again. He waits further on."*). It never fails.
 
 ### 4. The courtyard
+*Objective: "Hear what they say. Do not let Kesho see your face."*
 A closed court off the mohalla path with a roof round it. The runner sits on the parapet. Heard from the doorway, from behind the well or from above:
 > Kesho: "Six passes. Stone, stone, stone, salt, stone, stone."
 > The runner: "You wrote salt."
@@ -70,8 +77,10 @@ A closed court off the mohalla path with a roof round it. The runner sits on the
 > The runner: "And where do I take it?"
 > Kesho: "Where nobody has lit a lamp."
 
-The runner goes up the wall. Kesho turns to count his passes: **E "Lift the pass"** from behind, as with the havildar's key. Struck down, he can be searched; that costs
-two street guards coming to look. Arman holds the pass, close up on the wax (4 s): **"It is his seal. ... It still opens doors."**
+The runner goes up the wall. Kesho turns to count his passes (*"He is counting his passes, his back to you"*; objective *"Lift the pass. Come up behind
+Kesho."*): **E "Lift the pass"** from behind, as with the havildar's key. Struck down, he can be searched (*"Search Kesho for a pass."*, **E "Take the
+pass"**); that costs two street guards coming to look, and the runner is up and over the wall at once. Arman holds the pass, close up on the wax (4 s):
+**"It is his seal. ... It still opens doors."**
 
 ### 5. The runner
 He has seen it from the roof: **"Kesho-ji! Your bag!"** and he runs for the qila with Ghazanfar's letter.
@@ -171,8 +180,10 @@ Code: `ai/quarry.ts` (his rules), `game/kesho.ts`, `game/clerkTrail.ts`, `game/c
 Where the build differs from the course above, or decides what it does not say:
 - **The court** is the merchant's yard west of the mohalla path, about (-23, -91), with roofs at 6.8 to 7.8 m round it, not (0, -88): the route then passes the
   real well at (-34, -70), so "He was making for the well" is true. Its tree and its gossiping pair moved out; bales stand in it to hide behind.
-- **Before the pass** the contract stays with the clerk wherever Arman goes. Mukund is not at his desk (a toast says so), so the 65 second course is closed.
+- **Before the pass** the contract stays with the clerk wherever Arman goes. Mukund is not at his desk (*"His desk is empty. Come with the clerk's pass"*),
+  so the 65 second course is closed.
 - **Among people** Kesho does not see Arman at any distance (guards still do within 4 m).
-- **Struck down** at any time, his body gives the pass. The courtyard talk is then missed.
+- **Struck down** at any time, his body gives the pass. The courtyard talk is then missed, and the last page counts a bystander.
 - **After a fall** in the courtyard Arman goes on from outside its door, with the talk still to hear.
-- The runner sits on a bale, where the door can see him, and goes up the south wall. His chase is slice B.
+- The seal scene waits until nobody is fighting or hunting him.
+- The runner sits on a bale, where the door can see him, and goes up the south wall. His chase is slice B, which takes him up from the bale.
