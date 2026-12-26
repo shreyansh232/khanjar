@@ -45,16 +45,34 @@ export function clerkPlay(game, pictures) {
   const at = (x, y, z, yaw = 0) => run(([x, y, z, yaw]) => window.__khanjar.player.teleport(x, y, z, yaw), [x, y, z, yaw]);
   const speed = (n) => run((n) => { window.__khanjar.timeScale = n; }, n);
 
-  /** Waits (game time) until `pred(now())` holds, noting every line overheard on the way. */
-  async function wait(pred, seconds, heard = []) {
+  /**
+   * Keeps in the page, frame by frame, what Kesho has done and what has been overheard: a look from here now and then
+   * would miss what happens while a picture is being taken.
+   */
+  const record = () => run(() => {
+    const { mission } = window.__khanjar;
+    const seen = (window.__seen = { modes: [], lines: [], doubt: 0, lost: false });
+    const update = mission.update;
+    mission.update = (dt) => {
+      update.call(mission, dt);
+      const { kesho } = mission.trail;
+      if (seen.modes.at(-1) !== kesho.quarry.mode) seen.modes.push(kesho.quarry.mode);
+      const line = document.querySelector('.kh-overheard:not(.kh-hidden)')?.textContent.trim();
+      if (line && seen.lines.at(-1) !== line) seen.lines.push(line);
+      seen.doubt = Math.max(seen.doubt, kesho.doubt);
+      seen.lost ||= kesho.lost;
+    };
+  });
+  const recorded = () => run(() => window.__seen);
+
+  /** Waits (game time) until `pred(now())` holds. */
+  async function wait(pred, seconds) {
     const end = (await game.gameTime()) + seconds;
     let s = await now();
     while (!pred(s) && (await game.gameTime()) < end) {
-      if (s.heard && s.heard !== heard.at(-1)) heard.push(s.heard);
       await page.waitForTimeout(100);
       s = await now();
     }
-    if (s.heard && s.heard !== heard.at(-1)) heard.push(s.heard);
     return s;
   }
 
@@ -190,6 +208,6 @@ export function clerkPlay(game, pictures) {
   }
 
   return {
-    now, at, speed, wait, picture, skipScene, walkTo, closeOn, sendThePigeon, climbAndSend, toThePorters, again, fallAndGoOn, followAbove,
+    now, at, speed, record, recorded, wait, picture, skipScene, walkTo, closeOn, sendThePigeon, climbAndSend, toThePorters, again, fallAndGoOn, followAbove,
   };
 }

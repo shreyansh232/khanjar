@@ -51,18 +51,18 @@ async function street(t) {
 
   const walked = await t.toThePorters('street');
   check('he comes down and walks up to the porters', walked.ok, walked);
-  const heard = [];
-  await wait((s) => s.heard !== null, 6, heard);
+  await wait((s) => s.heard !== null, 6);
   await picture('2-crossing', 0.2);
-  const marked = await wait((s) => s.step === 'follow', 30, heard);
-  check('the porters are heard out, every line', allHeard(heard, PORTER_LINES), heard);
+  const marked = await wait((s) => s.step === 'follow', 30);
+  const { lines } = await t.recorded();
+  check('the porters are heard out, every line', allHeard(lines, PORTER_LINES), lines);
   check('then the clerk is known, and the thing to do is follow him', marked.step === 'follow' && /Follow Kesho/.test(marked.objective) && /Kesho/.test(marked.goal ?? ''), marked);
   await picture('3-first-sight', 0.1);
   await clock.lap('pigeon to the clerk marked');
 
   // He stands where he listened, in the open and in the man's way.
   const pass = await shadow(page, { until: 'kesho.position.z < -8' });
-  check('the man walks past him who listened, and into the bazaar, without minding him', pass.met && pass.doubt === 0, pass);
+  check('the man walks past him who listened, and into the bazaar, without minding him', pass.met && (await t.recorded()).doubt === 0, pass);
   const looking = await shadow(page, { until: "kesho.quarry.mode === 'warning'" });
   await picture('4-warning', 0.15);
   const round = await shadow(page, { until: "kesho.quarry.mode === 'looking'", seconds: 3 });
@@ -71,10 +71,9 @@ async function street(t) {
   await picture('6-tail', 0.15);
   const end = await shadow(page);
   const legs = [pass, looking, round, bend, end];
-  const modes = legs.flatMap((l) => l.modes);
-  const doubt = Math.max(...legs.map((l) => l.doubt));
+  const { modes, doubt, lost } = await t.recorded();
   const arrived = await now();
-  check('followed on foot he is never sure of Arman, and is never lost', doubt < 1 && !legs.some((l) => l.lost), { doubt, farthest: Math.max(...legs.map((l) => l.farthest)) });
+  check('followed on foot he is never sure of Arman, and is never lost', doubt < 1 && !lost, { doubt, lost, farthest: Math.max(...legs.map((l) => l.farthest)) });
   check('he stops three times and looks round three times on the way', modes.filter((m) => m === 'stopped').length >= 3 && modes.filter((m) => m === 'looking').length >= 3, modes.join(' '));
   check('and he comes to his courtyard', arrived.mode === 'arrived' && arrived.step === 'courtyard', arrived);
   console.log(`tail: ran ${legs.reduce((sum, l) => sum + l.ran, 0).toFixed(1)} s of it, highest doubt ${doubt}`);
@@ -82,10 +81,10 @@ async function street(t) {
 
   const door = await t.walkTo(-22.6, -86.4, 40);
   check('he walks to the door of the yard', door.out, door.trail);
-  const court = [];
-  await wait((s) => s.heard !== null, 8, court);
+  await wait((s) => s.heard !== null, 8);
   await picture('7-courtyard-door', 0.2);
-  await wait((s) => s.objective?.startsWith('Lift'), 45, court);
+  await wait((s) => s.objective?.startsWith('Lift'), 45);
+  const court = (await t.recorded()).lines;
   check('from the door the talk is heard out, every line', allHeard(court, COURT_LINES), court);
   await picture('8-runner-goes', 0.1);
   const done = await now();
@@ -122,11 +121,11 @@ async function roofs(t) {
   await clock.lap('start to pigeon');
   const over = await t.toThePorters('roofs');
   check('he crosses the roofs to where the porters can be heard from above', over.ok && (await now()).me.y > 4, over);
-  const heard = [];
-  await wait((s) => s.heard !== null, 6, heard);
+  await wait((s) => s.heard !== null, 6);
   await picture('11-porters-from-above', 0.8);
-  const marked = await wait((s) => s.step === 'follow', 30, heard);
-  check('they are heard from the roof, and the clerk is known', marked.step === 'follow' && allHeard(heard, PORTER_LINES), heard);
+  const marked = await wait((s) => s.step === 'follow', 30);
+  const { lines } = await t.recorded();
+  check('they are heard from the roof, and the clerk is known', marked.step === 'follow' && allHeard(lines, PORTER_LINES), lines);
   await clock.lap('pigeon to the clerk marked');
 
   let shot = false;
@@ -140,10 +139,10 @@ async function roofs(t) {
   await clock.lap('the tail');
 
   await t.at(-23, 7.4, -85.6, Math.PI); // at the roof's edge: farther back the yard is out of sight and hearing
-  const court = [];
-  await wait((s) => s.heard !== null, 8, court);
+  await wait((s) => s.heard !== null, 8);
   await picture('13-courtyard-from-above', 0.95);
-  await wait((s) => s.objective?.startsWith('Lift'), 45, court);
+  await wait((s) => s.objective?.startsWith('Lift'), 45);
+  const court = (await t.recorded()).lines;
   check('the talk is heard from above too', allHeard(court, COURT_LINES), court);
   const down = await travel(page, INTO_THE_YARD, { seconds: 10 });
   await t.closeOn(1.4);
@@ -261,9 +260,10 @@ async function fallInTheYard(t) {
   await t.fallAndGoOn();
   const restored = await now();
   check('from the courtyard door he goes on with the talk still to hear', door.checkpoint === 'the courtyard door' && restored.step === 'courtyard' && restored.mode === 'arrived' && /Hear what they say/.test(restored.objective), restored);
-  const court = [];
+  const before = (await t.recorded()).lines.length;
   await at(-22.6, 0, -86.2, Math.PI);
-  await wait((s) => s.objective?.startsWith('Lift'), 45, court);
+  await wait((s) => s.objective?.startsWith('Lift'), 45);
+  const court = (await t.recorded()).lines.slice(before);
   check('and it is all there', allHeard(court, COURT_LINES), court);
 }
 
@@ -289,6 +289,7 @@ for (const part of PARTS) {
     await game.begin();
     await play.skipScene();
     await game.setInvulnerable(true);
+    await play.record();
     await PLAYS[part](play);
     game.check('no page errors', game.errors.length === 0, game.errors);
   } finally {
