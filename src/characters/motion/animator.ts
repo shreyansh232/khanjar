@@ -4,6 +4,7 @@ import type { AnimName } from '../../core/types';
 import type { ClipName } from '../variants';
 import type { BakedClip } from './bakedClip';
 import { PLAYBACK, type Playback, rateAt, STANCE, UPPER_BODY } from './clipTable';
+import { FightStance } from './fightStance';
 import { type Footfall, GaitBlend, smoothstep } from './gaits';
 import { Inertia } from './inertia';
 import { Pose } from './pose';
@@ -20,6 +21,10 @@ export interface MoveSet {
 /** What a body is doing with its feet: on them, or thrown about by the clip (a roll, a fall, a climb). */
 export type Footing = 'standing' | 'none';
 
+/** Faster than the first on guard he begins to stride, by the second he walks or runs outright, m/s; taken up at this rate, 1/s. */
+const HURRIED = { from: 2.8, full: 3.3, follow: 8 } as const;
+/** His legs are back in the fighting stance this long after a swing lets them go, s of its clip. */
+const SETTLE = 0.35;
 /** One motion under three names: a standing body with as much of the stride laid over it as he travels. */
 const STRIDE: ReadonlySet<AnimName> = new Set(['idle', 'walk', 'run']);
 const GAITS: ReadonlySet<AnimName> = new Set([...STRIDE, 'guard', 'sneak']);
@@ -47,8 +52,12 @@ export class Animator {
   private readonly before = new Pose();
   private readonly next = new Pose();
   private readonly layer = new Pose();
+  private readonly strode = new Pose();
   private readonly inertia = new Inertia();
   private readonly gait: GaitBlend;
+  private readonly stance: FightStance;
+  /** How far he has broken from a fighter's steps into a stride, 0..1. */
+  private hurried = 0;
   private current: AnimName = 'idle';
   private clip: BakedClip;
   private time = 0;
@@ -67,6 +76,7 @@ export class Animator {
   constructor(private readonly moves: MoveSet, stature: number, private readonly footfall: (foot: Footfall) => void) {
     this.gait = new GaitBlend((name) => moves.clip(name), moves.of('walk'), stature);
     this.clip = moves.clip(moves.of('idle'));
+    this.stance = new FightStance((name) => moves.clip(name));
   }
 
   get name(): AnimName { return this.current; }
@@ -107,6 +117,18 @@ export class Animator {
   /** How far the move's cut turns onto a man, if it does. */
   get aim(): Playback['aim'] { return PLAYBACK[this.current]?.aim; }
 
+  /** His legs are a fighter's, to step as one does (see fightSteps.ts). */
+  get fighting(): boolean {
+    const { overLegs, reels, settles = Infinity } = PLAYBACK[this.current] ?? {};
+    const onGuard = this.current === 'guard' || overLegs || reels;
+    return (!!onGuard && this.hurried < 0.5) || this.stance.gathers || this.time > settles + SETTLE / 2;
+  }
+
+  /** A blow that will play as `into` is due in `left` s of a wind-up of `of` s. Told every frame of the wind-up. */
+  gather(left: number, of: number, into: AnimName): void {
+    this.stance.due(left, of, this.moves.of(into));
+  }
+
   play(name: AnimName, once: boolean, fade: number): void {
     if (!once && name === this.current) {
       this.waiting = null;
@@ -122,7 +144,9 @@ export class Animator {
     }
     this.time = this.moment ?? this.time + dt * rateAt(PLAYBACK[this.current]?.rate, this.time);
     this.moment = null;
+    this.stance.advance(dt);
     this.compose(dt, travel);
+    if (this.footing === 'standing') this.stance.gather(this.next);
     // Nothing has been on screen before the first frame, so there is nothing to blend from.
     const blend = this.lastDt > 0 ? this.change : 0;
     if (this.change !== null) this.inertia.begin(this.pose, this.before, this.next, this.lastDt, blend ?? 0);
@@ -161,28 +185,43 @@ export class Animator {
       this.fly(travel, dt);
       return;
     }
-    const { overLegs, reels } = PLAYBACK[this.current] ?? {};
+    const { overLegs, reels, settles } = PLAYBACK[this.current] ?? {};
     const held = Math.min(this.time, PLAYBACK[this.current]?.to ?? Infinity);
+    const onGuard = this.current === 'guard' || !!overLegs || !!reels;
     const base = STRIDE.has(this.current) ? this.moves.clip(this.moves.of('idle')) : this.clip;
     base.sample(held, !this.once, next);
-    if (!GAITS.has(this.current) && !overLegs && !reels) {
-      this.gait.rest();
-      return;
-    }
-    layer.copy(next);
-    if (reels) {
-      this.gait.rest();
-      this.moves.clip(this.moves.of('guard')).sample(this.time, true, next);
-      next.blend(layer, 1, UPPER_BODY);
-      return;
-    }
     this.gait.creeping = this.current === 'sneak';
-    this.gait.apply(next, travel.left, travel.ahead, dt, this.footfall);
-    if (overLegs) next.blend(layer, 1, UPPER_BODY);
-    else if (this.current === 'guard') {
-      this.above = Math.max(0, next.pelvis[2] - layer.pelvis[2]);
-      next.blend(layer, 1, STANCE);
+    if (!onGuard && !GAITS.has(this.current)) {
+      this.gait.rest();
+      if (settles !== undefined) this.stance.lay(next, smoothstep((this.time - settles) / SETTLE), true);
+      return;
     }
+    if (!onGuard) {
+      this.gait.apply(next, travel.left, travel.ahead, dt, this.footfall);
+      return;
+    }
+    // Under a raised guard or a wound his legs are those of the stance, and the clip has him from the waist up.
+    layer.copy(next);
+    this.moves.clip(this.moves.of('guard')).sample(this.stance.time, true, next);
+    this.stance.lay(next, 1, this.current === 'guard');
+    if (reels) this.gait.rest();
+    else this.hurry(dt, travel);
+    if (this.current !== 'guard') next.blend(layer, 1, UPPER_BODY);
+  }
+
+  /** On guard he steps as a fighter does; only a man in a hurry strides, his arms and back still on guard. */
+  private hurry(dt: number, { left, ahead }: Travel): void {
+    const wanted = smoothstep((Math.hypot(left, ahead) - HURRIED.from) / (HURRIED.full - HURRIED.from));
+    this.hurried += (wanted - this.hurried) * (1 - Math.exp(-HURRIED.follow * dt));
+    if (this.hurried < 0.01) {
+      this.gait.rest();
+      return;
+    }
+    const strode = this.strode.copy(this.next);
+    this.gait.apply(strode, left, ahead, dt, this.footfall);
+    this.above = Math.max(0, strode.pelvis[2] - this.next.pelvis[2]) * this.hurried;
+    strode.blend(this.next, 1, STANCE);
+    this.next.blend(strode, this.hurried);
   }
 
   /** The jump clip read by how fast he rises or drops: gathered at the push, tucked at the top, reaching for the ground. */

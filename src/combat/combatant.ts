@@ -35,6 +35,8 @@ export interface Combatant {
   nudge(dx: number, dz: number): void;
   /** Tells his feet of a long step into a blow, every frame he is on his way. */
   lunge(step: LongStep): void;
+  /** Tells his body of the blow he is winding up: due in `left` s of `of`, to play as `into`. Every frame of it. */
+  gather(left: number, of: number, into: AnimName): void;
   /** World position of the sword hand (for the wind-up glint). */
   swordHand(): Vector3;
   /** Struck or spotted the player at `at`: alerted and engaged at once. */

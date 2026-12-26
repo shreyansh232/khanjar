@@ -114,3 +114,18 @@ describe('a guard who leaves the fight', () => {
     expect(guard.fighter.windupLeft).toBe(Infinity);
   });
 });
+
+describe('a guard in a fight', () => {
+  it('is posed once a frame, and only after the combat has moved him', () => {
+    const { player, guard } = fighting();
+    const posed: number[] = [];
+    guard['body'].character.update = (dt: number) => { posed.push(dt); };
+    guard.pose();
+    posed.length = 0;
+    guard.update(DT, { player, blended: false, watching: true });
+    expect(posed).toHaveLength(0);
+    guard.pose();
+    guard.pose();
+    expect(posed).toEqual([DT]);
+  });
+});

@@ -340,6 +340,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       updateInteractions();
       trail.holdBlade(dt, ctx.input);
       combat.update(dt, isLive(state));
+      for (const guard of guards) guard.pose();
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');

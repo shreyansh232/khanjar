@@ -55,15 +55,16 @@ def new_clip(rig, name, R, T, step, animated, buffer):
     return dict(name=name, channels=channels, samplers=samplers)
 
 
-def write_glb(path, rig, dropped, made):
-    """Returns the file's size and how many clips it holds."""
+def write_glb(path, rig, dropped, made, only=None):
+    """Returns the file's size and how many clips it holds. `only[name]`: the bones a clip moves, where not all of them."""
     out = copy.deepcopy(rig.json)
     clips = [clip for clip in out['animations'] if clip['name'] not in dropped]
     buffer = Buffer()
     keep_clips(rig, clips, buffer)
     moved = {channel['target']['node'] for channel in rig.clips[MODEL]['channels']}
     animated = [i for bone, i in rig.idx.items() if bone != 'root' and 'leaf' not in bone and i in moved]
-    clips += [new_clip(rig, name, *clip, animated, buffer) for name, clip in made.items()]
+    part = {name: [rig.idx[bone] for bone in bones] for name, bones in (only or {}).items()}
+    clips += [new_clip(rig, name, *clip, part.get(name, animated), buffer) for name, clip in made.items()]
     out.update(animations=clips, bufferViews=buffer.views, accessors=buffer.accessors, buffers=[dict(byteLength=len(buffer.bytes))])
     out['asset']['generator'] = 'Khanjar clip builder'
     text = json.dumps(out, separators=(',', ':')).encode()

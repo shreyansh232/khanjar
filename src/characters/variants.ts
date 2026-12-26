@@ -20,7 +20,8 @@ export type ClipName =
   | 'Shimmy_R' | 'Shimmy_L' | 'Shimmy_Free_R' | 'Shimmy_Free_L'
   | 'Start_Run' | 'Stop_Run' | 'Stop_Run_Mirrored' | 'Stop_Sprint' | 'Stop_Sprint_Mirrored' | 'Stop_Walk' | 'Stop_Walk_Mirrored'
   | 'Vault_R' | 'Vault_L' | 'Vault_Hand_R' | 'Vault_Hand_L' | 'Roll_Shoulder'
-  | 'Sneak_Idle' | 'Sneak_Fwd';
+  | 'Sneak_Idle' | 'Sneak_Fwd'
+  | 'Fight_Stance' | 'Fight_Gather' | 'Fight_Gather_Back';
 
 export interface Variant {
   readonly person: PersonId;

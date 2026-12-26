@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python3 -I` leaves 
 
 from body import FINGERS
 from climb import TAKES, climb_clips
+from fight import BONES as FIGHT_BONES, TAKES as FIGHT_TAKES, fight_clips
 from ground import TAKES as GROUND_TAKES, ground_clips
 from over import TAKES as OVER_TAKES, over_clips
 from reshape import join, raise_hips, restride, smooth_loop
@@ -37,6 +38,7 @@ SOURCES = {
     **GROUND_TAKES,
     **SWING_TAKES,
     **OVER_TAKES,
+    **FIGHT_TAKES,
     **ROLL_TAKES,
     **SNEAK_TAKES,
 }
@@ -161,8 +163,10 @@ def main():
     ground, travels = ground_clips(args.sources, HERO, builder.rig)
     over, leaps = over_clips(args.sources, HERO, builder.rig)
     creeping, creep = sneak_clips(args.sources, HERO, builder.rig)
-    made = {**builder.clips(), **climbing, **ground, **over, **roll_clips(args.sources, HERO, builder.rig), **creeping}
-    size, count = write_glb(args.output, builder.rig, DROPPED | set(made), made)
+    fighting = fight_clips(args.sources, HERO, builder.rig)
+    rolling = roll_clips(args.sources, HERO, builder.rig)
+    made = {**builder.clips(), **climbing, **ground, **over, **rolling, **creeping, **fighting}
+    size, count = write_glb(args.output, builder.rig, DROPPED | set(made), made, dict.fromkeys(fighting, FIGHT_BONES))
     print(f'{args.output}: {count} clips, {size} bytes')
     for name, timing in timings.items():
         print(f'{name} in src/characters/motion/climbClips.ts:')

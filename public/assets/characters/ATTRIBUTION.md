@@ -2,9 +2,9 @@
 
 Everything here is **CC0 1.0 Universal** (public domain, https://creativecommons.org/publicdomain/zero/1.0/), except two
 kinds of motion in `animations.glb` credited below: the walking and side-stepping gaits from **100STYLE** (CC BY 4.0), and
-the climbing, starting, stopping, vaulting, rolling and creeping clips, and the arms and trunk of the forward gaits, from
-the **CMU Graphics Lab Motion Capture Database** (free to use, also commercially; acknowledgement asked for). Attribution is
-not required for the rest; it is given here gladly.
+the climbing, starting, stopping, vaulting, rolling, creeping and fighting-stance clips, and the arms and trunk of the
+forward gaits, from the **CMU Graphics Lab Motion Capture Database** (free to use, also commercially; acknowledgement asked
+for). Attribution is not required for the rest; it is given here gladly.
 
 ## People
 
@@ -42,5 +42,6 @@ By **Quaternius** (https://quaternius.com) unless the row says otherwise. Suppor
 | `animations.glb` | **CMU Graphics Lab Motion Capture Database**, as above | `127_24.bvh` | Changed: one roll over the shoulder cut out, retargeted to this skeleton, its travel taken out: `Roll_Shoulder`. |
 | `animations.glb` | **CMU Graphics Lab Motion Capture Database**, as above | `139_33.bvh`, `139_34.bvh` | Changed: one creeping stride and a crouched stand cut out, retargeted to this skeleton, made to loop, the travel taken out, the hips sunk lower than captured with the legs solved again, and the stride lengthened: `Sneak_Fwd`, `Sneak_Idle`. |
 | `animations.glb` | **CMU Graphics Lab Motion Capture Database**, as above | `08_01.bvh`, `104_57.bvh` | Changed: one stride of each cut out, retargeted to this skeleton, made to loop and alike on both sides, the arms' swing and carriage adjusted, and put on the trunk, arms and head of `Walk_Fwd`, `Jog_Slow_Fwd`, `Jog_Fwd_Loop` and `Sprint_Loop`; their legs are as above. |
+| `animations.glb` | **CMU Graphics Lab Motion Capture Database**, as above | `15_13.bvh` | Changed: a span of a man boxing cut out, retargeted to this skeleton (hips, legs, trunk and head only; the off arm is **posed by hand**), turned, calmed, made to loop and its feet held on their spots: `Fight_Stance`. `Fight_Gather` and `Fight_Gather_Back` are **planned by hand** on that stance, taking from one of his punches only when and how far the weight, hips and shoulders go. |
 
 "The data used in this project was obtained from mocap.cs.cmu.edu.  The database was created with funding from NSF EIA-0196217."

@@ -1,10 +1,12 @@
 // Scenarios for the filmstrip tool. Teleports face north (W = +Z, D = -X).
 import { CLIMB_SCENARIOS } from './climbScenarios.mjs';
+import { faceOff, FIGHT_SCENARIOS } from './fightScenarios.mjs';
 import { GROUND_SCENARIOS } from './groundScenarios.mjs';
 import { OVER_SCENARIOS } from './overScenarios.mjs';
 
 export const SCENARIOS = {
   ...CLIMB_SCENARIOS,
+  ...FIGHT_SCENARIOS,
   ...GROUND_SCENARIOS,
   ...OVER_SCENARIOS,
   walk: { setup: (g) => g.teleport(0, 0, -36), keys: ['KeyW'] },
@@ -44,24 +46,7 @@ for (const anim of CLIPS) {
   };
 }
 
-/**
- * Fight scenes on the open street south of the bazaar: the player at (0, -32) facing north, guard `index`
- * `gap` m ahead facing him and provoked. `passive` stops him attacking; `defend` forces his block/dodge roll.
- */
-async function faceOff(g, index, { gap = 2.2, passive = false, defend = 0.999, x = 0 } = {}) {
-  await g.teleport(0, 0, -32);
-  await g.run(({ index, gap, passive, defend, x }) => {
-    const { mission } = window.__khanjar;
-    const guard = mission.guards[index];
-    guard.position.set(x, 0, -32 + gap);
-    guard.faceToward({ x: 0, z: -40 }, 100);
-    guard.fighter.rand = () => defend;
-    if (passive) guard.fighter.beginAttack = () => false;
-    else delete guard.fighter.beginAttack; // back to the class method after an earlier passive scene
-    guard.provoke({ x: 0, z: -32 });
-  }, { index, gap, passive, defend, x });
-}
-
+/** Fight scenes on the open street south of the bazaar (see faceOff in fightScenarios.mjs). */
 /** Presses `key` on the listed frames. */
 const press = (key, ...frames) => async (g, i) => { if (frames.includes(i)) await g.page.keyboard.press(key); };
 /** Presses `key` once, the first frame the guard's blow is due within `lead` seconds. */

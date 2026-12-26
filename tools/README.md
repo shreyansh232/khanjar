@@ -4,12 +4,13 @@ Scripts that build the shipped assets. The game does not need them to run; they 
 
 ## clips
 
-Builds `public/assets/characters/animations.glb`: the skeleton every person shares and all 58 clips. It keeps most clips of
+Builds `public/assets/characters/animations.glb`: the skeleton every person shares and all 61 clips. It keeps most clips of
 the base file, cuts eight gaits out of motion captures, gives the walk, both runs and the sprint the arms and trunk of
 captured people, makes six fighting moves out of library clips with shorter lunges, makes eight climbing clips out of
 captures of a man on a climbing frame (two hangs, a reach up with either hand, and a step sideways each way, on the wall and
 hanging free), seven clips out of captures of a man setting off and pulling up, four out of one of a man jumping over
-something at a run, the roll he comes down in off a height, and a creep and a crouched stand out of takes of a man sneaking.
+something at a run, the roll he comes down in off a height, a creep and a crouched stand out of takes of a man
+sneaking, and three of a man standing to fight out of one of a boxer.
 
 ```sh
 python3 -I tools/clips/build.py <folder with the sources> public/assets/characters/animations.glb
@@ -17,7 +18,7 @@ python3 -I tools/clips/build.py <folder with the sources> public/assets/characte
 
 Python 3.12.4, numpy 2.3.5. No other package.
 
-The sources are not in the project. Put these twenty-one files into one folder; the tool checks that they are the right ones.
+The sources are not in the project. Put these twenty-two files into one folder; the tool checks that they are the right ones.
 
 | File | From | Licence |
 |---|---|---|
@@ -25,11 +26,12 @@ The sources are not in the project. Put these twenty-one files into one folder; 
 | `UAL2_Standard.glb` | Universal Animation Library 2 [Standard] by Quaternius, https://quaternius.itch.io/universal-animation-library-2, in the folder `Unreal-Godot/`. Used: `Sword_Regular_A_Rec`, `Sword_Regular_B_Rec`. | CC0 1.0 |
 | `Neutral_FW.bvh`, `Neutral_FR.bvh`, `Neutral_BW.bvh`, `Neutral_BR.bvh`, `Neutral_SW.bvh`, `Neutral_SR.bvh` | 100STYLE by Ian Mason, Sebastian Starke and Taku Komura, https://zenodo.org/records/8127870, in `100STYLE.zip`, folder `100STYLE/Neutral/` | CC BY 4.0 |
 | `01_06.bvh`, `01_12.bvh`, `01_14.bvh` | CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu, subject 1 ("playground"), in Bruce Hahne's BVH conversion (120 frames a second), https://sites.google.com/a/cgspeed.com/cgspeed/motion-capture | Free to use, also commercially; acknowledgement asked for (see `ATTRIBUTION.md`) |
-| `104_54.bvh`, `16_57.bvh`, `127_20.bvh`, `127_24.bvh`, `127_28.bvh`, `139_33.bvh`, `139_34.bvh`, `16_33.bvh`, `08_01.bvh`, `104_57.bvh` | The same database, subjects 08, 16, 104, 127 and 139 (the same files at https://github.com/una-dinosauria/cmu-mocap, under `data/`) | The same |
+| `104_54.bvh`, `16_57.bvh`, `127_20.bvh`, `127_24.bvh`, `127_28.bvh`, `139_33.bvh`, `139_34.bvh`, `16_33.bvh`, `08_01.bvh`, `104_57.bvh`, `15_13.bvh` | The same database, subjects 08, 15, 16, 104, 127 and 139 (the same files at https://github.com/una-dinosauria/cmu-mocap, under `data/`) | The same |
 
 Which source each clip comes from is in `GAITS` and `CUTS` at the top of `build.py` and, for the climbing clips, at the
-top of `climb.py` and, for the starts and stops, of `ground.py`, for the vaults of `over.py`, for the roll of
-`roll.py`, for the creeping of `sneak.py` and, for the arms of the forward gaits, of `swing.py`,
+top of `climb.py` and, for the starts and stops, of `ground.py`, for the vaults of `over.py`, for the roll of `roll.py`,
+for the creeping of `sneak.py`, for the arms of the forward gaits, of `swing.py` and, for the fighting stance, of
+`fight.py`,
 with the span cut out of each take; credits for the shipped file are in
 `public/assets/characters/ATTRIBUTION.md`.
 
@@ -42,6 +44,14 @@ so its travel, hands and feet are ours, and from one swing of the captured man, 
 movement of his hips and the turns of trunk, head and hanging legs. The vaults are a captured running jump with its rise
 taken out (the game lifts him as high as the thing stands); for a high one the leap is banked onto one side in `over.py`,
 which is planned: there is no recording of a man going over something with a hand on it.
+
+The three fighting clips (`fight.py`) move the hips, legs, trunk, head and off arm: the sword arm belongs to the blade,
+and keeps whatever the game is playing. `Fight_Stance` is a boxer shifting from foot to foot, made to loop, turned so that
+his left side leads, with trunk and head calmed, and standing 2 cm taller than he did. `Fight_Gather` and
+`Fight_Gather_Back` are planned on top of that stance with the timing of one captured punch: where the weight goes, how far
+the hips and shoulders turn and when, and how far he leans; the feet stay where the stance has them. The off arm, which
+holds nothing, is posed by hand against his ribs: on the upright trunk the library's arm stuck out. The game shows it on
+guard and through the gathering.
 
 To check the tool, write to another file and compare: from these sources the result is the shipped file, byte for byte
 (`cmp new.glb public/assets/characters/animations.glb`).
