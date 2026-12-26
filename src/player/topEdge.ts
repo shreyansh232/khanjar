@@ -26,6 +26,8 @@ export const TOP = {
   standNarrow: 0.3,
   standRadius: 0.22,
   headroom: 1.6,
+  /** Narrower than this both ways it is a post (a lamp, the pole of an awning), and nobody gets up on it, m. */
+  post: 0.45,
   /** An awning reaches at most this far out over what holds it up, m. */
   overhang: 0.8,
   /** Half the distance between his hands on the edge, m. */
@@ -126,11 +128,15 @@ export function topAhead(colliders: readonly Collider[], pos: Vec3, dir: Vec2, l
   const { c, m } = overhanging(overhead, nearest) ?? nearest;
   if (m.distance > look.reach) return null;
   const most = c.climbable || look.most < TOP.most ? look.most : TOP.mostJumping;
-  if (c.box.max.y - pos.y > most + TOP.spare || UNTOUCHED.test(c.tag ?? '')) return null;
+  if (c.box.max.y - pos.y > most + TOP.spare || UNTOUCHED.test(c.tag ?? '') || isPost(c.box)) return null;
   if (-(dir.x * m.normal.x + dir.z * m.normal.z) < TOP.squarely) return null;
   // A roof's parapet takes up what a narrow ledge would have to stand on.
   const stands = c.climbable ? [TOP.stand] : [TOP.stand, TOP.standNarrow];
   return stands.map((stand) => edgeOf(c, pos, dir, m, stand)).find(({ landing }) => roomAt(colliders, c, landing)) ?? null;
+}
+
+function isPost({ min, max }: Box3): boolean {
+  return Math.max(max.x - min.x, max.z - min.z) < TOP.post;
 }
 
 /** The awning over his head that he comes to before the thing itself: its edge is the one to take. */

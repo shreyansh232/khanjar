@@ -46,6 +46,15 @@ describe('edgeToTake', () => {
     });
   });
 
+  it('a post is nothing to stand on: he runs past it', () => {
+    const lamp = worldWith([[-0.15, 0, 0], [0.15, 2.3, 0.3]]);
+    expect(taken(lamp)).toBeNull();
+    expect(taken(lamp, NORTH, { jumping: true })).toBeNull();
+    expect(taken(lamp, NORTH, { air: true, y: 1.2 })).toBeNull();
+    // A wall as thin, but long, is.
+    expect(taken(worldWith([[-2, 0, 0], [2, 1.7, 0.3]]))).not.toBeNull();
+  });
+
   it('puts the hands on the parapet of a roof, and on the edge of goods', () => {
     const roof = taken(worldWith([[-3, 0, 0], [3, 1.4, 6], true]))!;
     expect(roof.grip.y).toBeCloseTo(1.4 + TOP.parapet.rise);
