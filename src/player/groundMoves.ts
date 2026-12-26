@@ -13,6 +13,9 @@ export const GROUND = {
   swerve: 0.45,
   /** A start is over for a man who loses this much speed in it (he ran into something), m/s, */
   checked: 1,
+  /** or who does not get anywhere, slower than this (m/s) for this long (s): he pushes against a wall. */
+  blocked: 0.05,
+  gives: 0.1,
   /** counted only once he faces within this of the way he sets off, rad: until then he is still coming round. */
   ahead: 0.7,
   /** Letting go faster than this is a stop worth showing; faster than `ran` a run's, than `sprinted` a sprint's, m/s. */
@@ -55,7 +58,7 @@ const STOPS: ReadonlyArray<{ from: number; clip: GroundClip; anim: GroundAnim; m
 ];
 
 type Stop = { anim: GroundAnim; time: number; clip: GroundClip };
-type Start = { kind: 'start'; anim: GroundAnim; time: number; line: number; covered: number; fastest: number };
+type Start = { kind: 'start'; anim: GroundAnim; time: number; line: number; covered: number; fastest: number; stuck: number };
 /** Doubling back: a stop's clip, run through by the ground he covers, `left` m of it to go. */
 type Plant = Stop & { kind: 'plant'; left: number };
 type Move = Start | (Stop & { kind: 'stop' }) | Plant;
@@ -105,9 +108,9 @@ export class GroundMoves {
     return move.kind === 'plant' ? this.pivot(dt, ground, move) : this.settle(dt, ground, move);
   }
 
-  private setOff({ free, moving, running, off, heading }: Ground): Move | null {
-    if (!free || !moving || !running || this.speedBefore > GROUND.standing) return null;
-    return { kind: 'start', anim: 'startRun', time: 0, line: heading + off, covered: 0, fastest: 0 };
+  private setOff({ speed, free, moving, running, off, heading }: Ground): Move | null {
+    if (!free || !moving || !running || speed < GROUND.blocked || this.speedBefore > GROUND.standing) return null;
+    return { kind: 'start', anim: 'startRun', time: 0, line: heading + off, covered: 0, fastest: 0, stuck: 0 };
   }
 
   private carryOn(dt: number, ground: Ground, move: Start): Move | null {
@@ -116,15 +119,15 @@ export class GroundMoves {
     if (!moving) return this.pullUp(ground, phaseAt(clip, move.time / clip.duration));
     // Coming round, he is slowed on purpose.
     const fastest = Math.abs(off) > GROUND.ahead ? 0 : Math.max(move.fastest, speed);
-    if (!free || !running || Math.abs(wrapAngle(heading + off - move.line)) > GROUND.swerve || speed < fastest - GROUND.checked) {
-      return null;
-    }
+    const stuck = speed < GROUND.blocked ? move.stuck + dt : 0;
+    if (!free || !running || stuck > GROUND.gives || Math.abs(wrapAngle(heading + off - move.line)) > GROUND.swerve
+      || speed < fastest - GROUND.checked) return null;
     const covered = move.covered + speed * dt;
     if (covered >= clip.travel[clip.travel.length - 1]) {
       this.figure.character.stepFrom(clip.phase);
       return null;
     }
-    return { ...move, covered, fastest, time: momentAt(clip, covered) };
+    return { ...move, covered, fastest, stuck, time: momentAt(clip, covered) };
   }
 
   /** Letting go of the keys on the move. */
@@ -152,7 +155,7 @@ export class GroundMoves {
     }
     if (!running) return null;
     const time = momentAt(GROUND_CLIPS.Start_Run, GROUND.pushOff);
-    return { kind: 'start', anim: 'startRun', time, line: heading + off, covered: GROUND.pushOff, fastest: 0 };
+    return { kind: 'start', anim: 'startRun', time, line: heading + off, covered: GROUND.pushOff, fastest: 0, stuck: 0 };
   }
 
   private settle(dt: number, { speed, free, moving, brake }: Ground, move: Stop & { kind: 'stop' }): Move | null {

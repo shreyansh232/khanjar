@@ -21,7 +21,7 @@ const asked = (over: Partial<Ground>): Ground =>
 
 /** Runs straight from standing until the start has handed him over to the stride. */
 function setOff(moves: GroundMoves): void {
-  moves.update(DT, asked({ moving: true, running: true }));
+  moves.update(DT, asked({ speed: 0.3, moving: true, running: true }));
   for (let speed = 0.3; moves.update(DT, asked({ speed, moving: true, running: true })); speed = Math.min(4.8, speed + 0.3));
 }
 
@@ -40,7 +40,7 @@ describe('momentAt', () => {
 describe('GroundMoves', () => {
   it('sets off from standing with the start, and hands him to the stride where it ends', () => {
     const { figure, moves } = rig();
-    expect(moves.update(DT, asked({ moving: true, running: true }))).toBe(true);
+    expect(moves.update(DT, asked({ speed: 0.3, moving: true, running: true }))).toBe(true);
     expect(figure.showing).toBe('startRun');
     for (let speed = 0.3; moves.update(DT, asked({ speed, moving: true, running: true })); speed = Math.min(4.8, speed + 0.3));
     expect(figure.character.stepped).toBe(GROUND_CLIPS.Start_Run.phase);
@@ -49,13 +49,29 @@ describe('GroundMoves', () => {
 
   it('breaks a start off when he is turned from its line or taken by something else', () => {
     const { figure, moves } = rig();
-    moves.update(DT, asked({ moving: true, running: true }));
+    moves.update(DT, asked({ speed: 0.3, moving: true, running: true }));
     expect(moves.update(DT, asked({ speed: 1, moving: true, running: true, heading: 1 }))).toBe(false);
     moves.update(DT, null);
-    moves.update(DT, asked({ moving: true, running: true }));
+    moves.update(DT, asked({ speed: 0.3, moving: true, running: true }));
     expect(moves.update(DT, asked({ speed: 1, moving: true, running: true }))).toBe(true);
     figure.showing = 'slash1';
     expect(moves.update(DT, asked({ speed: 1, moving: true, running: true }))).toBe(false);
+  });
+
+  it('does not hold the first moment of a start against a wall', () => {
+    const { figure, moves } = rig();
+    const pushing = asked({ speed: 0, moving: true, running: true });
+    expect(moves.update(DT, pushing)).toBe(false);
+
+    // A step short of the wall he sets off, and gives it up once he is stopped; a moment at rest, turning back, is no wall.
+    expect(moves.update(DT, asked({ speed: 0.3, moving: true, running: true }))).toBe(true);
+    expect(moves.update(DT, pushing)).toBe(true);
+    expect(moves.update(DT, asked({ speed: 0.6, moving: true, running: true }))).toBe(true);
+    let shown = 0;
+    while (moves.update(DT, pushing)) shown += DT;
+    expect(shown).toBeLessThan(0.15);
+    figure.showing = 'idle';
+    expect(moves.update(DT, pushing)).toBe(false);
   });
 
   it('pulls up on the foot that is next to come down, and settles him', () => {
