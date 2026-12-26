@@ -64,7 +64,10 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
 ### Slice 2: fights
 **Written out in [FIGHTS.md](FIGHTS.md)** (2026-12-26). **Step A, the living stance, is built** (2026-12-26): nobody stands still, feet
 step one at a time, a guard gathers himself before a blow; hit times as they were. Weak: blades and hands go through bodies a little more often (for step C), and the
-wind-up is slight from behind. Step B, hits that show where they land, is being built on `agent/fights`. The library's three sword takes are too slow to use.
+wind-up is slight from behind. **Step B, hits that show where they land, is built** (2026-12-26): four reactions (head,
+body, leg, blade) with a step to catch himself, laid over whatever he does; cuts turned onto the spot, blades meet within 3 cm on a block or a parry. Planned by hand, none captured.
+Weak: Arman's own arm hardly gives on a block; from behind his back hides where the blades meet. Films: `films-2026-12-26/fights-hits/`. A man seized for a kill that never lands is let go.
+Step C, killing blows for two bodies, is being built on `agent/fights`. The library's three sword takes are too slow to use.
 Weight shifts and steps during wind-ups, guards who circle, killing blows staged for two bodies (both placed, then one timeline), hits that show where they land.
 Lengths wanted: a duel 3.5 to 6 s (2.6 now), three guards 9 to 14 s (6.8 now).
 
@@ -96,7 +99,7 @@ play-through: under 10 minutes is not done. Whether the prologue stays as long a
 ## Run / verify
 ```sh
 npm install && npm run dev
-npm run typecheck && npm test          # 1966 unit tests
+npm run typecheck && npm test          # 1999 unit tests
 npm run test:e2e                       # 15 suites in headless Chrome on the Mac's graphics card, about 25 minutes one after the other
 node e2e/tools/filmstrip.mjs <scenario> [--out=<dir>]     # film-<scenario>.png, .mp4, -slow.mp4 (e2e/shots); --world keeps the town
 node e2e/tools/compare.mjs <scenario> <todayDir> <newDir> # the same move from two such folders, side by side

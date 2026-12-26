@@ -52,9 +52,9 @@ export class FightStance {
   private moment = 0;
   private share = 0;
 
-  constructor(private readonly clips: (name: ClipName) => BakedClip, rand: () => number = Math.random) {
+  constructor(private readonly clips: (name: ClipName) => BakedClip, pace = 1, rand: () => number = Math.random) {
     this.time = rand() * 100;
-    this.pace = 1 + (rand() * 2 - 1) * PACE_SPREAD;
+    this.pace = pace * (1 + (rand() * 2 - 1) * PACE_SPREAD);
   }
 
   /** He is in the middle of gathering for a blow. */

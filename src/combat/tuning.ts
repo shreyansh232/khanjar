@@ -1,5 +1,6 @@
 // Every melee number in one place: timings (seconds), distances (metres), damage (health points).
 import type { Archetype } from '../core/events';
+import type { Landing } from '../core/types';
 
 export type { Archetype };
 /** The two blades Arman carries. Events call the talwar 'sword'. */
@@ -19,6 +20,8 @@ export interface StrikeStep {
   across: number;
   /** How hard it rocks him (1: a solid cut); above `HARD_BLOW` it staggers him. */
   force: number;
+  /** Where it lands on him: the blade is turned there and he gives there. It comes from the side `across` leads away from. */
+  on: Landing;
   /** Strain on a raised guard: at 1 in all it gives way. */
   strain: number;
 }
@@ -43,18 +46,24 @@ export const PLAYER = {
 /** The 3-step chains. The khanjar is quick and light; the talwar's third cut is the big one. */
 export const CHAIN: Readonly<Record<PlayerWeapon, readonly StrikeStep[]>> = {
   sword: [
-    { hitAt: 0.17, duration: 0.48, damage: 30, contact: 1.2, drive: 0.35, across: -0.5, force: 0.8, strain: 0.35 },
-    { hitAt: 0.18, duration: 0.5, damage: 30, contact: 1.2, drive: 0.35, across: 0.6, force: 0.8, strain: 0.35 },
-    { hitAt: 0.3, duration: 0.82, damage: 45, contact: 1.15, drive: 1.1, across: -0.3, force: 1.5, strain: 0.7 },
+    { hitAt: 0.17, duration: 0.48, damage: 30, contact: 1.2, drive: 0.35, across: -0.5, force: 0.8, strain: 0.35, on: 'low' },
+    { hitAt: 0.18, duration: 0.5, damage: 30, contact: 1.2, drive: 0.35, across: 0.6, force: 0.8, strain: 0.35, on: 'high' },
+    { hitAt: 0.3, duration: 0.82, damage: 45, contact: 1.15, drive: 1.1, across: -0.3, force: 1.5, strain: 0.7, on: 'mid' },
   ],
   khanjar: [
-    { hitAt: 0.17, duration: 0.34, damage: 22, contact: 0.95, drive: 0.15, across: 0.2, force: 0.6, strain: 0.2 },
-    { hitAt: 0.175, duration: 0.36, damage: 22, contact: 1.15, drive: 0.15, across: -0.4, force: 0.6, strain: 0.2 },
-    { hitAt: 0.18, duration: 0.46, damage: 34, contact: 1, drive: 0.6, across: -0.5, force: 1.1, strain: 0.4 },
+    { hitAt: 0.17, duration: 0.34, damage: 22, contact: 0.95, drive: 0.15, across: 0.2, force: 0.6, strain: 0.2, on: 'mid' },
+    { hitAt: 0.175, duration: 0.36, damage: 22, contact: 1.15, drive: 0.15, across: -0.4, force: 0.6, strain: 0.2, on: 'mid' },
+    { hitAt: 0.18, duration: 0.46, damage: 34, contact: 1, drive: 0.6, across: -0.5, force: 1.1, strain: 0.4, on: 'high' },
   ],
 };
 /** A blow this forceful staggers a man instead of only rocking him. */
 export const HARD_BLOW = 1;
+
+/** A guard's two cuts as they arrive: the great one down on the head and shoulder, the answer to the body. */
+export const GUARD_CUTS = {
+  heavy: { on: 'high', fromLeft: true },
+  answer: { on: 'mid', fromLeft: false },
+} as const;
 
 /**
  * The khanjar is the close, deadly blade: its chain of three lands in ~1 s, and it executes any enemy
@@ -78,11 +87,11 @@ export const MOVES = {
    * Counter: attack pressed while blocking, from `lead` before a blow lands until `grace` after. Out of a perfect parry it
    * kills; out of a plain block it takes `wound` off him and leaves him reeling for one more cut, and kills a man with no more than that left.
    */
-  counter: { lead: 0.45, grace: 0.3, duration: 1.15, hitAt: 0.41, contact: 1, wound: 60, force: 1.6, drive: 0.6 },
+  counter: { lead: 0.45, grace: 0.3, duration: 1.15, hitAt: 0.41, contact: 1, wound: 60, force: 1.6, drive: 0.6, on: 'mid' },
   /** Finishing a weakened enemy: a slower, certain killing cut. */
-  finisher: { duration: 1.05, hitAt: 0.45, contact: 1.15 },
+  finisher: { duration: 1.05, hitAt: 0.45, contact: 1.15, on: 'mid' },
   /** The khanjar's execution of a staggered or badly hurt enemy: a quick, certain stab. */
-  quickKill: { duration: 0.6, hitAt: 0.18, contact: 0.85 },
+  quickKill: { duration: 0.6, hitAt: 0.18, contact: 0.85, on: 'mid' },
   /** The guard-breaking shove (kick / hilt strike): how far it drives a braced and a broken man, m. */
   shove: { duration: 0.5, hitAt: 0.19, contact: 0.8, drive: 0.7, breakDrive: 0.9 },
   /** The evasive roll; blows pass through between `invulnerableFrom` and `invulnerableTo`. */
@@ -107,10 +116,11 @@ export const HELD_OFF = { strain: 0.34, eases: 4 } as const;
  * next, up to `most` in all. From the `steels`rd on he takes it without letting go of his own blow and his guard holds
  * three times as long (`braced`). Past a whole chain (`knows`) a cut only grazes him (`graze` of its damage) and he cuts back
  * even when it lands. A pause resets it, and a man with nobody beside him learns only `alone` as fast.
- * Whoever blocks answers at once: a quick cut, `answer` s after the blades meet. Only heavy men, whose blows break a
- * block, do not. For `handsFull` s after a cut at him he only defends himself, and does not come forward.
+ * Whoever blocks answers at once: a quick cut, `answer` s after the blades meet, its swing's clip started `swing` s
+ * before the blow so that the blade is out as it lands. Only heavy men, whose blows break a block, do not. For
+ * `handsFull` s after a cut at him he only defends himself, and does not come forward.
  */
-export const READ = { each: 0.3, most: 0.88, memory: 1.3, alone: 0.5, steels: 3, braced: 0.35, knows: 4, graze: 0.5, answer: 0.38, swing: 0.18, handsFull: 0.9 } as const;
+export const READ = { each: 0.3, most: 0.88, memory: 1.3, alone: 0.5, steels: 3, braced: 0.35, knows: 4, graze: 0.5, answer: 0.38, swing: 0.15, handsFull: 0.9 } as const;
 
 /**
  * Chain kills must be earned: a counter-kill or a kill nobody saw coming opens the chain, then the next `chained`

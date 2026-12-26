@@ -10,7 +10,7 @@ import type { FighterState } from './fighter';
 import { pace, Stalker } from './stalking';
 import { offAim } from './targeting';
 import { AttackTurns, type Contender, spreadBearings } from './turns';
-import { ENEMY, READ } from './tuning';
+import { ENEMY, GUARD_CUTS, READ } from './tuning';
 
 /** Farther than this from where he should be, a man runs there, m and m/s. */
 const RUNS_FROM = 2.2;
@@ -110,8 +110,11 @@ export class EnemyControl {
     if (windupLeft > ENEMY.commit) f.faceToward(player, dt);
     if (windupLeft < ENEMY.lungeTime) this.stepIn(f, windupLeft, dt);
     const { answering } = f.fighter;
-    const into = answering ? 'slash2' : 'heavy';
+    const into = answering ? 'answer' : 'heavy';
     f.gather(windupLeft, answering ? READ.answer : stats.windup, into);
+    // His blade goes for where the player is; once the blow is committed, for where he was.
+    const { on, fromLeft } = GUARD_CUTS[answering ? 'answer' : 'heavy'];
+    f.cutFor(windupLeft, windupLeft > ENEMY.commit ? this.arena.player.character.part(on, fromLeft) : undefined);
     if (this.swinging.has(f)) return;
     if (windupLeft > (answering ? READ.swing : stats.swingImpact)) {
       // An answer comes straight out of the block or the wound he is still showing.
@@ -132,7 +135,7 @@ export class EnemyControl {
     if (gap > LONG_STEP) this.lunging.add(f);
     if (!this.lunging.has(f)) return;
     const { metres, left: until } = stillToGo(gap - step, left);
-    f.lunge({ x: x * metres, z: z * metres, left: until, into: f.fighter.answering ? 'slash2' : 'heavy' });
+    f.lunge({ x: x * metres, z: z * metres, left: until, into: f.fighter.answering ? 'answer' : 'heavy' });
   }
 
   /** Waits his turn: circles the player at `bearing` (yaw from him), facing him all the while. */

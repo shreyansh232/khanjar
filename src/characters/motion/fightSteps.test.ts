@@ -94,4 +94,22 @@ describe('FightSteps', () => {
     const [left] = steps.follow(DT, places(), 0, () => undefined);
     expect(left.spot.distanceTo(shown[0])).toBeLessThan(0.05);
   });
+
+  it('sends the foot on the side he is thrown out to catch him, lets it stand, then brings it back', () => {
+    const steps = new FightSteps();
+    const places = STANCE.map((at): FootPlace => ({ home: at, shown: at })) as [FootPlace, FootPlace];
+    const run = (seconds: number): void => {
+      for (let t = 0; t < seconds; t += DT) steps.follow(DT, places, 0, () => undefined);
+    };
+    run(DT);
+    steps.catch(1, 0, 0.25);
+    run(STEP.catching + DT * 2);
+    const [left, right] = steps.follow(DT, places, 0, () => undefined);
+    expect(left.spot.x).toBeCloseTo(STANCE[0].x + 0.25, 2);
+    expect(right.spot.distanceTo(STANCE[1])).toBe(0);
+    run(STEP.rests / 2);
+    expect(left.spot.x).toBeCloseTo(STANCE[0].x + 0.25, 2);
+    run(STEP.rests);
+    expect(left.spot.distanceTo(STANCE[0])).toBeLessThan(0.02);
+  });
 });

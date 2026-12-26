@@ -21,8 +21,8 @@ export class PlayerFigure {
   /** Last animation started; null forces the next one to play from the start. */
   private anim: AnimName | null = 'idle';
   private readonly wallHand: WallHand;
-  /** How much this frame of a blow is turned onto its man. */
-  private aimed: ActionStep['aimed'];
+  /** Where this frame of a blow is turned. */
+  private cut: ActionStep['cut'];
   /** Hands and feet this frame's move holds to the world. */
   private held: ActionStep['limbs'];
   /** A move of his has a hand on stone. */
@@ -52,10 +52,10 @@ export class PlayerFigure {
   }
 
   /** Shows one frame of a scripted move. */
-  act({ anim, clipTime, aimed, limbs, lunge, face = this.body.yaw }: ActionStep): void {
+  act({ anim, clipTime, cut, limbs, lunge, face = this.body.yaw }: ActionStep): void {
     if (clipTime === undefined) this.play(anim, { once: true, fade: 0.08 });
     else this.show(anim, clipTime, FADES[anim] ?? 0.2);
-    this.aimed = aimed;
+    this.cut = cut;
     this.held = limbs;
     if (lunge) this.character.lunge({ x: Math.sin(face) * lunge.metres, z: Math.cos(face) * lunge.metres, left: lunge.left, into: lunge.into });
   }
@@ -96,10 +96,10 @@ export class PlayerFigure {
     // On a climb his hands belong to the ledges.
     if (this.body.mode !== 'climb') {
       const hand = this.wallHand.update(dt, this.body, stance === null);
-      this.character.setLimbTargets(this.held ?? (this.aimed ? { ...hand, aimed: this.aimed } : hand));
+      this.character.setLimbTargets(this.held ?? (this.cut ? { ...hand, cut: this.cut } : hand));
     }
     this.gripping = (this.held?.share?.handL ?? 0) > 0 || (this.held?.share?.handR ?? 0) > 0;
-    this.aimed = undefined;
+    this.cut = undefined;
     this.held = undefined;
     this.character.update(dt);
   }

@@ -1,6 +1,6 @@
 // A pose as plain numbers: one local rotation per animated bone plus where the pelvis sits. Clips are sampled into
 // poses, poses are blended, and only the finished one is written to the skeleton, so nothing ever builds up on it.
-import type { Object3D, Vector3 } from 'three';
+import { type Object3D, Quaternion, Vector3 } from 'three';
 import type { Build } from '../build';
 
 const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
@@ -49,6 +49,27 @@ export class Pose {
     for (let i = 0; i < 3; i++) this.pelvis[i] += (other.pelvis[i] - this.pelvis[i]) * k;
     return this;
   }
+}
+
+const AXIS = new Vector3();
+const OWN = new Quaternion();
+const DELTA = new Quaternion();
+const ABOVE = new Quaternion();
+
+/**
+ * Turns one bone by the scaled axis `turn`, given in the frame `parent` is given in: the frame above the bone, which
+ * moves on to the bone's own, so that a chain is turned by calling this down its length.
+ */
+export function turnBone(pose: Pose, bone: number, turn: Vector3, parent: Quaternion): void {
+  const at = bone * 4;
+  OWN.fromArray(pose.rotations, at);
+  const angle = turn.length();
+  if (angle > 1e-5) {
+    DELTA.setFromAxisAngle(AXIS.copy(turn).divideScalar(angle), angle);
+    OWN.premultiply(parent).premultiply(DELTA).premultiply(ABOVE.copy(parent).invert());
+    OWN.toArray(pose.rotations, at);
+  }
+  parent.multiply(OWN);
 }
 
 /** `a[i..]` turns toward `b[j..]` by `k`, the short way, and stays a unit quaternion. */
