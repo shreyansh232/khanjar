@@ -283,6 +283,10 @@ export class Guard implements GuardView, Combatant, Watchman {
     this.body.character.lunge(step);
   }
 
+  gather(left: number, of: number, into: AnimName): void {
+    this.body.character.gather(left, of, into);
+  }
+
   setShown(shown: boolean): void {
     this.body.character.root.visible = shown;
     this.archery?.gear.setShown(shown);

@@ -109,15 +109,17 @@ export class EnemyControl {
     // The last moment is committed: a man who steps aside then is missed.
     if (windupLeft > ENEMY.commit) f.faceToward(player, dt);
     if (windupLeft < ENEMY.lungeTime) this.stepIn(f, windupLeft, dt);
-    if (this.swinging.has(f)) return;
     const { answering } = f.fighter;
+    const into = answering ? 'slash2' : 'heavy';
+    f.gather(windupLeft, answering ? READ.answer : stats.windup, into);
+    if (this.swinging.has(f)) return;
     if (windupLeft > (answering ? READ.swing : stats.swingImpact)) {
       // An answer comes straight out of the block or the wound he is still showing.
       if (!answering) f.animate('guard');
       return;
     }
     this.swinging.add(f);
-    f.animate(answering ? 'slash2' : 'heavy', { once: true, restart: true });
+    f.animate(into, { once: true, restart: true });
     events.emit('swing', { at: chest(f.position), weapon: 'sword', by: 'guard', combo: 0 });
   }
 

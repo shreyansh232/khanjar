@@ -101,7 +101,7 @@ describe('Animator', () => {
 
   it('keeps a struck man down in his fighting stance, however the hit clip or a walk would stand him up', () => {
     const clips = moves();
-    const heights: Record<string, number> = { guard: 0.75, hitChest: 0.95, 'Walk_Fwd': 0.9 };
+    const heights: Record<string, number> = { guard: 0.75, Fight_Stance: 0.75, hitChest: 0.95, 'Walk_Fwd': 0.9 };
     const at = new Map(Object.entries(heights).map(([name, height]) => [name, clip(name, 1, 0, height)]));
     const a = new Animator({ ...clips, clip: (name) => at.get(name) ?? clips.clip(name) }, 1, () => undefined);
     a.play('guard', false, 0);

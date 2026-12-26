@@ -72,6 +72,7 @@ export class AnimatedCharacter implements Character {
     this.posture = new Posture(frame, heightScale(root) * build.legRatio, spine, faceOf(root));
     this.skeleton = new Skeleton(root, build);
     this.feet = Feet.of(root, build.sole);
+    if (this.feet) this.feet.stepped = (foot) => this.footfall?.(foot, this.speed);
     this.pins = new LimbPins(root);
     this.animator = new Animator(moves, build.stature, (foot) => this.footfall?.(foot, Math.hypot(this.travel.left, this.travel.ahead)));
     this.last.copy(root.position);
@@ -120,6 +121,10 @@ export class AnimatedCharacter implements Character {
     this.posture.land(impact);
   }
 
+  gather(left: number, of: number, into: AnimName): void {
+    this.animator.gather(left, of, into);
+  }
+
   lunge({ into, ...step }: LongStep): void {
     this.lunging = { ...step, leads: PLAYBACK[into]?.leads ?? 'left' };
   }
@@ -140,7 +145,7 @@ export class AnimatedCharacter implements Character {
     this.posture.apply(shown.copy(animator.pose));
     this.skeleton.apply(shown);
     root.updateMatrixWorld(true);
-    if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.solid, this.beforePosture(), standing, this.speed, this.lunging);
+    if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.solid, this.beforePosture(), standing, this.speed, this.lunging, animator.fighting);
     this.lunging = null;
     this.pins.apply(dt, animator.atEase, animator.aim, animator.striding);
     if (this.ground && DEATHS.has(animator.name)) this.collapse.watch(dt, root, this.ground, this.solid);

@@ -97,6 +97,8 @@ export interface Character {
   absorb(impact: number): void;
   /** Tells his feet of a long step into the move `into`, every frame he is on his way: how far he still goes, and in how long, s. */
   lunge(step: LongStep): void;
+  /** A blow that will play as `into` is due in `left` s of a wind-up of `of` s: told every frame, he gathers for it. */
+  gather(left: number, of: number, into: AnimName): void;
   /** Turns his head and shoulders toward a point while he is free to look about; null: straight ahead. */
   lookAt(point: { x: number; y: number; z: number } | null): void;
   update(dt: number): void;
