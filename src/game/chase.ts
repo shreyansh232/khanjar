@@ -3,7 +3,7 @@
 // which it was. Nothing here fails the contract.
 import { Vector3 } from 'three';
 import type { Body } from '../ai/body';
-import { distanceXZ, headingTo, p2 } from '../ai/geometry';
+import { distanceXZ, headingTo } from '../ai/geometry';
 import { Runner } from '../ai/runner';
 import { GROUND_CLIPS } from '../characters/motion/groundClips';
 import { events } from '../core/events';
@@ -26,6 +26,11 @@ const SAME_FLOOR = 1.2;
 const CHEST = 1.2;
 /** Both are down this long; he gives up the letter and is let go, s. */
 const DOWN_SECONDS = 2.6;
+/** Arman is beside him in this long, s, and kneels this far from him, m: side by side, so that the catch can be seen. */
+const DIVE_SECONDS = 0.35;
+const BESIDE = 0.8;
+/** He lies this long before he is up on a knee, s. */
+const LIES_SECONDS = 1.2;
 /** He sits where he was let go until Arman is this far off, m. */
 const LEFT_BEHIND = 25;
 const BODY_REACH = 1.7;
@@ -88,8 +93,8 @@ export class Chase {
   /** A blade or a knife can reach him. */
   get victim(): Body | null { return this.phase === 'crying' || this.phase === 'running' ? this.body : null; }
   get saying(): { who: string; text: string } | null { return this.phase === 'crying' && this.cried ? CRY : null; }
-  /** The letter, to be read for a while after it is taken. */
-  get note(): string | null { return this.noteLeft > 0 && this.phase !== 'crying' ? LETTER : null; }
+  /** The letter, to be read for a while once it is in his hand and the catch is over. */
+  get note(): string | null { return this.noteLeft > 0 && this.phase !== 'crying' && this.phase !== 'caught' ? LETTER : null; }
   get position(): Vector3 { return this.body.position; }
 
   /** He has seen it from his roof. `cry`: there is a Kesho to cry it to. */
@@ -102,7 +107,7 @@ export class Chase {
   }
 
   update(dt: number, watching: boolean): void {
-    if (this.noteLeft > 0 && watching) this.noteLeft -= dt;
+    if (watching && this.note !== null) this.noteLeft -= dt;
     if (this.phase === 'waiting' || this.phase === 'over') return this.rest(dt);
     if (watching) {
       if (!this.body.alive) this.fallen();
@@ -214,28 +219,44 @@ export class Chase {
   private catch(): void {
     this.phase = 'caught';
     this.time = 0;
-    this.body.animate('knockback', true);
+    this.body.animate('die', true);
     this.player.perform(this.bearDown(), true);
     this.takeLetter();
     events.emit('sceneCue', { sound: 'cloth', at: this.body.position });
   }
 
-  /** Arman goes down with him, and kneels over him while he gives it up. */
+  /** Arman goes down with him, and kneels at his side while he gives it up. */
   private bearDown(): PlayerAction {
+    const from = this.player.position.clone();
+    const to = this.atHisSide();
+    const face = headingTo(to, this.body.position);
+    const position = new Vector3();
     let time = 0;
-    const face = headingTo(p2([this.player.position.x, this.player.position.z]), this.body.position);
     return {
       update: (dt) => {
         time += dt;
-        return { position: null, face, anim: time < 0.6 ? 'land' : 'kneel', done: time >= DOWN_SECONDS };
+        position.lerpVectors(from, to, Math.min(1, time / DIVE_SECONDS));
+        return { position, face, anim: time < 0.6 ? 'land' : 'kneel', done: time >= DOWN_SECONDS };
       },
     };
   }
 
+  /** Where Arman comes to rest: at whichever side of him has floor, or behind him where the way is narrow. */
+  private atHisSide(): Vector3 {
+    const { x, y, z } = this.body.position;
+    const { heading } = this.road;
+    const side = [1, -1]
+      .map((sign) => new Vector3(x + Math.cos(heading) * BESIDE * sign, y, z - Math.sin(heading) * BESIDE * sign))
+      .find((at) => Math.abs(this.ctx.collision.groundAt(at.x, at.z, y + 0.5, 0.2) - y) < 0.15);
+    return side ?? new Vector3(x - Math.sin(heading) * BESIDE, y, z - Math.cos(heading) * BESIDE);
+  }
+
   private letGo(dt: number): void {
     this.time += dt;
-    if (this.time > 0.9) this.body.animate('kneel');
-    this.body.turnTo(headingTo(this.body.position, this.player.position), dt);
+    if (this.time > LIES_SECONDS) {
+      this.body.animate('kneel');
+      this.body.turnTo(headingTo(this.body.position, this.player.position), dt);
+    }
     if (this.time >= DOWN_SECONDS) this.phase = 'over';
   }
 

@@ -16,7 +16,9 @@ export function atTheYard(game, { talked = true } = {}) {
   return game.run((talked) => {
     const { trail } = window.__khanjar.mission;
     const state = trail.snapshot();
-    trail.restore({ ...state, talked, kesho: { ...state.kesho, mode: 'arrived', at: [-22.8, -91.5], facing: Math.PI, counting: talked } });
+    // Home is the last corner of his road: short of it he would still count himself followed, and lost.
+    const leg = trail.kesho.quarry.road.waypoints.length - 1;
+    trail.restore({ ...state, talked, kesho: { ...state.kesho, leg, mode: 'arrived', at: [-22.8, -91.5], facing: Math.PI, counting: talked } });
   }, talked);
 }
 
@@ -38,11 +40,17 @@ export const chaseNow = (game) => game.run(() => {
   };
 });
 
+/** A corner is done with near it, or a little past it on the way to the next: nobody turns back to touch a corner. */
+function reached([x, z], next) {
+  const near = (reach) => `Math.hypot(${x} - p.position.x, ${z} - p.position.z) < ${reach}`;
+  const past = next ? `(p.position.x - ${x}) * ${next[0] - x} + (p.position.z - ${z}) * ${next[1] - z} > 0 && ${near(3.5)}` : 'false';
+  return `p.mode === 'ground' && (${near(1.2)} || (${past}))`;
+}
+
 /** Free-runs his road from the corner `from` until the boy has given up the letter or the road is done. */
 export async function giveChase(game, { from = 0, road = ROAD, gait = 'free' } = {}) {
-  const legs = road.slice(from).map(([x, z]) => ({
-    to: [x, z], gait,
-    until: `window.__khanjar.mission.trail.chase.letter || (Math.hypot(${x} - p.position.x, ${z} - p.position.z) < 1.2 && p.mode === 'ground')`,
+  const legs = road.slice(from).map(([x, z], i) => ({
+    to: [x, z], gait, until: `window.__khanjar.mission.trail.chase.letter || (${reached([x, z], road[from + i + 1])})`,
   }));
   return travel(game.page, legs, { seconds: 14 });
 }

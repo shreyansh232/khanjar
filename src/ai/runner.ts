@@ -16,10 +16,12 @@ export interface Leg {
 }
 
 export const RUNNER = {
-  /** His pace, the pace he drops to when this far ahead, and the one he finds when first caught up with, m/s and m. */
-  pace: 4.6, slow: 3.7, farAhead: 18, burst: 5.2, burstSeconds: 2, burstWithin: 4,
-  /** Far ahead, he stumbles for this long at an edge, s. */
-  stumble: 0.9,
+  /** His pace, and the one he finds when first caught up with, m/s, s and m. */
+  pace: 4.8, burst: 5.3, burstSeconds: 2, burstWithin: 4,
+  /** This far ahead he eases; this far ahead he stops to get his breath, and is never as quick again, m and m/s. */
+  farAhead: 13, slow: 3.6, spentAhead: 16, spent: 2,
+  /** Far ahead, he catches his foot at an edge and looks back for his man: briefly, or for longer when spent, s. */
+  stumble: 0.9, breather: 2.2,
   /** A drop of more than this ends in a roll, this long and this fast, m, s, m/s. */
   rollFrom: 2.5, rollSeconds: 0.6, rollPace: 3,
   /** Gravity; how far over the higher end a leap goes; how fast he steps off a long drop, m/s², m, m/s. */
@@ -55,6 +57,8 @@ export class Runner {
   private rolling = 0;
   private bursting = 0;
   private burst = false;
+  /** He has been far enough ahead to stop for breath: what is left in him is the slower pace. */
+  private winded = false;
 
   constructor(private readonly road: readonly Leg[], private readonly start: Point) {
     this.from = start;
@@ -67,7 +71,7 @@ export class Runner {
   reset(): void {
     this.index = this.covered = this.stumbling = this.rolling = this.bursting = 0;
     this.stumbledAt = -1;
-    this.burst = false;
+    this.burst = this.winded = false;
     this.from = this.start;
     [this.position.x, this.position.y, this.position.z] = this.start;
     this.enter();
@@ -89,7 +93,7 @@ export class Runner {
     const leg = this.road[this.index];
     if (leg.by && this.done === 0 && gap > RUNNER.farAhead && this.stumbledAt !== this.index) {
       this.stumbledAt = this.index;
-      this.stumbling = RUNNER.stumble;
+      this.stumbling = gap > RUNNER.spentAhead ? RUNNER.breather : RUNNER.stumble;
       this.move = 'stumble';
       return 'stumbled';
     }
@@ -98,7 +102,11 @@ export class Runner {
 
   private paceAt(gap: number): number {
     if (this.rolling > 0) return RUNNER.rollPace;
-    if (gap > RUNNER.farAhead) return RUNNER.slow;
+    if (gap > RUNNER.spentAhead) {
+      this.winded = true;
+      return RUNNER.spent;
+    }
+    if (gap > RUNNER.farAhead || this.winded) return RUNNER.slow;
     return this.bursting > 0 ? RUNNER.burst : RUNNER.pace;
   }
 

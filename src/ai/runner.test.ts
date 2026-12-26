@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MOVE } from '../player/locomotion';
 import { RUNNER, Runner, type Leg, type RunnerEvent } from './runner';
 
 const DT = 1 / 60;
@@ -23,9 +24,25 @@ describe('the runner’s pace', () => {
     return runner.covered;
   };
 
-  it('is steady while his man is near, and slower when he is far ahead', () => {
+  it('is steady while his man is near, eases when far ahead, and all but stops further still', () => {
     expect(after(10)).toBeCloseTo(RUNNER.pace * 4, 1);
-    expect(after(25)).toBeCloseTo(RUNNER.slow * 4, 1);
+    expect(after(RUNNER.farAhead + 1)).toBeCloseTo(RUNNER.slow * 4, 1);
+    expect(after(RUNNER.spentAhead + 1)).toBeCloseTo(RUNNER.spent * 4, 1);
+  });
+
+  it('is never as quick again once he has had to get his breath', () => {
+    const runner = new Runner(straight, [0, 0, 0]);
+    run(runner, 1, RUNNER.spentAhead + 1);
+    const then = runner.covered;
+    run(runner, 4, 10);
+    expect(runner.covered - then).toBeCloseTo(RUNNER.slow * 4, 1);
+    runner.reset();
+    run(runner, 4, 10);
+    expect(runner.covered).toBeCloseTo(RUNNER.pace * 4, 1);
+  });
+
+  it('is never slow enough for a man who walks', () => {
+    expect(RUNNER.spent).toBeGreaterThan(MOVE.walkSpeed);
   });
 
   it('quickens once, for a moment, when he is first nearly caught', () => {
@@ -67,8 +84,20 @@ describe('the runner’s road', () => {
     const near = new Runner(gap, [0, 7, 0]);
     expect(run(near, 6, 10)).not.toContain('stumbled');
     const far = new Runner(gap, [0, 7, 0]);
-    expect(run(far, 8, 30).filter((e) => e === 'stumbled')).toHaveLength(1);
+    expect(run(far, 16, 30).filter((e) => e === 'stumbled')).toHaveLength(1);
     expect(far.move).toBe('there');
+  });
+
+  it('stands longer at an edge to get his breath than to look back', () => {
+    const stood = (behind: number) => {
+      const runner = new Runner(gap, [0, 7, 0]);
+      while (runner.move !== 'stumble') runner.step(DT, behind);
+      let seconds = 0;
+      for (; runner.move === 'stumble'; seconds += DT) runner.step(DT, behind);
+      return seconds;
+    };
+    expect(stood(RUNNER.farAhead + 1)).toBeCloseTo(RUNNER.stumble, 1);
+    expect(stood(RUNNER.spentAhead + 1)).toBeCloseTo(RUNNER.breather, 1);
   });
 
   it('rolls out of a long drop', () => {
