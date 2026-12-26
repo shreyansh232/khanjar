@@ -147,7 +147,8 @@ export class ClerkTrail {
   update(dt: number, step: StepId, watching: boolean, blended: boolean): void {
     this.step = step;
     this.said.left -= dt;
-    this.heed(this.kesho.update(dt, watching, blended));
+    // With the pass gone from his bag there is nothing left to watch him for.
+    this.heed(this.kesho.update(dt, watching && !this.taken, blended));
     this.chase.update(dt, watching);
     if (!watching) return;
     this.startChase();
