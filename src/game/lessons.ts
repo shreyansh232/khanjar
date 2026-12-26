@@ -1,16 +1,17 @@
 // What the player is taught, and when: one short prompt at the moment it is useful, gone as soon as he has done it, and
 // never again once learned (kept between visits). Pure apart from the store it is given.
 
-export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide' | 'shadow';
+export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide' | 'shadow' | 'sneak';
 
 /** What the lessons need to know about this moment. */
 export interface Moment {
-  /** Metres walked, and run over the roofs, so far. */
+  /** Metres walked, and free-run over the roofs, so far. */
   readonly walked: number;
   readonly roofRun: number;
   /** Seconds spent unnoticed among people. */
   readonly blendedFor: number;
   readonly climbing: boolean;
+  readonly creeping: boolean;
   readonly onRoof: boolean;
   readonly inFight: boolean;
   readonly blocked: boolean;
@@ -37,6 +38,9 @@ export interface Lesson {
   readonly onlyOnceShown?: true;
 }
 
+/** So far over the roofs with the keys held, and he has the way of it, m. */
+const FREE_RUN = 9;
+
 /** In order of teaching: the first one that applies is the one shown. */
 export const LESSONS: readonly Lesson[] = [
   {
@@ -55,18 +59,23 @@ export const LESSONS: readonly Lesson[] = [
     id: 'strike', keys: ['E'], text: 'Behind him, unseen: one strike is enough.',
     when: (m) => m.strikeReady && !m.inFight, learned: (m) => m.struck,
   },
+  {
+    id: 'sneak', keys: ['C'], text: 'Creep behind low things: the watch is slow to see a crouched man.',
+    when: (m) => m.watched && !m.onRoof && !m.climbing && !m.inFight, learned: (m) => m.creeping,
+  },
   { id: 'walk', keys: ['W', 'A', 'S', 'D'], text: 'Walk. The mouse looks.', when: (m) => m.opening, learned: (m) => m.walked > 5 },
   {
-    id: 'blend', keys: [], text: 'Walk with people. The watch looks at a man alone.',
+    id: 'blend', keys: [], text: 'Walk with people. The watch looks at a man who runs, or stands alone.',
     when: (m) => m.opening && !m.onRoof && !m.climbing, learned: (m) => m.blendedFor > 1.5 || m.onRoof,
   },
   {
     id: 'climb', keys: ['Shift', 'Space'], text: 'Hold both and run at a wall to climb it.',
-    when: (m) => m.opening, learned: (m) => m.onRoof,
+    // Said again to a man who has fallen off before he could free-run.
+    when: (m) => m.opening && !m.onRoof, learned: (m) => m.roofRun > FREE_RUN,
   },
   {
     id: 'freerun', keys: ['Shift', 'Space'], text: 'Keep holding them: he takes the gaps himself.',
-    when: (m) => m.opening && m.onRoof, learned: (m) => m.roofRun > 9,
+    when: (m) => m.opening && m.onRoof, learned: (m) => m.roofRun > FREE_RUN,
   },
 ];
 

@@ -270,7 +270,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     prisoners.update(dt);
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
-    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale, scene: !!scene });
+    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale, scene: !!scene, wanted: state === 'escape' });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }, { position: kesho, space: BODY_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
     if (!scene?.markHeld) target.update(dt, guards, player);
@@ -292,6 +292,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const known = places.filter((m) => !found.some((f) => f.id === m.id));
     overlay.update(realDt, {
       state, objective: flow.objective, goal: flow.goal, doubters, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
+      creeping: player.gait === 'sneak',
       marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
       detection: suspicion(), strikeReady: isLive(state) && combat.strikeReady(),
       action: interactions.prompt?.label ?? null, notes: optionalLines(done),

@@ -12,7 +12,7 @@ import { WallHand } from './wallHand';
 const GAZE_DISTANCE = 12;
 const ENEMY_FACE = 1.5;
 /** Seconds each change of motion blends over; anything not named takes its time. */
-const FADES: Partial<Record<AnimName, number>> = { jump: 0.13, run: 0.16, vaultR: 0.1, vaultL: 0.1, vaultHandR: 0.1, vaultHandL: 0.1 };
+const FADES: Partial<Record<AnimName, number>> = { jump: 0.13, run: 0.16, vaultR: 0.1, vaultL: 0.1, vaultHandR: 0.1, vaultHandL: 0.1, sneak: 0.22 };
 
 const GAZE = new Vector3();
 

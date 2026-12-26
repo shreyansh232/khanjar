@@ -21,7 +21,16 @@ export const DETECTION = {
 } as const;
 
 /** How conspicuous each gait is; running more than doubles a walk. */
-const GAIT_FACTOR: Record<Gait, number> = { idle: 0.5, walk: 0.7, run: 1.6 };
+const GAIT_FACTOR: Record<Gait, number> = { idle: 0.5, walk: 0.7, run: 1.6, sneak: 0.4 };
+
+/**
+ * To the watch of a public street a man on foot is a passer-by: walking or standing alone he is minded only this near, and
+ * slowly; running, from farther. Among people he is nobody.
+ */
+const STREET = { calmWithin: 4, calmShare: 0.35, runWithin: 10 };
+
+/** Where the watch's eyes aim on him, over his feet, m: his chest, as high as he carries it. */
+export const chestHeight = (gait: Gait): number => (gait === 'sneak' ? 0.9 : 1.2);
 
 export interface PlayerExposure {
   distance: number;
@@ -29,6 +38,8 @@ export interface PlayerExposure {
   mode: PlayerMode;
   onRoof: boolean;
   blended: boolean;
+  /** Seen by the watch of a public street, who have no word of him. */
+  passerBy?: boolean;
 }
 
 /** First sight builds suspicion slowly: a share `SIGHT_RAMP.start` of the rate, rising to all of it over `seconds`. */
@@ -56,7 +67,14 @@ export function detectionRate(e: PlayerExposure): number {
   if (e.blended && e.distance > DETECTION.blendedRange) return 0;
   const closeness = 1 - e.distance / DETECTION.range;
   const proximity = DETECTION.baseRate + DETECTION.closeRate * closeness * closeness;
-  return proximity * movementFactor(e) * (e.onRoof ? DETECTION.roofFactor : 1);
+  return proximity * movementFactor(e) * (e.onRoof ? DETECTION.roofFactor : 1) * (e.passerBy ? streetShare(e) : 1);
+}
+
+/** How much of the usual attention a passer-by draws. */
+function streetShare({ mode, gait, onRoof, blended, distance }: PlayerExposure): number {
+  if (onRoof || mode === 'climb') return 1;
+  if (gait === 'run' || mode === 'air') return distance <= STREET.runWithin ? 1 : 0;
+  return !blended && distance <= STREET.calmWithin ? STREET.calmShare : 0;
 }
 
 /** Climbing and leaping are as conspicuous as running. */
@@ -85,7 +103,7 @@ export interface BlendCheck {
   neighbours: number;
 }
 
-/** Hidden in a crowd: calm, on the street, with enough civilians close by. */
+/** Hidden in a crowd: calm and upright, on the street, with enough civilians close by. */
 export function isBlended(p: BlendCheck): boolean {
-  return p.mode === 'ground' && !p.onRoof && p.gait !== 'run' && p.neighbours >= DETECTION.blendNeighbours;
+  return p.mode === 'ground' && !p.onRoof && p.gait !== 'run' && p.gait !== 'sneak' && p.neighbours >= DETECTION.blendNeighbours;
 }

@@ -43,7 +43,7 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
   const posse = new Posse();
   const guards: Guard[] = STREET.map(({ route, archetype, reversed }, i) => {
     const points: readonly Vec2[] = reversed ? [...GUARD_ROUTES[route]].reverse() : GUARD_ROUTES[route];
-    return new Guard(ctx, points, i, archetype, 0, { posse });
+    return new Guard(ctx, points, i, archetype, 0, { posse, ofTheStreet: true });
   });
   const streetCount = guards.length;
   let havildar: Guard | null = null;
@@ -59,6 +59,6 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
     guards.push(new Guard(ctx, [spot, spot], guards.length, 'archer', Math.max(level, standing), { facing, volley }));
   }
   if (!havildar) throw new Error('FORT_PLAN has no havildar patrol');
-  const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level));
+  const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level, { ofTheStreet: true }));
   return { guards, watch, havildar, streetCount };
 }

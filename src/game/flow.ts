@@ -259,7 +259,7 @@ export class Flow {
     this.from.z = player.position.z;
     if (moved < LONGEST_STEP) {
       this.tally.walked += moved;
-      if (player.onRoof && player.gait === 'run') this.tally.roofRun += moved;
+      if (player.onRoof && player.freeRunning) this.tally.roofRun += moved;
     }
     this.tally.blendedFor = blended ? this.tally.blendedFor + dt : 0;
   }
@@ -269,6 +269,7 @@ export class Flow {
     return {
       ...this.tally, climbing: player.mode === 'climb', onRoof: player.onRoof, inFight: now.inFight, watched: now.detection > NOTICED, hunted,
       doubted: this.deps.trail.kesho.doubt > NOTICED,
+      creeping: player.gait === 'sneak',
       strikeReady: now.strikeReady, opening: now.state === 'stalk' && !this.flown && !onTheRoad(player.position),
     };
   }

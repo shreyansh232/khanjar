@@ -236,13 +236,13 @@ try {
   await page.waitForTimeout(300);
   await shot('07-blended.png');
 
-  // Detection: stand idle in front of guard 0 on open ground until caught.
+  // Detection: stand idle right in front of guard 0 on open ground until caught (farther off he is a passer-by).
   // He only stands there: with time enough, on a busy machine, the guard would kill him before the last check.
   await setPainless(true);
   const placeInFront = () => run(() => {
     const { player, mission } = window.__khanjar;
     const g = mission.guards[0];
-    player.teleport(g.position.x + Math.sin(g.facing) * 5, 0, g.position.z + Math.cos(g.facing) * 5);
+    player.teleport(g.position.x + Math.sin(g.facing) * 3, 0, g.position.z + Math.cos(g.facing) * 3);
   });
   for (let i = 0; i < 12; i++) {
     await placeInFront(); await advance(0.3);

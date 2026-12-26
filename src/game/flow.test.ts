@@ -93,6 +93,7 @@ describe('lessons', () => {
   const moment: Moment = {
     walked: 0, roofRun: 0, blendedFor: 0, climbing: false, onRoof: false, inFight: false, blocked: false, watched: false,
     hunted: false, doubted: false, strikeReady: false, struck: false, opening: true,
+    creeping: false,
   };
   const store = (known: string[] = []) => ({ load: () => known, save: (ids: readonly string[]) => { known = [...ids]; }, get known() { return known; } });
 
@@ -105,6 +106,14 @@ describe('lessons', () => {
     expect(lessons.update({ ...moment, walked: 6, onRoof: true })?.id).toBe('freerun');
     expect(lessons.update({ ...moment, onRoof: true, roofRun: 12 })).toBeNull();
     expect(new Lessons(kept).update(moment)).toBeNull();
+  });
+  it('say how to climb once more to a man who fell off the roof before he could free-run', () => {
+    const kept = store(['walk', 'blend']);
+    const lessons = new Lessons(kept);
+    expect(lessons.update({ ...moment, onRoof: true })?.id).toBe('freerun');
+    expect(lessons.update(moment)?.id).toBe('climb');
+    expect(lessons.update({ ...moment, roofRun: 12 })).toBeNull();
+    expect(kept.known).toEqual(['walk', 'blend', 'climb', 'freerun']);
   });
   it('put the fight first when blades are out', () => {
     expect(new Lessons(store()).update({ ...moment, inFight: true })?.id).toBe('block');

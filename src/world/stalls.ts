@@ -10,6 +10,7 @@ import {
 } from './props';
 import { createRng, pick, range, type Rng } from './rand';
 import { UNIT_BOX, UNIT_PLANE } from './shapes';
+import { slopeSteps } from './slopeSteps';
 
 /** Stall footprint across the street: from x = ±2.9 (clear of guards at ±2.5) to the wall at ±3.95. */
 const INNER_X = 2.9;
@@ -19,9 +20,9 @@ const DEPTH = OUTER_X - INNER_X;
 const FRAME_HEIGHT = 2.3;
 /**
  * The awning: how far it reaches out over the street and past the frame's sides; how high its cloth is at the lip by the
- * street and at the back; what it is solid from; and by how much what is solid of it steps up under the cloth, m.
+ * street and at the back; and what it is solid from, m.
  */
-const AWNING = { reach: 0.6, side: 0.15, under: 2.06, lip: 2.2, back: 2.44, step: 0.048 } as const;
+const AWNING = { reach: 0.6, side: 0.15, under: 2.06, lip: 2.2, back: 2.44 } as const;
 /** The cloth's two edges, in the stall's own frame (+Z to the street). */
 const LIP_Z = DEPTH / 2 + AWNING.reach;
 const BACK_Z = -DEPTH / 2;
@@ -48,19 +49,13 @@ export function addStalls(batch: Batcher, collision: CollisionWorld): void {
   });
 }
 
-/**
- * What is solid of the awning: from the lip by the street to the back, and on it a low step for every rise of the cloth, each
- * beginning where the cloth is half a step under it, so that a sole is never further from the cloth than that.
- */
+/** What is solid of the awning: from the lip by the street to the back, and on it the steps of its slope. */
 function addAwningSteps(collision: CollisionWorld, side: number, z: number): void {
-  const { lip, back, step, under } = AWNING;
+  const { lip, back, under } = AWNING;
   const half = HALF_WIDTH + AWNING.side;
-  const steps = Math.round((back - lip) / step);
-  for (let i = 0; i <= steps; i++) {
-    const top = lip + i * step;
-    const from = i === 0 ? LIP_Z : LIP_Z - (top - step / 2 - lip) / PITCH;
-    const [a, b] = [side * (INNER_X + DEPTH / 2 - from), side * OUTER_X];
-    collision.add(new Box3(new Vector3(Math.min(a, b), under, z - half), new Vector3(Math.max(a, b), top, z + half)), false, 'stall');
+  for (const { from, up } of slopeSteps(back - lip, LIP_Z - BACK_Z)) {
+    const [a, b] = [side * (INNER_X + DEPTH / 2 - (LIP_Z - from)), side * OUTER_X];
+    collision.add(new Box3(new Vector3(Math.min(a, b), under, z - half), new Vector3(Math.max(a, b), lip + up, z + half)), false, 'stall');
   }
 }
 

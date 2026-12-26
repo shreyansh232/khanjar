@@ -27,7 +27,7 @@ const HURRIED = { from: 2.8, full: 3.3, follow: 8 } as const;
 const SETTLE = 0.35;
 /** One motion under three names: a standing body with as much of the stride laid over it as he travels. */
 const STRIDE: ReadonlySet<AnimName> = new Set(['idle', 'walk', 'run']);
-const GAITS: ReadonlySet<AnimName> = new Set([...STRIDE, 'guard']);
+const GAITS: ReadonlySet<AnimName> = new Set([...STRIDE, 'guard', 'sneak']);
 const AIRBORNE: ReadonlySet<AnimName> = new Set(['jump', 'fall']);
 /** How fast his pose in the air follows how fast he rises or drops, 1/s: a hand on a ledge stops his fall in one frame, his legs take longer. */
 const RISE_FOLLOW = 22;
@@ -91,7 +91,10 @@ export class Animator {
   get footing(): Footing { return OFF_HIS_FEET.has(this.current) ? 'none' : 'standing'; }
 
   /** His back is kept from bowing as deep as the clip has it. */
-  get upright(): boolean { return this.footing === 'standing' || PLAYBACK[this.current]?.upright === true; }
+  get upright(): boolean {
+    const { upright, stoops } = PLAYBACK[this.current] ?? {};
+    return upright === true || (this.footing === 'standing' && !stoops);
+  }
   /** Standing or going about, with no move or blow that has his head. */
   get aboutHisWay(): boolean { return GAITS.has(this.current); }
   /** Walking, running or standing, his guard down. */
@@ -187,7 +190,8 @@ export class Animator {
     const onGuard = this.current === 'guard' || !!overLegs || !!reels;
     const base = STRIDE.has(this.current) ? this.moves.clip(this.moves.of('idle')) : this.clip;
     base.sample(held, !this.once, next);
-    if (!onGuard && !STRIDE.has(this.current)) {
+    this.gait.creeping = this.current === 'sneak';
+    if (!onGuard && !GAITS.has(this.current)) {
       this.gait.rest();
       if (settles !== undefined) this.stance.lay(next, smoothstep((this.time - settles) / SETTLE), true);
       return;

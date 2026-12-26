@@ -15,6 +15,7 @@ export interface HudModel {
   /** Any guard actively hunting the player. */
   hunted: boolean;
   blended: boolean;
+  creeping: boolean;
   strikeReady: boolean;
   combat: CombatView;
   /** Inside the fort's restricted ground. */
@@ -68,6 +69,7 @@ export class Hud {
   private readonly gazeLabel = element('div', 'kh-gaze-label');
   private readonly gazeFill = element('div', 'kh-gaze-fill');
   private readonly blended = element('div', 'kh-badge kh-hidden', 'Blended');
+  private readonly creeping = element('div', 'kh-badge kh-hidden', 'Creeping · harder to see');
   private readonly restricted = element('div', 'kh-badge kh-restricted kh-hidden', 'Restricted');
   private readonly action = element('div', 'kh-prompt kh-action kh-hidden');
   private readonly toastEl = element('div', 'kh-toast kh-hidden');
@@ -92,7 +94,7 @@ export class Hud {
     card.append(this.objective, this.notes);
     const bar = element('div', 'kh-gaze-bar');
     bar.append(this.gazeFill);
-    this.gaze.append(this.gazeLabel, bar, this.blended, this.restricted);
+    this.gaze.append(this.gazeLabel, bar, this.blended, this.creeping, this.restricted);
     const vigourBar = element('div', 'kh-vigour-bar');
     vigourBar.append(this.vigourFill);
     for (let i = 0; i < RANGED.knife.max; i++) this.pips.push(element('i', 'kh-pip'));
@@ -127,6 +129,7 @@ export class Hud {
     const width = `${Math.round(m.detection * 100)}%`;
     if (this.changed('width', width)) this.gazeFill.style.width = width;
     if (this.changed('blended', m.blended)) this.blended.classList.toggle('kh-hidden', !m.blended);
+    if (this.changed('creeping', m.creeping)) this.creeping.classList.toggle('kh-hidden', !m.creeping);
     if (this.changed('restricted', m.restricted)) this.restricted.classList.toggle('kh-hidden', !m.restricted);
     const action = m.action ? `${glyph('strike', m.pad)}${m.action}` : '';
     if (this.changed('action', action)) {

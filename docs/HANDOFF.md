@@ -46,7 +46,13 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
   the ground covered. Doubling back is a captured stop, a turn by code and a captured start. Stops are longer by 0.4 m (run) and 0.65 m (sprint), not at drops or
   in fights. No clip for turning on the spot (captured ones take 0.8 s, the game 0.14 to 0.29) or for standing to walking. Weak: the sprint stop sits far back.
   Films: `sources-backup/films-2026-12-25/ground/`.
-- **Being built** on `agent/over-and-under`: jumping over things, rolling, sneaking (C on the ground).
+- **Over things as built** (2026-12-26): one captured leap (127_28), 0.5 to 0.7 s, a planned hand on top from 0.8 m up. He puts his blade away to climb and stands on
+  awnings. Weak: from a standstill 0.9 m beside a high thing a leg goes into it; one held pose over deep things. Films: `films-2026-12-25/over/`.
+- **Rolling and creeping as built**: off a height a captured roll over the shoulder (127_24) that comes up running; the dodge keeps the old clip, it looked better. C on the
+  ground (B on a pad) creeps at 1.3 m/s (139_33, 139_34): guards' meters fill at 0.4 (a walk 0.7), eyes aim at 0.9 m, steps are hushed, no crowd hides him.
+  Weak: from behind the coat hides the legs; one pace; no sideways creep.
+- **Being built** on `agent/wall-rest`: pulling himself over the top, letting himself down over an edge, climbing down. No take gives a whole move: trunk, head and arms are
+  captured, hands, feet and hips planned. After that still posed by code: mounting the chhajja, the leap along a ledge, the catch, the corner wrap.
 - Order: (1) hang and reach up, filmed beside today's; if that does not look clearly better, stop and tell the user: paid packs exist, but the repo is public
   and most may not be passed on (Mixamo neither). (2) shimmy, pull-up, let down. (3) vault, leap and catch. (4) start, stop, turn.
 - Films: `sources-backup/films-2026-12-24/` (`today/` is the version before step 1, `new2/` step 1, `new2/today-vs-new.mp4` both). Known to look stiff still:
@@ -54,12 +60,16 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
 - Done when: films from side and back read as a man, the user has played it, parkour and play suites pass, Brave holds 60.
 
 ### Slice 2: fights
-**Written out in [FIGHTS.md](FIGHTS.md)** (2026-12-26). Not built yet. The library's three sword takes are too slow to use.
+**Written out in [FIGHTS.md](FIGHTS.md)** (2026-12-26). Step A, the living stance, is being built on `agent/fights`; B to D are not begun. The
+library's three sword takes are too slow to use.
 Weight shifts and steps during wind-ups, guards who circle, killing blows staged for two bodies (both placed, then one timeline), hits that show where they land.
 Lengths wanted: a duel 3.5 to 6 s (2.6 now), three guards 9 to 14 s (6.8 now).
 
 ### Slice 3: the mission, 10 to 15 minutes, each step required
-**Written out in full in [FIRST_MISSION.md](FIRST_MISSION.md)** (2026-12-25): steps, places, lines, systems, five slices A to E. Not built yet. The outline it grew from:
+**Written out in full in [FIRST_MISSION.md](FIRST_MISSION.md)** (2026-12-25): steps, places, lines, systems, five slices A to E.
+**Slice A is built** (2026-12-26): the porters' talk, following Kesho the clerk, lifting the pass in the merchant's yard. `ai/quarry.ts`, `game/clerkTrail.ts`, `clerkRoad.ts`,
+`kesho.ts`, `courtRunner.ts`, `story/scripts/seal.ts`; `e2e/clerk.e2e.mjs street|roofs|badly`. Played by the test: 292 s by the street, 291 s over the roofs. Weak: 3.5 minutes
+of following with little pressure; he is small at 25 m. Slice B, the runner's chase, is next, once the user has played A. The outline it all grew from:
 Outline as the user saw it; names, places and lines are still to be written (`DESIGN.md` for the story, `docs/FORT_MISSION.md` for the fort):
 1. Bazaar: find Mukund's clerk, follow him, steal his gate pass. Losing him never fails the mission: he can be found again.
 2. Roofs: his runner has seen Arman. Catch him before he warns the fort; too late means a wary garrison, not a restart.
@@ -71,7 +81,8 @@ Built along with it: hearing with a whistle (P1), hiding in hay, moving bodies (
 play-through: under 10 minutes is not done. Whether the prologue stays as long as it is (two minutes) is worth asking.
 
 ### Tools that outlast a restart: `/Users/shreyanshpandey/khanjar-worktrees/sources-backup/`
-- `browser-turn.sh <command>`: **every command that opens a browser goes through it.** Three at a time (the user asked for several), one browser a call; `--alone`
+- `browser-turn.sh <command>`: **every command that opens a browser goes through it.** Two at a time (the user asked for several; three overloaded
+  the Mac and timed checks failed for no other reason), one browser a call, full unit runs and GLB builds too; `--alone`
   for measuring fps. It waits while the lid is shut on battery (the Mac sleeps, timings are worthless) or a game server is on port 5173 (the user may be playing). `may-test.sh` is the waiting alone, for unit tests and builds.
 - `speed/brave.mjs`: `node brave.mjs <worktree> nocutscenes probe2.js` plays by itself for a minute in the installed Brave (own window, empty profile) and
   prints fps and the chip's real clock. The only speed check that counts. Leave the user's own Brave windows and processes alone.
@@ -80,7 +91,7 @@ play-through: under 10 minutes is not done. Whether the prologue stays as long a
 ## Run / verify
 ```sh
 npm install && npm run dev
-npm run typecheck && npm test          # 1841 unit tests
+npm run typecheck && npm test          # 1899 unit tests
 npm run test:e2e                       # 15 suites in headless Chrome on the Mac's graphics card, about 25 minutes one after the other
 node e2e/tools/filmstrip.mjs <scenario> [--out=<dir>]     # film-<scenario>.png, .mp4, -slow.mp4 (e2e/shots); --world keeps the town
 node e2e/tools/compare.mjs <scenario> <todayDir> <newDir> # the same move from two such folders, side by side

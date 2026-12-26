@@ -14,6 +14,7 @@ import type { TreeSpec } from './trees';
 import { MARBLE_YARD } from './sites';
 import { ruts, scatter, trodden, type Way } from './wear';
 import { bullockCart, fence } from './yard';
+import { slopeSteps } from '../slopeSteps';
 
 const DRUM = new CylinderGeometry(0.5, 0.5, 1, 18).rotateZ(Math.PI / 2);
 const DOME = domeGeometry(20);
@@ -35,6 +36,9 @@ export const MARBLE_TREES: readonly TreeSpec[] = [
 const DRAGWAYS: readonly Way[] = [
   [[-179.6, -80.4], [-174, -77], [-166, -76.4], [-158.4, -72.4], [-153.8, -69], [-153.2, -56], [-152, -47], [-131, -46.4]], [[-153.8, -69], [-153, -92], [-141, -95.6]],
 ];
+
+/** The slope of the sheds' thatch, rad. */
+const THATCH_PITCH = 0.07;
 
 export function addMarbleYard(kit: CityKit): void {
   const rng = createRng(1632);
@@ -88,12 +92,18 @@ function sawShed(kit: CityKit, x: number, z: number): void {
   }
 }
 
+/** A thatched roof on posts, its two slopes falling from a ridge along x. */
 function canopy(kit: CityKit, x: number, z: number, w: number, d: number, h: number): void {
   for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) kit.solid(cs(x + (sx * w) / 2, 0, z + (sz * d) / 2, 0.22, h, 0.22), 'timber', '#8f7052', { tag: 'post' });
-  kit.collide(cs(x, h, z, w + 0.8, 0.2, d + 0.8), 'shed-roof', 'roof');
+  // How far the thatch hangs out from the ridge, how much it rises on the way in, and how high its top is at the edge.
+  const out = d / 2 + 0.275;
+  const rise = out * Math.tan(THATCH_PITCH);
+  const eave = h + 0.24 + (d / 4) * Math.tan(THATCH_PITCH) - rise;
+  kit.collide(cs(x, h, z, w + 0.8, eave - h, d + 0.8), 'shed-roof', 'roof');
+  for (const { from, up } of slopeSteps(rise, out).slice(1)) kit.collide(cs(x, eave, z, w + 0.8, up, 2 * (out - from)), 'shed-roof', 'roof');
   kit.deco((batch) => {
     for (const s of [-1, 1]) {
-      const slope = place(x, h + 0.12, z + (s * d) / 4).multiply(new Matrix4().makeRotationX(s * 0.07));
+      const slope = place(x, h + 0.12, z + (s * d) / 4).multiply(new Matrix4().makeRotationX(s * THATCH_PITCH));
       batch.add('thatch', UNIT_BOX, slope.multiply(place(0, -0.12, 0, 0, w + 1, 0.24, d / 2 + 0.55)), { color: colour('#b9a26c') });
     }
   });

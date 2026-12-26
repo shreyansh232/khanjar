@@ -11,7 +11,7 @@ import { Archery } from './archery';
 import { Body } from './body';
 import { Volley } from './bowman';
 import { REPORT_WITHIN_SECONDS, type Watchman } from './corpses';
-import { detectionRate, inViewCone, sightRamp } from './detection';
+import { chestHeight, detectionRate, inViewCone, sightRamp } from './detection';
 import { headingTo, type P2, wrapAngle } from './geometry';
 import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
 import { GuardDuty } from './guardDuty';
@@ -20,7 +20,6 @@ import { Posse } from './standoff';
 import type { Trail } from './trail';
 
 const EYE_HEIGHT = 1.6;
-const PLAYER_CHEST = 1.2;
 /** How long men search round a building for someone last seen up on it, or round a body, s. */
 const SWEEP_SECONDS = 12;
 /** A hunting guard engages within this distance (and about the same height), and breaks off beyond `DISENGAGE`. */
@@ -53,6 +52,8 @@ export interface PlayerSighting {
   scene?: boolean;
   /** Multiplies how fast suspicion fills (trespassers in the fort are read more sharply); 1 when absent. */
   rateScale?: number;
+  /** The mark is dead and every man is looking for him: nowhere is he a passer-by. */
+  wanted?: boolean;
 }
 
 /** Optional extras: a post guard stands still facing `facing`; archers share a `volley`, hunters a `posse`. */
@@ -62,6 +63,8 @@ export interface GuardOptions {
   posse?: Posse;
   /** Carries the postern key (the havildar); `Guard.takeKey` lifts it. */
   keyHolder?: boolean;
+  /** Of the watch in the public streets: whoever walks there is a passer-by to him until he has cause to hunt him. */
+  ofTheStreet?: boolean;
 }
 
 /** Scratch points for the per-frame sight checks (each use finishes before the next begins). */
@@ -89,6 +92,7 @@ export class Guard implements GuardView, Combatant, Watchman {
   private unposed = 0;
   private holdsKey: boolean;
   private readonly keyHolder: boolean;
+  private readonly ofTheStreet: boolean;
   /** What the brain noticed this frame ('spotted' → shout, 'lostTrail'). */
   change: BrainChange = null;
 
@@ -107,6 +111,7 @@ export class Guard implements GuardView, Combatant, Watchman {
       holdsWall: archetype === 'archer' && level > 0, posse: options.posse ?? new Posse(),
     });
     this.keyHolder = options.keyHolder ?? false;
+    this.ofTheStreet = options.ofTheStreet ?? false;
     this.holdsKey = this.keyHolder;
     this.archery = archetype === 'archer'
       ? new Archery(ctx, this.body, id, options.volley ?? new Volley(), (point, height) => this.canSee(point, height)) : null;
@@ -317,16 +322,18 @@ export class Guard implements GuardView, Combatant, Watchman {
     return this.brain.state === 'alert' || this.brain.state === 'search' ? 'talwar' : 'spear';
   }
 
-  private perceive({ player, blended, watching, rateScale }: PlayerSighting, dt: number): Perception {
+  private perceive({ player, blended, watching, rateScale, wanted }: PlayerSighting, dt: number): Perception {
     const playerPos = { x: player.position.x, y: player.position.y, z: player.position.z };
     const eye = EYE.copy(this.position);
     eye.y += EYE_HEIGHT;
     const chest = TARGET_POINT.copy(player.position);
-    chest.y += PLAYER_CHEST;
+    chest.y += chestHeight(player.gait);
     const visible = watching && inViewCone(this.position, this.facing, playerPos)
       && this.ctx.collision.lineOfSight(eye, chest);
+    const hunting = this.brain.state === 'alert' || this.brain.state === 'search';
+    const passerBy = this.ofTheStreet && !wanted && !hunting;
     const rate = visible
-      ? detectionRate({ distance: eye.distanceTo(chest), gait: player.gait, mode: player.mode, onRoof: player.onRoof, blended })
+      ? detectionRate({ distance: eye.distanceTo(chest), gait: player.gait, mode: player.mode, onRoof: player.onRoof, blended, passerBy })
         * (rateScale ?? 1) * sightRamp(this.sightTime, eye.distanceTo(chest))
       : 0;
     this.sightTime = visible ? this.sightTime + dt : Math.max(0, this.sightTime - dt * 2);
