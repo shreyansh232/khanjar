@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanceScale, hintStrength, overlapping, toScreen, trailStrength } from './project';
+import { clearOfHud, distanceScale, hintStrength, overlapping, toScreen, trailStrength } from './project';
 
 describe('toScreen', () => {
   it('maps the centre of NDC to the centre of the screen', () => {
@@ -67,5 +67,16 @@ describe('trailStrength', () => {
 describe('overlapping', () => {
   it('drops a label lying over a more important one, and only that', () => {
     expect(overlapping([{ x: 100, y: 100 }, { x: 160, y: 110 }, { x: 100, y: 200 }])).toEqual([false, true, false]);
+  });
+});
+
+describe('clearOfHud', () => {
+  it('lifts a pinned marker off the health block, and leaves the rest of the bottom edge to it', () => {
+    expect(clearOfHud(84, 636, 1280, 720)).toBe(500);
+    expect(clearOfHud(640, 636, 1280, 720)).toBe(636);
+  });
+  it('keeps it below the cards along the top and the mini-map', () => {
+    expect(clearOfHud(640, 84, 1280, 720)).toBe(150);
+    expect(clearOfHud(1196, 84, 1280, 720)).toBe(250);
   });
 });

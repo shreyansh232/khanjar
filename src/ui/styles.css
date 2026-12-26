@@ -216,6 +216,10 @@
 .kh-guard[data-state='alert'] { --ring-colour: var(--vermilion); }
 .kh-guard[data-state='alert'] .kh-ring { animation: kh-pulse 0.6s ease-in-out infinite; }
 .kh-guard[data-state='search'] { --ring-colour: #e08a3a; }
+.kh-wary .kh-ring {
+  width: 30px; height: 18px; border-radius: 50% / 100%; background: radial-gradient(circle, var(--ink) 0 22%, var(--paper) 24% 100%);
+  -webkit-mask: none; mask: none; border: 2px solid var(--gold-bright); animation: kh-pulse 0.4s ease-in-out infinite;
+}
 
 @keyframes kh-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes kh-rise { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }

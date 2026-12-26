@@ -53,6 +53,8 @@ async function playOut() {
 
 /** E with the mark a metre ahead and a guard at 1.2 m, mid-swing; then what the 4 s of play after the scene bring. */
 async function killBeforeGuard(skip) {
+  await game.givePass();
+  await game.waitGame(0.2);
   await run(() => {
     const { player, mission: { guards: [guard], target } } = window.__khanjar;
     player.teleport(0, 0, -32, 0);
@@ -139,8 +141,14 @@ try {
   check('HUD back and letterbox gone after the scene', !resumed.letterbox && !resumed.hudHidden, resumed);
   check('guards do not see the player right after a scene', (await story()).detection === 0);
 
-  // Meeting the mark: plays once, the first time he is near.
+  // The pass shows the seal it carries, once; only with it is Rai Mukund at his desk.
   await game.setInvulnerable(true);
+  await game.givePass();
+  check('with the pass, his father’s seal is shown', await waitPlaying('seal', 5000), await story());
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+
+  // Meeting the mark: plays once, the first time he is near.
   const toMark = () => run(() => {
     const { player, mission } = window.__khanjar;
     const t = mission.target.position;
@@ -233,6 +241,8 @@ try {
   check('restart does not replay the prologue', (await story()).playing === null);
 
   // The same evening with nothing done on the way.
+  await game.givePass();
+  await page.waitForTimeout(300);
   await run(() => { const { player, mission: { target } } = window.__khanjar; player.teleport(target.position.x, 0, target.position.z - 1, 0); });
   await page.waitForTimeout(150);
   await page.keyboard.press('KeyE');

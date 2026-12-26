@@ -1,16 +1,17 @@
 // The contract as steps: one clear thing to do now, and where. Steps only ever go forward within an attempt, so
-// turning back for something never unsays what was reached. Pure: the mission feeds it facts.
+// turning back for something never unsays what was reached. The clerk's pass is a thing done, not a place reached:
+// without it the contract stays with the clerk, wherever Arman walks. Pure: the mission feeds it facts.
 import type { MissionState } from '../core/types';
 import { GATE_FRONT, inPalace, insideWalls, LOFT, MAIDAN, onTheMaidan, onTheRoad, OVERLOOK, WAY_UP, type Place } from './places';
 
-export type StepId = 'overlook' | 'approach' | 'enter' | 'palace' | 'strike' | 'getOut' | 'home';
+export type StepId = 'overlook' | 'clerk' | 'follow' | 'courtyard' | 'approach' | 'enter' | 'palace' | 'strike' | 'getOut' | 'home';
 
 export interface Step {
   readonly id: StepId;
   /** Named on screen as it begins; `text` then stays in the corner. */
   readonly title: string;
   readonly text: string;
-  /** Where to go for it; null when finding out is the point, or when Mukund himself is marked. */
+  /** Where to go for it; null when the marker follows somebody (clerkTrail.ts), or when Mukund himself is marked. */
   readonly goal: { readonly at: Place; readonly label: string } | null;
 }
 
@@ -19,12 +20,18 @@ export const STEPS: Record<StepId, Step> = {
     id: 'overlook', title: 'The high roof', text: 'Climb to the high roof at the end of the bazaar and look over the qila.',
     goal: { at: { ...OVERLOOK }, label: 'High roof' },
   },
+  clerk: {
+    id: 'clerk', title: 'The man with the passes', text: 'Rai Mukund’s clerk writes the passes. Find out who he is.',
+    goal: null,
+  },
+  follow: { id: 'follow', title: 'Follow him', text: 'Follow Kesho. Do not let him see your face.', goal: null },
+  courtyard: { id: 'courtyard', title: 'The courtyard', text: 'Hear what they say. Do not let Kesho see your face.', goal: null },
   approach: { id: 'approach', title: 'The west road', text: 'Rai Mukund is in the qila until dark. Follow the west road to its walls.', goal: { at: MAIDAN, label: 'The qila' } },
   enter: { id: 'enter', title: 'A way in', text: 'Find a way into the qila. Listen, before you choose.', goal: { at: GATE_FRONT, label: 'The gate' } },
-  palace: { id: 'palace', title: 'Inside', text: 'You are inside. Rai Mukund keeps his book in the palace, past the second wall.', goal: null },
-  strike: { id: 'strike', title: 'Rai Mukund', text: 'Reach Rai Mukund. One strike, unseen if you can.', goal: null },
-  getOut: { id: 'getOut', title: 'Out', text: 'He is dead. Get out of the qila, and walk while they let you.', goal: null },
-  home: { id: 'home', title: 'Home', text: 'You are out. Lose them, and reach the safehouse roof.', goal: { at: LOFT, label: 'Safehouse' } },
+  palace: { id: 'palace', title: 'The second wall', text: 'The palace is behind the second wall. Get in.', goal: null },
+  strike: { id: 'strike', title: 'Rai Mukund', text: 'Rai Mukund is at his desk. Get to him.', goal: null },
+  getOut: { id: 'getOut', title: 'Out', text: 'He is dead. Get out.', goal: null },
+  home: { id: 'home', title: 'Lose them', text: 'Lose them. Do not lead them home.', goal: { at: LOFT, label: 'Safehouse' } },
 };
 
 /** Higher than this he is up on the houses, m. */
@@ -35,7 +42,7 @@ export function goalOf(step: Step, at: Place): Step['goal'] {
   return step.id === 'overlook' && at.y < UP ? { at: WAY_UP, label: 'Climb here' } : step.goal;
 }
 
-const BEFORE: readonly StepId[] = ['overlook', 'approach', 'enter', 'palace', 'strike'];
+const BEFORE: readonly StepId[] = ['overlook', 'clerk', 'follow', 'courtyard', 'approach', 'enter', 'palace', 'strike'];
 /** The mark is shown from the moment Arman is inside with him. */
 const MARK_KNOWN: ReadonlySet<StepId> = new Set(['palace', 'strike']);
 
@@ -44,6 +51,12 @@ export interface Facts {
   readonly at: Place;
   /** The pigeon has flown: the overlook is done. */
   readonly overlooked: boolean;
+  /** Arman knows which man is the clerk. */
+  readonly marked: boolean;
+  /** The clerk has come to the courtyard he was bound for. */
+  readonly atCourt: boolean;
+  /** The clerk’s pass is in Arman’s sash. */
+  readonly hasPass: boolean;
 }
 
 export class Steps {
@@ -63,12 +76,20 @@ export class Steps {
   reset(): void {
     this.reached = 0;
   }
+
+  /** Back to how far a checkpoint had got. */
+  rewind(step: StepId): void {
+    this.reached = Math.max(0, BEFORE.indexOf(step));
+  }
 }
 
-function stepAt({ at, overlooked }: Facts): StepId {
+function stepAt({ at, overlooked, marked, atCourt, hasPass }: Facts): StepId {
+  if (!hasPass) {
+    if (atCourt) return 'courtyard';
+    if (marked) return 'follow';
+    return overlooked || onTheRoad(at) ? 'clerk' : 'overlook';
+  }
   if (inPalace(at)) return 'strike';
   if (insideWalls(at)) return 'palace';
-  if (onTheMaidan(at)) return 'enter';
-  if (overlooked || onTheRoad(at)) return 'approach';
-  return 'overlook';
+  return onTheMaidan(at) ? 'enter' : 'approach';
 }

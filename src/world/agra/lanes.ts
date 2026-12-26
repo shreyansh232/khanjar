@@ -8,7 +8,8 @@ import { createRng, hashSeed, pick, range, type Rng } from '../rand';
 import { UNIT_BOX, UNIT_CYLINDER } from '../shapes';
 import { STONE, type CityKit } from './cityKit';
 import { AGRA_HOUSES, DISTRICTS } from './districts';
-import { PIPAL, WELL } from './mohalla';
+import { COURT_BALES, PIPAL, WELL } from './mohalla';
+import { bales } from './nakhasGoods';
 import { pitch, treeSeat } from './square';
 import type { TreeSpec } from './trees';
 import { OUTWARD, footprint, type House, type Rect, type Side } from './types';
@@ -48,6 +49,8 @@ export function addLanes(kit: CityKit): void {
   treeSeat(kit, ...PIPAL);
   shrine(kit, PIPAL[0] - 2.6, PIPAL[1] - 0.4);
   for (const [from, to, y] of ROPES) rope(kit, from, to, y);
+  const cotton = createRng(1663);
+  for (const [x, z, abreast, layers] of COURT_BALES) bales(kit, x, z, [abreast, 1], layers, cotton);
   const rng = createRng(1662);
   WALL_TRADERS.forEach(([x, z, w, d], i) => pitch(kit, x, z, w, d, i * 5 + 1, rng));
   for (const { id, paths } of DISTRICTS) {

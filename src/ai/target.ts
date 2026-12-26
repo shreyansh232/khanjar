@@ -25,6 +25,8 @@ export interface TargetView {
   readonly position: Vector3;
   readonly alive: boolean;
   readonly fleeing: boolean;
+  /** He has come to his desk (before the contract has got that far he is not to be found). */
+  readonly present: boolean;
   /** His body in the scene, for cutscene framing (read only). */
   readonly character: Character;
   /** After a cutscene borrowed his body: back to what he was doing. */
@@ -46,6 +48,7 @@ export class Target implements TargetView {
   /** Seconds spent so far looking at whoever is in the way. */
   private balked = 0;
   private readonly shoved: Shovable;
+  private here = true;
 
   /** `loop` is his rounds; `refuge` the places he runs to when he sees a fight; he pauses at `pauseAt` waypoints. */
   constructor(
@@ -64,6 +67,12 @@ export class Target implements TargetView {
   get alive(): boolean { return this.body.alive; }
   get fleeing(): boolean { return this.flight.goal !== null; }
   get character(): Character { return this.body.character; }
+  get present(): boolean { return this.here; }
+  set present(here: boolean) {
+    if (here === this.here) return;
+    this.here = here;
+    this.body.character.root.visible = here;
+  }
 
   /** Struck down: plays the death and stays where he fell. */
   kill(): void {
@@ -84,6 +93,7 @@ export class Target implements TargetView {
   }
 
   update(dt: number, guards: readonly Guard[], player: Player): void {
+    if (!this.present) return;
     if (this.body.alive) {
       const wasFleeing = this.flight.goal !== null;
       this.flight.update(dt, this.fleeArrived, this.seesChase(guards, player), player.position);

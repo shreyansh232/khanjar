@@ -14,15 +14,17 @@ export class FlowHud {
   private readonly advice = element('span', '');
   private readonly lesson = element('p', 'kh-lesson kh-hidden');
   private readonly step = element('p', 'kh-step kh-hidden');
+  private readonly slip = element('p', 'kh-slip kh-hidden');
   private shownLine: string | null = null;
   private shownLesson: string | null = null;
+  private shownNote: string | null = null;
   private stepTimer = 0;
 
   constructor() {
     this.overheard.append(this.speaker, this.words);
     this.lesson.append(this.keys, this.advice);
     this.root.setAttribute('aria-live', 'polite');
-    this.root.append(this.step, this.lesson, this.overheard);
+    this.root.append(this.step, this.slip, this.lesson, this.overheard);
     document.body.append(this.root);
   }
 
@@ -47,6 +49,14 @@ export class FlowHud {
     this.advice.textContent = lesson.text;
   }
 
+  /** A slip of paper in Arman's hand, or none. */
+  note(text: string | null): void {
+    if (text === this.shownNote) return;
+    this.shownNote = text;
+    this.slip.classList.toggle('kh-hidden', !text);
+    if (text) this.slip.textContent = text;
+  }
+
   /** Names a new step of the contract, then leaves it to the card in the corner. */
   announce(title: string): void {
     this.step.textContent = title;
@@ -58,6 +68,7 @@ export class FlowHud {
   clear(): void {
     this.hear(null);
     this.teach(null);
+    this.note(null);
     window.clearTimeout(this.stepTimer);
     this.step.classList.add('kh-hidden');
   }

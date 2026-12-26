@@ -39,7 +39,11 @@ async function film(scene, place, [x, y, z], how = 'strike', front = false) {
     const { events } = await import('/src/core/events.ts');
     const { sightAround, faceOf, headless, onShow, pastOthers } = await import('/e2e/tools/sightline.ts');
     if (story.playing) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+    // Mukund is at home only to a man with the clerk's pass, whose own scene is not being filmed.
+    mission.trail.restore({ ...mission.trail.snapshot(), taken: true });
+    if (!story.seen.includes('seal')) story.seen.push('seal');
     mission.target.reset();
+    mission.target.present = true;
     const floor = collision.groundAt(x, z, y + 0.3);
     mission.target.position.set(x, floor, z);
     // Arman a step away on open floor, facing him.

@@ -11,6 +11,7 @@ import { KATRA_TREES } from './katra';
 import { fromWays, LANE_PIPAL, vacant } from './lanes';
 import { mansionPlants } from './mansion';
 import { MARBLE_TREES } from './marbleYard';
+import { CLERK_COURT } from './mohalla';
 import { NAKHAS_TREES } from './nakhas';
 import { SARAI_TREES } from './sarai';
 import { SQUARE_TREES } from './square';
@@ -36,10 +37,15 @@ export function addGreenery(kit: CityKit): void {
   const named = [
     ...SQUARE_TREES, ...mansionPlants(), ...NAKHAS_TREES, ...MARBLE_TREES, ...SARAI_TREES, ...KATRA_TREES, ...gardenTrees(), ...FIELD_TREES, LANE_PIPAL, GHAT_PIPAL,
   ];
-  const yards = yardTrees(kit, LIVED_IN, APART.lived, named);
+  // What happens in the clerk’s courtyard must be seen from its roofs.
+  const yards = yardTrees(kit, LIVED_IN, APART.lived, named).filter((t) => !within(CLERK_COURT, t));
   const planted = [...named, ...yards, ...yardTrees(kit, WORKED, APART.worked, named)];
   kit.plants.push(...planted);
   for (const t of planted) if (t.h > TREE) trunk(kit, t);
+}
+
+function within([x0, z0, x1, z1]: Rect, { x, z }: TreeSpec): boolean {
+  return x > x0 && x < x1 && z > z0 && z < z1;
 }
 
 function trunk(kit: CityKit, { species, x, z, h }: TreeSpec): void {

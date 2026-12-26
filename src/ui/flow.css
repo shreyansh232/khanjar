@@ -9,6 +9,15 @@
 .kh-overheard-who { display: block; font-family: var(--caps); font-size: 14px; letter-spacing: 0.2em; color: var(--gold-bright); }
 .kh-overheard-words { font-style: italic; }
 
+/* Dayaram's slip: a torn strip of paper, written small. */
+.kh-slip {
+  position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%) rotate(-1.2deg); margin: 0; width: max-content;
+  max-width: min(520px, 70vw); padding: 14px 26px 16px; text-align: center; font: italic 600 20px/1.35 var(--serif); color: var(--ink);
+  background: linear-gradient(175deg, #efe3c4, #dcc99c); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  clip-path: polygon(0 6%, 4% 0, 33% 3%, 62% 0, 96% 4%, 100% 0, 99% 93%, 94% 100%, 61% 96%, 30% 100%, 3% 95%, 0 100%);
+  animation: kh-rise 0.3s ease-out;
+}
+
 .kh-lesson {
   position: absolute; left: 22px; bottom: 150px; margin: 0; max-width: 330px; padding: 8px 16px 9px 12px;
   display: flex; align-items: center; gap: 10px; color: var(--paper); font-size: 19px; line-height: 1.25;
@@ -35,4 +44,4 @@
 .kh-again:focus-visible { outline: 2px solid var(--lapis); outline-offset: 3px; }
 
 @media (max-width: 640px) { .kh-lesson { bottom: 120px; max-width: 70vw; } }
-@media (prefers-reduced-motion: reduce) { .kh-overheard, .kh-lesson, .kh-step { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .kh-overheard, .kh-lesson, .kh-step, .kh-slip { animation: none; } }

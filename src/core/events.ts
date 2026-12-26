@@ -83,7 +83,7 @@ export interface GameEvents {
 }
 
 /** The in-engine scenes: the opening, the pigeon over the qila, meeting the mark, his last words, and the report at the safehouse. */
-export type CutsceneId = 'prologue' | 'pigeon' | 'target' | 'kill' | 'ending';
+export type CutsceneId = 'prologue' | 'pigeon' | 'seal' | 'target' | 'kill' | 'ending';
 /** How a kill happened, for presentation (sound, camera). */
 export type KillKind = 'stealth' | 'drop' | 'strike' | 'counter' | 'finisher' | 'streak';
 export type Archetype = 'regular' | 'brute' | 'agile' | 'archer';

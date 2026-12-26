@@ -61,7 +61,7 @@ function heaps(kit: CityKit, rng: Rng): void {
 }
 
 /** Pressed cotton in sacking, roped twice round, stacked with the top layer set back. */
-function bales(kit: CityKit, x: number, z: number, [across, deep]: readonly [number, number], layers: number, rng: Rng): void {
+export function bales(kit: CityKit, x: number, z: number, [across, deep]: readonly [number, number], layers: number, rng: Rng): void {
   const [w, h, d] = [1.15, 0.72, 0.8];
   for (let layer = 0; layer < layers; layer++) {
     const n = across - layer;

@@ -68,10 +68,22 @@ try {
   await game.shot('f02-overlook.png');
   check('the basket on the roof offers the pigeon', /pigeon/i.test(offer.action ?? ''), offer.action);
   await page.keyboard.press('KeyE');
-  const flown = await hear((s) => s.step === 'approach', 2);
-  check('what she sees moves the contract on, to the west road', flown.step === 'approach' && /west road/.test(flown.objective ?? ''), flown);
+  const flown = await hear((s) => s.step === 'clerk', 2);
+  check('what she sees moves the contract on, to the man who writes the passes', flown.step === 'clerk' && /clerk writes the passes/.test(flown.objective ?? ''), flown);
   await game.waitGame(2.4);
   check('a quiet moment on the roof is kept as a checkpoint', (await said()).checkpoint === 'the high roof', await said());
+
+  // --- The clerk’s pass, taken the short way: following him has a suite of its own (clerk.e2e) ------------------------------
+  await run(() => {
+    const { mission, player } = window.__khanjar;
+    const { body } = mission.trail.kesho;
+    body.kill();
+    player.teleport(body.position.x + 1, 0, body.position.z, -Math.PI / 2);
+  });
+  await game.waitGame(0.4);
+  await page.keyboard.press('KeyE');
+  const carrying = await hear((s) => s.step === 'approach', 4);
+  check('with the pass off the clerk, the west road', carrying.step === 'approach' && /west road/.test(carrying.objective ?? ''), carrying);
 
   // --- The maidan: something overheard --------------------------------------------------------------------------------
   await at(-56.5, 0, 11, Math.PI / -3);
@@ -161,7 +173,7 @@ try {
   await game.waitGame(0.3);
   await game.holdUntil(['KeyW'], (s) => s.z < -32, 9);
   const outside = await hear((s) => s.step === 'home', 2);
-  check('outside the walls, the way home is what is left', outside.step === 'home' && /safehouse/.test(outside.objective ?? ''), outside.objective);
+  check('outside the walls, the way home is what is left', outside.step === 'home' && /Lose them\. Do not lead them home\./.test(outside.objective ?? ''), outside.objective);
   await at(22, 7.2, 34, NORTH);
   await game.waitState('complete', 4000);
   await game.waitGame(0.3);
@@ -174,11 +186,12 @@ try {
   await game.waitState('stalk', 4000);
   await game.waitGame(0.3);
   const next = await said();
-  check('the second time, he already knows the qila and how to walk', next.step === 'approach' && !/Walk\./.test(next.lesson ?? ''), next);
+  check('the second time, he already knows the qila and how to walk', next.step === 'clerk' && !/Walk\./.test(next.lesson ?? ''), next);
   // --- The way out on his own feet: guards see, he can be cut down ------------------------------------------------------
   // Both faults are possible: a fort that is all on him the moment Mukund falls, and one that lets him stroll home.
   for (const [how, witnessed, exit] of [['unseen', false, { x: -66, z: 0 }], ['seen', true, { x: -103.5, z: -33 }]]) {
     await game.restart();
+    await game.givePass();
     await game.setInvulnerable(true, { blind: false });
     await run((witnessed) => {
       const { mission: { target, guards }, player } = window.__khanjar;

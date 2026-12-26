@@ -1,11 +1,11 @@
 // What the player is taught, and when: one short prompt at the moment it is useful, gone as soon as he has done it, and
 // never again once learned (kept between visits). Pure apart from the store it is given.
 
-export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide' | 'sneak';
+export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide' | 'shadow' | 'sneak';
 
 /** What the lessons need to know about this moment. */
 export interface Moment {
-  /** Metres walked, and run over the roofs, so far. */
+  /** Metres walked, and free-run over the roofs, so far. */
   readonly walked: number;
   readonly roofRun: number;
   /** Seconds spent unnoticed among people. */
@@ -18,6 +18,8 @@ export interface Moment {
   /** A guard is making up his mind; hunters have lost the trail. */
   readonly watched: boolean;
   readonly hunted: boolean;
+  /** The man he is following is making up his mind about him. */
+  readonly doubted: boolean;
   /** A man worth striking is at arm's length: never a passer-by. */
   readonly strikeReady: boolean;
   readonly struck: boolean;
@@ -32,7 +34,12 @@ export interface Lesson {
   readonly text: string;
   readonly when: (m: Moment) => boolean;
   readonly learned: (m: Moment) => boolean;
+  /** Nothing to unlearn until it has been said: its trouble merely being over teaches nothing. */
+  readonly onlyOnceShown?: true;
 }
+
+/** So far over the roofs with the keys held, and he has the way of it, m. */
+const FREE_RUN = 9;
 
 /** In order of teaching: the first one that applies is the one shown. */
 export const LESSONS: readonly Lesson[] = [
@@ -42,7 +49,11 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'hide', keys: [], text: 'Break his line of sight and keep walking. He goes to where he last saw you.',
-    when: (m) => m.hunted && !m.inFight, learned: (m) => !m.hunted && !m.inFight,
+    when: (m) => m.hunted && !m.inFight, learned: (m) => !m.hunted && !m.inFight, onlyOnceShown: true,
+  },
+  {
+    id: 'shadow', keys: [], text: 'He is looking. Get among people, behind a wall or up on a roof.',
+    when: (m) => m.doubted, learned: (m) => !m.doubted, onlyOnceShown: true,
   },
   {
     id: 'strike', keys: ['E'], text: 'Behind him, unseen: one strike is enough.',
@@ -59,11 +70,12 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'climb', keys: ['Shift', 'Space'], text: 'Hold both and run at a wall to climb it.',
-    when: (m) => m.opening, learned: (m) => m.onRoof,
+    // Said again to a man who has fallen off before he could free-run.
+    when: (m) => m.opening && !m.onRoof, learned: (m) => m.roofRun > FREE_RUN,
   },
   {
     id: 'freerun', keys: ['Shift', 'Space'], text: 'Keep holding them: he takes the gaps himself.',
-    when: (m) => m.opening && m.onRoof, learned: (m) => m.roofRun > 9,
+    when: (m) => m.opening && m.onRoof, learned: (m) => m.roofRun > FREE_RUN,
   },
 ];
 
@@ -83,7 +95,7 @@ export class Lessons {
       if (this.known.has(lesson.id) || !lesson.learned(moment)) continue;
       // Being taught it, or plainly able to do it already.
       if (lesson !== this.showing && !lesson.when(moment) && !moment.opening) continue;
-      if (lesson.id === 'hide' && lesson !== this.showing) continue; // nothing to unlearn while nobody hunts
+      if (lesson.onlyOnceShown && lesson !== this.showing) continue;
       this.learn(lesson.id);
     }
     this.showing = LESSONS.find((l) => !this.known.has(l.id) && l.when(moment)) ?? null;

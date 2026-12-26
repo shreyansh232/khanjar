@@ -2,10 +2,15 @@
 // Pelsaert: houses "hollow squares" with a court; Bernier: lanes narrow and crooked. The bazaar street runs into it
 // from the north, jogs twice and comes out among the gardens. Compass: see types.ts.
 import type { Vec2 } from '../layout';
-import { house, type Gathering, type Haveli, type House } from './types';
+import { house, type Gathering, type Haveli, type House, type Rect } from './types';
 
 export const WELL: Vec2 = [-34, -70];
 export const PIPAL: Vec2 = [-40, -73.5];
+
+/** The yard of hv-merchant, where the clerk of the first contract meets his runner: no tree roofs it over. */
+export const CLERK_COURT: Rect = [-27, -95, -18.5, -86.5];
+/** Pressed cotton in that yard, [x, z, abreast, layers]: a stack to stand behind, and one bale to sit on. */
+export const COURT_BALES: readonly (readonly [number, number, number, number])[] = [[-25.3, -88.4, 3, 3], [-25.9, -92.8, 1, 1]];
 
 export const MOHALLA_HOUSES: readonly House[] = [
   // West of the lane's first stretch.
@@ -62,5 +67,5 @@ export const MOHALLA_GATHERINGS: readonly Gathering[] = [
   { at: [-30.5, -67.5], count: 4, radius: 0.8 },
   { at: [-37, -76.5], count: 3, radius: 0.75 },
   { at: [1.5, -76], count: 3, radius: 0.75 },
-  { at: [-23, -90.5], count: 3, radius: 0.8 },
+  { at: [-16.5, -72], count: 3, radius: 0.8 },
 ];

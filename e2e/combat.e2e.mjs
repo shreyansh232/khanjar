@@ -287,6 +287,7 @@ try {
 
   // A guard is after him, too far off to strike, and the mark stands at arm's length: the strike is the mark's.
   await fresh();
+  await game.givePass();
   await faceOff(0, { gap: 6 });
   await run(() => {
     const { guards, target } = window.__khanjar.mission;
@@ -305,6 +306,7 @@ try {
 
   // A guard at two metres does not take the strike from the mark a metre in front: prompt and E are both the mark's.
   await fresh();
+  await game.givePass();
   await faceOff(0, { passive: true });
   const between = await run(() => new Promise((done) => {
     const { player, mission } = window.__khanjar;
