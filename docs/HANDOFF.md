@@ -67,7 +67,8 @@ step one at a time, a guard gathers himself before a blow; hit times as they wer
 wind-up is slight from behind. **Step B, hits that show where they land, is built** (2026-12-26): four reactions (head,
 body, leg, blade) with a step to catch himself, laid over whatever he does; cuts turned onto the spot, blades meet within 3 cm on a block or a parry. Planned by hand, none captured.
 Weak: Arman's own arm hardly gives on a block; from behind his back hides where the blades meet. Films: `films-2026-12-26/fights-hits/`. A man seized for a kill that never lands is let go.
-Step C, killing blows for two bodies, is being built on `agent/fights`. The library's three sword takes are too slow to use.
+Step C, killing blows for two bodies, is begun and paused on `agent/fights` (8d440cb, its FIGHTS.md says how far): on 2026-12-27 the user asked for one task at a time, and the
+mission comes first. The library's three sword takes are too slow to use.
 Weight shifts and steps during wind-ups, guards who circle, killing blows staged for two bodies (both placed, then one timeline), hits that show where they land.
 Lengths wanted: a duel 3.5 to 6 s (2.6 now), three guards 9 to 14 s (6.8 now).
 
