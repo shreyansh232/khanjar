@@ -2,7 +2,7 @@
 
 Everything here is **CC0 1.0 Universal** (public domain, https://creativecommons.org/publicdomain/zero/1.0/), except two
 kinds of motion in `animations.glb` credited below: the walking and side-stepping gaits from **100STYLE** (CC BY 4.0), and
-the climbing, starting, stopping and vaulting clips, and the arms and trunk of the forward gaits, from the **CMU Graphics Lab
+the climbing, starting, stopping, vaulting and fighting-stance clips, and the arms and trunk of the forward gaits, from the **CMU Graphics Lab
 Motion Capture Database** (free to use, also commercially; acknowledgement asked for). Attribution is not required for the rest; it is given here gladly.
 
 ## People
@@ -39,5 +39,6 @@ By **Quaternius** (https://quaternius.com) unless the row says otherwise. Suppor
 | `animations.glb` | **CMU Graphics Lab Motion Capture Database**, as above | `104_54.bvh`, `16_57.bvh`, `127_20.bvh`, `16_33.bvh` | Changed: one start and three stops cut out, retargeted to this skeleton, the travel taken out, standing feet held on their spots, and the stops mirrored: `Start_Run`, `Stop_Run`, `Stop_Sprint`, `Stop_Walk` and the `_Mirrored` three. |
 | `animations.glb` | **CMU Graphics Lab Motion Capture Database**, as above | `127_28.bvh` | Changed: one running jump over an obstacle cut out, retargeted to this skeleton, its travel and its rise taken out, and mirrored: `Vault_R`, `Vault_L`. `Vault_Hand_R` and `Vault_Hand_L` are the same leap **banked onto one side by hand**, so that a hand reaches the top: the library has no recording of that. |
 | `animations.glb` | **CMU Graphics Lab Motion Capture Database**, as above | `08_01.bvh`, `104_57.bvh` | Changed: one stride of each cut out, retargeted to this skeleton, made to loop and alike on both sides, the arms' swing and carriage adjusted, and put on the trunk, arms and head of `Walk_Fwd`, `Jog_Slow_Fwd`, `Jog_Fwd_Loop` and `Sprint_Loop`; their legs are as above. |
+| `animations.glb` | **CMU Graphics Lab Motion Capture Database**, as above | `15_13.bvh` | Changed: a span of a man boxing cut out, retargeted to this skeleton (hips, legs, trunk and head only; the off arm is **posed by hand**), turned, calmed, made to loop and its feet held on their spots: `Fight_Stance`. `Fight_Gather` and `Fight_Gather_Back` are **planned by hand** on that stance, taking from one of his punches only when and how far the weight, hips and shoulders go. |
 
 "The data used in this project was obtained from mocap.cs.cmu.edu.  The database was created with funding from NSF EIA-0196217."

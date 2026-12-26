@@ -19,7 +19,8 @@ export type ClipName =
   | 'Hang_Loop' | 'Hang_Free_Loop' | 'Reach_Up_R' | 'Reach_Up_L'
   | 'Shimmy_R' | 'Shimmy_L' | 'Shimmy_Free_R' | 'Shimmy_Free_L'
   | 'Start_Run' | 'Stop_Run' | 'Stop_Run_Mirrored' | 'Stop_Sprint' | 'Stop_Sprint_Mirrored' | 'Stop_Walk' | 'Stop_Walk_Mirrored'
-  | 'Vault_R' | 'Vault_L' | 'Vault_Hand_R' | 'Vault_Hand_L';
+  | 'Vault_R' | 'Vault_L' | 'Vault_Hand_R' | 'Vault_Hand_L'
+  | 'Fight_Stance' | 'Fight_Gather' | 'Fight_Gather_Back';
 
 export interface Variant {
   readonly person: PersonId;
