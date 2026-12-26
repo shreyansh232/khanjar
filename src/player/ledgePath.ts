@@ -1,5 +1,5 @@
-// Paths the body takes between holds: a plain smooth move, pulling up onto (or lowering off) the
-// chhajja around its lip, and the mantle over the parapet. Pure curves, unit-tested.
+// Paths the body takes between holds: a plain smooth move, and pulling up onto (or lowering off) the chhajja around its
+// lip. Pure curves, unit-tested.
 import { Vector3 } from 'three';
 import { SHELF_TOP, bodyOutOf } from '../world/ledgeRows';
 import { facePoint, type LedgeFace, uOf } from '../world/ledges';
@@ -40,25 +40,8 @@ function outOf(face: LedgeFace, p: Vector3): number {
   return (p.x - face.origin.x) * face.normal.x + (p.z - face.origin.z) * face.normal.z;
 }
 
-/** Feet must clear the parapet (a 0.2 m band plus 0.12 m merlons) by this much while going over. */
-const PARAPET_CLEARANCE = 0.4;
 /** He stands on the roof this far in from the wall's face, m. */
 export const ROOF_INSET = 0.7;
-
-/**
- * Mantle over the parapet: pull straight up until the soles clear it, swing in over it, then settle
- * onto the roof. `t` runs 0 → 1.
- */
-export function mantlePath(face: LedgeFace, u: number, t: number): Vector3 {
-  const row = face.rows[face.rows.length - 1];
-  const outside = bodyOutOf(row);
-  const rise = ramp(t, 0, 0.5);
-  const over = ramp(t, 0.4, 0.8);
-  const settle = ramp(t, 0.65, 1);
-  const y = row.feet + (face.top + PARAPET_CLEARANCE - row.feet) * rise - PARAPET_CLEARANCE * settle;
-  const p = facePoint(face, u, y, outside + (-ROOF_INSET - outside) * over);
-  return new Vector3(p.x, p.y, p.z);
-}
 
 /** Top of the parapet band, where the hands grip while mantling. */
 export const PARAPET_GRIP = { rise: 0.2, out: -0.1 } as const;

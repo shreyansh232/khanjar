@@ -17,18 +17,18 @@ python3 -I tools/clips/build.py <folder with the sources> public/assets/characte
 
 Python 3.12.4, numpy 2.3.5. No other package.
 
-The sources are not in the project. Put these twenty-one files into one folder; the tool checks that they are the right ones.
+The sources are not in the project. Put these twenty-two files into one folder; the tool checks that they are the right ones.
 
 | File | From | Licence |
 |---|---|---|
 | `animations.base.glb` | This project's history: `git show 885f7b3:public/assets/characters/animations.glb > animations.base.glb`. It holds clips of Quaternius's Universal Animation Library and Universal Animation Library 2, converted to glTF without root motion. | CC0 1.0 |
 | `UAL2_Standard.glb` | Universal Animation Library 2 [Standard] by Quaternius, https://quaternius.itch.io/universal-animation-library-2, in the folder `Unreal-Godot/`. Used: `Sword_Regular_A_Rec`, `Sword_Regular_B_Rec`. | CC0 1.0 |
 | `Neutral_FW.bvh`, `Neutral_FR.bvh`, `Neutral_BW.bvh`, `Neutral_BR.bvh`, `Neutral_SW.bvh`, `Neutral_SR.bvh` | 100STYLE by Ian Mason, Sebastian Starke and Taku Komura, https://zenodo.org/records/8127870, in `100STYLE.zip`, folder `100STYLE/Neutral/` | CC BY 4.0 |
-| `01_06.bvh`, `01_12.bvh`, `01_14.bvh` | CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu, subject 1 ("playground"), in Bruce Hahne's BVH conversion (120 frames a second), https://sites.google.com/a/cgspeed.com/cgspeed/motion-capture | Free to use, also commercially; acknowledgement asked for (see `ATTRIBUTION.md`) |
+| `01_02.bvh`, `01_06.bvh`, `01_12.bvh`, `01_14.bvh` | CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu, subject 1 ("playground"), in Bruce Hahne's BVH conversion (120 frames a second), https://sites.google.com/a/cgspeed.com/cgspeed/motion-capture | Free to use, also commercially; acknowledgement asked for (see `ATTRIBUTION.md`) |
 | `104_54.bvh`, `16_57.bvh`, `127_20.bvh`, `127_24.bvh`, `127_28.bvh`, `139_33.bvh`, `139_34.bvh`, `16_33.bvh`, `08_01.bvh`, `104_57.bvh` | The same database, subjects 08, 16, 104, 127 and 139 (the same files at https://github.com/una-dinosauria/cmu-mocap, under `data/`) | The same |
 
 Which source each clip comes from is in `GAITS` and `CUTS` at the top of `build.py` and, for the climbing clips, at the
-top of `climb.py` and, for the starts and stops, of `ground.py`, for the vaults of `over.py`, for the roll of
+top of `climb.py` and `top.py` and, for the starts and stops, of `ground.py`, for the vaults of `over.py`, for the roll of
 `roll.py`, for the creeping of `sneak.py` and, for the arms of the forward gaits, of `swing.py`,
 with the span cut out of each take; credits for the shipped file are in
 `public/assets/characters/ATTRIBUTION.md`.
@@ -39,7 +39,10 @@ and feet put on the game's holds. The reach is only partly his: the rise, and wh
 planned in `push.py`; from the capture come the turning of trunk and head, its time stretched to that plan, and a share of
 the sway of his hips. The step sideways is planned in `shimmy.py`: there is no recording of a man going along a ledge,
 so its travel, hands and feet are ours, and from one swing of the captured man, played faster and smaller, come the
-movement of his hips and the turns of trunk, head and hanging legs. The vaults are a captured running jump with its rise
+movement of his hips and the turns of trunk, head and hanging legs. A reach down is the reach up taken backwards with
+the head turned to look down. The way over the top (`top.py`) is planned on the game's parapet, hips, hands and feet; from
+the capture comes only how a man's trunk lies as he presses himself up on straight arms; letting himself down over the
+edge is the same backwards. The vaults are a captured running jump with its rise
 taken out (the game lifts him as high as the thing stands); for a high one the leap is banked onto one side in `over.py`,
 which is planned: there is no recording of a man going over something with a hand on it.
 

@@ -55,6 +55,11 @@ const alongChhajja = (key) => ({
   release: (p) => p.position.y > 1.4, during: changeKeys({ 3: { press: [key] }, 10: { lift: [key] } }),
 });
 
+const lower = {
+  ...base, setup: (g) => g.run(() => window.__khanjar.player.teleport(-5.2, 7, -20, Math.PI / 2)), still: true,
+  keys: ['ShiftLeft', 'KeyW', 'KeyC'], lead: 0.1, cols: 6, width: 320, lookUp: 1.0, distance: 4.5,
+};
+
 export const CLIMB_SCENARIOS = {
   /** One reach up to a string course, then the keys are let go and he hangs there. */
   ...views('wallhang', { ...bigWall, frames: 18, release: (p) => p.position.y > 3.5 }),
@@ -73,6 +78,8 @@ export const CLIMB_SCENARIOS = {
     from: null, lead: 0.25, frames: 24, cols: 8, release: (p) => p.position.y > 3.5,
     during: changeKeys({ 12: { press: ['KeyD'] }, 15: { lift: ['KeyD'] }, 17: { press: ['KeyC'] }, 18: { lift: ['KeyC'] } }),
   }),
+  /** From the top course over the parapet, and standing on the roof. */
+  ...views('overtop', { ...bigWall, setup: street, from: (p) => p.position.y > 5.7, step: 0.08, frames: 28, view: 3.3, distance: 4.5 }),
   /** On a stall's awning: standing by the house, a walk to its lip, and back. */
   awning: {
     ...base, setup: (g) => g.run(() => window.__khanjar.player.teleport(-3.8, 3, -24, -Math.PI / 2)), still: true,
@@ -95,8 +102,9 @@ export const CLIMB_SCENARIOS = {
   ...views('hangband', { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 2.1, lookUp: 1.4, width: 300,
     during: async (g, i) => { if (i === 0) for (const k of ['KeyW', 'Space']) await g.page.keyboard.up(k); } }),
   /** Free-run down: Shift + C walking off the roof edge lowers over the parapet into a hang, then climbs down. */
-  lower: { ...base, setup: (g) => g.run(() => window.__khanjar.player.teleport(-5.2, 7, -20, Math.PI / 2)),
-    keys: ['ShiftLeft', 'KeyW', 'KeyC'], lead: 0.1, cols: 6, width: 320, lookUp: 1.0, distance: 4.5 },
+  lower,
+  /** The same from out over the street: his back, once he has turned to the wall. */
+  'lower-back': { ...lower, side: 0 },
   /** Hanging on the lintel course left of the balcony: D + Space leaps the gap to the far run. */
   leap: { ...base, distance: 6.5, cols: 6, width: 320, lookUp: 1.4, setup: (g) => facing(g, { pick: balconyFace, u: 'beforeBalcony', dist: 1.2 }),
     keys: ['KeyW', 'Space', 'ShiftLeft'], lead: 1.45,

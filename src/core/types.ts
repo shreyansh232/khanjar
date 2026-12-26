@@ -12,10 +12,10 @@ export type AnimName = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'climb' | 'ha
 export type VaultAnim = 'vaultR' | 'vaultL' | 'vaultHandR' | 'vaultHandL';
 /**
  * `land` takes the weight of a hard landing: down on the knees and up again; `sneak` creeps. On a wall, `hangFree` hangs
- * with the legs below him (under a deep eave), `reachUpR` / `reachUpL` climb one hold up, that hand leading, and
- * `shimmy…` take a step along the ledge to his right or left.
+ * with the legs below him (under a deep eave), `reachUpR` / `reachUpL` climb one hold up, that hand leading (`reachDown…` one down), `mantle`
+ * takes him over the top (`lowerOver` back again), and `shimmy…` take a step along the ledge to his right or left.
  */
-export type MoveAnim = 'land' | 'sneak' | 'hangFree' | 'reachUpR' | 'reachUpL' | ShimmyAnim;
+export type MoveAnim = 'land' | 'sneak' | 'hangFree' | 'reachUpR' | 'reachUpL' | 'reachDownR' | 'reachDownL' | 'mantle' | 'lowerOver' | ShimmyAnim;
 export type ShimmyAnim = 'shimmyR' | 'shimmyL' | 'shimmyFreeR' | 'shimmyFreeL';
 /** Captured starts and stops, shown by the ground covered. A `Mirrored` one comes down on the other foot. */
 export type GroundAnim = 'startRun' | 'stopRun' | 'stopRunMirrored' | 'stopSprint' | 'stopSprintMirrored'
@@ -45,6 +45,8 @@ export type LimbTargets = Partial<Record<'handL' | 'handR' | 'footL' | 'footR', 
   share?: Partial<Record<'handL' | 'handR' | 'footL' | 'footR', number>>;
   /** Limbs given a share are that far on their points at once: the move times its holds itself. */
   firm?: boolean;
+  /** The clip has the bend of elbow and knee and the turn of hand and sole: a pin only moves their ends. */
+  posed?: boolean;
   /** A cut that lands is turned this much (0..1) onto the man in front of him. */
   aimed?: number;
   /**

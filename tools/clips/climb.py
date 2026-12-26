@@ -2,6 +2,7 @@
 import hang
 import reach
 import shimmy
+import top
 from body import Hero
 from cmu import Take
 from skeleton import Rig
@@ -11,6 +12,7 @@ TAKES = {
     '01_06.bvh': '8882922f6d51ab25cf7c44ac31e23ad21b5deaebc3332c74b01e2a61cb751b1a',
     '01_12.bvh': '90f247374acd8f39b2fd41fa6da689f1180600825347e5e7c3e133434c6c07e5',
     '01_14.bvh': '2cc06d975654001fd63aa8f0e17d41c3171dcbd653bde8b61dc45ea0ea3b5553',
+    **top.TAKES,
 }
 # What each clip is made of: take, from, to (s), and how long the clip lasts (s).
 BRACED = ('01_06', 7.3, 10.5, 3.2)
@@ -41,8 +43,15 @@ def climb_clips(sources, hero_path, clip_rig):
     for clip, body in (('Reach_Up_R', right), ('Reach_Up_L', right.mirrored())):
         reach.join_ends(body, bodies['Hang_Loop'])
         bodies[clip] = body
+    # Climbing down is the reach backwards; named by the hand that goes first, which going up went last.
+    down = reach.going_down(right, bodies['Hang_Loop'])
+    for clip, body in (('Reach_Down_L', down), ('Reach_Down_R', down.mirrored())):
+        reach.join_ends(body, bodies['Hang_Loop'], 3)
+        bodies[clip] = body
     name, *cut = SHIMMY
     steps, pace = shimmy.shimmy_clips(hero, takes[name], braced, loose, *cut)
     bodies.update(steps)
-    clips = {clip: (*body.on(clip_rig), 1 / hang.FPS) for clip, body in bodies.items()}
-    return clips, {'REACH_UP.R': timing, 'SHIMMY.L': pace}
+    # The reaches down have every other frame of the reaches up.
+    clips = {clip: (*body.on(clip_rig), (2 if clip.startswith('Reach_Down') else 1) / hang.FPS) for clip, body in bodies.items()}
+    over, mantle = top.top_clips(sources, hero, clip_rig, bodies['Hang_Loop'])
+    return {**clips, **over}, {'REACH_UP.R': timing, 'SHIMMY.L': pace, 'MANTLE': mantle.entry()}
