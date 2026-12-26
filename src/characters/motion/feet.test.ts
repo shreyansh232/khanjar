@@ -172,4 +172,29 @@ describe('Feet', () => {
     expect(ball('l').z).toBeCloseTo(way + 0.14, 1);
     expect(ball('l').y).toBeLessThan(0.05);
   });
+
+  it('steps as a fighter does: a foot that stands stays put while he goes over the ground', () => {
+    const { root, feet, pose } = legs();
+    const landings: string[] = [];
+    feet.stepped = (foot) => landings.push(foot);
+    const balls = ['ball_l', 'ball_r'].map((n) => root.getObjectByName(n)!);
+    const last = balls.map(() => new Vector3());
+    const drifted = [0, 0];
+    for (let i = 0; i < 150; i++) {
+      pose();
+      root.position.x = Math.min(Math.max(0, i - 30), 90) * (1.1 * DT);
+      root.updateMatrixWorld(true);
+      feet.plant(DT, FLAT, OPEN, SAME, true, i > 30 && i < 120 ? 1.1 : 0, null, true);
+      root.updateMatrixWorld(true);
+      balls.forEach((ball, k) => {
+        const at = ball.getWorldPosition(new Vector3());
+        if (i > 0 && Math.max(at.y, last[k].y) < BALL + 0.004) drifted[k] = Math.max(drifted[k], Math.hypot(at.x - last[k].x, at.z - last[k].z));
+        last[k].copy(at);
+      });
+    }
+    // Feet that only rode the body would have gone 1.8 cm a picture with it.
+    for (const drift of drifted) expect(drift).toBeLessThan(0.004);
+    expect(landings.length).toBeGreaterThanOrEqual(6);
+    for (const [k, x] of [[0, 0.1], [1, -0.1]]) expect(Math.abs(last[k].x - root.position.x - x)).toBeLessThan(0.18);
+  });
 });
