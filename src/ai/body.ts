@@ -4,6 +4,7 @@ import { Frustum, Matrix4, Sphere, Vector3, type Camera } from 'three';
 import { STEP_HEIGHT, type CollisionWorld } from '../core/collision';
 import type { AnimName, Character, CharacterRole, GameContext } from '../core/types';
 import { castsShadow, type LodState, lodStep, newLodState } from '../characters/animationLod';
+import type { Palette } from '../characters/dye';
 import { GroundContact } from '../characters/groundContact';
 import { distanceXZ, headingTo, turnToward, type P2 } from './geometry';
 import { stepToward } from './path';
@@ -49,11 +50,11 @@ export class Body {
   /** Moved along his own road by a script (a climb, a leap): nothing pulls him down meanwhile. */
   carried = false;
 
-  constructor(ctx: GameContext, role: Exclude<CharacterRole, 'player'>, seed: number) {
+  constructor(ctx: GameContext, role: Exclude<CharacterRole, 'player'>, seed: number, dyes?: Palette) {
     this.camera = ctx.camera;
     this.world = ctx.collision;
     this.lod = newLodState(seed % 4);
-    this.character = ctx.characters.create(role, seed);
+    this.character = ctx.characters.create(role, seed, dyes);
     this.path = new PathFollower(this.character.root.position);
     this.feet = new GroundContact(this.character, ctx.collision);
     ctx.scene.add(this.character.root);

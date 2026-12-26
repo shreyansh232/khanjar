@@ -1,6 +1,7 @@
 // Shared contracts between modules. Each area (world, characters, player, game)
 // implements one of these; main.ts wires them together.
 import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import type { Palette } from '../characters/dye';
 import type { CollisionWorld } from './collision';
 import type { Surface } from './events';
 import type { Input } from './input';
@@ -123,8 +124,8 @@ export interface Character {
 }
 
 export interface CharacterFactory {
-  /** `seed` picks a deterministic visual variant (clothes, colours, model). */
-  create(role: CharacterRole, seed: number): Character;
+  /** `seed` picks a deterministic visual variant (clothes, colours, model). `dyes`: pieces the story colours itself. */
+  create(role: CharacterRole, seed: number, dyes?: Palette): Character;
 }
 
 export type PlayerMode = 'ground' | 'air' | 'climb' | 'action' | 'dead';

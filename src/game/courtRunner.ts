@@ -9,6 +9,12 @@ import { COURT } from './clerkRoad';
 import { DYE, seedOf } from './cast';
 
 const LOOKS = seedOf({ person: 'man_dhoti', coat: DYE.ROSE, turban: DYE.INDIGO });
+/**
+ * Marigold on his head, back and waist. Arman goes in indigo and Kesho in red and white, and the man being chased must
+ * not be taken for either, nor be lost against a red wall.
+ */
+const MARIGOLD = 0xeca414;
+const DYES = { turban: MARIGOLD, sash: MARIGOLD, second: MARIGOLD };
 const RUN = 3;
 /** The wall is this many holds, each taken with one captured reach of this long, s. */
 const HOLDS = 6;
@@ -28,7 +34,7 @@ export class CourtRunner {
   private climbed = 0;
 
   constructor(ctx: GameContext) {
-    this.body = new Body(ctx, 'civilian', LOOKS);
+    this.body = new Body(ctx, 'civilian', LOOKS, DYES);
     this.reset(false);
   }
 

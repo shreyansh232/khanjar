@@ -9,6 +9,7 @@ import { BakedClip } from './motion/bakedClip';
 import { Pose } from './motion/pose';
 import { enter, wear } from './onStage';
 import { shareSkeleton } from './rig';
+import type { Palette } from './dye';
 import { buildTemplate, FAR_MESH, NEAR_MESHES } from './template';
 import { type ClipName, type Variant, pickVariant, variantKey } from './variants';
 
@@ -39,8 +40,9 @@ export async function loadCharacters(): Promise<CharacterFactory> {
   };
 
   return {
-    create(role: CharacterRole, seed: number): Character {
-      const variant = pickVariant(role, seed);
+    create(role: CharacterRole, seed: number, dyes?: Palette): Character {
+      const picked = pickVariant(role, seed);
+      const variant = dyes ? { ...picked, dyes: { ...picked.dyes, ...dyes } } : picked;
       const { group, build } = templateFor(variant);
       const root = cloneSkinned(group);
       shareSkeleton(root);
