@@ -171,19 +171,20 @@ export class LimbPins {
   }
 
   /**
-   * Bends the limb to `goal`. On a clip's climb the joint bends as the clip has it and the hand or sole keeps its
+   * Bends the limb to `goal`. On a clip's move the joint bends as the clip has it and the hand or sole keeps its
    * turn; a torso posed by hand takes its joints with it for as long as it shows.
    */
   private bend(joint: Joint, goal: Vector3, ahead: Vector3, on: number): void {
     const { limb } = joint;
     const wall = this.targets?.wall;
     const forced = this.bodyWeight * on;
-    if (!wall) {
+    if (!wall && !this.targets?.posed) {
       solveTwoBone(limb, goal, this.bodyWeight > 0 ? wallPole(joint, ahead, forced) : standingPole(joint, ahead));
       return;
     }
     limb.end.getWorldQuaternion(AS_POSED);
-    solveClear(joint, goal, wallPole(joint, ahead, forced), wall, ahead);
+    if (wall) solveClear(joint, goal, wallPole(joint, ahead, forced), wall, ahead);
+    else solveTwoBone(limb, goal, wallPole(joint, ahead, forced));
     limb.end.parent!.getWorldQuaternion(PARENT).invert();
     limb.end.quaternion.copy(PARENT.multiply(AS_POSED));
     limb.end.updateMatrixWorld(true);

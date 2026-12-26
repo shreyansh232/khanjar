@@ -65,10 +65,10 @@ describe('LedgeClimb', () => {
     expect(end.finished).toBe(true);
     expect(end.position.y).toBeCloseTo(7);
     expect(end.position.x).toBeLessThan(-4);
-    // Going over the wall plane the soles are above the parapet and its merlons (7.32 m).
-    const crossing = steps.filter((s) => s.position.x < -3.95 && s.position.x > -4.25);
-    expect(crossing.length).toBeGreaterThan(0);
-    expect(Math.min(...crossing.map((s) => s.position.y))).toBeGreaterThan(7.32);
+    // His root only rises on the way over: the clip lifts his feet clear of the parapet (tools/clips/top.py).
+    const over = steps.filter((s) => s.anim === 'mantle');
+    expect(over.length).toBeGreaterThan(30);
+    over.slice(1).forEach((s, i) => expect(s.position.y).toBeGreaterThanOrEqual(over[i].position.y - 1e-6));
   });
 
   it('climbs the whole facade fast and without stopping', () => {

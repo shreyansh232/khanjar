@@ -52,7 +52,8 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
   ground (B on a pad) creeps at 1.3 m/s (139_33, 139_34): guards' meters fill at 0.4 (a walk 0.7), eyes aim at 0.9 m, steps are hushed, no crowd hides him.
   Weak: from behind the coat hides the legs; one pace; no sideways creep.
 - **Climbing down as built** (2026-12-26): both hands and feet take turns down the courses. Films: `films-2026-12-26/wall/`.
-- **Over the top, letting himself down, up onto a stall**: accepted on film, on `agent/wall-rest`, not merged yet. No take gives a whole move: trunk, head and arms are captured,
+- **Over the top, letting himself down, up onto a stall as built** (2026-12-26, `player/mantle.ts`, `tools/clips/top.py`; no slower than before). Weak: climbing down, the reaching
+  hand snatches (a course in 3 frames); the stall is a modest gain. No take gives a whole move: trunk, head and arms are captured,
   hands, feet and hips planned. After that still posed by code: mounting the chhajja, the leap along a ledge, the catch, the corner wrap.
 - Order: (1) hang and reach up, filmed beside today's; if that does not look clearly better, stop and tell the user: paid packs exist, but the repo is public
   and most may not be passed on (Mixamo neither). (2) shimmy, pull-up, let down. (3) vault, leap and catch. (4) start, stop, turn.
@@ -95,7 +96,7 @@ play-through: under 10 minutes is not done. Whether the prologue stays as long a
 ## Run / verify
 ```sh
 npm install && npm run dev
-npm run typecheck && npm test          # 1963 unit tests
+npm run typecheck && npm test          # 1966 unit tests
 npm run test:e2e                       # 15 suites in headless Chrome on the Mac's graphics card, about 25 minutes one after the other
 node e2e/tools/filmstrip.mjs <scenario> [--out=<dir>]     # film-<scenario>.png, .mp4, -slow.mp4 (e2e/shots); --world keeps the town
 node e2e/tools/compare.mjs <scenario> <todayDir> <newDir> # the same move from two such folders, side by side
