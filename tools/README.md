@@ -39,7 +39,8 @@ and feet put on the game's holds. The reach is only partly his: the rise, and wh
 planned in `push.py`; from the capture come the turning of trunk and head, its time stretched to that plan, and a share of
 the sway of his hips. The step sideways is planned in `shimmy.py`: there is no recording of a man going along a ledge,
 so its travel, hands and feet are ours, and from one swing of the captured man, played faster and smaller, come the
-movement of his hips and the turns of trunk, head and hanging legs. The vaults are a captured running jump with its rise
+movement of his hips and the turns of trunk, head and hanging legs. A reach down is the reach up taken backwards with
+the head turned to look down. The vaults are a captured running jump with its rise
 taken out (the game lifts him as high as the thing stands); for a high one the leap is banked onto one side in `over.py`,
 which is planned: there is no recording of a man going over something with a hand on it.
 

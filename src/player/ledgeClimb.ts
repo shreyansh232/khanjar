@@ -173,13 +173,11 @@ export class LedgeClimb {
     const lead: Hand = this.lead === 'L' ? 'R' : 'L';
     const [low, rise] = [bodyPoint(this.face, from).y, bodyPoint(this.face, to).y];
     const cross = crossesShelf(this.face, low, rise);
-    if (!cross && rise > low) {
-      const move = this.make('reachUp', to, lead, this.input.fast ? LEDGE.quickReachUpTime : LEDGE.reachUpTime);
-      move.fromHands = wristsHanging(this.face, from); // his hands are on their holds
-      return move;
-    }
-    const move = this.make('reach', to, lead, (cross ? LEDGE.mountTime : LEDGE.reachTime) * this.pace());
+    const up = !cross && rise > low;
+    const time = up ? (this.input.fast ? LEDGE.quickReachUpTime : LEDGE.reachUpTime) : (cross ? LEDGE.mountTime : LEDGE.reachTime) * this.pace();
+    const move = this.make(up ? 'reachUp' : 'reach', to, lead, time);
     move.cross = cross;
+    if (!cross) move.fromHands = wristsHanging(this.face, from); // his hands are on their holds
     return move;
   }
 

@@ -8,9 +8,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from body import Body
 from cmu import FPS as CAPTURE_FPS
 from hang import ELBOWS, FPS, KNEES, TRUNK, posed
-from holds import EDGE, SIDES, UP, WRIST, fit_arm, fit_leg, unit
+from holds import EDGE, SIDES, UP, WALL, WRIST, fit_arm, fit_leg, unit
 from push import HANDS, LEAD, STEP_UP, STEPS, TRAIL, ball_path, bump, ease, rise_of, standing, wrist_path
 from reshape import smooth
 from skeleton import between, qaxis, qinv, qmix, qmul, qnorm, qrot
@@ -32,6 +33,9 @@ class Timing:
     trail: tuple
     feet: dict
     rise: np.ndarray
+# The share of the reach after which only a foot is brought to rest.
+SETTLING = .8
+
 
 
 def rounded(shares):
@@ -130,12 +134,29 @@ def hips_path(at, span, hero):
 
 
 def join_ends(body, hung, frames=5):
-    """The first and last pose are `hung`'s; what differs is taken up over `frames`."""
+    """The first and last poses are `hung`'s; what differs is taken up over `frames`."""
     t = np.linspace(0, 1, frames, endpoint=False)
     w = (t * t * (3 - 2 * t))[:, None, None]
     for ends in (slice(0, frames), slice(len(body) - 1, len(body) - 1 - frames, -1)):
         body.R[ends] = qmix(np.broadcast_to(hung.R[0], body.R[ends].shape), body.R[ends], w)
         body.T[ends] = hung.T[0] + (body.T[ends] - hung.T[0]) * w
+
+
+def going_down(body, hung):
+    """
+    A reach taken backwards, every other frame, for climbing down a hold: one hand goes down, a foot finds its place
+    lower, then the other hand. It starts where the reach has only a foot left to bring to rest (SETTLING in
+    src/player/reachUp.ts). His head is `hung`'s, turned to look down past his side for the next hold.
+    """
+    top = round(SETTLING * (len(body) - 1))
+    down = Body(body.hero, top // 2 + 1)
+    down.R, down.T = body.R[top::-2].copy(), body.T[top::-2].copy()
+    for bone in ('neck_01', 'Head'):
+        down.R[:, body.rig.idx[bone]] = hung.R[0, body.rig.idx[bone]]
+    at = np.linspace(0, 1, len(down))
+    below = np.broadcast_to([.45 * SIDES['_l'], .4, WALL], (len(down), 3))
+    gaze(down, below, bump(at, .2, .75, .2))
+    return down
 
 
 def reach_up(hero, take, stance, start, end, seconds):

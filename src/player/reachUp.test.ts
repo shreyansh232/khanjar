@@ -120,3 +120,30 @@ describe('a reach played from its clip', () => {
     expect(shimmy.targets!.footL!.distanceTo(soles.L)).toBeLessThan(0.15);
   });
 });
+
+describe('a reach down', () => {
+  const down: ClimbInput = { ...still, down: true };
+
+  it('has both hands on the holds below before a key still held takes him on, and only ever goes down', () => {
+    const climb = hangingOn(3);
+    const steps = frames(climb, down, 1.2);
+    expect(steps[0].anim).toMatch(/^reachDown/);
+    const next = steps.findIndex((s) => s.anim !== steps[0].anim);
+    expect(next).toBeGreaterThan(0);
+    const below = poseAt(2, 0);
+    for (const hand of ['L', 'R'] as const) {
+      expect(steps[next - 1].targets![`hand${hand}`]!.distanceTo(wristTarget(wall, below.grips[hand]))).toBeLessThan(1e-6);
+      expect(steps[next - 1].targets!.share![`hand${hand}`]).toBe(1);
+    }
+    const dropped = steps.map((s, i) => (i ? steps[i - 1].position.y - s.position.y : 0));
+    expect(Math.min(...dropped)).toBeGreaterThan(-0.005);
+    expect(Math.max(...dropped)).toBeLessThan(0.15);
+  });
+
+  it('starts with the hand it is named after', () => {
+    const [step] = frames(hangingOn(3), down, 0.08).slice(-1);
+    const [first, second] = step.anim === 'reachDownL' ? (['L', 'R'] as const) : (['R', 'L'] as const);
+    expect(step.targets!.share![`hand${first}`]).toBeLessThan(1);
+    expect(step.targets!.share![`hand${second}`]).toBe(1);
+  });
+});
