@@ -21,6 +21,13 @@ export const OVER = {
   falling: 0.5,
   /** Over something high the leap is at its top this far before the near side where there is room: his leading leg is over, m. */
   lead: 0.3,
+  /**
+   * Nearer than this to something high there is no run-up: he goes up before he goes forward, or his leading foot meets
+   * its side. Wholly so `short` m closer, holding back that much of his way at the start (under 1), m.
+   */
+  runUp: 1.15,
+  short: 0.25,
+  linger: 0.8,
   /** The hand: how far past the near side it goes, how long before and after it is on the top, m of his way. */
   reachIn: 0.2,
   onTop: { from: -0.55, held: -0.3, held2: 0.2, gone: 0.45 },
@@ -105,11 +112,14 @@ export function jumpOver(from: Vec3, landing: VaultLanding, speed: number, { lea
   const press = over.near + Math.min(OVER.reachIn, (over.far - over.near) / 2);
   const onTop = at(lead === 'r' ? out : -out, over.top + OVER.wrist, press);
 
-  const limbs = (s: number): LimbTargets | undefined => {
+  const held = handed ? OVER.linger * clamp((OVER.runUp - over.near) / OVER.short, 0, 1) : 0;
+
+  // `s` m into the leap, `ahead` m along the way: the same but for a start beside a high thing.
+  const limbs = (s: number, ahead: number): LimbTargets | undefined => {
     const set = stance ? [-1, 0] : [0, OVER.set];
     const planted = window(s, set[0], set[1], course.off - OVER.letGo, course.off);
     const { onTop: when } = OVER;
-    const leaning = handed ? window(s - press, when.from, when.held, when.held2, when.gone) : 0;
+    const leaning = handed ? window(ahead - press, when.from, when.held, when.held2, when.gone) : 0;
     if (!planted && !leaning) return undefined;
     return {
       firm: true,
@@ -125,14 +135,15 @@ export function jumpOver(from: Vec3, landing: VaultLanding, speed: number, { lea
       time += dt;
       const share = Math.min(1, time / duration);
       const s = share * length;
+      const gone = share - held * share * (1 - share) ** 2;
       if (share >= 1) landed();
       const position = {
-        x: from.x + (landing.x - from.x) * share,
-        y: from.y + (landing.y - from.y) * share + heightAt(course, s),
-        z: from.z + (landing.z - from.z) * share,
+        x: from.x + (landing.x - from.x) * gone,
+        y: from.y + (landing.y - from.y) * gone + heightAt(course, s),
+        z: from.z + (landing.z - from.z) * gone,
       };
       const face = Math.atan2(dir.x, dir.z);
-      return { position, face, anim, clipTime: momentOver(clip, course, s), limbs: limbs(s), done: share >= 1 };
+      return { position, face, anim, clipTime: momentOver(clip, course, s), limbs: limbs(s, gone * length), done: share >= 1 };
     },
   };
 }
