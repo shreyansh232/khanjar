@@ -30,8 +30,17 @@ describe('the runner’s pace', () => {
     expect(after(RUNNER.spentAhead + 1)).toBeCloseTo(RUNNER.spent * 4, 1);
   });
 
-  it('is never as quick again once he has had to get his breath', () => {
+  it('goes on his way once he has shaken his man off', () => {
+    expect(after(RUNNER.lostAhead + 1)).toBeCloseTo(RUNNER.slow * 4, 1);
+  });
+
+  it('is never as quick again once he has had to get his breath, but not for a man slow to start', () => {
+    const fresh = new Runner(straight, [0, 0, 0]);
+    run(fresh, 1, RUNNER.spentAhead + 1);
+    run(fresh, 1, 10);
+    expect(fresh.covered).toBeCloseTo(RUNNER.spent + RUNNER.pace, 1);
     const runner = new Runner(straight, [0, 0, 0]);
+    run(runner, RUNNER.fresh / RUNNER.pace + 1, 10);
     run(runner, 1, RUNNER.spentAhead + 1);
     const then = runner.covered;
     run(runner, 4, 10);
