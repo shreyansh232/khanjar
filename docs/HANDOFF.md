@@ -71,8 +71,8 @@ Built along with it: hearing with a whistle (P1), hiding in hay, moving bodies (
 play-through: under 10 minutes is not done. Whether the prologue stays as long as it is (two minutes) is worth asking.
 
 ### Tools that outlast a restart: `/Users/shreyanshpandey/khanjar-worktrees/sources-backup/`
-- `browser-turn.sh <command>`: **every command that opens a browser goes through it.** One at a time, and it waits while the lid is shut on battery (the Mac
-  sleeps, timings are worthless) or a game server is on port 5173 (the user may be playing). `may-test.sh` is the waiting alone, for unit tests and builds.
+- `browser-turn.sh <command>`: **every command that opens a browser goes through it.** Three at a time (the user asked for several), one browser a call; `--alone`
+  for measuring fps. It waits while the lid is shut on battery (the Mac sleeps, timings are worthless) or a game server is on port 5173 (the user may be playing). `may-test.sh` is the waiting alone, for unit tests and builds.
 - `speed/brave.mjs`: `node brave.mjs <worktree> nocutscenes probe2.js` plays by itself for a minute in the installed Brave (own window, empty profile) and
   prints fps and the chip's real clock. The only speed check that counts. Leave the user's own Brave windows and processes alone.
 - `clip-sources/` (the eight files `tools/clips/build.py` wants), `cmu/` (index, terms, four sample takes), `films-2026-12-24/`.
