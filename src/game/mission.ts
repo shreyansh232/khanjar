@@ -37,6 +37,7 @@ import { Overlay } from './overlay';
 import { Prisoners } from './prisoners';
 import { closing, rows, type Tally } from './record';
 import { isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEvent } from './rules';
+import { WarnedFort } from './warnedFort';
 
 /** Mission plus read-only handles for the HUD and e2e tests. */
 export interface KhanjarMission extends Mission {
@@ -114,7 +115,8 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', CLERK);
-  const { guards: garrison, watch, havildar, streetCount } = buildGarrison(ctx, ctx.collision);
+  const { guards: garrison, watch, havildar, streetCount, hall } = buildGarrison(ctx, ctx.collision);
+  const fort = new WarnedFort(garrison.slice(streetCount), hall);
   const guards = [...garrison, ...watch];
   const doors = new Doors(ctx.scene);
   const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, FORT_PLAN.breakoutRoute.map(p2));
@@ -129,13 +131,14 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     ctx, player, guards: garrison, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
     trail,
   });
-  const interactions = new Interactions([flow.interaction, trail.interaction, ...opportunities.interactions]);
+  const { chase } = trail;
+  const interactions = new Interactions([flow.interaction, trail.interaction, chase.grab, chase.search, ...opportunities.interactions]);
   const doubters = [trail.kesho.ring];
   const clerk = new Bystander(ctx, munshi, 'talk');
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);
   const combat = new Combat(ctx, player, {
     combatants: guards,
-    victims: () => [...(target.present ? [target] : []), ...guards, ...crowd.living, ...porters.living, munshi, trail.kesho.body]
+    victims: () => [...(target.present ? [target] : []), ...guards, ...crowd.living, ...porters.living, munshi, trail.kesho.body, ...(chase.victim ? [chase.victim] : [])]
       .filter((v) => v.alive && !(trail.sparing && v === trail.kesho.body)),
     kindOf: (v: Victim) => (v === target ? 'target' : guards.includes(v as never) ? 'guard' : 'civilian'),
     onKill: (v: Victim) => {
@@ -271,7 +274,8 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
     const suspect = restricted || state === 'escape';
-    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale, scene: !!scene, suspect });
+    fort.update(chase.warned);
+    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }, { position: kesho, space: BODY_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
     if (!scene?.markHeld) target.update(dt, guards, player);

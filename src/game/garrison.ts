@@ -24,6 +24,9 @@ const STREET: readonly { route: number; archetype: Archetype; reversed?: boolean
   { route: 0, archetype: 'regular', reversed: true },
 ];
 
+/** Where the two extra men of a warned fort stand, in the audience hall, facing its open front. */
+const HALL_POSTS: readonly Vec2[] = [[-137.5, -19], [-144.5, -19]];
+
 /** How far above a post's nominal level its floor may be (a pavilion deck), and the footprint probed, m. */
 const POST_REACH = 0.6;
 const POST_RADIUS = 0.3;
@@ -36,6 +39,8 @@ export interface Garrison {
   readonly havildar: Guard;
   /** Guards stationed in the bazaar (not the fort). */
   readonly streetCount: number;
+  /** The garrison's men who are at their posts only when the fort has been warned. */
+  readonly hall: readonly Guard[];
 }
 
 export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garrison {
@@ -59,6 +64,8 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
     guards.push(new Guard(ctx, [spot, spot], guards.length, 'archer', Math.max(level, standing), { facing, volley }));
   }
   if (!havildar) throw new Error('FORT_PLAN has no havildar patrol');
+  const hall = HALL_POSTS.map((spot, i) => new Guard(ctx, [spot, spot], guards.length + i, 'regular', 0, { facing: 0 }));
+  guards.push(...hall);
   const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level, { ofTheStreet: true }));
-  return { guards, watch, havildar, streetCount };
+  return { guards, watch, havildar, streetCount, hall };
 }

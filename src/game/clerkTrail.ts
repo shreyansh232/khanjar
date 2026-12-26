@@ -1,6 +1,6 @@
-// Steps two to four of the contract: learn who writes the passes, follow him to his courtyard without showing him your
-// face, hear what he says there, and take a pass. This decides what Kesho and the runner do and what the player is
-// told; kesho.ts moves the man.
+// Steps two to five of the contract: learn who writes the passes, follow him to his courtyard without showing him your
+// face, hear what he says there, take a pass, and catch the boy who saw it. This decides what Kesho and the runner do and
+// what the player is told; kesho.ts moves the man, chase.ts the boy.
 import { Vector3 } from 'three';
 import { distanceXZ, p2 } from '../ai/geometry';
 import type { Guard } from '../ai/guards';
@@ -9,6 +9,7 @@ import { events } from '../core/events';
 import type { Input } from '../core/input';
 import type { GameContext, Player } from '../core/types';
 import { FORT_PLAN } from '../world/fortPlan';
+import { Chase, type ChaseState } from './chase';
 import { SARAI_GATE } from './clerkRoad';
 import { CourtRunner } from './courtRunner';
 import type { Overheard } from './eavesdrop';
@@ -30,6 +31,7 @@ const HIS: ReadonlySet<StepId> = new Set(['clerk', 'follow', 'courtyard']);
 const EYE = 1.6;
 /** His marker stands clear above the ring of his doubt, not on it, m. */
 const ABOVE_HIS_RING = 2.7;
+const OVER_THE_BOY = 2.3;
 /** Coming this near the desk without a pass, he finds it empty, m. */
 const AT_THE_DESK = 10;
 const DESK = p2(FORT_PLAN.daftar.desk);
@@ -56,6 +58,7 @@ export interface TrailState {
   readonly kesho: KeshoState;
   readonly talked: boolean;
   readonly taken: boolean;
+  readonly chase: ChaseState;
 }
 
 export class ClerkTrail {
@@ -63,6 +66,7 @@ export class ClerkTrail {
   /** E from behind him, or from his body. */
   readonly interaction: Interaction;
   readonly runner: CourtRunner;
+  readonly chase: Chase;
   private step: StepId = 'overlook';
   /** The talk in the courtyard has been heard out. */
   private talked = false;
@@ -76,6 +80,7 @@ export class ClerkTrail {
   constructor(private readonly deps: TrailDeps) {
     this.kesho = new Kesho(deps.ctx, deps.player, deps.around);
     this.runner = new CourtRunner(deps.ctx);
+    this.chase = new Chase(deps.player, this.runner, deps.toast);
     const { kesho } = this;
     const trail = this;
     this.interaction = {
@@ -97,7 +102,7 @@ export class ClerkTrail {
   get marked(): boolean { return this.kesho.marked; }
   get atCourt(): boolean { return this.kesho.arrived; }
   /** What he has just said to Arman's face, or null. */
-  get saying(): { who: string; text: string } | null { return this.said.left > 0 ? this.said.line : null; }
+  get saying(): { who: string; text: string } | null { return this.chase.saying ?? (this.said.left > 0 ? this.said.line : null); }
 
   /** Whether the talk of `lead` can be heard now; undefined for a lead that is not this trail's. */
   hears(lead: Lead): boolean | undefined {
@@ -143,8 +148,9 @@ export class ClerkTrail {
     this.step = step;
     this.said.left -= dt;
     this.heed(this.kesho.update(dt, watching, blended));
-    this.runner.update(dt);
+    this.chase.update(dt, watching);
     if (!watching) return;
+    this.startChase();
     if (step === 'clerk' && this.comeUpon()) {
       this.kesho.pointOut();
       this.deps.toast('White coat, red bag. That is Kesho.');
@@ -165,6 +171,7 @@ export class ClerkTrail {
 
   /** Where to look for it. `porters`: they are still at the crossing to be listened to. */
   goal(step: Step, at: { x: number; y: number; z: number }, porters: boolean): Step['goal'] {
+    if (step.id === 'chase') return this.mark(this.chase.position.x, this.chase.position.y + OVER_THE_BOY, this.chase.position.z, 'The runner');
     if (!HIS.has(step.id)) return goalOf(step, at);
     const { kesho } = this;
     if (step.id === 'clerk' && kesho.alive) {
@@ -181,19 +188,23 @@ export class ClerkTrail {
     this.said.left = this.spared = 0;
     this.kesho.reset();
     this.runner.reset(false);
+    this.chase.reset();
   }
 
   snapshot(): TrailState {
-    return { kesho: this.kesho.snapshot(), talked: this.talked, taken: this.taken };
+    return { kesho: this.kesho.snapshot(), talked: this.talked, taken: this.taken, chase: this.chase.snapshot() };
   }
 
-  restore({ kesho, talked, taken }: TrailState): void {
+  restore({ kesho, talked, taken, chase }: TrailState): void {
     this.talked = talked;
     this.taken = taken;
     this.mourned = !kesho.alive;
     this.said.left = this.spared = 0;
     this.kesho.restore(kesho);
     this.runner.reset(talked || !kesho.alive);
+    this.chase.restore(chase);
+    // He had seen it, or was about to: he is on his roof again.
+    if (chase.phase === 'running' || (chase.phase === 'waiting' && talked && this.kesho.arrived)) this.runner.takeUp();
   }
 
   private mark(x: number, y: number, z: number, label: string): Step['goal'] {
@@ -216,6 +227,16 @@ export class ClerkTrail {
     FROM.copy(player.position).y += EYE;
     TO.copy(position).y += EYE;
     return ctx.collision.lineOfSight(FROM, TO);
+  }
+
+  /**
+   * From his roof the boy sees the pass taken, or Kesho cut down, and is off. A man who fell on the way never came home
+   * to him: he goes over the roofs without having seen anything.
+   */
+  private startChase(): void {
+    if (this.chase.begun || !this.runner.up) return;
+    if (!this.kesho.arrived) return this.runner.vanish();
+    if (this.taken || !this.kesho.alive) this.chase.begin(this.kesho.alive);
   }
 
   /** Mukund is not at his desk for a man without the pass: say so, or he would look a fault. */

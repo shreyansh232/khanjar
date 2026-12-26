@@ -51,7 +51,7 @@ const PORTERS_TALK = LEADS.find((l) => l.reveals === 'clerk')!;
 /** What the bird sees. */
 const SEEN_FROM_ABOVE: readonly WayIn[] = ['gate', 'drain', 'wall', 'skylight'];
 const WAYS_TO_GO: Record<StepId, readonly Exclude<Revealed, 'clerk' | 'court'>[]> = {
-  overlook: [], clerk: [], follow: [], courtyard: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['drain', 'wall', 'skylight', 'key'], // the gate is where the contract points
+  overlook: [], clerk: [], follow: [], courtyard: [], chase: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['drain', 'wall', 'skylight', 'key'], // the gate is where the contract points
   palace: ['skylight', 'key', 'cells'], strike: ['skylight'], getOut: [], home: [],
 };
 /** Suspicion above this ends any overhearing, and any quiet moment. */
@@ -209,7 +209,7 @@ export class Flow {
     // Put away as soon as there is somebody to listen to.
     if (this.eavesdrop.hearing) this.slipAge = Math.max(this.slipAge, SLIP.after + SLIP.seconds);
     const reading = this.current.id === 'clerk' && this.slipAge > SLIP.after && this.slipAge < SLIP.after + SLIP.seconds;
-    this.hud.note(reading ? SLIP.text : null);
+    this.hud.note(reading ? SLIP.text : this.deps.trail.chase.note);
   }
 
   private sendPigeon(): void {
@@ -233,7 +233,7 @@ export class Flow {
   private advance(state: MissionState, at: Place): void {
     const { trail } = this.deps;
     const step = this.steps.update({
-      state, at, overlooked: this.flown || this.lessons.knows('overlook'), marked: trail.marked, atCourt: trail.atCourt, hasPass: trail.hasPass,
+      state, at, overlooked: this.flown || this.lessons.knows('overlook'), marked: trail.marked, atCourt: trail.atCourt, hasPass: trail.hasPass, chasing: trail.chase.on,
     });
     if (step === this.current && this.announced) return;
     this.current = step;

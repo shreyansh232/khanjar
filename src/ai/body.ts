@@ -46,6 +46,8 @@ export class Body {
   private readonly world: CollisionWorld;
   /** Set for characters that must animate every frame (fighting guards, the target); the dead always do. */
   priority = false;
+  /** Moved along his own road by a script (a climb, a leap): nothing pulls him down meanwhile. */
+  carried = false;
 
   constructor(ctx: GameContext, role: Exclude<CharacterRole, 'player'>, seed: number) {
     this.camera = ctx.camera;
@@ -110,13 +112,14 @@ export class Body {
     this.facing = facing;
     this.anim = null;
     this.living = true;
+    this.carried = false;
     this.path.reset();
   }
 
   /** Once a frame: brings him down if nothing holds him, applies facing and advances the character's animation. */
   update(dt: number): void {
     // Whoever ran off a step or a ledge would hang there and walk on the air.
-    this.fall(this.world, dt);
+    if (!this.carried) this.fall(this.world, dt);
     this.character.root.rotation.y = this.facing;
     const priority = this.priority || !this.living;
     const distance = this.position.distanceTo(this.camera.position);

@@ -4,7 +4,7 @@
 import type { MissionState } from '../core/types';
 import { GATE_FRONT, inPalace, insideWalls, LOFT, MAIDAN, onTheMaidan, onTheRoad, OVERLOOK, WAY_UP, type Place } from './places';
 
-export type StepId = 'overlook' | 'clerk' | 'follow' | 'courtyard' | 'approach' | 'enter' | 'palace' | 'strike' | 'getOut' | 'home';
+export type StepId = 'overlook' | 'clerk' | 'follow' | 'courtyard' | 'chase' | 'approach' | 'enter' | 'palace' | 'strike' | 'getOut' | 'home';
 
 export interface Step {
   readonly id: StepId;
@@ -26,6 +26,7 @@ export const STEPS: Record<StepId, Step> = {
   },
   follow: { id: 'follow', title: 'Follow him', text: 'Follow Kesho. Do not let him see your face.', goal: null },
   courtyard: { id: 'courtyard', title: 'The courtyard', text: 'Hear what they say. Do not let Kesho see your face.', goal: null },
+  chase: { id: 'chase', title: 'The runner', text: 'The runner has seen you. Catch him before the gate.', goal: null },
   approach: { id: 'approach', title: 'The west road', text: 'Rai Mukund is in the qila until dark. Follow the west road to its walls.', goal: { at: MAIDAN, label: 'The qila' } },
   enter: { id: 'enter', title: 'A way in', text: 'Find a way into the qila. Listen, before you choose.', goal: { at: GATE_FRONT, label: 'The gate' } },
   palace: { id: 'palace', title: 'The second wall', text: 'The palace is behind the second wall. Get in.', goal: null },
@@ -57,6 +58,8 @@ export interface Facts {
   readonly atCourt: boolean;
   /** The clerk’s pass is in Arman’s sash. */
   readonly hasPass: boolean;
+  /** The runner is away with the letter and can still be caught. */
+  readonly chasing: boolean;
 }
 
 export class Steps {
@@ -65,6 +68,8 @@ export class Steps {
   /** The step the facts are at now, never one before the furthest reached. */
   update(facts: Facts): Step {
     if (facts.state === 'escape') return STEPS[insideWalls(facts.at) ? 'getOut' : 'home'];
+    // A chase is an interruption, not a rung: whatever comes of it, the contract is where it was.
+    if (facts.chasing) return STEPS.chase;
     this.reached = Math.max(this.reached, BEFORE.indexOf(stepAt(facts)));
     return STEPS[BEFORE[this.reached]];
   }

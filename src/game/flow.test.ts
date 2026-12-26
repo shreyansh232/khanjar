@@ -16,7 +16,7 @@ const atDesk = { x: FORT_PLAN.daftar.desk[0], y: 0, z: FORT_PLAN.daftar.desk[1] 
 
 describe('the steps of the contract', () => {
   const steps = new Steps();
-  const done = { overlooked: true, marked: true, atCourt: true, hasPass: true };
+  const done = { overlooked: true, marked: true, atCourt: true, hasPass: true, chasing: false };
   const at = (p: typeof spawn, facts: Partial<typeof done> = {}, state: 'stalk' | 'escape' = 'stalk') => steps.update({ state, at: p, ...done, ...facts }).id;
   const before = { marked: false, atCourt: false, hasPass: false };
 
@@ -30,6 +30,13 @@ describe('the steps of the contract', () => {
     expect(at(inWard)).toBe('palace');
     expect(at(atDesk)).toBe('strike');
     expect(at(spawn)).toBe('strike');
+  });
+  it('give way to a chase, and take up again where they were', () => {
+    steps.reset();
+    expect(at(spawn, { hasPass: false })).toBe('courtyard');
+    expect(at(spawn, { chasing: true })).toBe('chase');
+    expect(at(spawn, { hasPass: false })).toBe('courtyard');
+    expect(at(spawn)).toBe('approach');
   });
   it('turn to getting out once he is dead, then to getting home', () => {
     expect(at(atDesk, {}, 'escape')).toBe('getOut');

@@ -1,7 +1,7 @@
 // Where a fallen man starts again: the last quiet moment worth keeping, with what he had done by then. Held in memory
 // only; a new visit starts at the beginning.
 import type { MissionState } from '../core/types';
-import { COURT_DOOR } from './clerkRoad';
+import { CHASE_FROM, COURT_DOOR } from './clerkRoad';
 import type { TrailState } from './clerkTrail';
 import type { StepId } from './objectives';
 import { GATE_FRONT, MAIDAN, type Place } from './places';
@@ -22,17 +22,19 @@ export interface Checkpoint {
 }
 
 const LABELS: Partial<Record<StepId, string>> = {
-  clerk: 'the high roof', follow: 'the sarai gate', courtyard: 'the courtyard door', approach: 'the stolen pass', enter: 'the maidan', palace: 'inside the walls', strike: 'the palace', getOut: 'Mukund’s side', home: 'outside the walls',
+  clerk: 'the high roof', follow: 'the sarai gate', courtyard: 'the courtyard door', chase: 'the runner’s cry', approach: 'the stolen pass', enter: 'the maidan', palace: 'inside the walls', strike: 'the palace', getOut: 'Mukund’s side', home: 'outside the walls',
 };
 export type Spot = Pick<Checkpoint, 'at' | 'yaw'>;
 
 /**
  * The maidan is gone on from at one open spot facing the gate: taken wherever he happened to stand as he walked on to
  * it, the view could open behind a pier or a tree trunk. In the courtyard Kesho may be looking at where he stood, so he
- * goes on from outside its door. Elsewhere he goes on from where he stood.
+ * goes on from outside its door, and a chase from the middle of the yard, facing the boy. Elsewhere he goes on from
+ * where he stood.
  */
 const FIXED: Partial<Record<StepId, Spot>> = {
   courtyard: COURT_DOOR,
+  chase: CHASE_FROM,
   enter: { at: MAIDAN, yaw: Math.atan2(GATE_FRONT.x - MAIDAN.x, GATE_FRONT.z - MAIDAN.z) },
 };
 export const spotFor = (step: StepId, standing: Spot): Spot => FIXED[step] ?? standing;
@@ -58,8 +60,8 @@ export class Checkpoints {
     this.quietFor = quiet ? this.quietFor + dt : 0;
     const label = mark > 0 ? AT_A_STOP : LABELS[step];
     if (!label || (this.last?.step === step && mark <= this.lastMark)) return;
-    // The way out is kept from its first moment: there is no quiet to wait for.
-    if (step !== 'getOut' && this.quietFor < QUIET_SECONDS) return;
+    // The way out and a chase are kept from their first moment: there is no quiet to wait for.
+    if (step !== 'getOut' && step !== 'chase' && this.quietFor < QUIET_SECONDS) return;
     this.last = make(label);
     this.lastMark = mark;
   }

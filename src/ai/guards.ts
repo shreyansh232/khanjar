@@ -91,6 +91,8 @@ export class Guard implements GuardView, Combatant, Watchman {
   /** The frame's dt of a man in a fight whose body is still to be posed (see pose), s. */
   private unposed = 0;
   private holdsKey: boolean;
+  /** Not at his post at all: out of the world until he is sent there (see game/warnedFort.ts). */
+  private away = false;
   private readonly keyHolder: boolean;
   private readonly ofTheStreet: boolean;
   /** What the brain noticed this frame ('spotted' → shout, 'lostTrail'). */
@@ -122,7 +124,7 @@ export class Guard implements GuardView, Combatant, Watchman {
   get facing(): number { return this.body.facing; }
   get state(): GuardState { return this.brain.state; }
   get detection(): number { return this.brain.meter; }
-  get alive(): boolean { return this.body.alive; }
+  get alive(): boolean { return this.body.alive && !this.away; }
   get aware(): boolean { return this.brain.state === 'alert'; }
   get idle(): boolean { return this.alive && this.brain.state === 'patrol'; }
   get engaged(): boolean { return this.fighting && this.body.alive; }
@@ -195,9 +197,16 @@ export class Guard implements GuardView, Combatant, Watchman {
     return this.ctx.collision.lineOfSight(EYE, TARGET_POINT);
   }
 
+  /** Sends him to his post, or takes him out of the world. */
+  station(there: boolean): void {
+    this.away = !there;
+    this.setShown(there);
+  }
+
   /** Runs one frame of perception and patrol/chase; engaged guards are moved by the combat system. */
   update(dt: number, sighting: PlayerSighting): void {
     this.change = null;
+    if (this.away) return;
     if (!this.body.alive) {
       this.body.update(dt);
       return;
@@ -293,8 +302,8 @@ export class Guard implements GuardView, Combatant, Watchman {
   }
 
   setShown(shown: boolean): void {
-    this.body.character.root.visible = shown;
-    this.archery?.gear.setShown(shown);
+    this.body.character.root.visible = shown && !this.away;
+    this.archery?.gear.setShown(shown && !this.away);
   }
 
   swordHand(): Vector3 {
