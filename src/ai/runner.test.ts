@@ -17,6 +17,36 @@ const run = (runner: Runner, seconds: number, behind: number) => {
   return events;
 };
 
+describe('the runner’s way back', () => {
+  const road: readonly Leg[] = [...gap, { to: [22, 8, 0], by: 'vault', over: { near: 0.9, far: 1.2, top: 0.95 } }, { to: [30, 8, 0] }];
+  const back = (seconds: number) => {
+    const runner = new Runner(road, [0, 7, 0]);
+    run(runner, seconds, 10);
+    return runner.wayBack();
+  };
+
+  it('takes him over the same wall and gap to where he began', () => {
+    const home = back(5);
+    const moves = new Set<string>();
+    for (let t = 0; t < 12; t += DT) {
+      home.step(DT, Infinity);
+      moves.add(home.move);
+    }
+    expect(moves).toContain('vault');
+    expect(moves).toContain('leap');
+    expect(home.move).toBe('there');
+    expect([home.position.x, home.position.y, home.position.z]).toEqual([0, 7, 0]);
+  });
+
+  it('stops short of a drop he came down and cannot jump up again', () => {
+    const runner = new Runner([{ to: [5, 7, 0] }, { to: [8, 0, 0], by: 'leap' }, { to: [20, 0, 0] }], [0, 7, 0]);
+    run(runner, 3, 10);
+    const home = runner.wayBack();
+    run(home, 8, Infinity);
+    expect([home.move, home.position.x, home.position.y]).toEqual(['there', 8, 0]);
+  });
+});
+
 describe('the runner’s pace', () => {
   const after = (behind: number, seconds = 4) => {
     const runner = new Runner(straight, [0, 0, 0]);

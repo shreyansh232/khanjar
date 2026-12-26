@@ -108,7 +108,7 @@ async function struckDownFirst(game) {
   await game.waitGame(0.5);
   await page.keyboard.press('KeyE');
   const on = await chaseUntil(game, (s) => s.on, 12);
-  check('Kesho struck down in his yard, the boy goes up and is off without a word', on.on && on.saying === null, on);
+  check('Kesho struck down in his yard, the runner goes up and is off without a word', on.on && on.saying === null, on);
   await page.keyboard.press('KeyE');
   await game.waitGame(0.5);
   check('the pass is still there to take from him', await game.run(() => window.__khanjar.mission.hasPass), await chaseNow(game));

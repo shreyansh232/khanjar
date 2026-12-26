@@ -1,5 +1,5 @@
 // The chase as a match between two: the real player, holding the real keys down the runner's own road in the real
-// world, against the boy as game/chase.ts moves him. No pictures.
+// world, against the runner as game/chase.ts moves him. No pictures.
 import { Object3D, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CollisionWorld } from '../core/collision';
@@ -37,8 +37,8 @@ interface Man {
   lost?: { corner: number; seconds: number };
 }
 
-/** Plays one chase out; how it ended, and how much of the boy's road was run by then. */
-function chaseBy({ react, free, lost }: Man): { caught: boolean; share: number } {
+/** Plays one chase out; how it ended, how much of the runner's road was run by then, and the two it left behind. */
+function chaseBy({ react, free, lost }: Man) {
   const down = new Set<string>();
   let pressed = new Set<string>();
   const input = fake<Input>({
@@ -66,7 +66,7 @@ function chaseBy({ react, free, lost }: Man): { caught: boolean; share: number }
   let still = 0;
   const p = player.position;
   const was = p.clone();
-  const boy = figure.body.position.clone();
+  const runner = figure.body.position.clone();
   for (let t = 0; t < 120 && !chase.letter && !chase.warned; t += DT) {
     const at = road[corner];
     const next = road[corner + 1];
@@ -92,11 +92,11 @@ function chaseBy({ react, free, lost }: Man): { caught: boolean; share: number }
     player.update(DT);
     chase.update(DT, true);
     if (!chase.warned) {
-      run += Math.hypot(figure.body.position.x - boy.x, figure.body.position.z - boy.z);
-      boy.copy(figure.body.position);
+      run += Math.hypot(figure.body.position.x - runner.x, figure.body.position.z - runner.z);
+      runner.copy(figure.body.position);
     }
   }
-  return { caught: chase.letter, share: run / length };
+  return { caught: chase.letter, share: run / length, chase, runner: figure.body.position };
 }
 
 describe('the chase', () => {
@@ -111,6 +111,18 @@ describe('the chase', () => {
 
   it('can still be won by a man who loses six seconds on the way', () => {
     for (const corner of [10, 18]) expect(chaseBy({ react: 1, free: true, lost: { corner, seconds: 6 } }).caught).toBe(true);
+  });
+
+  it('leaves the runner squatting only while the letter is read, then sends him back the way he came', () => {
+    const { chase, runner } = chaseBy({ react: 0.6, free: true });
+    const taken = runner.clone();
+    const wait = (seconds: number): void => {
+      for (let t = 0; t < seconds; t += DT) chase.update(DT, true);
+    };
+    wait(11);
+    expect(runner.distanceTo(taken)).toBeLessThan(0.5);
+    wait(5);
+    expect(runner.distanceTo(taken)).toBeGreaterThan(5);
   });
 
   it('cannot be won without free-running', () => {

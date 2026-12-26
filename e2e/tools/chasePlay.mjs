@@ -11,7 +11,7 @@ export const ROAD = [
 /** Behind Kesho as he counts his passes, in the yard. */
 const BEHIND_HIM = [-22.8, 0, -90.4];
 
-/** Kesho home in his yard; `talked`: heard out, the boy gone up to his roof and only the pass left to lift. */
+/** Kesho home in his yard; `talked`: heard out, the runner gone up to his roof and only the pass left to lift. */
 export function atTheYard(game, { talked = true } = {}) {
   return game.run((talked) => {
     const { trail } = window.__khanjar.mission;
@@ -47,7 +47,7 @@ function reached([x, z], next) {
   return `p.mode === 'ground' && (${near(1.2)} || (${past}))`;
 }
 
-/** Free-runs his road from the corner `from` until the boy has given up the letter or the road is done. */
+/** Free-runs his road from the corner `from` until the runner has given up the letter or the road is done. */
 export async function giveChase(game, { from = 0, road = ROAD, gait = 'free' } = {}) {
   const legs = road.slice(from).map(([x, z], i) => ({
     to: [x, z], gait, until: `window.__khanjar.mission.trail.chase.letter || (${reached([x, z], road[from + i + 1])})`,

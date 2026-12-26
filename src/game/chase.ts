@@ -4,14 +4,15 @@
 import { Vector3 } from 'three';
 import type { Body } from '../ai/body';
 import { distanceXZ, headingTo } from '../ai/geometry';
-import { Runner } from '../ai/runner';
+import { Runner, type RunnerEvent } from '../ai/runner';
 import { GROUND_CLIPS } from '../characters/motion/groundClips';
 import type { Victim } from '../combat/arena';
 import { COMBO } from '../combat/tuning';
 import { events } from '../core/events';
-import type { GameContext, Player, PlayerAction } from '../core/types';
+import type { GameContext, Player } from '../core/types';
 import { LEAP } from '../player/actions';
 import { momentAt } from '../player/groundMoves';
+import { bearDown } from './bearDown';
 import type { CourtRunner } from './courtRunner';
 import type { Interaction } from './interactions';
 import { RUNNER_FROM, RUNNER_ROAD } from './runnerRoad';
@@ -30,12 +31,9 @@ const SAME_FLOOR = 1.2;
 const CHEST = 1.2;
 /** Both are down this long; he gives up the letter and is let go, s. */
 const DOWN_SECONDS = 2.6;
-/** Arman is beside him in this long, s, and kneels this far from him, m: side by side, so that the catch can be seen. */
-const DIVE_SECONDS = 0.35;
-const BESIDE = 0.8;
 /** He lies this long before he is up on a knee, s. */
 const LIES_SECONDS = 1.2;
-/** He sits where he was let go until Arman is this far off, m. */
+/** He is put away once Arman is this far off, m. */
 const LEFT_BEHIND = 25;
 const BODY_REACH = 1.7;
 
@@ -66,6 +64,8 @@ export class Chase {
   private aloft = 0;
   private cried = false;
   private readonly road = new Runner(RUNNER_ROAD, RUNNER_FROM);
+  /** Back the way he came, once the letter has been read. */
+  private back: Runner | null = null;
   private readonly look = new Vector3();
   private readonly eye = new Vector3();
   private readonly chest = new Vector3();
@@ -139,6 +139,7 @@ export class Chase {
     this.letter = this.warned = false;
     this.noteLeft = this.aloft = 0;
     this.road.reset();
+    this.back = null;
   }
 
   snapshot(): ChaseState {
@@ -159,11 +160,18 @@ export class Chase {
     else this.figure.vanish();
   }
 
-  /** Before it begins and after it ends he is only drawn: in the yard, sitting where he was let go, or lying. */
+  /**
+   * Before it begins he is only drawn, in the yard. After it he squats where he was let go until the letter has been
+   * read, and then goes back the way he came; cut down, he lies.
+   */
   private rest(dt: number): void {
     if (this.phase === 'waiting') return this.figure.update(dt);
-    if (this.body.alive && distanceXZ(this.body.position, this.player.position) > LEFT_BEHIND) this.figure.vanish();
-    if (!this.figure.gone) this.body.update(dt);
+    if (this.figure.gone) return;
+    if (this.body.alive) {
+      if (this.away() > LEFT_BEHIND) return this.figure.vanish();
+      if (this.letter && this.noteLeft <= 0) this.follow((this.back ??= this.road.wayBack()), dt, Infinity);
+    }
+    this.body.update(dt);
   }
 
   private cry(dt: number): void {
@@ -175,24 +183,32 @@ export class Chase {
   }
 
   private run(dt: number): void {
-    const { road, body } = this;
-    const event = road.step(dt, body.position.distanceTo(this.player.position));
-    body.position.set(road.position.x, road.position.y, road.position.z);
-    body.turnTo(road.heading, dt);
-    this.pose();
-    if (event === 'landed') body.character.absorb(road.impact);
+    const { road } = this;
+    const event = this.follow(road, dt, this.body.position.distanceTo(this.player.position));
     if (event === 'arrived') this.through();
     else if (!road.airborne && this.player.mode === 'ground' && this.level() && this.away() <= CAUGHT) this.catch();
   }
 
+  /** Moves him a frame along `road`, his man `gap` behind him. */
+  private follow(road: Runner, dt: number, gap: number): RunnerEvent {
+    const { body } = this;
+    const event = road.step(dt, gap);
+    body.position.set(road.position.x, road.position.y, road.position.z);
+    body.turnTo(road.heading, dt);
+    this.pose(road);
+    if (event === 'landed') body.character.absorb(road.impact);
+    return event;
+  }
+
   /** The captured clip that goes with what he is doing. */
-  private pose(): void {
-    const { road, body } = this;
+  private pose(road: Runner): void {
+    const { body } = this;
     const { travel, phase, duration } = GROUND_CLIPS.Start_Run;
     if (road.move === 'leap') body.animate('jump', true);
     else if (road.move === 'vault') body.character.play(road.vaultAnim, { at: road.moment });
     else if (road.move === 'roll') body.animate('roll', true);
     else if (road.move === 'stumble') this.glanceBack();
+    else if (road.move === 'there') body.animate('idle');
     else if (road.covered < travel[travel.length - 1]) {
       body.character.play('startRun', { at: Math.min(duration, momentAt(GROUND_CLIPS.Start_Run, road.covered)) });
       body.character.stepFrom(phase);
@@ -236,36 +252,12 @@ export class Chase {
     this.phase = 'caught';
     this.time = 0;
     this.body.animate('die', true);
-    this.player.perform(this.bearDown(), true);
+    const { body, player } = this;
+    const taken = { from: player.position, man: body.position, heading: this.road.heading, seconds: DOWN_SECONDS };
+    player.perform(bearDown(taken, this.ctx.collision), true);
     this.player.glance(DOWN_SECONDS);
     this.takeLetter();
     events.emit('sceneCue', { sound: 'cloth', at: this.body.position });
-  }
-
-  /** Arman goes down with him, and kneels at his side while he gives it up. */
-  private bearDown(): PlayerAction {
-    const from = this.player.position.clone();
-    const to = this.atHisSide();
-    const face = headingTo(to, this.body.position);
-    const position = new Vector3();
-    let time = 0;
-    return {
-      update: (dt) => {
-        time += dt;
-        position.lerpVectors(from, to, Math.min(1, time / DIVE_SECONDS));
-        return { position, face, anim: time < 0.6 ? 'land' : 'kneel', done: time >= DOWN_SECONDS };
-      },
-    };
-  }
-
-  /** Where Arman comes to rest: at whichever side of him has floor, or behind him where the way is narrow. */
-  private atHisSide(): Vector3 {
-    const { x, y, z } = this.body.position;
-    const { heading } = this.road;
-    const side = [1, -1]
-      .map((sign) => new Vector3(x + Math.cos(heading) * BESIDE * sign, y, z - Math.sin(heading) * BESIDE * sign))
-      .find((at) => Math.abs(this.ctx.collision.groundAt(at.x, at.z, y + 0.5, 0.2) - y) < 0.15);
-    return side ?? new Vector3(x - Math.sin(heading) * BESIDE, y, z - Math.cos(heading) * BESIDE);
   }
 
   private letGo(dt: number): void {

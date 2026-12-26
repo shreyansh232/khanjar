@@ -1,6 +1,6 @@
 // Steps two to five of the contract: learn who writes the passes, follow him to his courtyard without showing him your
-// face, hear what he says there, take a pass, and catch the boy who saw it. This decides what Kesho and the runner do and
-// what the player is told; kesho.ts moves the man, chase.ts the boy.
+// face, hear what he says there, take a pass, and catch the runner who saw it. This decides what Kesho and the runner do and
+// what the player is told; kesho.ts moves the clerk, chase.ts the runner.
 import { Vector3 } from 'three';
 import { distanceXZ, p2 } from '../ai/geometry';
 import type { Guard } from '../ai/guards';
@@ -231,7 +231,7 @@ export class ClerkTrail {
   }
 
   /**
-   * From his roof the boy sees the pass taken, or Kesho cut down, and is off. A man who fell on the way never came home
+   * From his roof the runner sees the pass taken, or Kesho cut down, and is off. A man who fell on the way never came home
    * to him: he goes over the roofs without having seen anything.
    */
   private startChase(): void {

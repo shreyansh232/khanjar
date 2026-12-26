@@ -1,4 +1,4 @@
-// A boy running a road over the roofs with a man behind him: his pace by how far back the man is, where he stumbles,
+// The runner on his road over the roofs with a man behind him: his pace by how far back the man is, where he stumbles,
 // and where he is through every leap and over every wall. Pure: game/chase.ts moves the figure.
 import { VAULT_CLIPS, type VaultClip } from '../characters/motion/vaultClips';
 import type { VaultAnim } from '../core/types';
@@ -28,6 +28,8 @@ export const RUNNER = {
   rollFrom: 2.5, rollSeconds: 0.6, rollPace: 3,
   /** Gravity; how far over the higher end a leap goes; how fast he steps off a long drop, m/s², m, m/s. */
   gravity: 20, leapRise: 0.5, stepOff: 2,
+  /** Going back, he stops short of a leap that would have to take him higher than this, m. */
+  mostRise: 1.2,
 } as const;
 
 export type RunnerMove = 'run' | 'leap' | 'vault' | 'stumble' | 'roll' | 'there';
@@ -77,6 +79,21 @@ export class Runner {
     this.from = this.start;
     [this.position.x, this.position.y, this.position.z] = this.start;
     this.enter();
+  }
+
+  /** A road from where he is back the way he came, as far as he can jump. */
+  wayBack(): Runner {
+    const { x, y, z } = this.position;
+    const legs: Leg[] = [];
+    // Back to the start of the leg he is on, then over each one he has done.
+    if (this.move !== 'there') legs.push({ to: this.from });
+    for (let i = this.index - 1; i >= 0; i--) {
+      const leg = this.road[i];
+      const start = i === 0 ? this.start : this.road[i - 1].to;
+      if (leg.by && start[1] - leg.to[1] > RUNNER.mostRise) break;
+      legs.push(turnedRound(leg, start));
+    }
+    return new Runner(legs, [x, y, z]);
   }
 
   /** One frame. `gap`: how far behind him his man is, m. */
@@ -195,4 +212,11 @@ export class Runner {
     this.rise = -up > rollFrom ? stepOff : Math.sqrt(2 * gravity * (Math.max(0, up) + leapRise));
     this.seconds = (this.rise + Math.sqrt(this.rise ** 2 - 2 * gravity * up)) / gravity;
   }
+}
+
+/** `leg`, which began at `start`, run the other way. */
+function turnedRound({ to, by, over }: Leg, start: Point): Leg {
+  if (!over) return { to: start, by };
+  const length = Math.hypot(to[0] - start[0], to[2] - start[2]);
+  return { to: start, by, over: { near: length - over.far, far: length - over.near, top: start[1] + over.top - to[1] } };
 }

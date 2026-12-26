@@ -21,7 +21,7 @@ export const COURT = {
 export const COUNTING = SOUTH;
 /** Outside the passage into the yard, facing in: where a man goes on from who fell in there. */
 export const COURT_DOOR = { at: { x: -23, y: 0, z: -79.5 }, yaw: SOUTH } as const;
-/** Where a chase is gone on from: in the yard, looking up at the roof the boy stands on. */
+/** Where a chase is gone on from: in the yard, looking up at the roof the runner stands on. */
 export const CHASE_FROM = { at: { x: -23.6, y: 0, z: -90 }, yaw: SOUTH } as const;
 
 const facing = ([x, z]: Vec2, [tx, tz]: Vec2): number => Math.atan2(tx - x, tz - z);

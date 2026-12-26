@@ -29,7 +29,7 @@ export type Spot = Pick<Checkpoint, 'at' | 'yaw'>;
 /**
  * The maidan is gone on from at one open spot facing the gate: taken wherever he happened to stand as he walked on to
  * it, the view could open behind a pier or a tree trunk. In the courtyard Kesho may be looking at where he stood, so he
- * goes on from outside its door, and a chase from the middle of the yard, facing the boy. Elsewhere he goes on from
+ * goes on from outside its door, and a chase from the middle of the yard, facing the runner. Elsewhere he goes on from
  * where he stood.
  */
 const FIXED: Partial<Record<StepId, Spot>> = {
