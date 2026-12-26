@@ -302,7 +302,8 @@ class PlayerController implements Player {
     }
     const axes = this.ctx.input.moveAxes();
     const frame = this.climbing.update(this.body, dt, inputDirection(this.camera.yaw, axes.forward, axes.strafe), axes);
-    this.currentGait = 'idle';
+    // Over the top with a key held, the first frame on the roof already walks.
+    this.currentGait = this.body.mode === 'ground' ? gaitOfSpeed(this.body.groundSpeed) : 'idle';
     this.figure.show(frame.anim, frame.clipTime, 0.15);
     this.character.setLimbTargets(this.body.mode === 'climb' ? frame.targets : null);
   }

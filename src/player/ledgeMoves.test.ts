@@ -33,8 +33,8 @@ describe('parapet moves', () => {
     expect(at('lower', 0.4, stood).feet.distanceTo(at('lower', 0.4).feet)).toBeLessThan(1e-6);
   });
 
-  it('never leaves him on nothing on the way down: his limbs hold as much as two would, at every moment', () => {
-    for (let t = 0.3; t <= 1; t += 0.01) {
+  it('once he has turned and stepped back, never leaves him on nothing: his limbs hold as much as two would', () => {
+    for (let t = 0.45; t <= 1; t += 0.01) {
       const held = Object.values(at('lower', t).share!).reduce((sum, share) => sum + share, 0);
       expect(held, `at ${t.toFixed(2)}`).toBeGreaterThan(1.3);
     }

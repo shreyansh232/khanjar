@@ -55,10 +55,27 @@ const alongChhajja = (key) => ({
   release: (p) => p.position.y > 1.4, during: changeKeys({ 3: { press: [key] }, 10: { lift: [key] } }),
 });
 
+/** On the roof of that front, a few steps from the parapet and facing the street, clear of awnings and planks. */
+const roofEdge = (g) => g.run(async () => {
+  const { LEDGE_FACES } = await import('/src/world/ledges.ts');
+  const face = LEDGE_FACES.find((f) => f.buildingId === 'b31' && f.normal.x === 1);
+  const [x, z] = [face.origin.x - face.normal.x * 1.6, face.origin.z - face.normal.z * 1.6];
+  window.__khanjar.player.teleport(x, face.top, z, Math.atan2(face.normal.x, face.normal.z));
+});
+/** The keys are let go once he is on his way over, so that he stays hanging at the end. */
 const lower = {
-  ...base, setup: (g) => g.run(() => window.__khanjar.player.teleport(-5.2, 7, -20, Math.PI / 2)), still: true,
-  keys: ['ShiftLeft', 'KeyW', 'KeyC'], lead: 0.1, cols: 6, width: 320, lookUp: 1.0, distance: 4.5,
+  ...base, setup: roofEdge, still: true, keys: ['ShiftLeft', 'KeyW', 'KeyC'], release: (p) => p.mode === 'climb',
+  lead: 0.1, frames: 26, cols: 6, width: 480, height: 640, lookUp: 0.5, distance: 6, view: 3.6,
 };
+
+/** Scrambling up onto a market stall, then leaping for the sunshade over it. */
+const stall = { ...base, distance: 6, setup: (g) => g.run(() => window.__khanjar.player.teleport(-2.3, 0, -24, -Math.PI / 2)),
+  keys: ['KeyW', 'Space'], lead: 0.2, cols: 6, width: 300,
+  // The first jump press scrambles up onto the stall; a second one leaps for the chhajja.
+  during: async (g, i) => {
+    if (i === 5) await g.page.keyboard.up('Space');
+    if (i === 6) await g.page.keyboard.down('Space');
+  } };
 
 export const CLIMB_SCENARIOS = {
   /** One reach up to a string course, then the keys are let go and he hangs there. */
@@ -79,7 +96,7 @@ export const CLIMB_SCENARIOS = {
     during: changeKeys({ 12: { press: ['KeyD'] }, 15: { lift: ['KeyD'] }, 17: { press: ['KeyC'] }, 18: { lift: ['KeyC'] } }),
   }),
   /** From the top course over the parapet, and standing on the roof. */
-  ...views('overtop', { ...bigWall, setup: street, from: (p) => p.position.y > 5.7, step: 0.08, frames: 28, view: 3.3, distance: 4.5 }),
+  ...views('overtop', { ...bigWall, setup: street, from: (p) => p.position.y > 5.7, step: 0.08, frames: 28, view: 3.3, distance: 3.5 }),
   /** On a stall's awning: standing by the house, a walk to its lip, and back. */
   awning: {
     ...base, setup: (g) => g.run(() => window.__khanjar.player.teleport(-3.8, 3, -24, -Math.PI / 2)), still: true,
@@ -104,7 +121,7 @@ export const CLIMB_SCENARIOS = {
   /** Free-run down: Shift + C walking off the roof edge lowers over the parapet into a hang, then climbs down. */
   lower,
   /** The same from out over the street: his back, once he has turned to the wall. */
-  'lower-back': { ...lower, side: 0 },
+  'lower-back': { ...lower, side: 0, distance: 4 },
   /** Hanging on the lintel course left of the balcony: D + Space leaps the gap to the far run. */
   leap: { ...base, distance: 6.5, cols: 6, width: 320, lookUp: 1.4, setup: (g) => facing(g, { pick: balconyFace, u: 'beforeBalcony', dist: 1.2 }),
     keys: ['KeyW', 'Space', 'ShiftLeft'], lead: 1.45,
@@ -136,11 +153,6 @@ export const CLIMB_SCENARIOS = {
   sunshade: { ...base, setup: (g) => facing(g, { pick: streetFace, dist: 1.2, u: 'clear' }), keys: ['KeyW', 'Space'], lead: 0.8, cols: 6, width: 280 },
   balcony: { ...base, distance: 6, cols: 6, width: 300, lookUp: 1.5, setup: (g) => facing(g, { pick: balconyFace, u: 'balcony', dist: 1.2 }), keys: ['KeyW', 'Space'], lead: 0.4 },
   mantle: { ...base, cols: 6, width: 300, setup: (g) => facing(g, { pick: streetFace, dist: 1.2 }), keys: ['KeyW', 'Space'], lead: 2.3 },
-  stall: { ...base, distance: 6, setup: (g) => g.run(() => window.__khanjar.player.teleport(-2.3, 0, -24, -Math.PI / 2)),
-    keys: ['KeyW', 'Space'], lead: 0.2, cols: 6, width: 300,
-    // The first jump press scrambles up onto the stall; a second one leaps for the chhajja.
-    during: async (g, i) => {
-      if (i === 5) await g.page.keyboard.up('Space');
-      if (i === 6) await g.page.keyboard.down('Space');
-    } },
+  stall,
+  'stall-back': { ...stall, side: Math.PI },
 };

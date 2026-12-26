@@ -21,7 +21,7 @@ export const LEDGE = {
   mantleTime: 0.95,
   /** Lowering himself over a roof's edge; he has turned to face the wall this far into it. */
   lowerTime: 1.2,
-  lowerTurn: 0.36,
+  lowerTurn: 0.28,
   catchTime: 0.5,
   /** The next move starts once the current one is this far along (continuous climbing). */
   chainAt: 0.55,

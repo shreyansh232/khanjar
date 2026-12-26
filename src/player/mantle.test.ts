@@ -27,9 +27,10 @@ describe('mantle', () => {
 
   it('has a hand on the ledge or the parapet until a foot stands on top', () => {
     for (const t of moments) {
-      const { share } = at(t);
+      const { share, clipTime } = at(t);
       const held = Math.max(share!.handL!, share!.handR!);
-      if (t < MANTLE.onParapet[0]) expect(held, `at ${t}`).toBeGreaterThan(0.99);
+      // The table tells the clip's moments, and the clip runs ahead of the move.
+      if (clipTime! / MANTLE.duration < MANTLE.lands.R) expect(held, `at ${t}`).toBeGreaterThan(0.99);
     }
   });
 
@@ -41,10 +42,13 @@ describe('mantle', () => {
     }
   });
 
-  it('keeps the wall under his feet until both have left it, and ends with them on the roof', () => {
+  it('keeps the wall under his feet until both have left it, and ends in a stride: one on the roof, one still behind', () => {
     expect(at(0.2).pin).toBe('clip');
     expect(at(0.6).pin).toBe('over');
-    for (const hand of HANDS) expect(at(1).soles![hand]!.y).toBeCloseTo(face.top + RIG.ankle, 1);
+    const { L, R } = at(1).soles!;
+    expect(L!.y).toBeCloseTo(face.top + RIG.ankle, 1);
+    expect(R!.y).toBeGreaterThan(face.top + PARAPET_GRIP.rise);
+    expect(outAt(face, L!)).toBeLessThan(outAt(face, R!) - 0.4);
     expect(at(1).finished).toBe(true);
   });
 });

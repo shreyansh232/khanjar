@@ -67,14 +67,12 @@ export interface MantleTiming {
   duration: number;
   /** Share of the clip (0..1) at which each hand lets go of the ledge, lands on the parapet and pushes off it. */
   hands: Record<'L' | 'R', readonly [off: number, on: number, gone: number]>;
-  /** His feet step up the wall as he pulls; then each leaves it for good. */
+  /** His feet step up the wall as he pulls; then each leaves it for good: the right onto the parapet, the left past it. */
   steps: Record<'L' | 'R', ReadonlyArray<readonly [off: number, on: number]>>;
   offWall: Record<'L' | 'R', number>;
-  /** The right foot stands on the parapet between these. */
-  onParapet: readonly [on: number, off: number];
   lands: Record<'L' | 'R', number>;
   /** Where hands and feet hold, m from where he hung: to his left, over the roof and toward the wall. */
-  holds: Record<'handL' | 'handR' | 'perch' | 'footL' | 'footR', readonly [number, number, number]>;
+  holds: Record<'handL' | 'handR' | 'footL' | 'footR', readonly [number, number, number]>;
   /** How much of the way up, and of the way in over the wall, at evenly spaced moments. */
   rise: readonly number[];
   travel: readonly number[];
@@ -82,24 +80,22 @@ export interface MantleTiming {
 
 export const MANTLE: MantleTiming = {
   duration: 1.2,
-  hands: { L: [0.33, 0.44, 0.8], R: [0.18, 0.32, 0.76] },
-  steps: { L: [[0.1, 0.2], [0.26, 0.36]], R: [[0.02, 0.12], [0.16, 0.26]] },
-  offWall: { L: 0.46, R: 0.42 },
-  onParapet: [0.7, 0.86],
-  lands: { L: 0.86, R: 0.98 },
+  hands: { L: [0.33, 0.44, 0.68], R: [0.18, 0.32, 0.68] },
+  steps: { L: [[0.1, 0.2], [0.26, 0.34], [0.42, 0.48]], R: [[0.02, 0.12], [0.16, 0.26], [0.34, 0.42]] },
+  offWall: { L: 0.62, R: 0.5 },
+  lands: { L: 0.86, R: 0.66 },
   holds: {
     handL: [0.21, 0.245, 0.39],
     handR: [-0.21, 0.245, 0.39],
-    perch: [-0.37, 0.29, 0.44],
-    footL: [0.239, 0.089, 1.122],
-    footR: [-0.176, 0.089, 0.691],
+    footL: [0.109, 0.095, 1.262],
+    footR: [-0.12, 0.29, 0.44],
   },
   rise: [
-    0, 0.003, 0.028, 0.084, 0.148, 0.194, 0.238, 0.284, 0.331, 0.38, 0.432, 0.487, 0.54, 0.588, 0.632, 0.673,
-    0.704, 0.723, 0.731, 0.736, 0.737, 0.74, 0.762, 0.81, 0.859, 0.894, 0.921, 0.954, 0.984, 0.998, 1,
+    0, 0.003, 0.028, 0.084, 0.148, 0.194, 0.238, 0.284, 0.332, 0.381, 0.433, 0.489, 0.542, 0.588, 0.628, 0.664,
+    0.695, 0.72, 0.741, 0.763, 0.793, 0.828, 0.862, 0.892, 0.919, 0.943, 0.962, 0.977, 0.989, 0.997, 1,
   ],
   travel: [
-    0, -0.001, -0.006, -0.015, -0.022, -0.014, 0.025, 0.077, 0.13, 0.17, 0.195, 0.211, 0.225, 0.242, 0.261, 0.28,
-    0.294, 0.3, 0.303, 0.31, 0.319, 0.345, 0.407, 0.51, 0.624, 0.748, 0.872, 0.959, 0.992, 1, 1,
+    0, -0.004, -0.029, -0.078, -0.117, -0.116, -0.09, -0.054, -0.018, 0.008, 0.024, 0.034, 0.042, 0.05, 0.055, 0.059,
+    0.071, 0.089, 0.113, 0.153, 0.217, 0.304, 0.398, 0.495, 0.598, 0.699, 0.782, 0.845, 0.898, 0.948, 1,
   ],
 };

@@ -16,30 +16,40 @@ const HANDS: readonly Hand[] = ['L', 'R'];
 const OFF_THE_WALL = Math.max(MANTLE.offWall.L, MANTLE.offWall.R);
 /** Lowering, this share of the move takes him from where he stood to where the way over the top ends. */
 const STEPPED = 0.26;
+/** Until this share of it he only walks there and turns, upright. */
+const TURNED = 0.16;
+/** His feet take their places on the roof and the parapet as he steps into the stride, shares of the way back. */
+const PLACED = [0.04, 0.14] as const;
+/** Going up, the clip runs this much faster than the move at its start and as much slower at its end. */
+const HURRY = 0.3;
 /** 0 before `at`, 1 from it, eased over the share of the clip just before. */
 const landed = (t: number, at: number): number => ramp(t, at - EASE, at);
 
 export function mantleFrame(face: LedgeFace, m: Move): Frame {
-  const over = overTheTop(face, m, m.t, m.fromHands);
+  // The pull is quicker than the clip and the last steps slower: he is wanted on the roof.
+  const t = m.t * (1 + HURRY * (1 - m.t));
+  const over = overTheTop(face, m, t, m.fromHands);
   for (const hand of HANDS) {
-    if (m.t >= MANTLE.hands[hand][1] && !m.gripped.has(hand)) {
+    if (t >= MANTLE.hands[hand][1] && !m.gripped.has(hand)) {
       m.gripped.add(hand);
       events.emit('grip', { at: over.wrists[hand].clone(), hand });
     }
   }
-  return { ...over, anim: 'mantle', clipTime: m.t * MANTLE.duration, finished: m.t >= 1 };
+  return { ...over, anim: 'mantle', clipTime: t * MANTLE.duration, finished: m.t >= 1 };
 }
 
 /** Back over the parapet into a hang, from wherever near the edge he stood: the mantle backwards. */
 export function lowerFrame(face: LedgeFace, m: Move): Frame {
   const hung = { L: wristTarget(face, m.to.grips.L), R: wristTarget(face, m.to.grips.R) };
-  const over = overTheTop(face, m, 1 - m.t, hung);
+  // How far back along the way over he has come.
+  const back = ramp(m.t, TURNED, 1);
+  const over = overTheTop(face, m, 1 - back, hung);
   const there = ramp(m.t, 0, STEPPED);
   const spot = facePoint(face, m.to.bodyU, face.top, -ROOF_INSET);
   over.feet.addScaledVector(new Vector3().copy(m.fromPos).sub(spot), 1 - there);
-  // His feet take their places on the roof only as he gets to them.
-  const share = { ...over.share, footL: over.share.footL * there, footR: over.share.footR * there };
-  return { ...over, share, anim: 'lowerOver', clipTime: m.t * MANTLE.duration, finished: false };
+  const placed = ramp(back, ...PLACED);
+  const share = { ...over.share, footL: over.share.footL * placed, footR: over.share.footR * placed };
+  return { ...over, share, anim: 'lowerOver', clipTime: back * MANTLE.duration, finished: false };
 }
 
 /** Where everything is at share `t` of the way up and over, from the hang with his wrists at `hung`. */
@@ -69,12 +79,6 @@ function overTheTop(face: LedgeFace, m: Move, t: number, hung: Record<Hand, Vect
       soles[hand] = at(MANTLE.holds[`foot${hand}`]);
       share[`foot${hand}`] = landed(t, lands);
     }
-  }
-  // The right foot stands on the parapet while the left one swings over.
-  const [on, off] = MANTLE.onParapet;
-  if (t > on - EASE && t < off + EASE) {
-    soles.R = at(MANTLE.holds.perch);
-    share.footR = landed(t, on) * (1 - ramp(t, off, off + EASE));
   }
   const pin = t < OFF_THE_WALL ? ('clip' as const) : ('over' as const);
   return { feet, wrists, soles, share, pin };
