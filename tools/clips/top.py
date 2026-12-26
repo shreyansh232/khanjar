@@ -37,8 +37,8 @@ HANDS = {LEAD: (.18, .32, .68), TRAIL: (.33, .44, .68)}
 STEPS = {LEAD: ((.02, .12), (.16, .26), (.34, .42)), TRAIL: ((.1, .2), (.26, .34), (.42, .48))}
 # Then one knee comes up between the hands and that foot stands on the parapet (and is there to the end, a stride behind);
 # the other pushes off the wall and goes straight through onto the roof.
-OFF_WALL = {LEAD: .5, TRAIL: .62}
-LANDS = {LEAD: .66, TRAIL: .86}
+OFF_WALL = {LEAD: .5, TRAIL: .6}
+LANDS = {LEAD: .66, TRAIL: .9}
 # The moment of Walk_Loop he ends in: the left foot forward, the right one behind. He is still on his way then, at
 # the game's walking speed (src/player/locomotion.ts), so that there is no stop between this and the walk.
 STRIDE = 0
@@ -119,8 +119,8 @@ def trunk(hero, take, hung, walk, at):
 def hips_path(at, hung, walk):
     start, end = hung.place('pelvis')[0], walk.place('pelvis')[0]
     return through([
-        (0, start), (.14, start + [0, .3, -.12]), (.3, (0, 1.55, -.14)), (.42, (0, 1.92, -.08)), (.54, (0, 2.18, -.03)),
-        (.64, (-.03, 2.32, .08)), (.74, (-.04, 2.52, .36)), (.86, (0, 2.7, .74)), (1, end),
+        (0, start), (.14, start + [0, .3, -.12]), (.3, (0, 1.55, -.14)), (.42, (0, 1.92, -.08)), (.54, (0, 2.18, -.08)),
+        (.64, (-.03, 2.32, 0)), (.74, (-.04, 2.52, .36)), (.86, (0, 2.7, .74)), (1, end),
         # A key past the end: the path goes through the last one and does not come to rest on it.
         (1.15, end + [0, 0, ONWARD * .15 * SECONDS]),
     ], at)
@@ -176,13 +176,14 @@ def foot_keys(side, hung, walk):
     # The knees come in as soon as he pulls, to no wider than his shoulders.
     knee = [(0, KNEES[side]), (.02, KNEES[side]), (.16, (.3 * sign, .25, .85))]
     if side == LEAD:
-        ankle = [*stepped(side, wall, (.64, 1.08, 1.42)), (.57, (.11 * sign, 1.76, -.14)),
-                 (.62, (.11 * sign, 2.26, .16)), (LANDS[side], PERCH), (1, PERCH)]
-        knee += [(.42, (.24 * sign, .2, .9)), (.55, (.08 * sign, -.2, .95)), (.6, (0, .3, .95)),
-                 (LANDS[side], (.1 * sign, .7, .7)), (.86, (.1 * sign, .2, 1)), (1, (.1 * sign, 0, 1))]
+        ankle = [*stepped(side, wall, (.64, 1.08, 1.42)), (.56, (.13 * sign, 1.8, -.08)),
+                 (.61, (.12 * sign, 2.08, .14)), (LANDS[side], PERCH), (1, PERCH)]
+        # The knee turns upward before the foot comes forward under him: pointed along the leg it would flip over.
+        knee += [(.42, (.24 * sign, .2, .9)), (.5, (.15 * sign, .3, .95)), (.56, (.05 * sign, .8, .6)),
+                 (.62, (0, 1, .35)), (LANDS[side], (.1 * sign, .9, .45)), (.86, (.1 * sign, .2, 1)), (1, (.1 * sign, 0, 1))]
     else:
-        ankle = [*stepped(side, wall, (.6, .95, 1.34)), (.69, (.13 * sign, 1.82, -.12)), (.75, (.12 * sign, 2.25, .24)),
-                 (.8, (.12 * sign, 2.24, .76)), (LANDS[side], last), (1, last)]
+        ankle = [*stepped(side, wall, (.6, .95, 1.34)), (.68, (.13 * sign, 1.82, -.12)), (.74, (.12 * sign, 2.25, .2)),
+                 (.8, (.12 * sign, 2.22, .66)), (LANDS[side], last), (1, last)]
         knee += [(.42, (.3 * sign, .15, .9)), (.68, (.15 * sign, -.2, .95)), (.75, (.15 * sign, .1, .98)),
                  (LANDS[side], (.12 * sign, 0, 1)), (1, (.1 * sign, 0, 1))]
     return ankle, knee

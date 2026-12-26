@@ -22,8 +22,11 @@ const TURNED = 0.16;
 const PLACED = [0.04, 0.14] as const;
 /** Going up, the clip runs this much faster than the move at its start and as much slower at its end. */
 const HURRY = 0.3;
-/** 0 before `at`, 1 from it, eased over the share of the clip just before. */
-const landed = (t: number, at: number): number => ramp(t, at - EASE, at);
+/**
+ * How far a foot has taken its place on top, landing there at `at`. Not before the wall has let both go: held while the
+ * wall is still his, a knee going over the edge is pushed out of stone it is only passing above, and snaps.
+ */
+const landed = (t: number, at: number): number => ramp(t, Math.max(at - EASE, OFF_THE_WALL), at);
 
 export function mantleFrame(face: LedgeFace, m: Move): Frame {
   // The pull is quicker than the clip and the last steps slower: he is wanted on the roof.
@@ -75,7 +78,7 @@ function overTheTop(face: LedgeFace, m: Move, t: number, hung: Record<Hand, Vect
     const lands = MANTLE.lands[hand];
     if (t < leaves) {
       share[`foot${hand}`] = holdShare(MANTLE.steps[hand], t) * (1 - ramp(t, leaves - EASE, leaves));
-    } else if (t > lands - EASE) {
+    } else if (t > Math.max(lands - EASE, OFF_THE_WALL)) {
       soles[hand] = at(MANTLE.holds[`foot${hand}`]);
       share[`foot${hand}`] = landed(t, lands);
     }
