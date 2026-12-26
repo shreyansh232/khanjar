@@ -303,7 +303,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       state, objective: flow.objective, goal: flow.goal, doubters, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
       creeping: player.gait === 'sneak',
       marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
-      detection: suspicion(), strikeReady: isLive(state) && combat.strikeReady(),
+      detection: suspicion(), strikeReady: isLive(state) && !chase.holding && combat.strikeReady(),
       action: interactions.prompt?.label ?? null, notes: optionalLines(done),
     });
   }
@@ -353,7 +353,8 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');
-      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: suspicion(), inFight: combat.inFight, strikeReady: combat.foeAtHand() });
+      const strikeReady = !chase.holding && combat.foeAtHand();
+      if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: suspicion(), inFight: combat.inFight, strikeReady });
       updateOverlay(realDt);
       timeWarp.tick(realDt);
     },

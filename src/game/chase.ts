@@ -90,6 +90,8 @@ export class Chase {
   /** The chase is on: from his cry until he is caught, through the gate or down. */
   get on(): boolean { return this.phase !== 'waiting' && this.phase !== 'over'; }
   get begun(): boolean { return this.phase !== 'waiting'; }
+  /** Arman has him down: no time to be offering anyone a blade. */
+  get holding(): boolean { return this.phase === 'caught'; }
   /** A blade or a knife can reach him. */
   get victim(): Body | null { return this.phase === 'crying' || this.phase === 'running' ? this.body : null; }
   get saying(): { who: string; text: string } | null { return this.phase === 'crying' && this.cried ? CRY : null; }
