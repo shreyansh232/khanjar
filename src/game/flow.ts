@@ -259,7 +259,7 @@ export class Flow {
     this.from.z = player.position.z;
     if (moved < LONGEST_STEP) {
       this.tally.walked += moved;
-      if (player.onRoof && player.gait === 'run') this.tally.roofRun += moved;
+      if (player.onRoof && player.freeRunning) this.tally.roofRun += moved;
     }
     this.tally.blendedFor = blended ? this.tally.blendedFor + dt : 0;
   }

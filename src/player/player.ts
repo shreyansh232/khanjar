@@ -53,6 +53,7 @@ class PlayerController implements Player {
   private readonly obstacles: Obstacles;
   private hiddenByCamera = false;
   private currentGait: Gait = 'idle';
+  private freeRun = false;
   private action: PlayerAction | null = null;
   /** Seconds until a jump already asked for leaves the ground (his knees are bending); 0 when none is. */
   private gathering = 0;
@@ -83,6 +84,7 @@ class PlayerController implements Player {
   get controlYaw(): number { return this.camera.yaw; }
   get mode(): PlayerMode { return this.body.mode; }
   get gait(): Gait { return this.currentGait; }
+  get freeRunning(): boolean { return this.freeRun; }
   get clinging(): boolean { return this.body.mode === 'climb' || this.figure.gripping; }
   get onRoof(): boolean { return this.body.onRoof; }
   get surface(): Surface { return this.body.surface; }
@@ -191,6 +193,7 @@ class PlayerController implements Player {
     const shift = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
     const running = moving && shift;
     const freeRun = running && (input.isDown('Space') || input.wasPressed('Space'));
+    this.freeRun = freeRun;
     // Shift + C: free-run down (lower over a roof edge into a hang, or hop down with a roll). A tap counts for both.
     const freeDown = running && !freeRun && (input.isDown('KeyC') || input.wasPressed('KeyC'));
     const fighting = this.stance !== null && !running;

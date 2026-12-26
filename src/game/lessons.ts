@@ -5,7 +5,7 @@ export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'bloc
 
 /** What the lessons need to know about this moment. */
 export interface Moment {
-  /** Metres walked, and run over the roofs, so far. */
+  /** Metres walked, and free-run over the roofs, so far. */
   readonly walked: number;
   readonly roofRun: number;
   /** Seconds spent unnoticed among people. */
@@ -38,6 +38,9 @@ export interface Lesson {
   readonly onlyOnceShown?: true;
 }
 
+/** So far over the roofs with the keys held, and he has the way of it, m. */
+const FREE_RUN = 9;
+
 /** In order of teaching: the first one that applies is the one shown. */
 export const LESSONS: readonly Lesson[] = [
   {
@@ -67,11 +70,12 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'climb', keys: ['Shift', 'Space'], text: 'Hold both and run at a wall to climb it.',
-    when: (m) => m.opening, learned: (m) => m.onRoof,
+    // Said again to a man who has fallen off before he could free-run.
+    when: (m) => m.opening && !m.onRoof, learned: (m) => m.roofRun > FREE_RUN,
   },
   {
     id: 'freerun', keys: ['Shift', 'Space'], text: 'Keep holding them: he takes the gaps himself.',
-    when: (m) => m.opening && m.onRoof, learned: (m) => m.roofRun > 9,
+    when: (m) => m.opening && m.onRoof, learned: (m) => m.roofRun > FREE_RUN,
   },
 ];
 

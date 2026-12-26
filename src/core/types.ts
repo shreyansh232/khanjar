@@ -154,6 +154,8 @@ export interface Player {
   readonly controlYaw: number;
   readonly mode: PlayerMode;
   readonly gait: Gait;
+  /** Running with the free-run keys held, so that he takes gaps and walls himself. */
+  readonly freeRunning: boolean;
   /** A hand of his is on a wall, a ledge or an edge he is getting over: nothing can be held in it. */
   readonly clinging: boolean;
   /** True while standing on a building roof or plank. */
