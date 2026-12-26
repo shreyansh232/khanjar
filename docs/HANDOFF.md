@@ -51,8 +51,9 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
 - **Rolling and creeping as built**: off a height a captured roll over the shoulder (127_24) that comes up running; the dodge keeps the old clip, it looked better. C on the
   ground (B on a pad) creeps at 1.3 m/s (139_33, 139_34): guards' meters fill at 0.4 (a walk 0.7), eyes aim at 0.9 m, steps are hushed, no crowd hides him.
   Weak: from behind the coat hides the legs; one pace; no sideways creep.
-- **Being built** on `agent/wall-rest`: pulling himself over the top, letting himself down over an edge, climbing down. No take gives a whole move: trunk, head and arms are
-  captured, hands, feet and hips planned. After that still posed by code: mounting the chhajja, the leap along a ledge, the catch, the corner wrap.
+- **Climbing down as built** (2026-12-26): both hands and feet take turns down the courses. Films: `films-2026-12-26/wall/`.
+- **Over the top, letting himself down, up onto a stall**: accepted on film, on `agent/wall-rest`, not merged yet. No take gives a whole move: trunk, head and arms are captured,
+  hands, feet and hips planned. After that still posed by code: mounting the chhajja, the leap along a ledge, the catch, the corner wrap.
 - Order: (1) hang and reach up, filmed beside today's; if that does not look clearly better, stop and tell the user: paid packs exist, but the repo is public
   and most may not be passed on (Mixamo neither). (2) shimmy, pull-up, let down. (3) vault, leap and catch. (4) start, stop, turn.
 - Films: `sources-backup/films-2026-12-24/` (`today/` is the version before step 1, `new2/` step 1, `new2/today-vs-new.mp4` both). Known to look stiff still:
@@ -60,8 +61,9 @@ Captured motion, not more tuning of poses. `tools/clips` already puts captures o
 - Done when: films from side and back read as a man, the user has played it, parkour and play suites pass, Brave holds 60.
 
 ### Slice 2: fights
-**Written out in [FIGHTS.md](FIGHTS.md)** (2026-12-26). Step A, the living stance, is being built on `agent/fights`; B to D are not begun. The
-library's three sword takes are too slow to use.
+**Written out in [FIGHTS.md](FIGHTS.md)** (2026-12-26). **Step A, the living stance, is built** (2026-12-26): nobody stands still, feet
+step one at a time, a guard gathers himself before a blow; hit times as they were. Weak: blades and hands go through bodies a little more often (for step C), and the
+wind-up is slight from behind. Step B, hits that show where they land, is being built on `agent/fights`. The library's three sword takes are too slow to use.
 Weight shifts and steps during wind-ups, guards who circle, killing blows staged for two bodies (both placed, then one timeline), hits that show where they land.
 Lengths wanted: a duel 3.5 to 6 s (2.6 now), three guards 9 to 14 s (6.8 now).
 
@@ -69,7 +71,9 @@ Lengths wanted: a duel 3.5 to 6 s (2.6 now), three guards 9 to 14 s (6.8 now).
 **Written out in full in [FIRST_MISSION.md](FIRST_MISSION.md)** (2026-12-25): steps, places, lines, systems, five slices A to E.
 **Slice A is built** (2026-12-26): the porters' talk, following Kesho the clerk, lifting the pass in the merchant's yard. `ai/quarry.ts`, `game/clerkTrail.ts`, `clerkRoad.ts`,
 `kesho.ts`, `courtRunner.ts`, `story/scripts/seal.ts`; `e2e/clerk.e2e.mjs street|roofs|badly`. Played by the test: 292 s by the street, 291 s over the roofs. Weak: 3.5 minutes
-of following with little pressure; he is small at 25 m. Slice B, the runner's chase, is next, once the user has played A. The outline it all grew from:
+of following with little pressure; he is small at 25 m. Slice B, the runner's chase, is next.
+**The street watch** (`STREET` in `ai/detection.ts`): the four street guards take a walking man for a passer-by, and nobody by two who talk for a suspect; on the plain ways to
+the porters he was caught in 44 of 45 tries before, in 3 of 45 now. The fort, roofs and climbing are as strict as they were. The outline it all grew from:
 Outline as the user saw it; names, places and lines are still to be written (`DESIGN.md` for the story, `docs/FORT_MISSION.md` for the fort):
 1. Bazaar: find Mukund's clerk, follow him, steal his gate pass. Losing him never fails the mission: he can be found again.
 2. Roofs: his runner has seen Arman. Catch him before he warns the fort; too late means a wary garrison, not a restart.
@@ -91,7 +95,7 @@ play-through: under 10 minutes is not done. Whether the prologue stays as long a
 ## Run / verify
 ```sh
 npm install && npm run dev
-npm run typecheck && npm test          # 1905 unit tests
+npm run typecheck && npm test          # 1963 unit tests
 npm run test:e2e                       # 15 suites in headless Chrome on the Mac's graphics card, about 25 minutes one after the other
 node e2e/tools/filmstrip.mjs <scenario> [--out=<dir>]     # film-<scenario>.png, .mp4, -slow.mp4 (e2e/shots); --world keeps the town
 node e2e/tools/compare.mjs <scenario> <todayDir> <newDir> # the same move from two such folders, side by side
@@ -132,7 +136,8 @@ The user, Dec 24: "commit everything at the our v1 branch as well, it's fine, we
   and the clerk's page as evidence, three new faces for the men of the crowd. On the merge: 1791 unit tests, build, play 25, story 29, mission 28 pass.
 
 **Look at these first**
-1. The kill of Mukund fails now and then: no prompt at his back, or E does nothing (7 of 43 play logs, Chrome and Firefox). Cause unknown; perhaps a guard
+1. The kill of Mukund fails now and then: no prompt at his back, or E does nothing (7 of 43 play logs, Chrome and Firefox). **One cause found and fixed
+   2026-12-26**: a guard beside who began his swing took the ring, and the blow, from Mukund (`meansMark`). Whether there is another is not known; perhaps a guard
    sees Arman. `probe/kill.mjs` logged distance, angle and prompt for each frame; the guards round him are missing in it.
 2. A man can walk through the open gate alone and unchallenged (E7 in `docs/BUGS.md`): the new way in depends on this being closed.
 3. Combat was only measured in a lab: hits, lunge, turns, bent knees and the perfect parry have not been seen in the game. A duel with good blocking lasts
