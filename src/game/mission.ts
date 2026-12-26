@@ -135,7 +135,8 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);
   const combat = new Combat(ctx, player, {
     combatants: guards,
-    victims: () => [...(target.present ? [target] : []), ...guards, ...crowd.living, ...porters.living, munshi, trail.kesho.body].filter((v) => v.alive),
+    victims: () => [...(target.present ? [target] : []), ...guards, ...crowd.living, ...porters.living, munshi, trail.kesho.body]
+      .filter((v) => v.alive && !(trail.sparing && v === trail.kesho.body)),
     kindOf: (v: Victim) => (v === target ? 'target' : guards.includes(v as never) ? 'guard' : 'civilian'),
     onKill: (v: Victim) => {
       if (v === target) targetDown();
@@ -335,6 +336,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       blindTime = Math.max(0, blindTime - realDt);
       updateActors(dt, isLive(state) && blindTime === 0);
       updateInteractions();
+      trail.holdBlade(dt, ctx.input);
       combat.update(dt, isLive(state));
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');

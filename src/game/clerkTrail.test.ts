@@ -2,6 +2,7 @@ import { Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CollisionWorld } from '../core/collision';
 import type { GameContext, Player } from '../core/types';
+import { events } from '../core/events';
 import { addLayoutColliders } from '../world/colliders';
 import { ClerkTrail } from './clerkTrail';
 
@@ -27,7 +28,7 @@ function trail() {
   const run = (seconds: number) => {
     for (let t = 0; t < seconds; t += DT) made.update(DT, 'follow', true, false);
   };
-  return { made, run };
+  return { made, run, player };
 }
 
 describe('the runner in the yard', () => {
@@ -52,5 +53,54 @@ describe('the runner in the yard', () => {
     run(DT);
     made.restore(made.snapshot());
     expect(made.runner.gone).toBe(true);
+  });
+});
+
+describe('just after the lift', () => {
+  /** Beside him, the pass just taken; `press` is a tap of E, and says whether it got through to the fight. */
+  function lifted() {
+    const { made, player } = trail();
+    player.position.copy(made.kesho.position).x += 1;
+    made.interaction.perform();
+    const play = (seconds: number) => { for (let t = 0; t < seconds; t += DT) made.holdBlade(DT, { consume: () => undefined }); };
+    const press = () => {
+      let through = true;
+      made.holdBlade(DT, { consume: (code) => { through &&= code !== 'KeyE'; } });
+      return through;
+    };
+    return { made, player, play, press };
+  }
+
+  it('takes a second press of E, and lets a strike meant later through', () => {
+    const { made, play, press } = lifted();
+    expect([press(), made.sparing]).toEqual([false, true]);
+    play(1.6);
+    expect([press(), made.sparing]).toEqual([true, false]);
+  });
+
+  it('spares him afresh as the scene of the seal hands back, so no press that ended it is a strike', () => {
+    const { made, play, press } = lifted();
+    play(1.6);
+    events.emit('cutsceneEnd', { scene: 'seal', skipped: true });
+    expect([press(), made.sparing]).toEqual([false, true]);
+  });
+
+  it('leaves a press away from him alone', () => {
+    const { player, press } = lifted();
+    player.position.x += 5;
+    expect(press()).toBe(true);
+  });
+});
+
+describe('his marker', () => {
+  const step = { id: 'courtyard', title: '', text: '', goal: null } as const;
+
+  it('points him out from across the yard and leaves off within reach', () => {
+    const { made, player } = trail();
+    const goal = () => made.goal(step, player.position, false)?.label ?? null;
+    player.position.copy(made.kesho.position).x += 8;
+    expect(goal()).toBe('Kesho');
+    player.position.x -= 6;
+    expect(goal()).toBeNull();
   });
 });
