@@ -67,6 +67,15 @@ describe('meansMark', () => {
     expect(means({ x: 0, z: 1.4 }, guardAt(0, 1.6), MARK_ID)).toBe(true);
   });
 
+  it('does not lose him to a guard beside who starts a swing, once he is meant', () => {
+    // The view of a fight has drifted half way round to the guard, as it does by itself.
+    const swing = (held: number) => meansMark(origin, push(null, 0.85), { x: 0, z: 1 }, [guardAt(1.2, 0, true)], held, REACH);
+    expect(swing(MARK_ID)).toBe(true);
+    expect(swing(4)).toBe(false);
+    // Pushing towards the guard still means the guard.
+    expect(means({ x: 0, z: 1 }, guardAt(1.2, 0, true), MARK_ID, Math.PI / 2)).toBe(false);
+  });
+
   it('keeps him when a guard steps up to 2 m', () => {
     expect(means({ x: 0, z: 1.6 }, guardAt(0.3, 2), MARK_ID)).toBe(true);
   });

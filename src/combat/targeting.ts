@@ -53,13 +53,15 @@ export function pickLock(
 export const MARK_ID = -1;
 
 /**
- * Whether the mark, at arm's length, is meant over every guard within `range`. He is scored as one of them, so a man
- * winding up keeps his edge over him, and whoever is `held` is not lost to a near tie.
+ * Whether the mark, at arm's length, is meant over every guard within `range`. He is scored as one of them, so whoever
+ * is `held` is not lost to a near tie. A man winding up has his edge over the mark only until the mark is meant: a swing
+ * begun as the player strikes must not take the blow from the man the ring is on.
  */
 export function meansMark(
   origin: Ground, intent: Intent, mark: Ground, guards: readonly LockCandidate[], held: number | null, range: number,
 ): boolean {
-  return pickLock(origin, intent, [...guards, { id: MARK_ID, x: mark.x, z: mark.z }], held, range) === MARK_ID;
+  const rivals = held === MARK_ID ? guards.map((g) => ({ ...g, attacking: false })) : guards;
+  return pickLock(origin, intent, [...rivals, { id: MARK_ID, x: mark.x, z: mark.z }], held, range) === MARK_ID;
 }
 
 /** Radians between `yaw` and the direction from `origin` to `point`. */
