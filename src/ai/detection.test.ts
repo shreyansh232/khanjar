@@ -45,6 +45,28 @@ describe('detectionRate', () => {
   });
 });
 
+describe('a passer-by in a public street', () => {
+  const rate = (over: Partial<PlayerExposure>) => detectionRate(exposure({ passerBy: true, ...over }));
+  it('may walk or stand in full view of the watch, and is minded only close up', () => {
+    expect(rate({ distance: 5 })).toBe(0);
+    expect(rate({ distance: 5, gait: 'idle' })).toBe(0);
+    expect(rate({ distance: 5, gait: 'sneak' })).toBe(0);
+    expect(rate({ distance: 3 })).toBeGreaterThan(0);
+    expect(rate({ distance: 3 })).toBeLessThan(detectionRate(exposure({ distance: 3 })) / 2);
+  });
+  it('is nobody among people, however near', () => {
+    expect(rate({ distance: 1, blended: true })).toBe(0);
+  });
+  it('draws the eye by running, from farther off', () => {
+    expect(rate({ distance: 12, gait: 'run' })).toBe(0);
+    expect(rate({ distance: 8, gait: 'run' })).toBe(detectionRate(exposure({ distance: 8, gait: 'run' })));
+  });
+  it('is no passer-by on a wall or a roof', () => {
+    expect(rate({ distance: 12, mode: 'climb' })).toBe(detectionRate(exposure({ distance: 12, mode: 'climb' })));
+    expect(rate({ distance: 12, onRoof: true })).toBe(detectionRate(exposure({ distance: 12, onRoof: true })));
+  });
+});
+
 describe('stepMeter', () => {
   it('fills, decays and clamps', () => {
     expect(stepMeter(0.5, 1, 0.1)).toBeCloseTo(0.6);

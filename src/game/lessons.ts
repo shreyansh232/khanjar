@@ -65,7 +65,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   { id: 'walk', keys: ['W', 'A', 'S', 'D'], text: 'Walk. The mouse looks.', when: (m) => m.opening, learned: (m) => m.walked > 5 },
   {
-    id: 'blend', keys: [], text: 'Walk with people. The watch looks at a man alone.',
+    id: 'blend', keys: [], text: 'Walk with people. The watch looks at a man who runs, or stands alone.',
     when: (m) => m.opening && !m.onRoof && !m.climbing, learned: (m) => m.blendedFor > 1.5 || m.onRoof,
   },
   {

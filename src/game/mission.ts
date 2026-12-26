@@ -270,7 +270,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     prisoners.update(dt);
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
-    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale, scene: !!scene });
+    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale, scene: !!scene, wanted: state === 'escape' });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }, { position: kesho, space: BODY_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
     if (!scene?.markHeld) target.update(dt, guards, player);
