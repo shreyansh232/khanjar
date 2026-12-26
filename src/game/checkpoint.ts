@@ -1,6 +1,8 @@
 // Where a fallen man starts again: the last quiet moment worth keeping, with what he had done by then. Held in memory
 // only; a new visit starts at the beginning.
 import type { MissionState } from '../core/types';
+import { COURT_DOOR } from './clerkRoad';
+import type { TrailState } from './clerkTrail';
 import type { StepId } from './objectives';
 import { GATE_FRONT, MAIDAN, type Place } from './places';
 import type { Tally } from './record';
@@ -15,18 +17,22 @@ export interface Checkpoint {
   /** The opportunities taken, in order, to be taken again. */
   readonly performed: readonly string[];
   readonly tally: Tally;
+  /** Where the business of the clerk stood. */
+  readonly trail: TrailState;
 }
 
 const LABELS: Partial<Record<StepId, string>> = {
-  approach: 'the high roof', enter: 'the maidan', palace: 'inside the walls', strike: 'the palace', getOut: 'Mukund’s side', home: 'outside the walls',
+  clerk: 'the high roof', follow: 'the sarai gate', courtyard: 'the courtyard door', approach: 'the stolen pass', enter: 'the maidan', palace: 'inside the walls', strike: 'the palace', getOut: 'Mukund’s side', home: 'outside the walls',
 };
 export type Spot = Pick<Checkpoint, 'at' | 'yaw'>;
 
 /**
  * The maidan is gone on from at one open spot facing the gate: taken wherever he happened to stand as he walked on to
- * it, the view could open behind a pier or a tree trunk. Elsewhere he goes on from where he stood.
+ * it, the view could open behind a pier or a tree trunk. In the courtyard Kesho may be looking at where he stood, so he
+ * goes on from outside its door. Elsewhere he goes on from where he stood.
  */
 const FIXED: Partial<Record<StepId, Spot>> = {
+  courtyard: COURT_DOOR,
   enter: { at: MAIDAN, yaw: Math.atan2(GATE_FRONT.x - MAIDAN.x, GATE_FRONT.z - MAIDAN.z) },
 };
 export const spotFor = (step: StepId, standing: Spot): Spot => FIXED[step] ?? standing;
@@ -34,20 +40,28 @@ export const spotFor = (step: StepId, standing: Spot): Spot => FIXED[step] ?? st
 /** Quiet for this long before a moment is worth keeping, s: nobody restarts into a fight. */
 const QUIET_SECONDS = 2;
 
+/** What he is told he goes on from once the man he follows has stopped somewhere on the way. */
+const AT_A_STOP = 'Kesho’s last stop';
+
 export class Checkpoints {
   private last: Checkpoint | null = null;
+  private lastMark = 0;
   private quietFor = 0;
 
   get latest(): Checkpoint | null { return this.last; }
 
-  /** Keeps this moment if it is the first quiet one of a new step. `make` is only called then. */
-  update(dt: number, step: StepId, quiet: boolean, make: (label: string) => Checkpoint): void {
+  /**
+   * Keeps this moment if it is the first quiet one of a new step, or past a new `mark` within it (the stops of a man
+   * being followed). `make` is only called then.
+   */
+  update(dt: number, step: StepId, quiet: boolean, make: (label: string) => Checkpoint, mark = 0): void {
     this.quietFor = quiet ? this.quietFor + dt : 0;
-    const label = LABELS[step];
-    if (!label || this.last?.step === step) return;
+    const label = mark > 0 ? AT_A_STOP : LABELS[step];
+    if (!label || (this.last?.step === step && mark <= this.lastMark)) return;
     // The way out is kept from its first moment: there is no quiet to wait for.
     if (step !== 'getOut' && this.quietFor < QUIET_SECONDS) return;
     this.last = make(label);
+    this.lastMark = mark;
   }
 
   reset(): void {

@@ -133,7 +133,12 @@ try {
   check('running jump clears the alley', landed.onRoof && Math.abs(landed.y - 8) < 0.05, landed);
   await setInvulnerable(false);
 
-  // Strike: stand behind the target and press E.
+  // Strike: stand behind the target and press E. He is at his desk for a man with the clerk's pass.
+  await run(() => {
+    const { trail } = window.__khanjar.mission;
+    trail.restore({ ...trail.snapshot(), taken: true });
+  });
+  await advance(0.05);
   await run(() => {
     const { player, mission } = window.__khanjar;
     const t = mission.target.position;

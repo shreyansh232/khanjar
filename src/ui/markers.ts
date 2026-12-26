@@ -2,16 +2,12 @@
 // awareness rings over guards who have noticed the player.
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { GuardState } from '../ai/guardBrain';
-import { distanceScale, hintStrength, overlapping, toScreen, trailStrength } from './project';
+import { clearOfHud, distanceScale, hintStrength, overlapping, toScreen, trailStrength } from './project';
 import { element } from './theme';
 
 /** Keeps edge-pinned markers and their labels fully on screen. */
 const EDGE_MARGIN = 84;
-/** Edge-pinned markers stay below the objective card and gaze meter along the top. */
-const PINNED_TOP = 150;
 const HEAD_HEIGHT = 2.3;
-/** The mini-map's corner: pinned markers stay below it (top right, px from the edges). */
-const MAP_CORNER = { width: 240, height: 250 };
 /** Labels hide inside this box around the hero (screen centre), px: they would sit on his head. */
 const HERO_BOX = { halfWidth: 170, top: 0.22, bottom: 0.88 };
 
@@ -19,6 +15,8 @@ export interface GuardMarkerModel {
   position: Vector3;
   state: GuardState;
   detection: number;
+  /** About to look round: shown as an opening eye, before there is any doubt to fill a ring. */
+  wary?: boolean;
 }
 
 export interface MarkerModel {
@@ -67,8 +65,7 @@ class Marker {
       return;
     }
     this.el.classList.toggle('kh-offscreen', !p.onScreen);
-    if (!p.onScreen) p.y = Math.max(p.y, PINNED_TOP);
-    if (!p.onScreen && p.x > window.innerWidth - MAP_CORNER.width && p.y < MAP_CORNER.height) p.y = MAP_CORNER.height;
+    if (!p.onScreen) p.y = clearOfHud(p.x, p.y, window.innerWidth, window.innerHeight);
     const hero = Math.abs(p.x - window.innerWidth / 2) < HERO_BOX.halfWidth
       && p.y > window.innerHeight * HERO_BOX.top && p.y < window.innerHeight * HERO_BOX.bottom;
     const crowded = hero || inHudCorner(p.x, p.y);
@@ -163,9 +160,10 @@ export class Markers {
 
   private placeGuard(camera: PerspectiveCamera, guard: GuardMarkerModel, i: number): void {
     const marker = (this.guards[i] ??= new Marker(this.root, 'kh-guard', '<div class="kh-ring"></div>'));
-    const noticed = guard.state !== 'patrol' || guard.detection > 0.05;
+    const noticed = guard.wary || guard.state !== 'patrol' || guard.detection > 0.05;
     marker.place(camera, noticed ? overHead(guard.position) : null, false);
     marker.el.dataset.state = guard.state;
+    marker.el.classList.toggle('kh-wary', !!guard.wary && guard.detection <= 0.05);
     marker.el.style.setProperty('--fill', guard.state === 'alert' ? '1' : guard.detection.toFixed(3));
   }
 }

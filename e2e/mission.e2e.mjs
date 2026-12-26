@@ -5,6 +5,7 @@ import { createServer } from 'vite';
 import { bootGame } from './harness.mjs';
 import { onTheFrame } from './onTheFrame.mjs';
 import { gather } from './tools/evidence.mjs';
+import { fortHelpers } from './tools/fortHelpers.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
@@ -18,49 +19,7 @@ const NORTH = 0;
 const SOUTH = Math.PI;
 const WEST = -Math.PI / 2;
 
-const at = (x, y, z, yaw = NORTH) => run(([x, y, z, yaw]) => window.__khanjar.player.teleport(x, y, z, yaw), [x, y, z, yaw]);
-const m = (fn, arg) => run(fn, arg);
-const done = () => run(() => window.__khanjar.mission.done);
-const action = () => run(() => {
-  const el = document.querySelector('.kh-action');
-  return el && !el.classList.contains('kh-hidden') ? el.textContent : null;
-});
-const hasCollider = (tag) => run((tag) => window.__khanjar.collision.colliders.some((c) => c.tag === tag), tag);
-
-/** Restart, then make every guard blind (they ignore the player) unless `blind` is false. */
-async function fresh({ blind = true } = {}) {
-  await game.holdRestart();
-  await game.waitState('stalk', 5000);
-  await game.waitGame(0.3);
-  await run(({ blind }) => {
-    const { mission, player } = window.__khanjar;
-    for (const g of mission.guards) { if (g.__update) g.update = g.__update; delete g.act; }
-    window.__khanjar.timeScale = 1;
-    if (blind) {
-      for (const g of mission.guards) {
-        g.__update ??= g.update.bind(g);
-        g.update = (dt, s) => g.__update(dt, { ...s, watching: false });
-      }
-    }
-    window.__realKill ??= player.kill.bind(player);
-    player.kill = () => undefined;
-  }, { blind });
-}
-/** Holds a guard still where it is. */
-const still = (i) => run((i) => { window.__khanjar.mission.guards[i].act = () => undefined; }, i);
-/** Puts him 1 m from Mukund and taps E 0.2 s later to the frame: Mukund strolls on, and a slow machine would let him out of reach. */
-const strikeMukund = () => run(() => new Promise((resolve) => {
-  const { mission: { target: { position: at } }, player } = window.__khanjar;
-  player.teleport(at.x - 1, at.y, at.z, Math.PI / 2);
-  const due = window.__gameTime + 0.2;
-  window.__onFrame = () => {
-    if (window.__gameTime < due) return;
-    window.__onFrame = null;
-    for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyE' }));
-    resolve();
-  };
-}));
-const havildarIndex = () => run(() => window.__khanjar.mission.guards.findIndex((g) => g.hasKey));
+const { at, done, action, hasCollider, fresh, still, strikeMukund, havildarIndex } = fortHelpers(game);
 
 try {
   await game.begin();
@@ -303,7 +262,7 @@ try {
     return { live: live.length, hunting: live.filter((g) => window.__woken.has(g)).length, state: window.__khanjar.mission.state, objective: document.querySelector('.kh-objective p').textContent };
   });
   await game.shot('m08-roused.png');
-  check('the kill rouses the whole fort and sets the escape', roused.state === 'escape' && roused.hunting === roused.live && /Get out of the qila/.test(roused.objective), roused);
+  check('the kill rouses the whole fort and sets the escape', roused.state === 'escape' && roused.hunting === roused.live && /He is dead\. Get out\./.test(roused.objective), roused);
   await at(SAFEHOUSE.x, SAFEHOUSE.y + 0.2, SAFEHOUSE.z, NORTH);
   await game.waitGame(0.5);
   const complete = await game.waitState('complete', 4000);

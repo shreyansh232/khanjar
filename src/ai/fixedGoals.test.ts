@@ -2,6 +2,7 @@
 // against it for good, or worse, finds him a way to the top of it.
 import { describe, expect, it } from 'vitest';
 import { CollisionWorld } from '../core/collision';
+import { CLERK_ROAD, COURT, COURT_DOOR } from '../game/clerkRoad';
 import { LEADS } from '../game/leads';
 import { GATE_FRONT } from '../game/places';
 import { runSpot } from '../game/prisoners';
@@ -39,7 +40,11 @@ const SPOTS: readonly Spot[] = [
   ...FORT_PLAN.archerPosts.map(({ x, z, level }, i): Spot => [`archer post ${i}`, x, z, Math.max(level, world.groundAt(x, z, level + 0.6, 0.3))]),
   ...GUARD_ROUTES.flatMap((route, i) => ground(`street guard ${i}`, route)),
   ...CROWD_PATHS.flatMap((path, i) => ground(`crowd path ${i}`, path)),
-  ...ground('talker', LEADS.flatMap((lead) => lead.speakers.map((speaker) => speaker.at))),
+  // The runner sits on a bale: nobody is sent to where he is.
+  ...ground('talker', LEADS.filter((l) => l.reveals !== 'court').flatMap((lead) => lead.speakers.map((speaker) => speaker.at))),
+  ...ground('the clerk’s road', CLERK_ROAD.waypoints.map((w) => w.at)),
+  ...ground('the clerk’s doorway', CLERK_ROAD.doorways),
+  ...ground('the courtyard', [COURT.clerk, COURT.wallFoot, [COURT_DOOR.at.x, COURT_DOOR.at.z]]),
   ...prisonersRun,
   // The mission stands him 1.1 m to the side of the desk, and he walks back there after a fright.
   ['the munshi’s place', FORT_PLAN.daftar.desk[0] + 1.1, FORT_PLAN.daftar.desk[1], 0],

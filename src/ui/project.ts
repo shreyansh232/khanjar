@@ -37,6 +37,19 @@ export function toScreen(ndc: Ndc, width: number, height: number, margin: number
   return { x: px, y: py, onScreen: inside };
 }
 
+/** What the HUD keeps along the edges, px: the mini-map at the top right, health and blade at the bottom left. */
+const MAP_CORNER = { width: 240, height: 250 } as const;
+const HEALTH_CORNER = { width: 340, height: 220 } as const;
+/** Pinned markers stay below the objective card and gaze meter along the top. */
+const PINNED_TOP = 150;
+
+/** How far down the screen a marker pinned at (x, y) may sit and lie on nothing of the HUD's. */
+export function clearOfHud(x: number, y: number, width: number, height: number): number {
+  if (x > width - MAP_CORNER.width) return Math.max(y, MAP_CORNER.height);
+  const below = Math.max(y, PINNED_TOP);
+  return x < HEALTH_CORNER.width ? Math.min(below, height - HEALTH_CORNER.height) : below;
+}
+
 /** Marker size factor: large up close, shrinking with distance. */
 export function distanceScale(distance: number): number {
   return clamp(14 / Math.max(distance, 0.1), 0.7, 1.3);
