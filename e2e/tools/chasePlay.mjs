@@ -11,16 +11,13 @@ export const ROAD = [
 /** Behind Kesho as he counts his passes, in the yard. */
 const BEHIND_HIM = [-22.8, 0, -90.4];
 
-/** Kesho home, the talk heard, the boy on his roof: all that is left is to lift the pass. */
-export function atTheYard(game) {
-  return game.run(() => {
+/** Kesho home in his yard; `talked`: heard out, the boy gone up to his roof and only the pass left to lift. */
+export function atTheYard(game, { talked = true } = {}) {
+  return game.run((talked) => {
     const { trail } = window.__khanjar.mission;
     const state = trail.snapshot();
-    trail.restore({
-      ...state, talked: true,
-      kesho: { ...state.kesho, mode: 'arrived', at: [-22.8, -91.5], facing: Math.PI, counting: true },
-    });
-  });
+    trail.restore({ ...state, talked, kesho: { ...state.kesho, mode: 'arrived', at: [-22.8, -91.5], facing: Math.PI, counting: talked } });
+  }, talked);
 }
 
 export async function lift(game) {
@@ -37,9 +34,8 @@ export const chaseNow = (game) => game.run(() => {
   return {
     on: chase.on, letter: chase.letter, warned: chase.warned, step: mission.step, checkpoint: mission.checkpoint,
     runner: [+at.x.toFixed(1), +at.y.toFixed(1), +at.z.toFixed(1)], alive: runner.body.alive,
-    gap: +at.distanceTo(player.position).toFixed(1), saying: trail(mission), note: document.querySelector('.kh-note')?.textContent ?? null,
+    gap: +at.distanceTo(player.position).toFixed(1), saying: mission.trail.saying?.text ?? null,
   };
-  function trail(m) { return m.trail.saying?.text ?? null; }
 });
 
 /** Free-runs his road from the corner `from` until the boy has given up the letter or the road is done. */

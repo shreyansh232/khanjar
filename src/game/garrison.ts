@@ -39,7 +39,7 @@ export interface Garrison {
   readonly havildar: Guard;
   /** Guards stationed in the bazaar (not the fort). */
   readonly streetCount: number;
-  /** The garrison's men who are at their posts only when the fort has been warned. */
+  /** Men of the garrison who are at their posts only when the fort has been warned; not among `guards`. */
   readonly hall: readonly Guard[];
 }
 
@@ -65,7 +65,6 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
   }
   if (!havildar) throw new Error('FORT_PLAN has no havildar patrol');
   const hall = HALL_POSTS.map((spot, i) => new Guard(ctx, [spot, spot], guards.length + i, 'regular', 0, { facing: 0 }));
-  guards.push(...hall);
   const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level, { ofTheStreet: true }));
   return { guards, watch, havildar, streetCount, hall };
 }

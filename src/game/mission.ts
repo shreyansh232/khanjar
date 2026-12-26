@@ -44,6 +44,8 @@ export interface KhanjarMission extends Mission {
   readonly target: TargetView;
   /** The bazaar's street guards and the fort's garrison. */
   readonly guards: readonly GuardView[];
+  /** The men a warned fort stands in its audience hall; out of the world until then. */
+  readonly hall: readonly GuardView[];
   /** Guards of the other quarters. */
   readonly watch: readonly GuardView[];
   readonly combat: CombatView;
@@ -116,8 +118,10 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', CLERK);
   const { guards: garrison, watch, havildar, streetCount, hall } = buildGarrison(ctx, ctx.collision);
-  const fort = new WarnedFort(garrison.slice(streetCount), hall);
-  const guards = [...garrison, ...watch];
+  /** Everyone of the fort's own, the men a warned fort adds among them. */
+  const inTheFort = [...garrison, ...hall];
+  const fort = new WarnedFort(inTheFort.slice(streetCount), hall);
+  const guards = [...inTheFort, ...watch];
   const doors = new Doors(ctx.scene);
   const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, FORT_PLAN.breakoutRoute.map(p2));
   const done = new Set<Optional>();
@@ -128,7 +132,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive,
   });
   const flow = new Flow({
-    ctx, player, guards: garrison, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
+    ctx, player, guards: inTheFort, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
     trail,
   });
   const { chase } = trail;
@@ -320,6 +324,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     get done() { return optionalLines(done); },
     target,
     guards: garrison,
+    hall,
     watch,
     combat,
     minimap: overlay.minimap,
