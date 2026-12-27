@@ -248,7 +248,10 @@ Code: `game/double.ts` (the man at the desk), `game/holdTalk.ts`, `holdPose.ts`,
 - Both last-words versions: whoever speaks is in the picture, both men in the first and last shot, a second of silence after the last line.
 - Take the book from the body; the ending and the last screen count it. Without it they do not.
 - 60 fps in the hall and at the desk.
+- The report: whoever speaks has the picture, both at the first and the last; Nathu is asked after only if he was let go or struck; never more than two of
+  Nathu, the gate and the letter; the others only if somebody besides Nathu died; a second of silence after "right behind me"; the gate is asked after only if he
+  came in by it under a load on the pass.
 
 Old suites that need changing: `story` (the meeting scene and its "plays once" checks are gone; the ledger is on the body, not at the chest; new last words),
 `cameras` (no `target` scene to film; Mukund is in the hall), `mission` (ledger at the chest, two more guards, the kill is in the hall), `flow` and `play`
-(Mukund is no longer on the round: its man is `mission.double.nathu`).
+(Mukund is no longer on the round: its man is `mission.double.nathu`). `story` also still looks for the old report's lines.

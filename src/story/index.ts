@@ -6,6 +6,7 @@ import { timeWarp } from '../combat/timeWarp';
 import { events, type CutsceneId } from '../core/events';
 import type { GameContext, Player } from '../core/types';
 import type { KhanjarMission } from '../game/mission';
+import { reportFacts } from '../game/reportFacts';
 import { onSafehouseRoof } from '../game/rules';
 import { areHung } from '../loading/pictures';
 import { PLAYER_SPAWN } from '../world/layout';
@@ -88,11 +89,19 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
     return !mission.combat.inFight && !mission.guards.some((g) => g.state === 'alert');
   }
 
+  /** What the report turns on of what was done elsewhere in the contract. */
+  function reportOf(): Parameters<typeof deedsOf>[2] {
+    return {
+      ...reportFacts(mission.trail), pass: mission.portering.snapshot().byGate,
+      nathuDead: mission.nathuDead, nathuMet: mission.double.deskDone,
+    };
+  }
+
   function refs(): StoryRefs {
     const { x, y, z } = player.position;
     const yaw = player.yaw;
     return {
-      scene: ctx.scene, player, target: mission.target, unseen: unawares, deeds: deedsOf(mission, killedFromAbove),
+      scene: ctx.scene, player, target: mission.target, unseen: unawares, deeds: deedsOf(mission, killedFromAbove, reportOf()),
       collision: ctx.collision, spaceAt: director.spaceAt, followView: currentView(ctx.camera),
       restorePlayer: () => player.teleport(x, y, z, yaw),
       cityDrawn: () => areHung(CITY),
