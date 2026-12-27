@@ -3,6 +3,7 @@
 // Run: node e2e/gates.e2e.mjs [main] [inner]   (both by default).
 import { bootGame } from './harness.mjs';
 import { qilaPlay } from './tools/qilaPlay.mjs';
+import { travel } from './tools/travel.mjs';
 
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ['main', 'inner'];
 const WEST = -Math.PI / 2;
@@ -116,7 +117,7 @@ async function mainGate(t) {
 
 /** The inner gate. Only the two who keep it see him: the rest of the fort is not what is under test. */
 async function innerGate(t) {
-  const { game, at, listen, heard, inOrder, now, wait, holdKey, click, manOf, dieAndGoOn } = t;
+  const { game, at, listen, heard, inOrder, now, wait, holdKey, click, manOf, takeUp, dieAndGoOn } = t;
   const { check, page, run } = game;
   const table = (name) => game.table('/src/game/wordRules.ts', name);
   const [word, challenge, talk, letBy] = await Promise.all(['WORD', 'CHALLENGE', 'WORD_TALK', 'LET_BY'].map(table));
@@ -200,6 +201,33 @@ async function innerGate(t) {
   check('fallen, he still has the word', (await now()).word, { kept, now: await now() });
   await game.restart();
   check('started over, he does not', !(await now()).word);
+
+  // Nobody sets him down at the gate: from beside the magazine he walks to it on his own keys, under everybody's eyes.
+  await game.setInvulnerable(true, { blind: false });
+  await game.restart();
+  await game.givePass();
+  await run(() => { window.__khanjar.mission.word = true; });
+  await game.waitGame(0.3);
+  await takeUp();
+  await at(-115, 0, 7.4, WEST);
+  await listen();
+  await run(() => {
+    window.__noticed = 0;
+    window.__watch = setInterval(() => {
+      for (const g of window.__khanjar.mission.guards) if (g.alive) window.__noticed = Math.max(window.__noticed, g.aware ? 1 : g.suspicion ?? 0);
+    }, 100);
+  });
+  const walk = (...legs) => travel(page, legs.map(([x, z]) => ({ to: [x, z], gait: 'walk' })), { seconds: 30 });
+  const came = await walk([-118.9, 7.2], [-121.4, 5], [-120.9, 1.4]);
+  const offer = await hailed(14);
+  const noticed = () => run(() => +window.__noticed.toFixed(2));
+  check('on foot under a load from the magazine he is asked at the gate, unnoticed', came.ok && offer.carrying && /Give the word/.test(offer.action ?? '') && await noticed() <= 0.05, { came, offer, noticed: await noticed() });
+  await page.keyboard.press('KeyE');
+  await game.waitGame(letBy + 1);
+  const on = await walk([-126.5, 0], [-132, 0]);
+  await game.waitGame(3);
+  await run(() => clearInterval(window.__watch));
+  check('let by, he walks through into the palace and nobody notices him', on.ok && await inOrder(talk.map((line) => line.text)) && await noticed() <= 0.05, { on, noticed: await noticed(), now: await now() });
 }
 
 const PLAYS = { main: mainGate, inner: innerGate };
