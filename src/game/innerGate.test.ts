@@ -4,7 +4,7 @@ import type { Guard } from '../ai/guards';
 import { CollisionWorld } from '../core/collision';
 import type { Player } from '../core/types';
 import { INNER_WALL } from '../world/fortLayout';
-import { InnerGate } from './innerGate';
+import { InnerGate, WELCOME } from './innerGate';
 import { LET_BY } from './wordRules';
 
 const gate = () => {
@@ -61,7 +61,7 @@ describe('a man let by at the inner gate', () => {
     frames(inner, 0.1);
     expect(inner.passes(other)).toBe(false);
     Object.assign(player, { gait: 'walk' });
-    frames(inner, 10);
+    frames(inner, WELCOME);
     expect(inner.passes(other)).toBe(false);
   });
 

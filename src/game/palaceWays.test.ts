@@ -18,8 +18,8 @@ type Spot = readonly [number, number];
 type Pace = { readonly speed: number; readonly gait: Gait };
 const CREEP: Pace = { speed: 1.3, gait: 'sneak' };
 const WALK: Pace = { speed: 1.5, gait: 'walk' };
-const FROM_THE_GATE: readonly Spot[] = [[INNER_WALL.x0 - 1, 0], [-133, 5], [-145, 10.5], [-152, 12.7], [-152, 15.4]];
-const OUT_TO_THE_WEST: readonly Spot[] = [[-152, 15.4], [-152, 13], [-153.6, 11], [-153.8, 9], [-157, 9]];
+const FROM_THE_GATE: readonly Spot[] = [[INNER_WALL.x0 - 1, 0], [-133, 5], [-145.9, 10], [-145.9, 12.3], [-152, 12.7], [-152, 15.4]];
+const OUT_TO_THE_WEST: readonly Spot[] = [[-152, 15.4], [-152, 10.4], [-153.6, 9], [-157, 9]];
 const WEST_ROOMS: readonly Spot[] = [[-157, 9], [-160, 6.5], [-160, -6.5], [-157, -10], [-157, -13]];
 const TO_THE_BACK_DOOR: readonly Spot[] = [[-157, -13], [-156.4, -16], [-152.6, -19.4], [-148.6, -20]];
 
@@ -68,8 +68,8 @@ describe('through the palace unseen', () => {
     return starts.filter((start) => goes(path, pace, start, welcome)).length / starts.length;
   };
 
-  it('from the inner gate to the desk, let by and at a walk', () => {
-    expect(share(FROM_THE_GATE, WALK, WELCOME)).toBeGreaterThanOrEqual(0.6);
+  it('from the inner gate to the desk, straight there at a walk, once let by', () => {
+    expect(share(FROM_THE_GATE, WALK, WELCOME)).toBeGreaterThanOrEqual(0.9);
   });
 
   it('from the desk to the west rooms, as a rule', () => {

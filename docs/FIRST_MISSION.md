@@ -281,7 +281,7 @@ Code: `game/double.ts` (the man at the desk), `game/holdTalk.ts`, `holdPose.ts`,
 - **The book** is on his knee; it is taken from him once he is dead (**E "Take the book"**). The chest in the daftar no longer holds it.
 - **The way to the hall** is marked through the west rooms (`wayToHall` in `game/places.ts`): out of the daftar, along the bedchamber, the diwan and the library, to the
   hall's back door, whose man goes over to the scrolls every 25 s. Straight over the court hardly anybody gets unseen. `game/palaceWays.test.ts` walks every stretch
-  past the real men: from the inner gate to the desk, let by (the first 14 s nobody looks twice), out to the west rooms, along them, past the man at the back door.
+  past the real men: from the inner gate to the desk, let by (as long as he walks, 22 s: the gate believes he was sent for), out to the west rooms, along them, past the man at the back door.
 - **After a fall** past the desk Arman goes on from inside the daftar; the man at the desk stays as he was left.
 
 ### To test at the end

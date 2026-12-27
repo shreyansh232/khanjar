@@ -208,7 +208,7 @@ export class Portering {
   private warning(): LoadCard['warning'] {
     const at = this.deps.player.position;
     if (!this.load.carried || !insideWalls(at)) return null;
-    if (inPalace(at)) return { text: 'No porter comes in here. Put it down.', left: null };
+    if (inPalace(at)) return { text: 'No porter comes in here. E puts it down.', left: null };
     if (!this.byGate) return { text: 'No porter came in this way.', left: null };
     if (this.porter === 'porter') return null;
     if (this.porter === 'found') return { text: 'Not taken for a porter.', left: null };

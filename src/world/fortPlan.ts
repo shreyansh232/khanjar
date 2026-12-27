@@ -78,7 +78,7 @@ export const FORT_PLAN = {
     { points: [[-131, -3.4], [-131, 3.4]], level: 0, role: 'brute', inner: true, captain: true },
     { points: [[-140, 6.5], [-140, -6.5], [-150, -6.5], [-150, 6.5]], level: 0, role: 'brute' },
     // Along the arcade before the daftar: at its east end he looks out over the court a while, his back to the daftar's door.
-    { points: [[-146, 12.9], [-134, 12.9]], level: 0, role: 'guard', halts: [null, { face: EAST, seconds: 8 }] },
+    { points: [[-146, 12.9], [-134, 12.9]], level: 0, role: 'guard', halts: [null, { face: EAST, seconds: 13 }] },
     { points: [[-98.5, -9.5], [-106, -9.5]], level: 0, role: 'guard' },
     { points: [[-150, WALK_N], [-120, WALK_N]], level: RAMPART, role: 'archer' },
   ] as readonly FortPatrol[],

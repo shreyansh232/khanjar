@@ -19,8 +19,8 @@ const CLOSE = 1.25;
 const AT_POST = 2.5;
 /** He stays stood aside this long after letting a man by, s. */
 const ASIDE_FOR = 2.5;
-/** Whom the gate has let by, nobody in the palace looks at twice for his first steps there, s; as long as he walks. */
-export const WELCOME = 14;
+/** The gate believes that Rai-ji sent for him: as long as he walks, nobody stops him before he can be at the desk, s. */
+export const WELCOME = 22;
 
 export interface InnerGateDeps {
   readonly player: Player;
