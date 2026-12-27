@@ -143,6 +143,9 @@ Last words as today, two versions, with one line changed because the book is wit
 stands in it: **"I let you in. I will see you out."** (if he came with the pass; otherwise "Nobody let you in."). Beating him, slipping past him, or the walls: all good. A captain left
 alive leads the hunt in step 12.
 
+Measured, mortal and sighted: whoever runs from the body is through the gate in about 20 s, hardly hurt; whoever stands and fights four men dies in about 10 s. The hint in a
+fight says so: "Run. Nobody can stand and fight them all." (`flee` in `game/lessons.ts`).
+
 ### 12. Lose them
 *Objective: "Lose them. Do not lead them home."* The loft counts only when nobody has seen him for 20 s; a bar shows it. Crowds, roofs, hay, lanes. Then the report as today, with new exchanges:
 - the pass: "You went in by the gate." / "On his word." / *(a pause)* "Then it was the last thing it was good for.";
