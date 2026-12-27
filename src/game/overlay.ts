@@ -59,7 +59,7 @@ export class Overlay {
 
   constructor(
     private readonly ctx: GameContext, private readonly player: Player, private readonly guards: readonly Guard[],
-    private readonly target: TargetView, private readonly combat: CombatView,
+    private readonly target: Pick<TargetView, 'position' | 'alive'>, private readonly combat: CombatView,
   ) {
     this.minimap = new Minimap(footprintsOf(ctx.collision.colliders));
   }

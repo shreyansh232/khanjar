@@ -216,3 +216,39 @@ Code: `ai/runner.ts` (his pace and jumps), `game/chase.ts`, `game/bearDown.ts` (
 - **The high roof** (step 1): standing on it, the objective is to let the pigeon go and the mark is on its basket. He may still walk on without it.
 - **Dying in it** goes on from the middle of the yard, with his cry again.
 - **Warned**: two more men in the audience hall, and the fort's sentries read a stranger a third faster. The way of the letter (10b) is slice D's to close.
+
+## Built: slice D (2026-12-27)
+Code: `game/double.ts` (the man at the desk), `game/holdTalk.ts`, `holdPose.ts`, `holdBodies.ts`, `holdLook.ts`, `handTurn.ts` (the hold), `game/darkHall.ts`
+(the real one), `world/fortDarkHall.ts` (the hall), `story/scripts/lastWords.ts`. The lines are those of the lead's sheet of 2026-12-27 and replace the ones under
+9 and 10 above. Where the build differs from steps 9 and 10, or decides what they do not say:
+- **The meeting scene is gone.** E "A blade to his throat" from behind. In the hold: E hurries to the next line, the left button kills him, a move of the mouse
+  takes back the view, every other key does nothing. A fight, or a guard who knows within 9 m, breaks the hold; broken off early, he still says where the other is.
+- **Two men now keep the hall's doors** (there were none), facing out; a warned fort adds two inside. In the hall, and looking into it, eyes reach half as far.
+- **The hall**: its lamps and braziers are out, its open front is curtained but for one lattice by which Mukund sits, saltpetre sacks stand among the rugs, and
+  the broken lattice is in the roof at about (-139.6, -21.6) over sacks that break any fall. The mark is not shown on him while he is in it.
+- **The letter** is sent from the desk (**E "Send him the letter"**), once a try. He takes about 37 s to cross, reads for 40 s and goes back.
+- **He never sees who it was** if struck from above, or from behind, not fleeing, by one who came down through the lattice. Otherwise he does.
+- **The book** is on his knee; it is taken from him once he is dead (**E "Take the book"**). The chest in the daftar no longer holds it.
+- **After a fall** past the desk Arman goes on from inside the daftar; the man at the desk stays as he was left.
+
+### To test at the end
+- With the pass, walk up behind the man at the desk: E "A blade to his throat" is offered; from in front or beside him it is not.
+- Take him and wait: nine lines in turn; his hands come up at "Look at my hands", Arman looks at them, the blade drops a little at "four daughters", he is let go at
+  "Then go home to them"; he ends kneeling behind the desk, alive; objective "He is in the hall with no lamps."
+- In the hold press E several times: each press goes on a line and never cuts him. Press Q, G, F, T, Space: nothing happens.
+- In the hold, after 1 s, left click: Nathu dies, the munshi's two lines, "The palace has heard it", palace guards search; `nathuDead` is true.
+- Strike Nathu without taking him (blade or knife): the same.
+- Take him with a guard about to see it: the hold breaks, he says where the other is, the fight goes on as usual.
+- Die after the desk: go on from the daftar with Nathu as left (alive and hidden, or dead).
+- Go to the hall first, without the desk: the objective is the hall, Mukund can be killed, the desk is no longer asked for.
+- Climb to the hall roof, drop through the lattice: no damage; strike Mukund from behind unnoticed: he takes Arman for his clerk.
+- Come in by a door past the two men and strike him: he knows Jafar's boy. With the runner escaped there are two more men inside.
+- With the letter, after the desk: E "Send him the letter"; he walks to the desk alone, kneels there, can be struck there; left alone he goes back to his seat.
+- In the hall, lit guards outside its doors and the player inside: seen only at half the usual reach (unit-tested).
+- Both last-words versions: whoever speaks is in the picture, both men in the first and last shot, a second of silence after the last line.
+- Take the book from the body; the ending and the last screen count it. Without it they do not.
+- 60 fps in the hall and at the desk.
+
+Old suites that need changing: `story` (the meeting scene and its "plays once" checks are gone; the ledger is on the body, not at the chest; new last words),
+`cameras` (no `target` scene to film; Mukund is in the hall), `mission` (ledger at the chest, two more guards, the kill is in the hall), `flow` and `play`
+(Mukund is no longer on the round: its man is `mission.double.nathu`).

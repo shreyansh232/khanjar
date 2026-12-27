@@ -1,6 +1,6 @@
 // Shared cast, names and staging helpers for the scene scripts.
 import type { Vector3 } from 'three';
-import { CLERK, DYE, PRISONERS, seedOf } from '../../game/cast';
+import { DYE, PRISONERS, seedOf } from '../../game/cast';
 import type { Vec3 } from '../keyframes';
 import type { Vec2 } from '../types';
 
@@ -9,7 +9,6 @@ export const SPEAKER = {
   arman: 'Arman',
   elder: 'Dayaram',
   mark: 'Rai Mukund',
-  clerk: 'The clerk',
   father: 'Jafar Beg',
   deputy: 'Ghazanfar, the naib-kotwal',
   watchman: 'A watchman',
@@ -26,8 +25,6 @@ export const SEED = {
   killerB: 8,
   deputy: 1,
   watchman: 6,
-  /** The same man as at Rai Mukund's desk. */
-  clerk: CLERK,
   /** The mason from the cells: the same man as there. */
   mason: PRISONERS[PRISONERS.length - 1],
 } as const;

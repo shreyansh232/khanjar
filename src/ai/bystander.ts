@@ -25,19 +25,28 @@ export function sees(ctx: GameContext, from: Vector3, at: P2 & { y?: number }, r
 export class Bystander {
   private post = { x: 0, z: 0 };
   private facing = 0;
+  private pose: AnimName;
   private threat: P2 = { x: 0, z: 0 };
   private fright = 0;
 
   /** `atRest` is what he does at his post. */
-  constructor(private readonly ctx: GameContext, private readonly body: Body, private readonly atRest: AnimName = 'idle') {}
+  constructor(private readonly ctx: GameContext, private readonly body: Body, private readonly atRest: AnimName = 'idle') {
+    this.pose = atRest;
+  }
 
   /** Puts him at his post, calm. */
   settle(x: number, z: number, facing: number): void {
+    this.repost(x, z, facing, this.atRest);
+    this.body.place(x, z, facing);
+    this.body.animate(this.pose);
+  }
+
+  /** Gives him another post to walk to, and what he does there; whatever frightened him, he goes. */
+  repost(x: number, z: number, facing: number, pose: AnimName): void {
     this.post = { x, z };
     this.facing = facing;
+    this.pose = pose;
     this.fright = 0;
-    this.body.place(x, z, facing);
-    this.body.animate(this.atRest);
   }
 
   scare(at: P2 & { y?: number }, radius: number): void {
@@ -67,7 +76,7 @@ export class Bystander {
   private goBack(dt: number): void {
     if (distanceXZ(this.body.position, this.post) <= 0.4) {
       this.body.turnTo(this.facing, dt);
-      this.body.animate(this.atRest);
+      this.body.animate(this.pose);
       return;
     }
     this.body.animate('walk');

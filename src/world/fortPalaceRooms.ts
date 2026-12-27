@@ -5,6 +5,7 @@ import { arcade } from './fortArcade';
 import {
   bench, bolster, brazier, charpai, chest, dais, desk, jar, rug, scrollShelf, table,
 } from './fortFurnish';
+import { HALL_FRONT, hallScreens, hallStores } from './fortDarkHall';
 import { hangingLamp, lampStand } from './fortLamps';
 
 /** The daftar's key spots, as the plan exports them. */
@@ -15,6 +16,20 @@ export const DAFTAR = {
   chest: [-161.5, 0, 25.2] as const,
   backDoor: [-148, 18] as const,
   skylight: [-156, 7.7, 20] as const,
+  /** Behind the desk, where a frightened man gets down, and where the munshi does. */
+  hides: [-156.4, 24.3] as const,
+  munshiHides: [-154.8, 24.3] as const,
+};
+
+/** The audience hall, kept without a lamp for the one who sits in it among what is stacked there. */
+export const HALL = {
+  room: [-150, 0, -26, -132, 6, -14] as const,
+  /** Where Mukund sits with his book, facing the one window. */
+  seat: [-136.6, -16] as const,
+  /** The bay of its front, of six from the west, that has a lattice and not a curtain: his window. */
+  window: 4,
+  /** The broken lattice in its roof, over the highest heap. */
+  lattice: { x0: -140.4, z0: -22.4, x1: -138.8, z1: -20.8 },
 };
 const PIERS_N = { from: -153.5, to: -132.3, bays: 7 };
 
@@ -146,13 +161,8 @@ function audienceHall(kit: Kit): void {
   rug(kit, -141, -19.5, 3, 9, '#7a2f2a');
   [-145.5, -136.5].forEach((x, i) => rug(kit, x, -19.8, 4.2, 6, ['#2c4a7a', '#2f7048'][i]));
   for (const x of [-146.4, -135.6]) bolster(kit, x, -22.4, 1, '#d08a2a', 0.47);
-  brazier(kit, -146, -16.2);
-  brazier(kit, -136, -16.2);
-  lampStand(kit, -148.6, -22);
-  lampStand(kit, -133.4, -22);
-  hangingLamp(kit, -141, -19.5, 5.7, 1.6);
-  hangingLamp(kit, -146, -19.5, 5.7, 1.6);
-  hangingLamp(kit, -136, -19.5, 5.7, 1.6);
+  hallStores(kit);
   // Its back and east end stand 5 mm inside the walls, which are then all that is drawn there.
-  arcade(kit, { axis: 'x', line: -14.355, from: -149.4, to: -132.295, bays: 6, top: 3.6, beam: 5.7, tag: 'fp-hall.n', mat: 'marble', color: '#f1eadc', depth: 0.7 });
+  arcade(kit, { axis: 'x', ...HALL_FRONT, top: 3.6, beam: 5.7, tag: 'fp-hall.n', mat: 'marble', color: '#f1eadc', depth: 0.7 });
+  hallScreens(kit);
 }

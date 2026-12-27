@@ -12,7 +12,7 @@ import { Archery } from './archery';
 import { Body } from './body';
 import { Volley } from './bowman';
 import { REPORT_WITHIN_SECONDS, type Watchman } from './corpses';
-import { chestHeight, detectionRate, inViewCone, sightRamp } from './detection';
+import { chestHeight, detectionRate, inViewCone, seenAt, sightRamp } from './detection';
 import { headingTo, type P2, wrapAngle } from './geometry';
 import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
 import { GuardDuty } from './guardDuty';
@@ -57,6 +57,8 @@ export interface PlayerSighting {
   suspect?: boolean;
   /** He passes for one of their own: nothing about him is worth a look, to any man not already hunting him. */
   passes?: boolean;
+  /** This man or the one he looks for is where no lamp burns. */
+  dark?: boolean;
 }
 
 /** Optional extras: a post guard stands still facing `facing`; archers share a `volley`, hunters a `posse`. */
@@ -351,7 +353,7 @@ export class Guard implements GuardView, Combatant, Watchman {
     return this.brain.state === 'alert' || this.brain.state === 'search' ? 'talwar' : 'spear';
   }
 
-  private perceive({ player, blended, watching, rateScale, suspect, passes }: PlayerSighting, dt: number): Perception {
+  private perceive({ player, blended, watching, rateScale, suspect, passes, dark = false }: PlayerSighting, dt: number): Perception {
     const playerPos = { x: player.position.x, y: player.position.y, z: player.position.z };
     const eye = EYE.copy(this.position);
     eye.y += EYE_HEIGHT;
@@ -361,9 +363,10 @@ export class Guard implements GuardView, Combatant, Watchman {
     const visible = watching && !(passes && !hunting) && inViewCone(this.position, this.facing, playerPos)
       && this.ctx.collision.lineOfSight(eye, chest);
     const passerBy = this.ofTheStreet && !suspect && !hunting;
+    const distance = seenAt(eye.distanceTo(chest), dark);
     const rate = visible
-      ? detectionRate({ distance: eye.distanceTo(chest), gait: player.gait, mode: player.mode, onRoof: player.onRoof, blended, passerBy })
-        * (rateScale ?? 1) * sightRamp(this.sightTime, eye.distanceTo(chest))
+      ? detectionRate({ distance, gait: player.gait, mode: player.mode, onRoof: player.onRoof, blended, passerBy })
+        * (rateScale ?? 1) * sightRamp(this.sightTime, distance)
       : 0;
     this.sightTime = visible ? this.sightTime + dt : Math.max(0, this.sightTime - dt * 2);
     this.sees = rate > 0;

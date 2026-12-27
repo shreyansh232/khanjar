@@ -1,6 +1,6 @@
 // The fort's optional opportunities and ways in, as E-interactions: lift the havildar's key (O1) and use it
 // on the postern, unlock the cells (O2) so the prisoners break out and draw the outer ward away, unbar the
-// daftar's back door from inside (O3), and take the ledger from the chest.
+// daftar's back door from inside (O3), and take the book from Mukund once he is dead.
 import type { Guard } from '../ai/guards';
 import type { CollisionWorld, Collider } from '../core/collision';
 import { FORT_PLAN } from '../world/fortPlan';
@@ -8,7 +8,7 @@ import type { Doors } from './doors';
 import { buildEvidence, type Witness } from './evidence';
 import { inBox } from './fortRules';
 import type { Optional } from './fortRules';
-import type { Interaction } from './interactions';
+import type { Interaction, Point3 } from './interactions';
 import type { Prisoners } from './prisoners';
 
 /** How long the breakout holds the outer ward's guards at the gate, s. */
@@ -34,6 +34,8 @@ export interface OpportunityDeps extends Witness {
   guards: readonly Guard[];
   havildar: Guard;
   done: Set<Optional>;
+  /** Where Rai Mukund is, his book with him. */
+  readonly markAt: () => Point3;
 }
 
 export function buildOpportunities(d: OpportunityDeps): Opportunities {
@@ -112,11 +114,11 @@ export function buildOpportunities(d: OpportunityDeps): Opportunities {
 
   const ledger: Interaction = {
     id: 'ledger',
-    at: () => ({ x: daftar.chest[0], y: daftar.chest[1] - 0.6, z: daftar.chest[2] }),
-    label: 'Take the ledger',
-    reach: 2.2,
+    at: () => d.markAt(),
+    label: 'Take the book',
+    reach: 1.8,
     discoverAt: 12,
-    available: () => !d.done.has('ledger'),
+    available: () => d.markDead() && !d.done.has('ledger'),
     perform: () => {
       d.done.add('ledger');
     },

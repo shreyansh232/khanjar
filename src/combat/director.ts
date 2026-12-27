@@ -47,6 +47,7 @@ export class Combat implements CombatView {
   private readonly playerControl: PlayerControl;
   private readonly enemyControl: EnemyControl;
   private readonly rangedFire: Ranged;
+  private readonly blows: Blows;
   private fighting = false;
   /** His hands have been on stone since he last stood on his feet: the blades stay where they ride. */
   private stowed = false;
@@ -57,7 +58,7 @@ export class Combat implements CombatView {
     this.effects = new Effects(ctx.scene);
     const known = new Set<Victim>(setup.combatants);
     this.arena = new Arena(player, this.effects, (v): v is Combatant => known.has(v));
-    const blows = new Blows(this.arena, setup);
+    const blows = this.blows = new Blows(this.arena, setup);
     this.rangedFire = new Ranged(ctx, this.arena, blows, this.effects, setup);
     this.playerControl = new PlayerControl(ctx, this.arena, blows, this.rangedFire, () => setup.victims(),
       () => setup.victims().filter((v) => setup.kindOf(v) === 'target'));
@@ -77,6 +78,11 @@ export class Combat implements CombatView {
 
   /** Puts a knife cache in the world at `at` (feet position). */
   addKnifeCache(at: Vector3): void { this.rangedFire.addCache(at); }
+
+  /** The knife that was already at his throat. */
+  slay(victim: Victim): void {
+    this.blows.kill(victim, 'stealth', 'khanjar');
+  }
 
   /** Runs one frame; `live` is false on the title and end screens. */
   update(dt: number, live: boolean): void {

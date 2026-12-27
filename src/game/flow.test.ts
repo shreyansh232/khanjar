@@ -16,7 +16,8 @@ const atDesk = { x: FORT_PLAN.daftar.desk[0], y: 0, z: FORT_PLAN.daftar.desk[1] 
 
 describe('the steps of the contract', () => {
   const steps = new Steps();
-  const done = { overlooked: true, marked: true, atCourt: true, hasPass: true, chasing: false };
+  const done = { overlooked: true, marked: true, atCourt: true, hasPass: true, chasing: false, deskDone: false };
+  const inTheHall = { x: FORT_PLAN.hall.seat[0], y: 0, z: FORT_PLAN.hall.seat[1] };
   const at = (p: typeof spawn, facts: Partial<typeof done> = {}, state: 'stalk' | 'escape' = 'stalk') => steps.update({ state, at: p, ...done, ...facts }).id;
   const before = { marked: false, atCourt: false, hasPass: false };
 
@@ -30,6 +31,14 @@ describe('the steps of the contract', () => {
     expect(at(inWard)).toBe('palace');
     expect(at(atDesk)).toBe('strike');
     expect(at(spawn)).toBe('strike');
+    expect(at(atDesk, { deskDone: true })).toBe('hall');
+    expect(at(spawn)).toBe('hall');
+  });
+  it('count the desk as done for whoever finds the hall first', () => {
+    steps.reset();
+    expect(at(inTheHall)).toBe('hall');
+    expect(goalOf(STEPS.hall, inTheHall)).toBeNull();
+    expect(goalOf(STEPS.hall, atDesk)?.label).toBe('The dark hall');
   });
   it('give way to a chase, and take up again where they were', () => {
     steps.reset();

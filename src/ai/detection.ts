@@ -44,6 +44,9 @@ export interface PlayerExposure {
   passerBy?: boolean;
 }
 
+/** In a hall without a lamp a man is made out only half as far: he counts as twice as far off as he is. */
+export const seenAt = (distance: number, dark: boolean): number => (dark ? distance * 2 : distance);
+
 /** First sight builds suspicion slowly: a share `SIGHT_RAMP.start` of the rate, rising to all of it over `seconds`. */
 const SIGHT_RAMP = { start: 0.3, seconds: 2.5, closeInside: 3.5 };
 

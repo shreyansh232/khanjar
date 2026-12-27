@@ -1,12 +1,13 @@
-// Last words. Rai Mukund falls wherever he was struck; Arman kneels by him while the world crawls. He takes his
-// killer for a thief, then sees whose son it is. Struck from above he sees nothing: he takes Arman for his clerk and
-// dictates one last entry, and Arman's pride goes unanswered.
+// Last words. Rai Mukund falls wherever he was struck; Arman kneels by him while the world crawls. What is said, and
+// who has the picture for it, is in lastWords.ts.
 import { Vector3 } from 'three';
 import { SIZE } from '../operator';
 import type { Character } from '../../core/types';
 import { layClear, markNear, type Lying } from '../marks';
 import { Performer } from '../performer';
+import type { Line } from '../timeline';
 import type { ActorCue, Scene, Shot, ShotSource, Vec2 } from '../types';
+import { FADE, lastWords, type Spoken } from './lastWords';
 import { facingToward, SPEAKER } from './shared';
 import type { StoryRefs } from './refs';
 
@@ -43,37 +44,24 @@ export function killScene(refs: StoryRefs): Scene {
     follow: 'mark',
   };
 
+  const speaking = ({ who, text, at, until }: Spoken): Line[] => [{ at, until, speaker: SPEAKER[who], text }];
+  const [first, ...rest] = lastWords(refs.unseen);
+
   /** The cut hides Arman turning him over, clear of anything he fell into, and kneeling beside him: it is only heard. */
   const kneel = (): Shot => {
     const cast = layOut(refs);
-    return {
-      ...both(3.4), cast, sounds: [{ t: 0, sound: 'cloth', at: mark.root.position.toArray() }],
-      lines: [{ at: 0.9, speaker: SPEAKER.mark, text: refs.unseen ? 'Munshi-ji? … Is that you? Bring the book.' : 'The chest is in the corner, by the scrolls. … Take it. Go.' }],
-    };
+    return { ...both(first.duration), cast, sounds: [{ t: 0, sound: 'cloth', at: mark.root.position.toArray() }], lines: speaking(first) };
   };
 
-  const recognised: ShotSource[] = [
-    { ...arman(1.9), lines: [{ at: 0.4, speaker: SPEAKER.arman, text: 'Look at me.' }] },
-    { ...mukund(3.6), lines: [{ at: 0.9, speaker: SPEAKER.mark, text: 'Ah. … Jafar’s boy. You have his hands.' }] },
-    { ...arman(2.8), lines: [{ at: 0.4, speaker: SPEAKER.arman, text: 'You paid two men for him. Forty rupees each.' }] },
-    { ...mukund(3), lines: [{ at: 0.6, speaker: SPEAKER.mark, text: 'Fifty. He was my friend.' }] },
-    arman(1.7),
-    { ...mukund(3.6), lines: [{ at: 0.2, speaker: SPEAKER.mark, text: 'Ghazanfar wanted two hundred, for the katar. I thought it dear.' }] },
-    { ...arman(1.7), lines: [{ at: 0.3, speaker: SPEAKER.arman, text: 'Why?' }] },
-    { ...both(4), fadeOut: 0.4, lines: [{ at: 0.5, speaker: SPEAKER.mark, text: 'He asked to close his account.' }] },
-  ];
-
-  const mistaken: ShotSource[] = [
-    { ...mukund(3.4), lines: [{ at: 0.3, speaker: SPEAKER.mark, text: 'Write. Two men, fifty rupees each. Ghazanfar, for the katar — two hundred.' }] },
-    { ...arman(1.9), lines: [{ at: 0.5, speaker: SPEAKER.arman, text: 'Look at me.' }] },
-    { ...mukund(3.8), lines: [{ at: 0.4, speaker: SPEAKER.mark, text: 'Jafar Beg. … He was my friend. Account closed, at his own asking.' }] },
-    { ...arman(2.4), lines: [{ at: 0.5, speaker: SPEAKER.arman, text: 'I am his son. Look at me.' }] },
-    { ...both(4.2), fadeOut: 0.4, lines: [{ at: 0.4, speaker: SPEAKER.mark, text: 'Blot it, munshi-ji. … Before it runs.' }] },
-  ];
+  const talk: ShotSource[] = rest.map((spoken, i) => ({
+    ...{ mark: mukund, arman, both }[spoken.on](spoken.duration),
+    ...(i === rest.length - 1 ? { fadeOut: FADE } : {}),
+    lines: speaking(spoken),
+  }));
 
   return {
     id: 'kill',
-    shots: [fall, kneel, ...(refs.unseen ? mistaken : recognised)],
+    shots: [fall, kneel, ...talk],
     clearSet: { around: () => mark.root.position.toArray(), radius: CLEAR_RADIUS, keep: [mark.root, refs.player.character.root] },
     finish: () => {
       refs.restorePlayer();
@@ -82,10 +70,7 @@ export function killScene(refs: StoryRefs): Scene {
   };
 }
 
-/**
- * The three setups the talk is cut from, each framed where they lie. Whoever speaks has the picture, and Arman, who says
- * little, has it to himself.
- */
+/** The three setups the talk is cut from, each framed where they lie. */
 function setups(): Record<'mukund' | 'arman' | 'both', (seconds: number) => Shot> {
   const talk = (seconds: number): Pick<Shot, 'duration' | 'worldSpeed'> => ({ duration: seconds, worldSpeed: SLOW });
   return {

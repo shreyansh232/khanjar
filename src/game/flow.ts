@@ -8,6 +8,7 @@ import type { GameContext, MissionState, Player } from '../core/types';
 import { FlowHud } from '../ui/flowHud';
 import { Checkpoints, spotFor, type Checkpoint, type Stop } from './checkpoint';
 import type { ClerkTrail } from './clerkTrail';
+import type { Double } from './double';
 import { Eavesdrop } from './eavesdrop';
 import { Escape } from './escape';
 import type { Optional } from './fortRules';
@@ -47,6 +48,7 @@ export interface FlowDeps {
   readonly toast: (text: string) => void;
   readonly trail: ClerkTrail;
   readonly portering: Portering;
+  readonly double: Double;
 }
 
 const PORTERS_TALK = LEADS.find((l) => l.reveals === 'clerk')!;
@@ -54,7 +56,7 @@ const PORTERS_TALK = LEADS.find((l) => l.reveals === 'clerk')!;
 const SEEN_FROM_ABOVE: readonly WayIn[] = ['gate', 'drain', 'wall', 'skylight'];
 const WAYS_TO_GO: Record<StepId, readonly Exclude<Revealed, 'clerk' | 'court'>[]> = {
   overlook: [], pigeon: [], clerk: [], follow: [], courtyard: [], chase: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['drain', 'wall', 'skylight', 'key'], // the gate is where the contract points
-  palace: ['skylight', 'key', 'cells'], strike: ['skylight'], getOut: [], home: [],
+  palace: ['skylight', 'key', 'cells'], strike: ['skylight'], hall: [], getOut: [], home: [],
 };
 /** Suspicion above this ends any overhearing, and any quiet moment. */
 const NOTICED = 0.35;
@@ -188,7 +190,7 @@ export class Flow {
     this.checkpoints.update(realDt, this.current.id, quiet && player.mode === 'ground', (label) => this.keep(label, now.state), this.stop());
     this.escape.update(dt, this.current.id === 'home');
     const heard = this.eavesdrop.hearing;
-    this.hud.hear(this.deps.trail.saying ?? this.deps.portering.saying ?? (heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text }));
+    this.hud.hear(this.deps.double.saying ?? this.deps.trail.saying ?? this.deps.portering.saying ?? (heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text }));
     // Lessons wait while there is a paper in his hand: the two would lie over each other.
     const lesson = this.showPaper(dt) ? null : this.lessons.update(this.moment(now, hunted));
     this.hud.teach(lesson);
@@ -239,6 +241,7 @@ export class Flow {
     const { trail } = this.deps;
     const step = this.steps.update({
       state, at, overlooked: this.flown || this.lessons.knows('overlook'), marked: trail.marked, atCourt: trail.atCourt, hasPass: trail.hasPass, chasing: trail.chase.on,
+      deskDone: this.deps.double.deskDone,
     });
     if (step === this.current && this.announced) return;
     this.current = step;
@@ -288,7 +291,7 @@ export class Flow {
     const { x, y, z } = this.deps.player.position;
     return {
       step: this.current.id, label, ...spotFor(this.current.id, { at: { x, y, z }, yaw: this.deps.player.yaw }), state: state === 'escape' ? 'escape' : 'stalk',
-      performed: [...this.deps.performed()], tally: this.book.now, trail: this.deps.trail.snapshot(), load: this.deps.portering.snapshot(),
+      performed: [...this.deps.performed()], tally: this.book.now, trail: this.deps.trail.snapshot(), load: this.deps.portering.snapshot(), ...this.deps.double.snapshot(),
     };
   }
 
