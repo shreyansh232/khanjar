@@ -69,6 +69,8 @@ export interface KhanjarMission extends Mission {
   /** The porters' load and the gate. */
   readonly portering: Portering;
   readonly hasPass: boolean;
+  /** Arman has heard the word for the inner gate. */
+  word: boolean;
   /** The step of the contract he is at. */
   readonly step: StepId;
   /** The pigeon has been let go on this attempt. */
@@ -120,7 +122,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', CLERK);
-  const { guards: garrison, watch, havildar, streetCount, hall, sentry } = buildGarrison(ctx, ctx.collision);
+  const { guards: garrison, watch, havildar, streetCount, hall, sentry, inner } = buildGarrison(ctx, ctx.collision);
   /** Everyone of the fort's own, the men a warned fort adds among them. */
   const inTheFort = [...garrison, ...hall];
   const fort = new WarnedFort(inTheFort.slice(streetCount), hall);
@@ -136,11 +138,11 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   });
   const portering = new Portering({ ctx, player, sentry, guards, hasPass: () => trail.hasPass });
   const flow = new Flow({
-    ctx, player, guards: inTheFort, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
+    ctx, player, guards: inTheFort, watch, havildar, inner, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
     trail, portering,
   });
   const { chase } = trail;
-  const interactions = new Interactions([flow.interaction, trail.interaction, chase.grab, chase.search, ...portering.interactions, ...opportunities.interactions]);
+  const interactions = new Interactions([flow.interaction, flow.innerGate.interaction, trail.interaction, chase.grab, chase.search, ...portering.interactions, ...opportunities.interactions]);
   const doubters = [trail.kesho.ring];
   const clerk = new Bystander(ctx, munshi, 'talk');
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);
@@ -284,7 +286,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const rateScale = suspicionScale(restricted);
     const suspect = restricted || state === 'escape';
     fort.update(chase.warned);
-    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect, passes: portering.passes(guard) });
+    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect, passes: portering.passes(guard) || flow.innerGate.passes(guard) });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }, { position: kesho, space: BODY_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
     if (!scene?.markHeld) target.update(dt, guards, player);
@@ -316,7 +318,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
 
   /** Neither on top of the man he has caught nor under a load: E may be a blade, and is offered as one. */
   function bladeFree(): boolean {
-    return !chase.holding && !portering.carrying;
+    return !chase.holding && !portering.carrying && !flow.innerGate.asking;
   }
 
   /** How near anyone is to being sure of him: a guard, or the man he is following. */
@@ -348,6 +350,8 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     clerk: munshi.position,
     trail,
     get hasPass() { return trail.hasPass; },
+    get word() { return flow.word; },
+    set word(heard: boolean) { flow.word = heard; },
     portering,
     prisoners,
     update(realDt: number) {

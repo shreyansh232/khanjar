@@ -218,6 +218,16 @@ Code: `ai/runner.ts` (his pace and jumps), `game/chase.ts`, `game/bearDown.ts` (
 - **Warned**: two more men in the audience hall, and the fort's sentries read a stranger a third faster. The way of the letter (10b) is slice D's to close.
 
 ## Built: slice C (2026-12-27)
+Step 8: `game/wordRules.ts` (pure: who is challenged and let by, the lead's lines), `game/innerGate.ts` (as it is seen). Where the build differs from step 8,
+or decides what it does not say:
+- **`word`** (a fact of the steps, kept in the checkpoint) is what step 7 sets; with it the mark of "The second wall" is the inner gate. Without it nothing
+  there has changed, and nothing is marked.
+- **Challenged:** a calm man on foot who has the word, seen within 8 m of the man before the gate, is asked for it; that man steps into the gateway with his
+  hand out. E "Give the word" (within 3 m), then the talk, about 12 s; the view comes down beside the two and goes in to the faces. He stands aside.
+- Until then those two guards take no notice of him, so that he can walk up: not once he has run, climbed or drawn, or kept silent for 7 s. Then they are
+  to him as before, until he has been 14 m off. Walking 6 m away in the talk only breaks it off.
+- Heard to the end it is not asked again. Only on the way in: after the kill nobody is challenged.
+
 Step 6: `game/porterRules.ts` (pure: the sentry's talk, who passes), `game/sceneLines.ts` (a scene's lines in one table, timed by their words),
 `game/portering.ts`, `game/load.ts`, `game/gateMoment.ts` (the talk as it is seen), `game/twoShot.ts`, `characters/shouldered.ts`, `characters/sack.ts`,
 `characters/handOut.ts`, `characters/paper.ts`. Where the build differs from step 6, or decides what it does not say:
@@ -232,7 +242,15 @@ Step 6: `game/porterRules.ts` (pure: the sentry's talk, who passes), `game/scene
   past 5 m or within 1.5 m, and found he stays until clear of both warnings. In the palace, or having come in any other way, he is no porter.
 
 ### To test at the end
-No browser suite has been written or run for step 6 (there is no `e2e/load.e2e.mjs`). One case a line: what to do, what must happen.
+No browser suite has been written or run for steps 6 and 8 (there is no `e2e/load.e2e.mjs`). One case a line: what to do, what must happen.
+- With the word, walk up to the inner gate: "Nobody passes here without the word.", E "Give the word", four lines, both men in the picture and nearer for the last two, he stands aside, walking on past the man behind the wall raises nothing; step "strike".
+- Without the word walk up: no challenge, no mark, the two guards see him as ever.
+- With the word keep silent 7 s, or run at the gate, or climb before it: no more waiting for him, suspicion as ever; go 14 m off and come again: challenged again.
+- Walk away in the middle of the talk: it breaks off, the view comes back; come again: challenged again.
+- Click on the guard while he asks: a strike. Press E during the talk: nothing.
+- Cells opened so that the gate man runs: nobody challenges, the gateway is open as today.
+- Die after having heard the word, go on from "inside the walls": he still has it. Start over: he does not.
+- Stands of the talk far left and far right of the gateway: the lens in no wall, nothing in the arch hides either face.
 - Take a load on the maidan and walk in behind the porters: the sentry steps into the way, "Stop. Your pass.", the folded sheet is held up, he looks down at it and reads, "What do you believe?", a silence in which he raises his eyes, "That his son has his eyes.", "Go on."; the view goes in for the end; no porter crosses the picture, step 7 begins.
 - Heard it to the end, come out and go in again with another load, and again after dying inside: no scene, he is let by.
 - The same with no porter near, and again stopped at the far left and far right of the gate: stopped the same, both men in the picture, the lens in no wall.

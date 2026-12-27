@@ -2,7 +2,7 @@
 // turning back for something never unsays what was reached. The clerk's pass is a thing done, not a place reached:
 // without it the contract stays with the clerk, wherever Arman walks. Pure: the mission feeds it facts.
 import type { MissionState } from '../core/types';
-import { GATE_FRONT, inPalace, insideWalls, LOFT, MAIDAN, onTheHighRoof, onTheMaidan, onTheRoad, OVERLOOK, PIGEON_BASKET, WAY_UP, type Place } from './places';
+import { GATE_FRONT, INNER_GATE_FRONT, inPalace, insideWalls, LOFT, MAIDAN, onTheHighRoof, onTheMaidan, onTheRoad, OVERLOOK, PIGEON_BASKET, WAY_UP, type Place } from './places';
 
 export type StepId = 'overlook' | 'pigeon' | 'clerk' | 'follow' | 'courtyard' | 'chase' | 'approach' | 'enter' | 'palace' | 'strike' | 'getOut' | 'home';
 
@@ -39,6 +39,9 @@ export const STEPS: Record<StepId, Step> = {
   home: { id: 'home', title: 'Lose them', text: 'Lose them. Do not lead them home.', goal: { at: LOFT, label: 'Safehouse' } },
 };
 
+/** With the word the inner gate is the way the contract points. */
+const WITH_WORD: Step = { ...STEPS.palace, goal: { at: INNER_GATE_FRONT, label: 'The inner gate' } };
+
 /** Higher than this he is up on the houses, m. */
 const UP = 3;
 
@@ -64,6 +67,8 @@ export interface Facts {
   readonly hasPass: boolean;
   /** The runner is away with the letter and can still be caught. */
   readonly chasing: boolean;
+  /** Arman has heard the word for the inner gate. */
+  readonly word: boolean;
 }
 
 export class Steps {
@@ -75,7 +80,8 @@ export class Steps {
     // A chase is an interruption, not a rung: whatever comes of it, the contract is where it was.
     if (facts.chasing) return STEPS.chase;
     this.reached = Math.max(this.reached, BEFORE.indexOf(stepAt(facts)));
-    return STEPS[BEFORE[this.reached]];
+    const step = STEPS[BEFORE[this.reached]];
+    return step === STEPS.palace && facts.word ? WITH_WORD : step;
   }
 
   static showsMark(step: Step): boolean {

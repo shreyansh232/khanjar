@@ -22,6 +22,8 @@ export interface Checkpoint {
   readonly trail: TrailState;
   /** Where the sacks lay, and whether one was on his shoulder. */
   readonly load: PorteringState;
+  /** Whether he had heard the word for the inner gate. */
+  readonly word: boolean;
 }
 
 const LABELS: Partial<Record<StepId, string>> = {

@@ -25,5 +25,7 @@ export function timed<T extends SceneLine>(start: number, lines: readonly T[]): 
   });
 }
 
-export const lineAt = <T extends SceneLine>(lines: readonly Timed<T>[], time: number): Timed<T> | null =>
-  lines.find((l) => time >= l.at && time < l.until) ?? null;
+export function lineAt<T extends SceneLine>(lines: readonly Timed<T>[], time: number): Timed<T> | null {
+  for (const line of lines) if (time >= line.at && time < line.until) return line;
+  return null;
+}
