@@ -103,7 +103,8 @@ export class DarkHall {
   private lay(seated: boolean): void {
     const { mukund, done } = this.deps;
     const fallen = !mukund.alive;
-    this.book.visible = !done.has('ledger') && (seated || fallen);
+    // Neither is there for a man who has not yet taken the clerk's pass.
+    this.book.visible = mukund.present && !done.has('ledger') && (seated || fallen);
     if (!this.book.visible) return;
     const facing = mukund.character.root.rotation.y;
     beside(mukund.position, facing, fallen ? FALLEN_BOOK : SEATED.book, this.book.position);
