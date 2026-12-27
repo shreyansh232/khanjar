@@ -80,12 +80,27 @@ describe('ending', () => {
     expect(said({ book: true })).not.toMatch(/clerk|witness/);
   });
 
-  it('asks after the others only if somebody died besides Nathu', () => {
+  it('asks after the others only if somebody died, and never on top of Nathu', () => {
     const asks = /Did you learn their names/;
     expect(said({ bystanders: 1 })).toMatch(asks);
+    expect(said({ bystanders: 1, nathuMet: true })).toMatch(asks);
     expect(said({})).not.toMatch(asks);
-    expect(said({ bystanders: 1, nathuMet: true, nathuDead: true })).not.toMatch(asks);
-    expect(said({ bystanders: 2, nathuMet: true, nathuDead: true })).toMatch(asks);
+    expect(said({ bystanders: 2, nathuMet: true, nathuDead: true })).not.toMatch(asks);
+  });
+
+  it('leaves the words about the bird out, but not the bird, when the mason or the sacks are to come', () => {
+    for (const deeds of [{ freed: true }, { sacks: true }]) {
+      expect(said({ pigeon: true, ...deeds })).not.toMatch(/The bird|She did not/);
+      expect(shots({ pigeon: true, ...deeds }).at(-1)!.each).toBeTypeOf('function');
+    }
+  });
+
+  it('leaves no more than a third of a second of air at a cut between faces', () => {
+    for (const deeds of EVERYTHING) {
+      for (const { focus, lines, duration } of shots(deeds)) {
+        if (focus && lines?.length) expect(lines[0].at + duration - lines.at(-1)!.until!).toBeCloseTo(0.35);
+      }
+    }
   });
 
   it('has the bird home, and up again at the end, only if she was sent', () => {
