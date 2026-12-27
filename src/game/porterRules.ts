@@ -4,6 +4,7 @@
 import { closestOnRoute, distanceXZ, type P2 } from '../ai/geometry';
 import { GATE } from '../world/fortLayout';
 import type { Vec2 } from '../world/layout';
+import { type SceneLine, timed } from './sceneLines';
 
 export const PORTER = {
   /** Further than this from the porters' way, or nearer than this to a guard, for longer than `grace` s, he is somebody else. */
@@ -64,19 +65,26 @@ export function gateSpot({ x, y, z }: { x: number; y: number; z: number }): Gate
   return x > OUTER_FACE + TURNED_AWAY ? 'away' : 'near';
 }
 
-/**
- * What the sentry says as he reads the pass, from and until when after he steps out, s. The lines are the story's. Before
- * the last comes a breath in which nothing happens.
- */
-export const PASS_TALK = [
-  { at: 0.9, until: 2.5, text: 'Pass.' },
-  { at: 2.7, until: 5.6, text: 'Huzoor’s seal. ... They still use it?' },
-  { at: 6.7, until: 9.6, text: 'He was a fair man. Go on.' },
-] as const;
-export const KEEP_BACK = 'Keep back.';
-/** The pass is held up from this moment of the talk, and he is let go at this one, s. */
+/** A line of the gate: `onPass`, he reads it with his eyes on the seal; `near`, the view comes in to the two faces. */
+interface GateLine extends SceneLine { readonly onPass?: true; readonly near?: true }
+
+/** The scene at the gate, from when the sentry steps out. The lines are the story's. */
+export const PASS_TALK = timed<GateLine>(0.9, [
+  { who: 'Sentry', text: 'Stop. Your pass.' },
+  { who: 'Sentry', text: 'Jafar Beg’s seal … I stood guard at his door for nine years.', onPass: true },
+  { who: 'Sentry', text: 'They told us a Rajput killed him. I never believed it.', onPass: true },
+  { who: 'Arman', text: 'What do you believe?', onPass: true, near: true },
+  { who: 'Sentry', text: 'That his son has his eyes.', pause: 1.5, near: true },
+  { who: 'Sentry', text: 'Keep your head down, porter. Go on.', near: true },
+]);
+export const KEEP_BACK = 'Keep back. No pass, no gate.';
+
+/** He reads from the first line on the seal to the last, then raises his eyes over this long, s. */
+const READS = { from: PASS_TALK.find((l) => l.onPass)!.at, to: [...PASS_TALK].reverse().find((l) => l.onPass)!.until, up: 1.3 };
+const NEARS = PASS_TALK.find((l) => l.near)!.at;
+/** The pass is held up from this moment of the scene, and he is let go a moment into the last line, s. */
 const OFFERED = 1.3;
-export const LET_GO = 8.2;
+export const LET_GO = PASS_TALK.at(-1)!.at + 1;
 
 /** What is to be seen at this moment of it. */
 export interface Beat {
@@ -84,32 +92,37 @@ export interface Beat {
   readonly halt: boolean;
   /** The pass is held up to him. */
   readonly offer: boolean;
-  readonly eyes: 'face' | 'pass';
+  /** Where the sentry looks: 0 down at the pass, 1 up at the man's face. */
+  readonly up: number;
+  /** The view has come in to the two faces. */
+  readonly near: boolean;
 }
 /** Told to keep back, he has this long in the mouth of the gate to turn round, s. */
 const TURN_ROUND = 3;
 
 export class GateTalk {
-  /** The pass has been read, and he has not put his load down since. */
+  /** He may go by: the pass has been read, and he has not put his load down since. */
   passed = false;
+  /** The scene has been heard to its end: with another load he is let by without it. */
+  heard = false;
   /** Seconds into the reading of the pass; null when none is being read. */
   private reading: number | null = null;
   /** Seconds left to turn round in, once told to keep back; null when not told. */
   private patience: number | null = null;
-  private said: string | null = null;
+  private said: { readonly who: string; readonly text: string } | null = null;
   private saidFor = 0;
 
   /** He is stopped, and waits on the sentry's word. */
   get holding(): boolean { return this.reading !== null && this.reading < LET_GO; }
   /** Told to keep back and not yet gone: the sentry gives him his moment. */
   get waiting(): boolean { return this.patience !== null && this.patience > 0; }
-  get line(): string | null { return this.saidFor > 0 ? this.said : null; }
+  get line(): { readonly who: string; readonly text: string } | null { return this.saidFor > 0 ? this.said : null; }
 
   get beat(): Beat | null {
     if (!this.holding) return null;
     const at = this.reading!;
-    const [, reads, last] = PASS_TALK;
-    return { halt: at < reads.at, offer: at >= OFFERED, eyes: at >= reads.at && at < last.at ? 'pass' : 'face' };
+    const up = at < READS.from ? 1 : Math.min(1, Math.max(0, (at - READS.to) / READS.up));
+    return { halt: at < READS.from, offer: at >= OFFERED, up, near: at >= NEARS };
   }
 
   /**
@@ -125,10 +138,12 @@ export class GateTalk {
       return this.keepBack(dt, spot, at);
     }
     this.patience = null;
-    if (!this.passed) this.read(dt, spot);
+    if (this.heard) this.passed = true;
+    else if (!this.passed) this.read(dt, spot);
     return null;
   }
 
+  /** The scene is broken off and nobody is by the gate; what has been heard stays heard. */
   reset(): void {
     this.passed = false;
     this.reading = this.patience = this.said = null;
@@ -140,7 +155,7 @@ export class GateTalk {
     if (!at) return null;
     if (this.patience === null) {
       this.patience = TURN_ROUND;
-      this.say(KEEP_BACK, TURN_ROUND);
+      this.say({ who: 'Sentry', text: KEEP_BACK }, TURN_ROUND);
       return null;
     }
     if (this.patience <= 0) return null;
@@ -158,13 +173,13 @@ export class GateTalk {
     const before = this.reading;
     this.reading = before === null ? 0 : before + dt;
     for (const line of PASS_TALK) {
-      if (this.reading >= line.at && (before ?? 0) < line.at) this.say(line.text, line.until - line.at);
+      if (this.reading >= line.at && (before ?? 0) < line.at) this.say(line, line.until - line.at);
     }
-    this.passed = this.reading >= LET_GO;
+    if (this.reading >= LET_GO) this.passed = this.heard = true;
   }
 
-  private say(text: string, seconds: number): void {
-    this.said = text;
+  private say(line: { readonly who: string; readonly text: string }, seconds: number): void {
+    this.said = line;
     this.saidFor = seconds;
   }
 }

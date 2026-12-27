@@ -39,6 +39,8 @@ export interface LoadCard {
 
 export interface PorteringState extends LoadState {
   readonly byGate: boolean;
+  /** The scene at the gate has been heard out. */
+  readonly heard: boolean;
 }
 
 export interface PorteringDeps {
@@ -78,8 +80,8 @@ export class Portering {
   /** E over a sack on the ground. */
   get interactions(): readonly Interaction[] { return this.load.interactions; }
   get carrying(): boolean { return this.load.carried; }
-  /** What the sentry has just said. */
-  get saying(): { who: string; text: string } | null { return this.gate.line === null ? null : { who: 'Sentry', text: this.gate.line }; }
+  /** What has just been said at the gate. */
+  get saying(): { readonly who: string; readonly text: string } | null { return this.gate.line; }
 
   get card(): LoadCard | null {
     if (!this.load.carried) return null;
@@ -135,6 +137,7 @@ export class Portering {
   reset(): void {
     this.load.reset();
     this.gate.reset();
+    this.gate.heard = false;
     this.moment.reset();
     this.disguise.reset();
     this.warned = null;
@@ -147,13 +150,14 @@ export class Portering {
   }
 
   snapshot(): PorteringState {
-    return { ...this.load.snapshot(), byGate: this.byGate };
+    return { ...this.load.snapshot(), byGate: this.byGate, heard: this.gate.heard };
   }
 
   restore(state: PorteringState): void {
     this.reset();
     this.load.restore(state);
     this.byGate = state.byGate;
+    this.gate.heard = state.heard;
   }
 
   /** Running, jumping, climbing, any other move of his body, a fight or a blow. */

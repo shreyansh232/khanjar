@@ -66,6 +66,8 @@ export class SpringArmCamera {
   private framing = false;
   private readonly shotEye = new Vector3();
   private readonly shotTurn = new Quaternion();
+  private readonly goalEye = new Vector3();
+  private readonly goalTurn = new Quaternion();
   private framed = 0;
   /** How far round the glance has brought the view, rad, and how far up off him the eyes have gone, 0..1. */
   private aside = 0;
@@ -117,11 +119,22 @@ export class SpringArmCamera {
     this.glanceFor = seconds;
     this.glanceAt = at;
     this.framing = shot !== null;
-    if (shot) {
-      this.shotEye.copy(shot.eye);
-      this.shotTurn.setFromRotationMatrix(LOOKING.lookAt(shot.eye, shot.at, this.camera.up));
-    }
+    if (shot) this.compose(shot);
     this.takenBack = false;
+  }
+
+  /** Moves a shot that is still on to another; one the mouse has ended stays ended. */
+  reframe(shot: Shot): void {
+    if (this.framing && this.glanceFor > 0) this.compose(shot);
+  }
+
+  /** From the arm's end it goes straight to the shot; from another shot it glides over. */
+  private compose({ eye, at }: Shot): void {
+    this.goalEye.copy(eye);
+    this.goalTurn.setFromRotationMatrix(LOOKING.lookAt(eye, at, this.camera.up));
+    if (this.framed >= 1e-3) return;
+    this.shotEye.copy(this.goalEye);
+    this.shotTurn.copy(this.goalTurn);
   }
 
   /** Jumps straight to the target with no smoothing (spawn, teleport). */
@@ -177,6 +190,9 @@ export class SpringArmCamera {
     const to = this.framing && this.glanceFor > 0 ? 1 : 0;
     this.framed += (to - this.framed) * smoothing(this.takenBack ? CAMERA.takeBackRate : CAMERA.asideRate, dt);
     if (this.framed < 1e-3) return;
+    const glide = smoothing(CAMERA.asideRate, dt);
+    this.shotEye.lerp(this.goalEye, glide);
+    this.shotTurn.slerp(this.goalTurn, glide);
     this.camera.position.lerp(this.shotEye, this.framed);
     this.camera.quaternion.slerp(this.shotTurn, this.framed);
   }

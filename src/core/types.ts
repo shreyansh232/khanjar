@@ -221,6 +221,8 @@ export interface Player {
    * the mouse ends it.
    */
   glance(seconds: number, at?: Vector3, shot?: Shot): void;
+  /** Moves a shot that is still on to another; one the mouse has ended stays ended. */
+  reframe(shot: Shot): void;
   /** Whom he attends to: he turns to face him and looks at him, whatever the keys and the camera do. */
   attending: Vector3 | null;
   /** Tells the camera a little more of the scenery round him: call every frame, on the title and in cutscenes too. */

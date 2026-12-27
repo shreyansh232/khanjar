@@ -9,6 +9,7 @@ import type { Player } from '../core/types';
 import { GATE } from '../world/fortLayout';
 import { FORT_PLAN } from '../world/fortPlan';
 import { type Beat, type GateTalk, LET_GO, STOPS_AT } from './porterRules';
+import { haltHand, NEAR, twoShot } from './twoShot';
 
 const [POST_X, POST_Z] = FORT_PLAN.patrols.find((p) => p.sentry !== undefined)!.points[0];
 const POST: P2 = { x: POST_X, z: POST_Z };
@@ -22,13 +23,6 @@ const OPENING = GATE.half - 0.7;
 const TOWARD_POST = 0.15;
 /** How long he takes to step back out of it, s. */
 const STEPS_BACK = 1.2;
-/**
- * The view looks at the middle of the two from this far off and at these heights over the ground, m. It stands beside
- * them on his free side if it can, `round` rad toward Arman's front (− toward his back), so that both faces show.
- */
-const VIEW = { distance: 1.55, eye: 1.45, at: 1.34, rounds: [0.25, 0.6, -0.2, 0.95], nearer: [1, 0.8] } as const;
-/** The lens keeps this far short of a wall, m. */
-const ROOM = 0.35;
 /** Porters walk out no nearer to him than this, and queue this far behind him, m. */
 const CLEAR = 4.5;
 const QUEUE = 2.5;
@@ -44,6 +38,9 @@ export class GateMoment {
   private readonly theirs = new Vector3();
   private readonly hand = new Vector3();
   private readonly pass = new Vector3();
+  private readonly face = new Vector3();
+  /** The view has come in to the faces. */
+  private close = false;
   private readonly paper = new Vector3();
   private readonly toward = new Vector3();
 
@@ -105,7 +102,8 @@ export class GateMoment {
     }
     this.eyes.copy(face).y += 1.55;
     this.sentry.address({
-      face, eyes: this.eyes, stand: this.back > 0 ? POST : this.watching ? this.stand : undefined, hand: talk.waiting ? this.halt() : null,
+      face, eyes: this.eyes, stand: this.back > 0 ? POST : this.watching ? this.stand : undefined,
+      hand: talk.waiting ? haltHand(this.sentry.position, face, this.hand) : null,
     });
   }
 
@@ -117,55 +115,35 @@ export class GateMoment {
     const toward = this.toward.set(this.stand.x - me.x, 0, this.stand.z - me.z).normalize();
     // His free side, where no sack is between the lens and his face.
     const side = new Vector3(toward.z, 0, -toward.x);
-    const eye = this.clearView(toward, side);
-    if (eye && (eye.x - me.x) * side.x + (eye.z - me.z) * side.z < 0) side.negate();
-    this.paper.copy(side).addScaledVector(toward, 0.6).setY(0.35).normalize();
-    if (eye) this.player.glance(LET_GO + 0.2, undefined, { eye, at: this.middle() });
+    const shot = twoShot(this.collision, me, this.stand);
+    if (shot && (shot.eye.x - me.x) * side.x + (shot.eye.z - me.z) * side.z < 0) side.negate();
+    // The seal is for the sentry; it is turned only so far to the lens as to be seen.
+    this.paper.copy(toward).multiplyScalar(0.76).addScaledVector(side, 0.65).setY(0.2).normalize();
+    this.close = false;
+    if (shot) this.player.glance(LET_GO + 0.6, undefined, shot);
   }
 
-  /** Halfway between the man and where the sentry stands to stop him. */
-  private middle(): Vector3 {
-    const me = this.player.position;
-    return new Vector3((me.x + this.stand.x) / 2, me.y + VIEW.at, (me.z + this.stand.z) / 2);
-  }
-
-  /** A place for the lens from which nothing solid hides the two, or null: then the view stays where it is. */
-  private clearView(toward: Vector3, side: Vector3): Vector3 | null {
-    const me = this.player.position;
-    const middle = this.middle();
-    const faces = [new Vector3(me.x, me.y + 1.55, me.z), new Vector3(this.stand.x, me.y + 1.6, this.stand.z)];
-    for (const near of VIEW.nearer) {
-      for (const free of [1, -1]) {
-        for (const round of VIEW.rounds) {
-          const out = side.clone().multiplyScalar(free * Math.cos(round)).addScaledVector(toward, Math.sin(round));
-          const eye = middle.clone().addScaledVector(out, VIEW.distance * near).setY(me.y + VIEW.eye);
-          const beyond = eye.clone().addScaledVector(out, ROOM);
-          if (this.collision.lineOfSight(middle, beyond) && faces.every((face) => this.collision.lineOfSight(eye, face))) return eye;
-        }
-      }
-    }
-    return null;
-  }
-
-  private show({ halt, offer, eyes }: Beat): void {
+  private show({ halt, offer, up, near }: Beat): void {
     const me = this.player.position;
     const toward = this.toward.set(this.sentry.position.x - me.x, 0, this.sentry.position.z - me.z).normalize();
-    this.pass.copy(me).addScaledVector(toward, 0.5).y += 1.22;
+    // The wrist: a little before his left breast, so that the elbow stays by his side and the forearm comes up.
+    this.pass.copy(me).addScaledVector(toward, 0.18);
+    this.pass.x += toward.z * 0.13;
+    this.pass.z -= toward.x * 0.13;
+    this.pass.y += 1.31;
     this.player.character.holdOut(offer ? this.pass : null, this.paper);
     this.theirs.copy(this.sentry.position).y += 1.62;
     this.player.attending = this.theirs;
-    this.eyes.copy(me).y += 1.52;
-    const hand = halt ? this.halt() : null;
-    this.sentry.address({ face: me, stand: this.stand, eyes: eyes === 'pass' ? this.pass : this.eyes, hand });
-  }
-
-  /** Where the sentry's free hand is when it says stop. */
-  private halt(): Vector3 {
-    const { position } = this.sentry;
-    const me = this.player.position;
-    const away = Math.hypot(me.x - position.x, me.z - position.z) || 1;
-    const [x, z] = [(me.x - position.x) / away, (me.z - position.z) / away];
-    return this.hand.set(position.x + x * 0.5 + z * 0.14, position.y + 1.34, position.z + z * 0.5 - x * 0.14);
+    // His eyes go from the face down to the sheet, and at the end slowly up again.
+    this.eyes.copy(this.pass).y -= 0.08;
+    this.eyes.lerp(this.face.copy(me).setY(me.y + 1.52), up);
+    const hand = halt ? haltHand(this.sentry.position, me, this.hand) : null;
+    this.sentry.address({ face: me, stand: this.stand, eyes: this.eyes, hand });
+    if (near && !this.close) {
+      this.close = true;
+      const shot = twoShot(this.collision, me, this.sentry.position, NEAR);
+      if (shot) this.player.reframe(shot);
+    }
   }
 
   private end(passed: boolean): void {

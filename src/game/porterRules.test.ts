@@ -1,7 +1,7 @@
 // Who passes for a porter, and what the sentry of the main gate does about a man with a load and a man without one.
 import { describe, expect, it } from 'vitest';
 import { FORT_PLAN } from '../world/fortPlan';
-import { Disguise, GateTalk, gateSpot, KEEP_BACK, offTheWay, PASS_TALK, PORTER, type GateSpot } from './porterRules';
+import { Disguise, GateTalk, gateSpot, KEEP_BACK, LET_GO, offTheWay, PASS_TALK, PORTER, type GateSpot } from './porterRules';
 
 const DT = 0.1;
 const FAR = 20;
@@ -76,46 +76,48 @@ describe('where he is by the main gate', () => {
 });
 
 describe('the sentry and a porter', () => {
-  /** A sentry, and `stand`: so long at `spot` with or without a load; the lines he said meanwhile. */
+  /** A sentry, and `stand`: so long at `spot` with or without a load; the lines said meanwhile. */
   function sentry() {
     const talk = new GateTalk();
     const said: string[] = [];
     const stand = (seconds: number, spot: GateSpot, loaded: boolean) => keep(seconds, () => {
       const made = talk.update(DT, spot, loaded, true);
-      if (talk.line && said.at(-1) !== talk.line) said.push(talk.line);
+      if (talk.line && said.at(-1) !== talk.line.text) said.push(talk.line.text);
       return made;
     });
     return { talk, said, stand };
   }
+  const [stop, seal, , asks, eyes] = PASS_TALK;
 
-  it('reads the pass in the story’s three lines, holds him till the last and lets him go', () => {
+  it('reads the pass through the story’s lines in order, holds him until the last and lets him go', () => {
     const { talk, said, stand } = sentry();
-    stand(1, 'mouth', true);
+    stand(LET_GO - 1, 'mouth', true);
     expect([talk.holding, talk.passed]).toEqual([true, false]);
-    stand(8, 'mouth', true);
+    stand(1.3, 'mouth', true);
     expect(said).toEqual(PASS_TALK.map((l) => l.text));
     expect([talk.holding, talk.passed]).toEqual([false, true]);
   });
 
-  it('puts his hand out first, is then shown the pass, looks down to read it and up again', () => {
+  it('puts his hand out, is shown the pass, reads it, then raises his eyes and the view comes in', () => {
     const { talk, stand } = sentry();
-    const moment = (seconds: number) => {
-      stand(seconds, 'mouth', true);
+    let now = 0;
+    const at = (time: number) => {
+      stand(time - now, 'mouth', true);
+      now = time;
       return talk.beat;
     };
-    expect(moment(0.5)).toEqual({ halt: true, offer: false, eyes: 'face' });
-    expect(moment(1.5)).toEqual({ halt: true, offer: true, eyes: 'face' });
-    expect(moment(2)).toEqual({ halt: false, offer: true, eyes: 'pass' });
-    expect(moment(3)).toEqual({ halt: false, offer: true, eyes: 'face' });
-    expect(moment(2)).toBeNull();
+    expect(at(stop.at)).toMatchObject({ halt: true, offer: false, up: 1, near: false });
+    expect(at(seal.at + 0.5)).toMatchObject({ halt: false, offer: true, up: 0, near: false });
+    expect(at(asks.at + 0.5)).toMatchObject({ offer: true, up: 0, near: true });
+    expect(at(eyes.at)).toMatchObject({ offer: true, up: 1, near: true });
+    expect(at(LET_GO + 0.3)).toBeNull();
   });
 
-  it('keeps a breath in which nothing is said before the last line', () => {
+  it('keeps a silence before he names the son, in which he is still held', () => {
     const { talk, stand } = sentry();
-    stand(6.1, 'mouth', true);
+    stand(eyes.at - 0.4, 'mouth', true);
     expect([talk.line, talk.holding]).toEqual([null, true]);
-    stand(1, 'mouth', true);
-    expect(talk.line).toBe(PASS_TALK[2].text);
+    expect(eyes.at - asks.until).toBeCloseTo(1.5);
   });
 
   it('is left mid-sentence by a man who walks off, and begins again when he comes back', () => {
@@ -123,18 +125,20 @@ describe('the sentry and a porter', () => {
     stand(3, 'mouth', true);
     stand(0.2, 'near', true);
     expect([talk.holding, talk.passed, talk.line]).toEqual([false, false, null]);
-    stand(1, 'mouth', true);
-    expect(said.at(-1)).toBe('Pass.');
+    stand(1.2, 'mouth', true);
+    expect(said.at(-1)).toBe(stop.text);
   });
 
-  it('does not trouble a man he has passed while the load is on him, and forgets it once it is off', () => {
+  it('does not play it again for a man who comes back with another load', () => {
     const { talk, said, stand } = sentry();
-    stand(9, 'mouth', true);
+    stand(LET_GO + 3, 'mouth', true);
     said.length = 0;
     stand(3, 'passage', true);
-    expect([talk.holding, talk.passed]).toEqual([false, true]);
-    stand(0.2, 'near', false);
+    stand(3, 'near', false);
     expect(talk.passed).toBe(false);
+    talk.reset();
+    stand(3, 'mouth', true);
+    expect([talk.holding, talk.passed, said]).toEqual([false, true, []]);
   });
 });
 
@@ -144,7 +148,7 @@ describe('the sentry and a man without a load', () => {
   it('tells him once to keep back and gives him time to turn round', () => {
     const gate = talk();
     expect(keep(2, () => gate.update(DT, 'mouth', false, true))).toBeNull();
-    expect([gate.line, gate.waiting]).toEqual([KEEP_BACK, true]);
+    expect([gate.line?.text, gate.waiting]).toEqual([KEEP_BACK, true]);
     keep(1, () => gate.update(DT, 'near', false, true));
     expect(gate.waiting).toBe(true);
   });
@@ -167,7 +171,7 @@ describe('the sentry and a man without a load', () => {
     const gate = talk();
     const made: (string | null)[] = [];
     keep(1, () => made.push(gate.update(DT, 'mouth', true, false)));
-    expect([gate.line, gate.holding, gate.passed]).toEqual([KEEP_BACK, false, false]);
+    expect([gate.line?.text, gate.holding, gate.passed]).toEqual([KEEP_BACK, false, false]);
     keep(5, () => made.push(gate.update(DT, 'mouth', true, false)));
     expect(made.filter(Boolean)).toEqual(['alarm']);
   });

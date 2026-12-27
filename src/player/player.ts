@@ -146,6 +146,10 @@ class PlayerController implements Player {
     this.camera.glance(seconds, at, shot);
   }
 
+  reframe(shot: Shot): void {
+    this.camera.reframe(shot);
+  }
+
   get attending(): Vector3 | null { return this.figure.eyes; }
   set attending(at: Vector3 | null) { this.figure.eyes = at; }
 
