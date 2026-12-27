@@ -1,8 +1,9 @@
-// The gate crowd: porters carrying sacks from the maidan through the fort gate to the magazine and back.
+// The gate crowd: porters carrying sacks from the maidan through the fort gate to the magazine, and walking back without.
 // They are the only crowd the player can blend into inside the fort. Pure route logic is in `walkAlong`.
 // Each porter walks to his place in the group through the world, gives way to whoever is there, and the
 // group waits for him; from violence they can see, they turn back along their road.
 import { Vector3 } from 'three';
+import { SACK_REST } from '../characters/shouldered';
 import type { GameContext } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Body } from './body';
@@ -28,6 +29,7 @@ const PANIC_SPEED = 3.2;
 const EYE = 1.6;
 const FROM = new Vector3();
 const TO = new Vector3();
+const SWUNG_FROM = new Vector3();
 
 /** A point travelling a polyline back and forth at `speed`, waiting `wait` s at each end. */
 export interface Walker {
@@ -79,6 +81,8 @@ interface Group {
   /** Seconds the group has stood waiting for a straggler, and seconds of fright left. */
   halted: number;
   panic: number;
+  /** On the way in, each with a sack. */
+  loaded: boolean;
 }
 
 export class Porters {
@@ -89,6 +93,7 @@ export class Porters {
       walker: newWalker(route, 0),
       halted: 0,
       panic: 0,
+      loaded: false,
       members: Array.from({ length: size }, (_, m) => ({
         body: new Body(ctx, 'civilian', 300 + g * size + m), side: (m % 2 === 0 ? -0.7 : 0.7), ahead: -m * 1.2,
       })),
@@ -111,6 +116,7 @@ export class Porters {
       group.walker = newWalker(this.route, 0);
       group.halted = 0;
       group.panic = 0;
+      group.loaded = false;
       // Groups leave staggered and wait apart, so the gate is never a wall of people.
       group.walker.waiting = g * SPACING * 3;
       if (g % 2 === 1) group.walker = this.midway(group.walker);
@@ -149,7 +155,18 @@ export class Porters {
   update(dt: number, others: readonly Fixed[]): void {
     for (const group of this.groups) this.walk(group, dt);
     keepApart(this.living, others, dt);
-    for (const group of this.groups) for (const m of group.members) m.body.update(dt);
+    for (const group of this.groups) this.carry(group, dt);
+  }
+
+  /** They load at the maidan and put down at the magazine: a sack on every shoulder on the way in, and none back. */
+  private carry(group: Group, dt: number): void {
+    const { walker, panic } = group;
+    if (panic <= 0 && walker.waiting <= 0) group.loaded = walker.direction === 1;
+    for (const { body } of group.members) {
+      const loaded = body.alive && group.loaded;
+      body.character.shoulder(loaded, loaded ? SWUNG_FROM.set(body.position.x, body.position.y + SACK_REST, body.position.z) : undefined);
+      body.update(dt);
+    }
   }
 
   private walk(group: Group, dt: number): void {

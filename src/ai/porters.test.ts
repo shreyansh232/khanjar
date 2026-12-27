@@ -45,7 +45,7 @@ describe('turnBack', () => {
 });
 
 describe('Porters', () => {
-  const character = () => ({ root: new Object3D(), play: () => undefined, matchSpeed: () => undefined, standOn: () => undefined, onFootfall: () => undefined, update: () => undefined });
+  const character = () => ({ root: new Object3D(), play: () => undefined, matchSpeed: () => undefined, shoulder: () => undefined, standOn: () => undefined, onFootfall: () => undefined, update: () => undefined });
   const ctx = {
     collision: new CollisionWorld(), camera: new PerspectiveCamera(), scene: { add: () => undefined },
     characters: { create: character },
@@ -87,7 +87,7 @@ describe('the porters on their road into the fort', () => {
     const anims = new Map<Object3D, string>();
     const character = () => {
       const root = new Object3D();
-      return { root, play: (name: string) => anims.set(root, name), matchSpeed: () => undefined, standOn: () => undefined, onFootfall: () => undefined, update: () => undefined };
+      return { root, play: (name: string) => anims.set(root, name), matchSpeed: () => undefined, shoulder: () => undefined, standOn: () => undefined, onFootfall: () => undefined, update: () => undefined };
     };
     const porters = new Porters({ collision, camera: new PerspectiveCamera(), scene: { add: () => undefined }, characters: { create: character } } as unknown as GameContext, FORT_PLAN.porterRoute);
     const men = porters.living;

@@ -32,7 +32,7 @@ export const STEPS: Record<StepId, Step> = {
   courtyard: { id: 'courtyard', title: 'The courtyard', text: 'Hear what they say. Do not let Kesho see your face.', goal: null },
   chase: { id: 'chase', title: 'The runner', text: 'The runner has seen you. Catch him before the gate.', goal: null },
   approach: { id: 'approach', title: 'The west road', text: 'Rai Mukund is in the qila until dark. Follow the west road to its walls.', goal: { at: MAIDAN, label: 'The qila' } },
-  enter: { id: 'enter', title: 'A way in', text: 'Find a way into the qila. Listen, before you choose.', goal: { at: GATE_FRONT, label: 'The gate' } },
+  enter: { id: 'enter', title: 'Father’s word', text: 'Take up a load and go in with the porters.', goal: { at: GATE_FRONT, label: 'The gate' } },
   palace: { id: 'palace', title: 'The second wall', text: 'The palace is behind the second wall. Get in.', goal: null },
   strike: { id: 'strike', title: 'Rai Mukund', text: 'Rai Mukund is at his desk. Get to him.', goal: null },
   getOut: { id: 'getOut', title: 'Out', text: 'He is dead. Get out.', goal: null },

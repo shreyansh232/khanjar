@@ -37,6 +37,8 @@ export interface Beat {
 export class GuardDuty {
   /** Set while the player is somewhere this guard cannot walk to. */
   readonly standoff: Standoff;
+  /** The man he has stopped on his round to speak to. */
+  addressed: P2 | null = null;
   /** Wall archers only: where to shoot from. */
   private readonly firing: FiringSpot;
   private readonly route: RouteCursor;
@@ -59,6 +61,7 @@ export class GuardDuty {
     const { points, level, postFacing } = this.beat;
     this.route.reset();
     this.lureAt = null;
+    this.addressed = null;
     this.standoff.lift();
     this.firing.release();
     this.sweeping = null;
@@ -85,6 +88,11 @@ export class GuardDuty {
     this.lookTime = 0;
     this.standoff.lift();
     this.firing.release();
+    if (this.addressed) {
+      this.body.animate('idle');
+      this.body.turnTo(headingTo(this.body.position, this.addressed), dt);
+      return;
+    }
     if (this.lured(dt)) return;
     const { postFacing } = this.beat;
     const there = this.walk({ ...this.route.point, y: this.beat.level }, WALK_SPEED, dt);

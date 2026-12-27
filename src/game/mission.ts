@@ -34,6 +34,7 @@ import { KNIFE_CACHES } from './outposts';
 import type { StepId } from './objectives';
 import { buildOpportunities } from './opportunities';
 import { Overlay } from './overlay';
+import { Portering } from './portering';
 import { Prisoners } from './prisoners';
 import { closing, rows, type Tally } from './record';
 import { isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEvent } from './rules';
@@ -65,6 +66,8 @@ export interface KhanjarMission extends Mission {
   readonly clerk: Vector3;
   /** The business of the clerk of the passes, and whether his pass is in Arman's sash. */
   readonly trail: ClerkTrail;
+  /** The porters' load and the gate. */
+  readonly portering: Portering;
   readonly hasPass: boolean;
   /** The step of the contract he is at. */
   readonly step: StepId;
@@ -117,7 +120,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', CLERK);
-  const { guards: garrison, watch, havildar, streetCount, hall } = buildGarrison(ctx, ctx.collision);
+  const { guards: garrison, watch, havildar, streetCount, hall, sentry } = buildGarrison(ctx, ctx.collision);
   /** Everyone of the fort's own, the men a warned fort adds among them. */
   const inTheFort = [...garrison, ...hall];
   const fort = new WarnedFort(inTheFort.slice(streetCount), hall);
@@ -131,12 +134,13 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const opportunities = buildOpportunities({
     collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive,
   });
+  const portering = new Portering({ ctx, player, sentry, guards });
   const flow = new Flow({
     ctx, player, guards: inTheFort, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
-    trail,
+    trail, portering,
   });
   const { chase } = trail;
-  const interactions = new Interactions([flow.interaction, trail.interaction, chase.grab, chase.search, ...opportunities.interactions]);
+  const interactions = new Interactions([flow.interaction, trail.interaction, chase.grab, chase.search, ...portering.interactions, ...opportunities.interactions]);
   const doubters = [trail.kesho.ring];
   const clerk = new Bystander(ctx, munshi, 'talk');
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);
@@ -246,6 +250,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     porters.reset();
     prisoners.reset();
     doors.reset();
+    portering.reset();
     opportunities.reset();
     interactions.reset();
     done.clear();
@@ -279,7 +284,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const rateScale = suspicionScale(restricted);
     const suspect = restricted || state === 'escape';
     fort.update(chase.warned);
-    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect });
+    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect, passes: portering.passes(guard) });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }, { position: kesho, space: BODY_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
     if (!scene?.markHeld) target.update(dt, guards, player);
@@ -293,6 +298,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const active = isLive(state) && player.mode === 'ground' && !combat.inFight;
     const did = interactions.update(player.position, ctx.input, active);
     if (did && FEEDBACK[did.id]) overlay.toast(FEEDBACK[did.id]);
+    if (active) portering.putDownOnE(!!interactions.prompt);
   }
 
   function updateOverlay(realDt: number): void {
@@ -303,9 +309,14 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       state, objective: flow.objective, goal: flow.goal, doubters, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
       creeping: player.gait === 'sneak',
       marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
-      detection: suspicion(), strikeReady: isLive(state) && !chase.holding && combat.strikeReady(),
-      action: trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done),
+      detection: suspicion(), strikeReady: isLive(state) && bladeFree() && combat.strikeReady(),
+      action: trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card,
     });
+  }
+
+  /** Neither on top of the man he has caught nor under a load: E may be a blade, and is offered as one. */
+  function bladeFree(): boolean {
+    return !chase.holding && !portering.carrying;
   }
 
   /** How near anyone is to being sure of him: a guard, or the man he is following. */
@@ -337,6 +348,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     clerk: munshi.position,
     trail,
     get hasPass() { return trail.hasPass; },
+    portering,
     prisoners,
     update(realDt: number) {
       const dt = realDt * timeWarp.factor;
@@ -346,6 +358,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       blended = isLive(state) && playerBlended();
       blindTime = Math.max(0, blindTime - realDt);
       updateActors(dt, isLive(state) && blindTime === 0);
+      if (isLive(state)) portering.update(dt, state, combat.inFight);
       trail.holdBlade(dt, ctx.input);
       updateInteractions();
       combat.update(dt, isLive(state));
@@ -353,7 +366,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');
-      const strikeReady = !chase.holding && combat.foeAtHand();
+      const strikeReady = bladeFree() && combat.foeAtHand();
       if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: suspicion(), inFight: combat.inFight, strikeReady });
       updateOverlay(realDt);
       timeWarp.tick(realDt);

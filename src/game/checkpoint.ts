@@ -4,6 +4,7 @@ import type { MissionState } from '../core/types';
 import { CHASE_FROM, COURT_DOOR } from './clerkRoad';
 import type { TrailState } from './clerkTrail';
 import type { StepId } from './objectives';
+import type { PorteringState } from './portering';
 import { GATE_FRONT, MAIDAN, type Place } from './places';
 import type { Tally } from './record';
 
@@ -19,6 +20,8 @@ export interface Checkpoint {
   readonly tally: Tally;
   /** Where the business of the clerk stood. */
   readonly trail: TrailState;
+  /** Where the sacks lay, and whether one was on his shoulder. */
+  readonly load: PorteringState;
 }
 
 const LABELS: Partial<Record<StepId, string>> = {
@@ -42,8 +45,8 @@ export const spotFor = (step: StepId, standing: Spot): Spot => FIXED[step] ?? st
 /** Quiet for this long before a moment is worth keeping, s: nobody restarts into a fight. */
 const QUIET_SECONDS = 2;
 
-/** What he is told he goes on from once the man he follows has stopped somewhere on the way. */
-const AT_A_STOP = 'Kesho’s last stop';
+/** A place worth keeping within a step: past a new `count`, gone on from under this `label`. */
+export interface Stop { readonly count: number; readonly label: string }
 
 export class Checkpoints {
   private last: Checkpoint | null = null;
@@ -53,12 +56,13 @@ export class Checkpoints {
   get latest(): Checkpoint | null { return this.last; }
 
   /**
-   * Keeps this moment if it is the first quiet one of a new step, or past a new `mark` within it (the stops of a man
-   * being followed). `make` is only called then.
+   * Keeps this moment if it is the first quiet one of a new step, or past a new stop within it (the stops of a man
+   * being followed, a load taken up). `make` is only called then.
    */
-  update(dt: number, step: StepId, quiet: boolean, make: (label: string) => Checkpoint, mark = 0): void {
+  update(dt: number, step: StepId, quiet: boolean, make: (label: string) => Checkpoint, stop?: Stop): void {
     this.quietFor = quiet ? this.quietFor + dt : 0;
-    const label = mark > 0 ? AT_A_STOP : LABELS[step];
+    const mark = stop?.count ?? 0;
+    const label = mark > 0 ? stop!.label : LABELS[step];
     if (!label || (this.last?.step === step && mark <= this.lastMark)) return;
     // The way out and a chase are kept from their first moment: there is no quiet to wait for.
     if (step !== 'getOut' && step !== 'chase' && this.quietFor < QUIET_SECONDS) return;

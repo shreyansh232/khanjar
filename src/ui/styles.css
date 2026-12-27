@@ -104,6 +104,11 @@
   background: var(--lapis); border: 1px solid var(--gold-bright); padding: 2px 12px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
 }
 
+.kh-porter-hint {
+  max-width: min(520px, 60vw); padding: 2px 16px 3px; text-align: center; font-size: 17px; line-height: 1.3; color: var(--paper);
+  background: rgba(18, 12, 8, 0.72);
+}
+
 .kh-prompt {
   position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 10px;

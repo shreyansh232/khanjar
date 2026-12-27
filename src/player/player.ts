@@ -63,6 +63,7 @@ class PlayerController implements Player {
   private turning = 0;
   stance: Stance | null = null;
   reserveSpace = false;
+  pace: number | null = null;
   private readonly climbLook = new ClimbLook();
   private readonly sneak = new Sneak();
 
@@ -205,7 +206,7 @@ class PlayerController implements Player {
     const circling = fighting && !!this.stance?.face;
     const body = this.body;
     // With Shift, C is free-running down.
-    this.sneak.update(input.wasPressed('KeyC') && !shift, body.mode === 'ground' && !running && !fighting);
+    this.sneak.update(input.wasPressed('KeyC') && !shift && this.pace === null, body.mode === 'ground' && !running && !fighting);
     const planting = body.mode === 'ground' && this.momentum.plants(body.velocity, dir);
     const turnRate = planting ? MOVE.plantTurnRate : turnRateAt(body.groundSpeed);
     if (circling) this.faceStanceTarget(dt);
@@ -235,7 +236,7 @@ class PlayerController implements Player {
       : fighting ? (backing ? PLAYER.stanceBackSpeed : PLAYER.stanceSpeed) * tilt : freeRun ? Math.max(MOVE.freeRunSpeed, jog)
         : running ? jog : MOVE.walkSpeed * Math.max(0.4, tilt);
     const off = moving && running ? Math.abs(wrapAngle(yawOf(dir.x, dir.z) - body.yaw)) : 0;
-    const speed = planting ? 0 : top * turnFirst(off);
+    const speed = planting ? 0 : Math.min(top, this.pace ?? top) * turnFirst(off);
     const travel = moving && !circling ? travelDirection(body.yaw, dir, body.groundSpeed) : dir;
     const accel = body.mode === 'air' ? MOVE.airAccel : planting ? this.brake(MOVE.plantBrake)
       : moving ? this.push(dir, top, running) : this.brake(this.stance ? STOP.fight : MOVE.brake);

@@ -41,6 +41,8 @@ export interface Garrison {
   readonly streetCount: number;
   /** Men of the garrison who are at their posts only when the fort has been warned; not among `guards`. */
   readonly hall: readonly Guard[];
+  /** The man at the main gate. */
+  readonly sentry: Guard;
 }
 
 export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garrison {
@@ -52,9 +54,14 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
   });
   const streetCount = guards.length;
   let havildar: Guard | null = null;
-  for (const { points, level, role } of FORT_PLAN.patrols) {
-    const guard = new Guard(ctx, points, guards.length, ARCHETYPE[role], level, { volley, posse, keyHolder: role === 'havildar' });
+  let sentry: Guard | null = null;
+  for (const { points, level, role, sentry: facing } of FORT_PLAN.patrols) {
+    // The sentry looks out on a public road: a man walking by is nothing to him.
+    const guard = new Guard(ctx, points, guards.length, ARCHETYPE[role], level, {
+      volley, posse, keyHolder: role === 'havildar', facing, ofTheStreet: facing !== undefined,
+    });
     if (role === 'havildar') havildar = guard;
+    if (facing !== undefined) sentry = guard;
     guards.push(guard);
   }
   for (const { x, z, level, facing } of ARCHER_POSTS) {
@@ -64,7 +71,8 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
     guards.push(new Guard(ctx, [spot, spot], guards.length, 'archer', Math.max(level, standing), { facing, volley }));
   }
   if (!havildar) throw new Error('FORT_PLAN has no havildar patrol');
+  if (!sentry) throw new Error('FORT_PLAN has no sentry at the gate');
   const hall = HALL_POSTS.map((spot, i) => new Guard(ctx, [spot, spot], guards.length + i, 'regular', 0, { facing: 0 }));
   const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level, { ofTheStreet: true }));
-  return { guards, watch, havildar, streetCount, hall };
+  return { guards, watch, havildar, streetCount, hall, sentry };
 }

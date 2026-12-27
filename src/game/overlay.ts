@@ -11,6 +11,7 @@ import { type GuardMarkerModel, Markers } from '../ui/markers';
 import { type MapFrame, type MapMarker, Minimap } from '../ui/minimap';
 import { footprintsOf } from '../ui/minimapMath';
 import type { Step } from './objectives';
+import type { LoadCard } from './portering';
 import { KNIFE_CACHES } from './outposts';
 import type { Place } from './places';
 import { isLive } from './rules';
@@ -40,6 +41,8 @@ export interface OverlayModel {
   readonly strikeReady: boolean;
   readonly action: string | null;
   readonly notes: readonly string[];
+  /** What he is under a load, or null. */
+  readonly load: LoadCard | null;
 }
 
 export class Overlay {
@@ -70,7 +73,8 @@ export class Overlay {
     const mark = m.showMark && this.target.alive;
     this.hud.update({
       state: m.state, objective: m.objective, detection: m.detection, hunted: this.guards.some((g) => g.state === 'alert'),
-      blended: m.blended, strikeReady: m.strikeReady, combat: this.combat, restricted: live && m.restricted, action: m.action, notes: m.notes,
+      blended: m.blended, strikeReady: m.strikeReady, combat: this.combat, restricted: live && m.restricted && !m.load, action: m.action, notes: m.notes,
+      load: live ? m.load : null,
       creeping: m.creeping,
       pad: this.ctx.input.usingPad,
     });

@@ -13,6 +13,8 @@ export interface FortPatrol {
   readonly points: readonly Vec2[];
   readonly level: number;
   readonly role: PatrolRole;
+  /** The man who stands at the main gate and stops who comes: he does not walk, and faces this way. */
+  readonly sentry?: number;
 }
 
 export interface ArcherPost {
@@ -55,7 +57,8 @@ export const FORT_PLAN = {
   targetRefuge: [[-127, 0], [-156, 21]] as readonly Vec2[],
   patrols: [
     { points: [[-70.5, -4.5], [-70.5, -11]], level: 0, role: 'guard' },
-    { points: [[-70.5, 4.5], [-70.5, 11]], level: 0, role: 'guard' },
+    // At the north jamb of the gate, clear of the porters who pass him two abreast.
+    { points: [[-72.6, 2.9], [-72.6, 2.9]], level: 0, role: 'guard', sentry: EAST },
     { points: [[WALK_E, -20], [WALK_E, 20]], level: RAMPART, role: 'archer' },
     { points: [[-84, WALK_N], [-118, WALK_N]], level: RAMPART, role: 'havildar' },
     { points: [[-94, -9], [-94, 9], [-122, 9], [-122, -9]], level: 0, role: 'guard' },

@@ -210,15 +210,16 @@ describe('checkpoints', () => {
   it('keep each stop of the man he follows, so a fall does not send him back to the start of the road', () => {
     const points = new Checkpoints();
     const make = (label: string) => ({ label, step: 'follow' } as Checkpoint);
+    const stop = (count: number) => ({ count, label: 'Kesho’s last stop' });
     points.update(3, 'follow', true, make);
     expect(points.latest?.label).toBe('the sarai gate');
-    points.update(1, 'follow', true, make, 1);
+    points.update(1, 'follow', true, make, stop(1));
     expect(points.latest?.label).toBe('Kesho’s last stop');
     const kept = points.latest;
-    points.update(1, 'follow', true, make, 1);
-    points.update(1, 'follow', true, make, 0); // he has been lost since
+    points.update(1, 'follow', true, make, stop(1));
+    points.update(1, 'follow', true, make, stop(0)); // he has been lost since
     expect(points.latest).toBe(kept);
-    points.update(1, 'follow', true, make, 2);
+    points.update(1, 'follow', true, make, stop(2));
     expect(points.latest).not.toBe(kept);
   });
   it('go on from the maidan at one open spot facing the gate, and elsewhere from where he stood', () => {

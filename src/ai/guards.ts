@@ -55,6 +55,8 @@ export interface PlayerSighting {
   rateScale?: number;
   /** He is where he must not be, or the mark is dead and every man looks for him: to nobody is he a passer-by. */
   suspect?: boolean;
+  /** He passes for one of their own: nothing about him is worth a look, to any man not already hunting him. */
+  passes?: boolean;
 }
 
 /** Optional extras: a post guard stands still facing `facing`; archers share a `volley`, hunters a `posse`. */
@@ -157,6 +159,9 @@ export class Guard implements GuardView, Combatant, Watchman {
   lure(at: Goal, seconds: number): void {
     this.duty.lure(at, seconds);
   }
+
+  /** Stops on his round and turns to `to` for as long as it is given. */
+  address(to: P2 | null): void { this.duty.addressed = to; }
 
   /** Walks over to a body he has made out. */
   investigate(body: Vector3): void {
@@ -346,15 +351,15 @@ export class Guard implements GuardView, Combatant, Watchman {
     return this.brain.state === 'alert' || this.brain.state === 'search' ? 'talwar' : 'spear';
   }
 
-  private perceive({ player, blended, watching, rateScale, suspect }: PlayerSighting, dt: number): Perception {
+  private perceive({ player, blended, watching, rateScale, suspect, passes }: PlayerSighting, dt: number): Perception {
     const playerPos = { x: player.position.x, y: player.position.y, z: player.position.z };
     const eye = EYE.copy(this.position);
     eye.y += EYE_HEIGHT;
     const chest = TARGET_POINT.copy(player.position);
     chest.y += chestHeight(player.gait);
-    const visible = watching && inViewCone(this.position, this.facing, playerPos)
-      && this.ctx.collision.lineOfSight(eye, chest);
     const hunting = this.brain.state === 'alert' || this.brain.state === 'search';
+    const visible = watching && !(passes && !hunting) && inViewCone(this.position, this.facing, playerPos)
+      && this.ctx.collision.lineOfSight(eye, chest);
     const passerBy = this.ofTheStreet && !suspect && !hunting;
     const rate = visible
       ? detectionRate({ distance: eye.distanceTo(chest), gait: player.gait, mode: player.mode, onRoof: player.onRoof, blended, passerBy })

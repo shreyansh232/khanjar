@@ -24,6 +24,8 @@ export interface HudModel {
   action: string | null;
   /** Optional objectives finished so far, listed under the contract. */
   notes: readonly string[];
+  /** Under a porter's load: how he passes (`alarm`: something is amiss), and for a while what drops it. */
+  load: { badge: string; alarm: boolean; hint: string | null } | null;
   /** The controller was used last: prompts show its buttons. */
   pad: boolean;
 }
@@ -71,6 +73,8 @@ export class Hud {
   private readonly blended = element('div', 'kh-badge kh-hidden', 'Blended');
   private readonly creeping = element('div', 'kh-badge kh-hidden', 'Creeping · harder to see');
   private readonly restricted = element('div', 'kh-badge kh-restricted kh-hidden', 'Restricted');
+  private readonly porter = element('div', 'kh-badge kh-porter kh-hidden');
+  private readonly porterHint = element('div', 'kh-porter-hint kh-hidden');
   private readonly action = element('div', 'kh-prompt kh-action kh-hidden');
   private readonly toastEl = element('div', 'kh-toast kh-hidden');
   private readonly notes = element('ul', 'kh-notes');
@@ -94,7 +98,7 @@ export class Hud {
     card.append(this.objective, this.notes);
     const bar = element('div', 'kh-gaze-bar');
     bar.append(this.gazeFill);
-    this.gaze.append(this.gazeLabel, bar, this.blended, this.creeping, this.restricted);
+    this.gaze.append(this.gazeLabel, bar, this.blended, this.creeping, this.restricted, this.porter, this.porterHint);
     const vigourBar = element('div', 'kh-vigour-bar');
     vigourBar.append(this.vigourFill);
     for (let i = 0; i < RANGED.knife.max; i++) this.pips.push(element('i', 'kh-pip'));
@@ -131,6 +135,7 @@ export class Hud {
     if (this.changed('blended', m.blended)) this.blended.classList.toggle('kh-hidden', !m.blended);
     if (this.changed('creeping', m.creeping)) this.creeping.classList.toggle('kh-hidden', !m.creeping);
     if (this.changed('restricted', m.restricted)) this.restricted.classList.toggle('kh-hidden', !m.restricted);
+    this.updateLoad(m.load);
     const action = m.action ? `${glyph('strike', m.pad)}${m.action}` : '';
     if (this.changed('action', action)) {
       this.action.classList.toggle('kh-hidden', !m.action);
@@ -142,6 +147,21 @@ export class Hud {
     }
     if (this.changed('prompt', m.strikeReady && !m.action)) this.prompt.classList.toggle('kh-hidden', !m.strikeReady);
     this.updateVigour(m.combat, m.pad);
+  }
+
+  private updateLoad(load: HudModel['load']): void {
+    const badge = load?.badge ?? '';
+    if (this.changed('porter', badge)) {
+      this.porter.classList.toggle('kh-hidden', !load);
+      this.porter.textContent = badge;
+    }
+    const alarm = load?.alarm ?? false;
+    if (this.changed('porterAlarm', alarm)) this.porter.classList.toggle('kh-restricted', alarm);
+    const hint = load?.hint ?? '';
+    if (this.changed('porterHint', hint)) {
+      this.porterHint.classList.toggle('kh-hidden', !hint);
+      this.porterHint.textContent = hint;
+    }
   }
 
   private updateVigour(c: CombatView, pad: boolean): void {

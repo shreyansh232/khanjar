@@ -1,0 +1,133 @@
+// Who passes for a porter, and what the sentry of the main gate does about a man with a load and a man without one.
+import { describe, expect, it } from 'vitest';
+import { FORT_PLAN } from '../world/fortPlan';
+import { Disguise, GateTalk, gateSpot, KEEP_BACK, offTheWay, PASS_TALK, PORTER, type GateSpot } from './porterRules';
+
+const DT = 0.1;
+const FAR = 20;
+
+/** Frame by frame for `seconds`; what was made of him on the last. */
+function keep<T>(seconds: number, frame: () => T): T {
+  let last = frame();
+  for (let t = DT; t < seconds; t += DT) last = frame();
+  return last;
+}
+
+describe('a man under a load, inside', () => {
+  it('is a porter on their way and clear of the guards', () => {
+    expect(new Disguise().update(DT, 0.5, FAR)).toBe('porter');
+  });
+
+  it('is told before it costs him: near the edge of the way, near a guard', () => {
+    const disguise = new Disguise();
+    expect(disguise.update(DT, PORTER.warnWay + 0.1, FAR)).toBe('straying');
+    expect(disguise.update(DT, 0, PORTER.warnGuard - 0.1)).toBe('crowding');
+  });
+
+  it('has two seconds off the way or under a guard’s feet before he is found out, and is a porter again once back', () => {
+    for (const [way, guard] of [[PORTER.fromWay + 1, FAR], [0, PORTER.fromGuard - 0.2]]) {
+      const disguise = new Disguise();
+      expect(keep(PORTER.grace - 0.3, () => disguise.update(DT, way, guard))).not.toBe('found');
+      expect(keep(0.6, () => disguise.update(DT, way, guard))).toBe('found');
+      expect(disguise.update(DT, 0, FAR)).toBe('porter');
+    }
+  });
+
+  it('does not add up two short strayings', () => {
+    const disguise = new Disguise();
+    keep(1.5, () => disguise.update(DT, PORTER.fromWay + 1, FAR));
+    disguise.update(DT, 0, FAR);
+    expect(keep(1.5, () => disguise.update(DT, PORTER.fromWay + 1, FAR))).toBe('straying');
+  });
+
+  it('measures the way along the porters’ road from the maidan to the magazine', () => {
+    expect(offTheWay({ x: -90, z: 1.5 }, FORT_PLAN.porterRoute)).toBeLessThan(0.5);
+    expect(offTheWay({ x: -90, z: -9 }, FORT_PLAN.porterRoute)).toBeGreaterThan(PORTER.fromWay);
+  });
+});
+
+describe('where he is by the main gate', () => {
+  it('knows its mouth, its passage, the ground near it and ground well away', () => {
+    const at = (x: number, z: number, y = 0): GateSpot => gateSpot({ x, y, z });
+    expect([at(-72, 1), at(-76, 1), at(-68, 1), at(-55, 1)]).toEqual(['mouth', 'passage', 'near', 'away']);
+  });
+
+  it('takes a man on the wall above it for nobody at the gate', () => {
+    expect(gateSpot({ x: -72, y: 14, z: 0 })).toBe('away');
+  });
+});
+
+describe('the sentry and a porter', () => {
+  /** A sentry, and `stand`: so long at `spot` with or without a load; the lines he said meanwhile. */
+  function sentry() {
+    const talk = new GateTalk();
+    const said: string[] = [];
+    const stand = (seconds: number, spot: GateSpot, loaded: boolean) => keep(seconds, () => {
+      const made = talk.update(DT, spot, loaded);
+      if (talk.line && said.at(-1) !== talk.line) said.push(talk.line);
+      return made;
+    });
+    return { talk, said, stand };
+  }
+
+  it('reads the pass in the story’s three lines, holds him till the last and lets him go', () => {
+    const { talk, said, stand } = sentry();
+    stand(1, 'mouth', true);
+    expect([talk.holding, talk.passed]).toEqual([true, false]);
+    stand(8, 'mouth', true);
+    expect(said).toEqual(PASS_TALK.map((l) => l.text));
+    expect([talk.holding, talk.passed]).toEqual([false, true]);
+  });
+
+  it('is left mid-sentence by a man who walks off, and begins again when he comes back', () => {
+    const { talk, said, stand } = sentry();
+    stand(3, 'mouth', true);
+    stand(0.2, 'near', true);
+    expect([talk.holding, talk.passed, talk.line]).toEqual([false, false, null]);
+    stand(1, 'mouth', true);
+    expect(said.at(-1)).toBe('Pass.');
+  });
+
+  it('does not trouble a man he has passed while the load is on him, and forgets it once it is off', () => {
+    const { talk, said, stand } = sentry();
+    stand(8, 'mouth', true);
+    said.length = 0;
+    stand(3, 'passage', true);
+    expect([talk.holding, talk.passed]).toEqual([false, true]);
+    stand(0.2, 'near', false);
+    expect(talk.passed).toBe(false);
+  });
+});
+
+describe('the sentry and a man without a load', () => {
+  const talk = () => new GateTalk();
+
+  it('tells him once to keep back and gives him time to turn round', () => {
+    const gate = talk();
+    expect(keep(2, () => gate.update(DT, 'mouth', false))).toBeNull();
+    expect([gate.line, gate.waiting]).toEqual([KEEP_BACK, true]);
+    keep(1, () => gate.update(DT, 'near', false));
+    expect(gate.waiting).toBe(true);
+  });
+
+  it('raises the cry, once, over one who stays', () => {
+    const gate = talk();
+    const made: (string | null)[] = [];
+    keep(6, () => made.push(gate.update(DT, 'mouth', false)));
+    expect(made.filter(Boolean)).toEqual(['alarm']);
+    expect(made.indexOf('alarm') * DT).toBeGreaterThan(2.9);
+  });
+
+  it('raises it at once over one who walks on past him after being told', () => {
+    const gate = talk();
+    gate.update(DT, 'mouth', false);
+    expect(gate.update(DT, 'passage', false)).toBe('alarm');
+  });
+
+  it('warns him afresh when he has been right away and comes again', () => {
+    const gate = talk();
+    keep(2, () => gate.update(DT, 'mouth', false));
+    gate.update(DT, 'away', false);
+    expect(keep(2, () => gate.update(DT, 'mouth', false))).toBeNull();
+  });
+});

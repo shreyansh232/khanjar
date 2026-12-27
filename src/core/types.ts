@@ -90,6 +90,8 @@ export interface Character {
   play(name: AnimName, opts?: { once?: boolean; fade?: number; at?: number }): void;
   /** Walks on the spot at this speed, m/s. A body whose root is moved needs no telling: it steps as it travels. */
   matchSpeed(metersPerSecond: number): void;
+  /** Puts a sack on his right shoulder, swung up from `from` on the ground when given, or takes it off him. */
+  shoulder(carrying: boolean, from?: Vector3): void;
   /** Pins hands/feet to world points on top of the animation (null releases them). */
   setLimbTargets(targets: LimbTargets | null): void;
   /**
@@ -173,6 +175,8 @@ export interface Player {
   yaw: number;
   /** The yaw the movement keys are read against: the mouse's, however far the lens has swung to see past a pier. */
   readonly controlYaw: number;
+  /** The most he can walk just now, m/s, while something weighs him down or holds him; null: as he likes. */
+  pace: number | null;
   readonly mode: PlayerMode;
   readonly gait: Gait;
   /** Running with the free-run keys held, so that he takes gaps and walls himself. */

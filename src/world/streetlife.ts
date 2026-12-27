@@ -14,7 +14,8 @@ const ROPE = new Color('#6b5a44');
 const CART_WOOD = new Color('#a98a68');
 
 /** Carts parked at the street edge: [x, z, yaw]. */
-const CARTS: ReadonlyArray<[number, number, number]> = [[3.4, -37, 0.05], [-3.4, 37, -0.05], [29, -10, 0]];
+// The last by the gate of the qila: the porters load from it, and their sacks lie beside it (game/load.ts).
+const CARTS: ReadonlyArray<[number, number, number]> = [[3.4, -37, 0.05], [-3.4, 37, -0.05], [29, -10, 0], [-61.2, 6, 0.04]];
 /** Goods stacked against shop walls between stalls: [x, z]. */
 const CLUTTER: ReadonlyArray<[number, number]> = [
   [-3.45, -36], [-3.45, -18], [-3.45, 22], [-3.45, 4.2], [3.45, -22], [3.45, 4.2], [3.45, 19], [3.45, 38.5],

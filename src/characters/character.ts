@@ -15,6 +15,7 @@ import { Posture } from './motion/posture';
 import { Reel } from './motion/reel';
 import { partOf } from './parts';
 import { LimbPins } from './pins';
+import { LOAD, Shouldered } from './shouldered';
 
 const DEFAULT_FADE = 0.2;
 /** Covering more than this in one frame is being put somewhere, not moving there, m and m/s. */
@@ -68,6 +69,10 @@ export class AnimatedCharacter implements Character {
   private marching = 0;
   private lunging: Lunge | null = null;
   private footfall: ((foot: 'left' | 'right', speed: number) => void) | null = null;
+  /** The sack he carries, made the first time he takes one up. */
+  private load: Shouldered | null = null;
+  /** Metres in one unit of his pose's pelvis position. */
+  private readonly unit: number;
 
   constructor(readonly root: Object3D, moves: MoveSet, private readonly build: Build) {
     root.updateMatrixWorld(true);
@@ -75,13 +80,14 @@ export class AnimatedCharacter implements Character {
     const parent = this.pelvis.parent!;
     const frame = root.getWorldQuaternion(new Quaternion()).invert().multiply(parent.getWorldQuaternion(TURN));
     const spine = SPINE.map((name) => root.getObjectByName(name)!.position.clone());
-    this.posture = new Posture(frame, heightScale(root) * build.legRatio, spine, faceOf(root));
-    this.reel = new Reel(frame, heightScale(root) * build.legRatio);
+    this.unit = heightScale(root) * build.legRatio;
+    this.posture = new Posture(frame, this.unit, spine, faceOf(root));
+    this.reel = new Reel(frame, this.unit);
     this.skeleton = new Skeleton(root, build);
     this.feet = Feet.of(root, build.sole);
-    if (this.feet) this.feet.stepped = (foot) => this.footfall?.(foot, this.speed);
+    if (this.feet) this.feet.stepped = (foot) => this.stepped(foot, this.speed);
     this.pins = new LimbPins(root);
-    this.animator = new Animator(moves, build.stature, (foot) => this.footfall?.(foot, Math.hypot(this.travel.left, this.travel.ahead)));
+    this.animator = new Animator(moves, build.stature, (foot) => this.stepped(foot, this.speed));
     this.last.copy(root.position);
   }
 
@@ -93,6 +99,11 @@ export class AnimatedCharacter implements Character {
 
   matchSpeed(metersPerSecond: number): void {
     this.marching = metersPerSecond;
+  }
+
+  shoulder(carrying: boolean, from?: Vector3): void {
+    if (!carrying && !this.load) return;
+    (this.load ??= new Shouldered(this.root)).set(carrying, from);
   }
 
   setLimbTargets(targets: LimbTargets | null): void {
@@ -166,7 +177,8 @@ export class AnimatedCharacter implements Character {
     animator.update(dt, this.travel);
     const standing = animator.footing === 'standing' && !this.pins.holdsBody;
     // He leans into a start or a stop of his own, not into a blow that drives him, nor over a clip that leans itself.
-    this.posture.update(dt, animator.reeling || animator.travels ? NO_ACCEL : this.accel, this.speed, this.gaze(), { standing, upright: animator.upright && !this.pins.hangs, headFree: animator.aboutHisWay, crouch: animator.crouch });
+    const crouch = animator.crouch + (this.load?.sink ?? 0) / this.unit;
+    this.posture.update(dt, animator.reeling || animator.travels ? NO_ACCEL : this.accel, this.speed, this.gaze(), { standing, upright: animator.upright && !this.pins.hangs, headFree: animator.aboutHisWay, crouch });
     this.posture.apply(shown.copy(animator.pose));
     this.reel.update(dt);
     this.reel.apply(shown);
@@ -175,7 +187,13 @@ export class AnimatedCharacter implements Character {
     if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.solid, this.beforePosture(), standing, this.speed, this.lunging, animator.fighting);
     this.lunging = null;
     this.pins.apply(dt, animator.atEase, animator.striding);
+    this.load?.apply(dt);
     if (this.ground && DEATHS.has(animator.name)) this.collapse.watch(dt, root, this.ground, this.solid);
+  }
+
+  private stepped(foot: 'left' | 'right', speed: number): void {
+    if (this.load?.carrying) this.posture.land(LOAD.thud);
+    this.footfall?.(foot, speed);
   }
 
   private get speed(): number {
@@ -196,7 +214,7 @@ export class AnimatedCharacter implements Character {
     this.velocity.copy(moved);
     this.toOwn(moved);
     this.travel.left = moved.x;
-    this.travel.ahead = moved.z + this.marching;
+    this.travel.ahead = moved.z * (this.load?.cadence ?? 1) + this.marching;
     this.travel.up = moved.y;
   }
 

@@ -6,7 +6,7 @@ import type { Guard } from '../ai/guards';
 import { events } from '../core/events';
 import type { GameContext, MissionState, Player } from '../core/types';
 import { FlowHud } from '../ui/flowHud';
-import { Checkpoints, spotFor, type Checkpoint } from './checkpoint';
+import { Checkpoints, spotFor, type Checkpoint, type Stop } from './checkpoint';
 import type { ClerkTrail } from './clerkTrail';
 import { Eavesdrop } from './eavesdrop';
 import { Escape } from './escape';
@@ -17,6 +17,7 @@ import { browserStore, Lessons, type Moment } from './lessons';
 import type { Mark } from './overlay';
 import { Steps, STEPS, type Step, type StepId } from './objectives';
 import { PigeonBasket } from './pigeon';
+import type { Portering } from './portering';
 import { insideWalls, onTheRoad, PIGEON_BASKET, wayInAt, WAYS_IN, type Place, type WayIn } from './places';
 import { Ledgerbook } from './record';
 import type { Death } from './rouse';
@@ -45,6 +46,7 @@ export interface FlowDeps {
   readonly freed: () => boolean;
   readonly toast: (text: string) => void;
   readonly trail: ClerkTrail;
+  readonly portering: Portering;
 }
 
 const PORTERS_TALK = LEADS.find((l) => l.reveals === 'clerk')!;
@@ -107,7 +109,7 @@ export class Flow {
   get standing(): readonly Vector3[] { return this.talkers.standing; }
   get objective(): string { return this.deps.trail.objective(this.current); }
   get goal(): Step['goal'] {
-    return this.deps.trail.goal(this.current, this.deps.player.position, this.talkers.present(PORTERS_TALK));
+    return this.deps.portering.goal(this.current) ?? this.deps.trail.goal(this.current, this.deps.player.position, this.talkers.present(PORTERS_TALK));
   }
 
   /** Places he knows of and can still use. */
@@ -151,6 +153,7 @@ export class Flow {
     this.book.restore(checkpoint.tally);
     this.steps.rewind(checkpoint.step);
     trail.restore(checkpoint.trail);
+    this.deps.portering.restore(checkpoint.load);
     for (const lead of LEADS) if (trail.hears(lead) !== undefined) this.eavesdrop.forget(lead);
     this.settle();
     if (checkpoint.state === 'stalk') this.escape.reset();
@@ -182,11 +185,10 @@ export class Flow {
     if (lead) this.learn(lead);
     this.talkers.update(dt, this.eavesdrop.hearing, now.inFight ? at : null);
     this.deps.trail.listen(this.eavesdrop.hearing);
-    const mark = this.current.id === 'follow' ? this.deps.trail.stops : 0;
-    this.checkpoints.update(realDt, this.current.id, quiet && player.mode === 'ground', (label) => this.keep(label, now.state), mark);
+    this.checkpoints.update(realDt, this.current.id, quiet && player.mode === 'ground', (label) => this.keep(label, now.state), this.stop());
     this.escape.update(dt, this.current.id === 'home');
     const heard = this.eavesdrop.hearing;
-    this.hud.hear(this.deps.trail.saying ?? (heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text }));
+    this.hud.hear(this.deps.trail.saying ?? this.deps.portering.saying ?? (heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text }));
     // Lessons wait while there is a paper in his hand: the two would lie over each other.
     const lesson = this.showPaper(dt) ? null : this.lessons.update(this.moment(now, hunted));
     this.hud.teach(lesson);
@@ -277,11 +279,16 @@ export class Flow {
     };
   }
 
+  private stop(): Stop | undefined {
+    if (this.current.id === 'follow') return { count: this.deps.trail.stops, label: 'Kesho’s last stop' };
+    return this.current.id === 'enter' && this.deps.portering.carrying ? { count: 1, label: 'the load' } : undefined;
+  }
+
   private keep(label: string, state: MissionState): Checkpoint {
     const { x, y, z } = this.deps.player.position;
     return {
       step: this.current.id, label, ...spotFor(this.current.id, { at: { x, y, z }, yaw: this.deps.player.yaw }), state: state === 'escape' ? 'escape' : 'stalk',
-      performed: [...this.deps.performed()], tally: this.book.now, trail: this.deps.trail.snapshot(),
+      performed: [...this.deps.performed()], tally: this.book.now, trail: this.deps.trail.snapshot(), load: this.deps.portering.snapshot(),
     };
   }
 
