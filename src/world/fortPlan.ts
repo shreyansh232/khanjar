@@ -97,7 +97,7 @@ export const FORT_PLAN = {
   // Two abreast and a body wide: clear of the cart and the lamp post. It ends in front of the magazine, not in its door:
   // those behind a turning group stand beyond the end of the road, which the door has no room for.
   porterRoute: PORTER_ROUTE,
-  /** Where a man under a load is nothing to look at: that road, from its end on to the inner gate, and round or into the hall. */
-  porterGround: [...PORTER_ROUTE, [-119.5, 7], [-121.5, 4], [-121.5, -4], [-119.5, -7], [-104, -7], [-98, 1.6], [-116, 0]] as readonly Vec2[],
+  /** Where a man under a load is nothing to look at: that road, from its end on into the inner gate, and round or into the hall. */
+  porterGround: [...PORTER_ROUTE, [-119.5, 7], [-121.5, 4], [-121.5, 0], [-125, 0], [-121.5, 0], [-121.5, -4], [-119.5, -7], [-104, -7], [-98, 1.6], [-116, 0]] as readonly Vec2[],
   safeExits: [[GATE.x + 8, 0], [POSTERN.x, N + 3], [CULVERT.x, S - 3], [W - 4, 10], [-100, N + 4], [-100, S - 4]] as readonly Vec2[],
 };

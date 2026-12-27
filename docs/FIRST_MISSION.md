@@ -44,7 +44,7 @@ Sum 15 minutes, about 10 for somebody who knows it. Under 10 for a first play-th
 As today. New: after the flight a slip from Dayaram, tied in the basket: **"The gate wants a pass today. His clerk writes them. He leaves the sarai about now."**
 
 ### 2. The man with the passes
-*Objective: "Rai Mukund's clerk writes the passes. Find out who he is."* Goal: the crossing. Two porters talk there (`leads.ts`, but needed):
+*Objective: "Two porters at the crossing were turned away. Stand by them and listen."* Goal: the crossing. Two porters talk there (`leads.ts`, but needed):
 > Porter: "Thirty years I have carried stone. Now I need a paper to do it."
 > His brother: "Rai-ji counted his carts and had one too many."
 > Porter: "And who writes the paper?"
@@ -131,7 +131,7 @@ Struck down instead, the munshi says it from under the desk: **"That was Nathu. 
 last page counts Nathu among the dead, and Dayaram asks about him.
 
 ### 10. Rai Mukund
-*Objective: "He is in the hall with no lamps."* The audience hall, dark, sacks stacked among the pillars, his book on his knees by a window. In the dark guards see half as far.
+*Objective: "He is in the hall with no lamps. Go in to him, or bring him out."* The audience hall, dark, sacks stacked among the pillars, his book on his knees by a window. In the dark guards see half as far.
 - **a. From above.** Over the roof and down through a cracked lattice (new opening) on to the sacks: he never sees who it was.
 - **b. The letter** (needs step 5). Nathu or the desk sends it on: **E "Send him the letter"**. He comes across the court to his desk alone, to see what is written about him.
 - **c. The door.** Through his men. They are two, four if he was warned.
@@ -245,7 +245,7 @@ Step 6: `game/porterRules.ts` (pure: the sentry's talk, who passes), `game/scene
 No browser suite has been written or run for steps 6 and 8 (there is no `e2e/load.e2e.mjs`). One case a line: what to do, what must happen.
 - With the word, walk up to the inner gate: "Nobody passes here without the word.", E "Give the word", four lines, both men in the picture and nearer for the last two, he stands aside, walking on past the man behind the wall raises nothing; step "strike".
 - Without the word walk up: no challenge, no mark, the two guards see him as ever.
-- With the word keep silent 7 s, or run at the gate, or climb before it: no more waiting for him, suspicion as ever; go 14 m off and come again: challenged again.
+- With the word keep silent 12 s, or run at the gate, or climb before it: no more waiting for him, suspicion as ever; go 9 m off and come again: challenged again.
 - Walk away in the middle of the talk: it breaks off, the view comes back; come again: challenged again.
 - Click on the guard while he asks: a strike. Press E during the talk: nothing.
 - Cells opened so that the gate man runs: nobody challenges, the gateway is open as today.
@@ -284,7 +284,7 @@ Code: `game/double.ts` (the man at the desk), `game/holdTalk.ts`, `holdPose.ts`,
 ### To test at the end
 - With the pass, walk up behind the man at the desk: E "A blade to his throat" is offered; from in front or beside him it is not.
 - Take him and wait: nine lines in turn; his hands come up at "Look at my hands", Arman looks at them, the blade drops a little at "four daughters", he is let go at
-  "Then go home to them"; he ends kneeling behind the desk, alive; objective "He is in the hall with no lamps."
+  "Then go home to them"; he ends kneeling behind the desk, alive; objective "He is in the hall with no lamps. Go in to him, or bring him out."
 - In the hold press E several times: each press goes on a line and never cuts him. Press Q, G, F, T, Space: nothing happens.
 - In the hold, after 1 s, left click: Nathu dies, the munshi's two lines, "The palace has heard it", palace guards search; `nathuDead` is true.
 - Strike Nathu without taking him (blade or knife): the same.
