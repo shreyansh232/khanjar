@@ -9,6 +9,7 @@ import type { GameContext } from '../core/types';
 import { DISTRICTS } from '../world/agra/districts';
 import { FORT_PLAN, type PatrolRole } from '../world/fortPlan';
 import { GUARD_ROUTES, type Vec2 } from '../world/layout';
+import { magazineMen } from './magazine';
 import { ARCHER_POSTS } from './outposts';
 
 /** How a plan role fights. */
@@ -26,6 +27,8 @@ const STREET: readonly { route: number; archetype: Archetype; reversed?: boolean
 
 /** Where the two extra men of a warned fort stand, in the audience hall, facing its open front. */
 const HALL_POSTS: readonly Vec2[] = [[-137.5, -19], [-144.5, -19]];
+/** The two whose rounds pass the well, by where they begin: the one who has the watch there, and his relief. */
+const AT_WELL: readonly Vec2[] = [[-98.5, -9.5], [-94, -9]];
 
 /** How far above a post's nominal level its floor may be (a pavilion deck), and the footprint probed, m. */
 const POST_REACH = 0.6;
@@ -43,6 +46,10 @@ export interface Garrison {
   readonly hall: readonly Guard[];
   /** The man at the main gate. */
   readonly sentry: Guard;
+  /** The three in the magazine, the sitting man first; among `guards`, at their end. */
+  readonly magazine: readonly Guard[];
+  /** The two who change over at the well. */
+  readonly well: readonly [Guard, Guard];
 }
 
 export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garrison {
@@ -74,5 +81,8 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
   if (!sentry) throw new Error('FORT_PLAN has no sentry at the gate');
   const hall = HALL_POSTS.map((spot, i) => new Guard(ctx, [spot, spot], guards.length + i, 'regular', 0, { facing: 0 }));
   const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level, { ofTheStreet: true }));
-  return { guards, watch, havildar, streetCount, hall, sentry };
+  const [onWatch, relief] = AT_WELL.map(([x, z]) => guards.find((g) => g.position.x === x && g.position.z === z)!);
+  const magazine = magazineMen(ctx, posse);
+  guards.push(...magazine);
+  return { guards, watch, havildar, streetCount, hall, sentry, magazine, well: [onWatch, relief] };
 }

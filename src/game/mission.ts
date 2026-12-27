@@ -38,6 +38,7 @@ import { Portering } from './portering';
 import { Prisoners } from './prisoners';
 import { closing, rows, type Tally } from './record';
 import { isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEvent } from './rules';
+import { Ward } from './ward';
 import { WarnedFort } from './warnedFort';
 
 /** Mission plus read-only handles for the HUD and e2e tests. */
@@ -68,6 +69,8 @@ export interface KhanjarMission extends Mission {
   readonly trail: ClerkTrail;
   /** The porters' load and the gate. */
   readonly portering: Portering;
+  /** The forty-first cart: the magazine, the word at the well, noise and straw. */
+  readonly ward: Ward;
   readonly hasPass: boolean;
   /** The step of the contract he is at. */
   readonly step: StepId;
@@ -105,7 +108,6 @@ const FEEDBACK: Record<string, string> = {
   cells: 'Cells unlocked — the guards rush the gate',
   backDoor: 'Back door unbarred — a quiet way out',
   ledger: 'Ledger taken',
-  sacks: 'Saltpetre, sack upon sack. Enough for a war',
   page: 'He writes: two men, a hundred rupees. Ghazanfar, for the katar, two hundred',
 };
 /** The desk waypoint and the fountain waypoint of his loop, where he stops. */
@@ -120,7 +122,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', CLERK);
-  const { guards: garrison, watch, havildar, streetCount, hall, sentry } = buildGarrison(ctx, ctx.collision);
+  const { guards: garrison, watch, havildar, streetCount, hall, sentry, magazine, well } = buildGarrison(ctx, ctx.collision);
   /** Everyone of the fort's own, the men a warned fort adds among them. */
   const inTheFort = [...garrison, ...hall];
   const fort = new WarnedFort(inTheFort.slice(streetCount), hall);
@@ -135,12 +137,13 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive,
   });
   const portering = new Portering({ ctx, player, sentry, guards });
+  const ward = new Ward({ ctx, player, guards: inTheFort.slice(streetCount), magazine, well, done, toast: (text) => overlay.toast(text), carrying: () => portering.carrying });
   const flow = new Flow({
     ctx, player, guards: inTheFort, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
-    trail, portering,
+    trail, portering, ward,
   });
   const { chase } = trail;
-  const interactions = new Interactions([flow.interaction, trail.interaction, chase.grab, chase.search, ...portering.interactions, ...opportunities.interactions]);
+  const interactions = new Interactions([flow.interaction, trail.interaction, chase.grab, chase.search, ...portering.interactions, ...ward.interactions, ...opportunities.interactions]);
   const doubters = [trail.kesho.ring];
   const clerk = new Bystander(ctx, munshi, 'talk');
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);
@@ -251,6 +254,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     prisoners.reset();
     doors.reset();
     portering.reset();
+    ward.reset();
     opportunities.reset();
     interactions.reset();
     done.clear();
@@ -284,7 +288,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const rateScale = suspicionScale(restricted);
     const suspect = restricted || state === 'escape';
     fort.update(chase.warned);
-    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect, passes: portering.passes(guard) });
+    for (const guard of guards) guard.update(dt, { player, blended, watching: watching && !ward.hides(guard), rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect, passes: portering.passes(guard) });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }, { position: kesho, space: BODY_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
     if (!scene?.markHeld) target.update(dt, guards, player);
@@ -310,7 +314,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       creeping: player.gait === 'sneak',
       marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
       detection: suspicion(), strikeReady: isLive(state) && bladeFree() && combat.strikeReady(),
-      action: trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card,
+      action: ward.prompt ?? trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card,
     });
   }
 
@@ -349,6 +353,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     trail,
     get hasPass() { return trail.hasPass; },
     portering,
+    ward,
     prisoners,
     update(realDt: number) {
       const dt = realDt * timeWarp.factor;
@@ -359,6 +364,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       blindTime = Math.max(0, blindTime - realDt);
       updateActors(dt, isLive(state) && blindTime === 0);
       if (isLive(state)) portering.update(dt, state, combat.inFight);
+      ward.update(dt, isLive(state), combat.inFight);
       trail.holdBlade(dt, ctx.input);
       updateInteractions();
       combat.update(dt, isLive(state));

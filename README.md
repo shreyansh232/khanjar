@@ -29,6 +29,9 @@ attack) · C let go · R restart. Xbox / standard gamepads work too (A jump, B l
   and rolls out of the drop. Drops over ~4 m end in a landing roll (smaller ones too while free-running down).
 - **Creep — C** on the ground (gamepad B), and C again to rise: slow and low, the watch aims at your crouched chest
   and is slower to know you, and your feet are quieter. No crowd hides a man who creeps.
+- **Noise, straw — X, E** in the fort: running, a hard landing or a knife on stone turns the nearest guards who hear
+  it, and they go to look; a soft whistle (X, D-pad left) draws them on purpose. E gets down into a heap of straw,
+  where nobody sees him who did not see him go in, and takes a man from inside it.
 - **Goods in front of a wall** are no obstacle: Space takes him up onto them and, still held, on up the wall.
 - **On a wall:** W (into the wall) or Space climbs, A / D shimmy along the ledge and round building corners,
   S (away from the wall) climbs down. **Space while holding A / D leaps** across a gap (past a balcony) to the next

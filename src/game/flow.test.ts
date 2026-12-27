@@ -16,7 +16,7 @@ const atDesk = { x: FORT_PLAN.daftar.desk[0], y: 0, z: FORT_PLAN.daftar.desk[1] 
 
 describe('the steps of the contract', () => {
   const steps = new Steps();
-  const done = { overlooked: true, marked: true, atCourt: true, hasPass: true, chasing: false };
+  const done = { overlooked: true, marked: true, atCourt: true, hasPass: true, chasing: false, sacksSeen: false, word: false };
   const at = (p: typeof spawn, facts: Partial<typeof done> = {}, state: 'stalk' | 'escape' = 'stalk') => steps.update({ state, at: p, ...done, ...facts }).id;
   const before = { marked: false, atCourt: false, hasPass: false };
 
@@ -27,9 +27,16 @@ describe('the steps of the contract', () => {
     expect(at(spawn, { hasPass: false })).toBe('courtyard');
     expect(at(spawn)).toBe('approach');
     expect(at({ x: -62, y: 0, z: 4 })).toBe('enter');
-    expect(at(inWard)).toBe('palace');
+    expect(at(inWard)).toBe('cart');
+    expect(at(inWard, { sacksSeen: true })).toBe('palace');
     expect(at(atDesk)).toBe('strike');
     expect(at(spawn)).toBe('strike');
+  });
+  it('leave the sacks as a thing he may still do once he is in the palace', () => {
+    steps.reset();
+    expect(at(inWard)).toBe('cart');
+    expect(at(atDesk)).toBe('strike');
+    expect(at(inWard)).toBe('strike');
   });
   it('give way to a chase, and take up again where they were', () => {
     steps.reset();
@@ -199,10 +206,10 @@ describe('checkpoints', () => {
   const make = (label: string) => ({ label } as Checkpoint);
   it('keep the first quiet moment of a step, and the way out at once', () => {
     const points = new Checkpoints();
-    points.update(1, 'palace', false, make);
-    points.update(1, 'palace', true, make);
+    points.update(1, 'cart', false, make);
+    points.update(1, 'cart', true, make);
     expect(points.latest).toBeNull();
-    points.update(1.5, 'palace', true, make);
+    points.update(1.5, 'cart', true, make);
     expect(points.latest?.label).toBe('inside the walls');
     points.update(0.1, 'getOut', false, make);
     expect(points.latest?.label).toBe('Mukund’s side');

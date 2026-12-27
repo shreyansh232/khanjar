@@ -10,6 +10,12 @@ import { FITTINGS_SUFFIX, cs, colour, type Kit } from './fortKit';
 const WHEEL = new CylinderGeometry(0.5, 0.5, 0.1, 14).rotateZ(Math.PI / 2);
 const HAY = '#c9a84a';
 const WATER = '#3f5f63';
+/** Heaps of straw on the ground, [x, z, width, depth]: three by the stables, one by the magazine and one in it. */
+const HEAPS = [
+  [-105.9, -23.8, 1.6, 1.34], [-104.2, -15.8, 2.64, 2.2], [-108.5, -11.5, 2.88, 2.4], [-107.4, 15.5, 2.4, 2.0], [-119.8, 14.1, 1.6, 1.4],
+] as const;
+/** Straw deep enough for a man to get down into: the heaps, and the load of the cart by the gate yard. */
+export const HAY_TO_HIDE_IN: ReadonlyArray<readonly [x: number, z: number, width: number, depth: number]> = [...HEAPS, [-88.5, -17, 2.0, 1.2]];
 
 export function addYard(kit: Kit): void {
   well(kit, -95, -13);
@@ -45,7 +51,7 @@ function troughs(kit: Kit): void {
 }
 
 function haystacks(kit: Kit): void {
-  for (const [x, z, s] of [[-105.9, -23.8, 0.67], [-104.2, -15.8, 1.1], [-108.5, -11.5, 1.2]]) hayHeap(kit, x, z, 2.4 * s, 2.0 * s, 1.0);
+  for (const [x, z, w, d] of HEAPS) hayHeap(kit, x, z, w, d, 1.0);
 }
 
 /** A bullock cart parked with its shafts down; `across` turns it a quarter. */

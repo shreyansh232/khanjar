@@ -1,0 +1,93 @@
+// The first ward, between the gate and the second wall: the forty-first cart. The talk at the well and its word, the
+// find in the magazine, what the guards hear and the straw to hide in.
+import type { Guard } from '../ai/guards';
+import type { GameContext, Player } from '../core/types';
+import { Hiding } from './hiding';
+import type { Optional } from './fortRules';
+import type { Interaction } from './interactions';
+import { SITTING } from './magazine';
+import { Noises } from './noises';
+import { STEPS, type Step } from './objectives';
+import { inMagazine, SACKS } from './places';
+import { SacksFind } from './sacksFind';
+import { WellTalk } from './wellTalk';
+
+export interface WardDeps {
+  readonly ctx: GameContext;
+  readonly player: Player;
+  /** The fort's men, the magazine's three among them (garrison.ts). */
+  readonly guards: readonly Guard[];
+  readonly magazine: readonly Guard[];
+  /** The two who change over at the well. */
+  readonly well: readonly [Guard, Guard];
+  readonly done: ReadonlySet<Optional>;
+  readonly toast: (text: string) => void;
+  /** Under a porter's sack: no getting into hay with it. */
+  readonly carrying: () => boolean;
+}
+
+const TO_THE_SACKS = { at: SACKS, label: 'The sacks' };
+
+export class Ward {
+  /** He has tonight's word, for the inner gate. */
+  word = false;
+  readonly interactions: readonly Interaction[];
+  private readonly noises: Noises;
+  private readonly hiding: Hiding;
+  private readonly talk: WellTalk;
+  private readonly find: SacksFind;
+  /** Whether the sacks have been looked into; null until the first frame of an attempt has said. */
+  private looked: boolean | null = null;
+
+  constructor(private readonly deps: WardDeps) {
+    const { ctx, player, guards, well, carrying } = deps;
+    this.noises = new Noises(ctx, player, guards);
+    this.hiding = new Hiding(ctx, player, guards, () => !carrying());
+    this.talk = new WellTalk(...well);
+    this.find = new SacksFind(player);
+    this.interactions = this.hiding.interactions;
+    this.reset();
+  }
+
+  get saying(): { who: string; text: string } | null {
+    return this.find.saying ?? this.talk.saying ?? this.noises.saying;
+  }
+
+  get prompt(): string | null { return this.hiding.prompt; }
+
+  hides(guard: Guard): boolean {
+    return this.hiding.hides(guard);
+  }
+
+  /** Where the step of the forty-first cart points: the magazine's door, then the sacks. */
+  goal(step: Step): Step['goal'] {
+    if (step.id !== 'cart') return null;
+    return inMagazine(this.deps.player.position) ? TO_THE_SACKS : STEPS.cart.goal;
+  }
+
+  /** Every man back where an attempt finds him. The word is the flow's to keep or forget. */
+  reset(): void {
+    this.looked = null;
+    this.find.stop();
+    this.noises.reset();
+    this.hiding.reset();
+    this.talk.reset();
+    this.deps.magazine[0].stand(SITTING);
+  }
+
+  update(dt: number, live: boolean, inFight: boolean): void {
+    const { player, done, toast } = this.deps;
+    this.hiding.update(inFight);
+    this.noises.update(dt, live, this.hiding.voice);
+    if (!live) return;
+    if (this.talk.update(dt, player.position, this.word) && !this.word) {
+      this.word = true;
+      toast('You have the word for tonight');
+    }
+    // Taken up from a checkpoint with the sacks already seen, there is no scene to play again.
+    if (this.looked === false && done.has('sacks')) this.find.begin();
+    this.looked = done.has('sacks');
+    if (inFight) this.find.stop();
+    this.find.update(dt);
+  }
+}

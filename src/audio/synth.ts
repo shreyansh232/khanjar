@@ -164,10 +164,26 @@ export function cricket(rate: number, seed: number): Float32Array {
   return finish(data, rate, 0.7);
 }
 
+/** A man's soft whistle: two notes, the second falling, with the breath in it. */
+export function whistle(rate: number, seed: number): Float32Array {
+  const rand = noise(seed);
+  const lp = lowpass(rate);
+  let phase = 0;
+  const data = buffer(0.55, rate, (t) => {
+    const second = t > 0.22;
+    const u = second ? (t - 0.22) / 0.33 : t / 0.2;
+    const hz = second ? 2100 - 500 * u : 1700 + 250 * u;
+    phase += (hz * (1 + 0.004 * Math.sin(TAU * 7 * t))) / rate;
+    const swell = Math.max(0, Math.sin(Math.PI * Math.min(1, u)));
+    return (Math.sin(TAU * phase) + lp(rand(), 3000) * 0.12) * swell;
+  });
+  return finish(data, rate, 0.6);
+}
+
 type Renderer = (rate: number, seed: number) => Float32Array;
 export const SYNTH: Readonly<Record<string, Renderer>> = {
   bow_draw: bowDraw, arrow_loose: arrowLoose, arrow_thud: arrowThud, arrow_whiz: arrowWhiz,
-  knife_throw: knifeThrow, knife_stick: knifeStick, archer_warn: archerWarn, cricket,
+  knife_throw: knifeThrow, knife_stick: knifeStick, archer_warn: archerWarn, cricket, whistle,
 };
 
 /** Renders the file `stem_N` (variant N, 1-based) or a bare `stem`; null when no renderer matches. */
