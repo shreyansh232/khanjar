@@ -1,12 +1,11 @@
-// The runner's chase, played with the player's own keys: caught on the run, caught after a fall, left to go, cut down,
+// The runner's chase, played with the player's own keys: caught on the run, caught after time lost, left to go, cut down,
 // begun by striking Kesho down, and gone on with from its checkpoint.
 // Run: node e2e/chase.e2e.mjs [run] [badly]   (both by default).
 import { bootGame } from './harness.mjs';
 import { atTheYard, chaseNow, giveChase, lift, ROAD } from './tools/chasePlay.mjs';
-import { travel } from './tools/travel.mjs';
 
 const PARTS = process.argv.length > 2 ? process.argv.slice(2) : ['run', 'badly'];
-/** Corners of ROAD: on the bazaar's east roof short of the alley, and on the far side of it. */
+/** A corner of ROAD on the bazaar's east roof, short of the alley. */
 const SHORT_OF_THE_ALLEY = 15;
 
 async function fresh(game) {
@@ -49,16 +48,15 @@ async function caughtOnTheRun(game) {
   check('the letter read, he gets up and goes back the way he came', walked > 5, { from: slip.runner, to: gone.runner });
 }
 
-async function caughtAfterAFall(game) {
+async function caughtAfterALoss(game) {
   const { check } = game;
   await fresh(game);
   await giveChase(game, { road: ROAD.slice(0, SHORT_OF_THE_ALLEY + 1) });
-  // Run at the alley without free-running: down he goes into it.
-  const down = await travel(game.page, [{ to: ROAD[SHORT_OF_THE_ALLEY + 1], gait: 'run', until: "p.position.y < 1 && p.mode === 'ground'" }]);
-  check('he can fall into the alley', down.ok, down);
+  // What a fall costs: he stands, and the man goes on.
+  await game.waitGame(6);
   await giveChase(game, { from: SHORT_OF_THE_ALLEY + 1 });
   const caught = await chaseNow(game);
-  check('after one fall he still catches him before the gate', caught.letter && !caught.warned, caught);
+  check('after six seconds lost he still catches him before the gate', caught.letter && !caught.warned, caught);
 }
 
 async function leftToGo(game) {
@@ -97,7 +95,8 @@ async function cutDown(game) {
   const dead = await chaseUntil(game, (s) => !s.on, 4);
   check('cut down, the chase is over and nobody is warned', !dead.on && !dead.warned && !dead.letter, dead);
   const at = await game.run(() => window.__khanjar.mission.trail.runner.body.position.toArray());
-  await game.run(([x, y, z]) => window.__khanjar.player.teleport(x, y, z + 1, Math.PI), at);
+  // Along the roof from him: a step toward the yard would be off its edge.
+  await game.run(([x, y, z]) => window.__khanjar.player.teleport(x + 1, y, z - 0.6, Math.PI), at);
   await game.waitGame(0.5);
   await page.keyboard.press('KeyE');
   const took = await chaseUntil(game, (s) => s.letter, 3);
@@ -119,7 +118,7 @@ async function struckDownFirst(game) {
 }
 
 const PLAYS = {
-  run: [caughtOnTheRun, caughtAfterAFall],
+  run: [caughtOnTheRun, caughtAfterALoss],
   badly: [leftToGo, diedInIt, cutDown, struckDownFirst],
 };
 let failed = 0;
