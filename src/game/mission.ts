@@ -301,7 +301,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
 
   /** The nearest interaction in reach is offered; E performs it (instead of a strike) outside a fight. */
   function updateInteractions(): void {
-    const active = isLive(state) && player.mode === 'ground' && !combat.inFight;
+    const active = isLive(state) && player.mode === 'ground' && !combat.inFight && !double.holding;
     const did = interactions.update(player.position, ctx.input, active);
     if (did && FEEDBACK[did.id]) overlay.toast(FEEDBACK[did.id]);
     if (active) portering.putDownOnE(!!interactions.prompt);

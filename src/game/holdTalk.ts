@@ -32,6 +32,9 @@ export const STRUCK_TALK: readonly HoldLine[] = [
   line('The munshi', 'Rai-ji is in the great hall, in the dark. Please. I only write what I am told.'),
 ];
 
+/** What the munshi calls out as Nathu falls: where the other sits only while he lives to be found there. */
+export const struckTalk = (mukundLives: boolean): readonly HoldLine[] => (mukundLives ? STRUCK_TALK : STRUCK_TALK.slice(0, 1));
+
 /** When the words of the `n`th line of `talk` begin, s. */
 export function startOf(n: number, talk: readonly HoldLine[] = HOLD_TALK): number {
   return talk.slice(0, n).reduce((sum, l) => sum + l.before + l.seconds, 0) + talk[n].before;

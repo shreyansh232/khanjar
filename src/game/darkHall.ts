@@ -52,7 +52,7 @@ export interface DarkHallDeps {
 export class DarkHall {
   /** E at the desk. */
   readonly send: Interaction;
-  /** Arman has stood in the hall, so he knows who the real one is. */
+  /** Arman has stood in the hall with him there, so he knows who the real one is. */
   entered = false;
   private byLattice = false;
   private sent = false;
@@ -80,7 +80,7 @@ export class DarkHall {
   update(): void {
     const { player, mukund } = this.deps;
     const at = player.position;
-    if (inDarkHall(at)) this.entered = true;
+    if (inDarkHall(at)) this.entered ||= mukund.present;
     else if (at.y < THROUGH.below) this.byLattice = false;
     if (throughLattice(at)) this.byLattice = true;
     const seated = mukund.atRest;
