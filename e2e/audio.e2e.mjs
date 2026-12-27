@@ -228,7 +228,7 @@ try {
   const calm = (await audio()).levels.drone;
   await run(() => {
     const g = window.__khanjar.mission.guards[0];
-    g.position.set(-50, 0, -31);
+    g.position.set(-50, 0, -37.6); // the street watch minds a man who only stands within 3 m
     g.faceToward({ x: -50, z: -40 }, 100);
     g.__act = g.act;
     g.act = () => undefined; // he stands and looks
