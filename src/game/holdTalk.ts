@@ -1,6 +1,6 @@
 // What is said while the blade is at the sherbet-seller's throat (step nine of the contract) and by the munshi when
 // the man is struck down instead, and when each thing is seen. The lines are the lead's. Pure.
-import { BETWEEN, onScreen } from './spoken';
+import { BETWEEN_SPEAKERS, readingSeconds } from '../core/reading';
 
 export interface HoldLine {
   readonly who: string;
@@ -13,7 +13,7 @@ export interface HoldLine {
 /** While Arman looks at the man's hands and understands, s. */
 const SEES = 1.6;
 
-const line = (who: string, text: string, before = BETWEEN): HoldLine => ({ who, text, before, seconds: onScreen(text) });
+const line = (who: string, text: string, before = BETWEEN_SPEAKERS): HoldLine => ({ who, text, before, seconds: readingSeconds(text) });
 
 export const HOLD_TALK: readonly HoldLine[] = [
   line('Arman', 'Rai Mukund. Do you know my face?'),
@@ -68,6 +68,6 @@ export const MOMENTS = {
 
 /** `time` hurried on to the next line, or past the letting go. */
 export function hurried(time: number): number {
-  const next = HOLD_TALK.map((_, n) => startOf(n)).find((at) => at > time + BETWEEN);
+  const next = HOLD_TALK.map((_, n) => startOf(n)).find((at) => at > time + BETWEEN_SPEAKERS);
   return next ?? MOMENTS.letsGo;
 }

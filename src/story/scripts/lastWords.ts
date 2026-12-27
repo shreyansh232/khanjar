@@ -1,6 +1,6 @@
 // Rai Mukund's last words, and how they are cut: whoever speaks has the picture, and both men are in the first and the
 // last of it. The lines are the lead's. Pure.
-import { BETWEEN, onScreen } from '../../game/spoken';
+import { BETWEEN_SPEAKERS, readingSeconds } from '../../core/reading';
 
 type Who = 'mark' | 'arman';
 /** Who says what; `before`, a silence of its own that is not just the change of speaker. */
@@ -54,8 +54,8 @@ export function lastWords(unseen: boolean): readonly Spoken[] {
   const talk = unseen ? UNSEEN : SEEN;
   return talk.map(([who, text, pause], i) => {
     const [first, last] = [i === 0, i === talk.length - 1];
-    const at = first ? KNEELS : (pause ?? BETWEEN);
-    const until = at + onScreen(text);
+    const at = first ? KNEELS : (pause ?? BETWEEN_SPEAKERS);
+    const until = at + readingSeconds(text);
     return { on: first || last ? 'both' : who, who, text, at, until, duration: last ? until + SILENCE + FADE : until };
   });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOLD_TALK, hurried, lengthOf, MOMENTS, saidAt, startOf, STRUCK_TALK } from './holdTalk';
-import { onScreen } from './spoken';
+import { readingSeconds } from '../core/reading';
 
 describe('the talk in the hold', () => {
   it('goes line by line, with a silence between speakers', () => {
@@ -12,8 +12,7 @@ describe('the talk in the hold', () => {
   });
 
   it('keeps every line up long enough to read', () => {
-    for (const { text, seconds } of [...HOLD_TALK, ...STRUCK_TALK]) expect(seconds).toBe(onScreen(text));
-    expect(onScreen('Why?')).toBe(1.6);
+    for (const { text, seconds } of [...HOLD_TALK, ...STRUCK_TALK]) expect(seconds).toBe(readingSeconds(text));
   });
 
   it('shows the hands as he names them, then Arman seeing them, then the blade coming down, then the letting go', () => {

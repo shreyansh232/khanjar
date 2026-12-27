@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { onScreen } from '../../game/spoken';
+import { readingSeconds } from '../../core/reading';
 import { FADE, lastWords } from './lastWords';
 
 describe.each([['seen', false], ['unseen', true]])('Mukund’s last words, %s', (_, unseen) => {
@@ -12,7 +12,7 @@ describe.each([['seen', false], ['unseen', true]])('Mukund’s last words, %s', 
   });
 
   it('keeps every line up long enough to read', () => {
-    for (const { text, at, until } of shots) expect(until - at).toBeCloseTo(onScreen(text));
+    for (const { text, at, until } of shots) expect(until - at).toBeCloseTo(readingSeconds(text));
   });
 
   it('is silent for a second before the dark takes it', () => {
