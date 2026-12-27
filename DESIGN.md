@@ -60,9 +60,10 @@ the murder. In Mukund's book it is on every page *before* it, and stops there: h
 of the Iron Hand, he asked to close his account, and it was closed. Nobody says so aloud; the pages do, and then Arman
 remembers what he answered. What he wanted (to clear the name) now runs straight into the truth.
 
-**How it is written.** People talk about something else: marble, pigeons, a katar's price. No one explains what the
-other already knows. One idea to a line, short enough to read twice. Mukund speaks as an accountant even dying. Each
-line that matters comes back once: "He sells marble", "He was my friend", "He should not have sealed it".
+**How it is written.** Everyone in a talk wants something from the other: a threat, a plea, a lie, a choice. Whoever meets
+the game for the first time understands from the words alone who did what and what it costs; at most one riddle to a scene.
+The men Arman kills argue back, and are right about something. What is said early returns later and hurts: "I am right
+behind you." All lines, and how long one stays up: `docs/DIALOGUE.md`.
 
 ### V1 scenes (in-engine, skippable — `src/story/`)
 - **Prologue** (~105 s, after Begin): the seal comes down on a road pass; the city it governed; the night walk, the

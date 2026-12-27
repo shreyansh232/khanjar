@@ -4,7 +4,19 @@ Repo `/Users/shreyanshpandey/assassins-creed-india` (GitHub `shreyansh232/khanja
 (pushed to origin, not merged; `main` holds the old Godot prototype). `attempt/other-ai` = a rejected attempt, reference only.
 Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genre mechanics, no Assassin's Creed names/look.
 
-## START HERE — round 5: natural movement, then a real first mission (written 2026-12-24, 19:30)
+## START HERE — the whole first mission, joined and untested (2026-12-27, 13:40)
+The one task is the first mission ("Forty-one carts", `docs/FIRST_MISSION.md`), in full. The user asked for: one task at a time; parts built and code-reviewed, then
+**everything tested once at the end by a separate subagent**; four builders at most; stronger dialogue (`docs/DIALOGUE.md`). Nothing untested goes to `v1-browser`,
+which stays at the rooftop chase (44bd9a9) until then.
+- **Joined in branch `agent/whole`** (tree `khanjar-worktrees/whole`): the gate and its load, the inner gate and the word, the forty-first cart with hearing, whistle, straw
+  and moving bodies, the man at the desk, the dark hall, the captain, the hunt, the new prologue, last words and report. It compiles; the parts' unit tests passed one
+  by one; **no browser has run it yet**. Each "Built: slice …" in FIRST_MISSION.md ends in a list "To test at the end".
+- **Next**: films of the new scenes (judge them by eye); browser suites brought up to date (`e2e/`, plus gates, double, home, whole); then one agent runs everything, a
+  Haiku agent plays it from start to finish, 60 fps in Brave alone on the machine; fix; push to `v1-browser`; fast-forward the user's folder once port 5173 is free.
+- `sources-backup/browser-turn.sh` gives three places for films; **set it back to two before the timed suites** (with three, timed checks fail for no other reason).
+- Paused until then: killing blows (branch `agent/fights`), longer fights, four small wall moves.
+
+## Earlier — round 5: natural movement, then a real first mission (written 2026-12-24, 19:30)
 The user played the merged version (531547d) and said: "there are still so many bugs, how the protagonist moves, fights, climbs, not natural at all.
 the first mission and story is terrible as well. the mission should at least last 10-15 minutes and should be a bit complicated". They were offered the plan
 below, answered "okay", and asked for this handoff. **Built so far: step 1 of slice 1, hanging and reaching up** (below). They asked to see it filmed
