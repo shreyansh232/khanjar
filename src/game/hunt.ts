@@ -6,7 +6,7 @@ import type { Guard } from '../ai/guards';
 import { readingSeconds } from '../core/reading';
 import type { Player } from '../core/types';
 import { CAPTAIN } from './captain';
-import { bandOf, Calls, LostClock, searchSpot } from './huntRules';
+import { bandOf, Calls, LostClock, searchSpot, type Chased } from './huntRules';
 import { GATE_FRONT, insideWalls, type Place } from './places';
 
 /** The men are given their orders this often, s. */
@@ -45,6 +45,7 @@ export class Hunt {
   private readonly call = { who: '', text: '' };
   private callLeft = 0;
   private readonly meter = { share: 0, seen: false };
+  private readonly chased = { seen: false, unseenFor: 0, onRoof: false, lost: false };
 
   constructor(private readonly deps: HuntDeps) {}
 
@@ -74,7 +75,7 @@ export class Hunt {
     this.clock.tick(dt, seen);
     if (outside && !this.up && (raised || seen)) this.sendOut();
     if (!this.up) return;
-    this.hear(this.calls.update(dt, { seen, unseenFor: this.clock.unseenFor, onRoof: player.onRoof, lost: this.clock.lost }));
+    this.hear(this.calls.update(dt, this.chase(seen)));
     this.orderIn -= dt;
     if (!outside || this.clock.lost || this.orderIn > 0) return;
     this.orderIn = ORDERS_EVERY;
@@ -100,9 +101,21 @@ export class Hunt {
     this.orderIn = ORDERS_EVERY;
   }
 
-  private see({ x, y, z }: Place): void {
+  private see(at: Place): void {
     this.sighted = true;
-    Object.assign(this.lastSeen, { x, y, z });
+    this.lastSeen.x = at.x;
+    this.lastSeen.y = at.y;
+    this.lastSeen.z = at.z;
+  }
+
+  /** How the chase stands, for the calls: one object, filled anew each frame. */
+  private chase(seen: boolean): Chased {
+    const { chased, clock } = this;
+    chased.seen = seen;
+    chased.unseenFor = clock.unseenFor;
+    chased.onRoof = this.deps.player.onRoof;
+    chased.lost = clock.lost;
+    return chased;
   }
 
   private muster(): void {
