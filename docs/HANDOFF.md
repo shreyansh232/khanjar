@@ -4,16 +4,19 @@ Repo `/Users/shreyanshpandey/assassins-creed-india` (GitHub `shreyansh232/khanja
 (pushed to origin, not merged; `main` holds the old Godot prototype). `attempt/other-ai` = a rejected attempt, reference only.
 Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genre mechanics, no Assassin's Creed names/look.
 
-## START HERE — the whole first mission, joined and untested (2026-12-27, 13:40)
+## START HERE — the whole first mission, being tested before its push (2026-12-27, 16:00)
 The one task is the first mission ("Forty-one carts", `docs/FIRST_MISSION.md`), in full. The user asked for: one task at a time; parts built and code-reviewed, then
-**everything tested once at the end by a separate subagent**; four builders at most; stronger dialogue (`docs/DIALOGUE.md`). Nothing untested goes to `v1-browser`,
-which stays at the rooftop chase (44bd9a9) until then.
-- **Joined in branch `agent/whole`** (tree `khanjar-worktrees/whole`): the gate and its load, the inner gate and the word, the forty-first cart with hearing, whistle, straw
-  and moving bodies, the man at the desk, the dark hall, the captain, the hunt, the new prologue, last words and report. It compiles; the parts' unit tests passed one
-  by one; **no browser has run it yet**. Each "Built: slice …" in FIRST_MISSION.md ends in a list "To test at the end".
-- **Next**: films of the new scenes (judge them by eye); browser suites brought up to date (`e2e/`, plus gates, double, home, whole); then one agent runs everything, a
-  Haiku agent plays it from start to finish, 60 fps in Brave alone on the machine; fix; push to `v1-browser`; fast-forward the user's folder once port 5173 is free.
-- `sources-backup/browser-turn.sh` gives three places for films; **set it back to two before the timed suites** (with three, timed checks fail for no other reason).
+**everything tested once at the end by a separate subagent**; four builders at most; stronger dialogue (`docs/DIALOGUE.md`). Nothing untested goes to `v1-browser`:
+until the push it stays at the rooftop chase (44bd9a9).
+- **Where it is**: branch `agent/fixes` (tree `khanjar-worktrees/climb-wall`) is the joined mission with every fix since; `agent/tests` (tree `test`) holds the suites'
+  repairs and is merged into it; `agent/forty-first-cart` (tree `ward`) makes the magazine fair. `agent/whole` is older than all three.
+- **Tested**: all 25 browser suites ran once on 2026-12-27, the mission from the pigeon to the last page among them (`e2e/whole.e2e.mjs`, 17 of 17). Known and left:
+  wading into the river (fort), trunks beside him that hide him from the lens (camera, two places). Timed suites fail when the Mac's load is above about 40: run those again alone.
+- **Before the push**: the magazine's guards, a second Haiku game from the inner gate to the last page, the suites touched by the last fixes, all unit tests, 60 fps in Brave
+  alone on the machine (`browser-turn.sh --alone`). Then push to `v1-browser` and fast-forward the user's folder once port 5173 is free.
+- `sources-backup/browser-turn.sh`: suites take two places, films and play sessions a third; `--alone` takes all three. Never run a browser beside it.
+- **Learnt**: the suites put him before the inner gate and passed, while no player could get there on foot (a step down counted as a jump, and he was refused). Whatever a
+  player must walk is to be walked once by keys with the guards seeing him.
 - Paused until then: killing blows (branch `agent/fights`), longer fights, four small wall moves.
 
 ## Earlier — round 5: natural movement, then a real first mission (written 2026-12-24, 19:30)
