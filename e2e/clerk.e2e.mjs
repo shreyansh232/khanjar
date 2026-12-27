@@ -44,7 +44,7 @@ async function street(t) {
   if ((await now()).step !== 'clerk') return;
   await clock.lap('start to pigeon');
   const slip = await wait((s) => s.slip !== null, 4);
-  check('after the pigeon the thing to do is to find the clerk, and the slip says why', slip.step === 'clerk' && /clerk writes the passes/.test(slip.objective) && /asks for passes now/.test(slip.slip ?? ''), slip);
+  check('after the pigeon the thing to do is to find the clerk, and the slip says why', slip.step === 'clerk' && /Two porters/.test(slip.objective) && /asks for passes now/.test(slip.slip ?? ''), slip);
   check('the marker is at the crossing', /Two porters/.test(slip.goal ?? ''), slip.goal);
   await picture('1-slip');
 
@@ -172,7 +172,7 @@ async function goEarly(t) {
   const { check } = t.game;
   await at(-100, 0, 0, -Math.PI / 2);
   const inside = await wait(() => false, 1.5);
-  check('inside the qila without the pass, the contract stays with the clerk, and Mukund is not to be had', inside.step === 'clerk' && !inside.mukund && /clerk writes/.test(inside.objective), inside);
+  check('inside the qila without the pass, the contract stays with the clerk, and Mukund is not to be had', inside.step === 'clerk' && !inside.mukund && /Two porters/.test(inside.objective), inside);
   await at(-151, 0, 19, -Math.PI / 2);
   const desk = await wait((s) => /desk is empty/i.test(s.toast ?? ''), 3);
   check('at the desk he is told why it is empty', /desk is empty/i.test(desk.toast ?? ''), desk);

@@ -80,7 +80,7 @@ try {
   check('the basket on the roof offers the pigeon', /pigeon/i.test(offer.action ?? ''), offer.action);
   await page.keyboard.press('KeyE');
   const flown = await hear((s) => s.step === 'clerk', 2);
-  check('what she sees moves the contract on, to the man who writes the passes', flown.step === 'clerk' && /clerk writes the passes/.test(flown.objective ?? ''), flown);
+  check('what she sees moves the contract on, to the man who writes the passes', flown.step === 'clerk' && /Two porters/.test(flown.objective ?? ''), flown);
   await game.waitGame(2.4);
   check('a quiet moment on the roof is kept as a checkpoint', (await said()).checkpoint === 'the high roof', await said());
 
