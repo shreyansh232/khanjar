@@ -14,9 +14,8 @@ const AT_HIM_SECONDS = 0.2;
 /** Out of the heap, he stands this far from the man he takes, and no nearer the heap's edge than this, m. */
 const BLADE_ROOM = 1.1;
 const CLEAR_OF_STRAW = 0.4;
-/** A man this far past the straw's edge can be taken from inside; one this near him comes before the straw, m. */
+/** A man this far past the straw's edge can be taken from inside, m. */
 const ARMS_REACH = 1.2;
-const BLADE_FIRST = 2.4;
 /** One who has him in sight this near as he goes in knows where he is, m. */
 const SAW_HIM = 14;
 /** Keys that would mean something else to a man on his feet. */
@@ -39,6 +38,7 @@ export class Hiding {
   private ran = 0;
   private seen = 0;
 
+  /** `free`: there is nothing E should do before this. */
   constructor(private readonly ctx: GameContext, private readonly player: Player, private readonly guards: readonly Guard[], free: () => boolean) {
     this.interactions = HAY_TO_HIDE_IN.map(([x, z, w, d], i): Interaction => {
       const heap = { at: { x, y: 0, z }, half: Math.max(w, d) / 2 };
@@ -46,7 +46,7 @@ export class Hiding {
         id: `hay-${i}`, at: () => heap.at, label: 'Get into the hay', reach: heap.half + 0.8,
         // Never marked: he knows straw when he sees it.
         discoverAt: -1,
-        available: () => this.heap === null && free() && !this.guards.some((g) => g.alive && g.position.distanceTo(player.position) < BLADE_FIRST),
+        available: () => this.heap === null && free(),
         perform: () => this.enter(heap),
       };
     });

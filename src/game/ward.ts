@@ -31,6 +31,8 @@ export interface WardDeps {
 }
 
 const TO_THE_SACKS = { at: SACKS, label: 'The sacks' };
+/** With a man of theirs this near, E is for the blade, m. */
+const BLADE_FIRST = 2.4;
 
 export class Ward {
   /** He has tonight's word, for the inner gate. */
@@ -47,8 +49,10 @@ export class Ward {
   constructor(private readonly deps: WardDeps) {
     const { ctx, player, guards, well, carrying } = deps;
     this.noises = new Noises(ctx, player, guards);
-    this.hiding = new Hiding(ctx, player, guards, () => !carrying() && !this.bodies.busy);
-    this.bodies = new Carrying(ctx, player, guards, () => !carrying() && !this.hiding.hidden, deps.hidden);
+    const handsFree = () => !carrying() && !this.bodies.busy && !this.hiding.hidden
+      && !guards.some((g) => g.alive && g.position.distanceTo(player.position) < BLADE_FIRST);
+    this.hiding = new Hiding(ctx, player, guards, handsFree);
+    this.bodies = new Carrying(ctx, player, guards, handsFree, deps.hidden);
     this.talk = new WellTalk(...well);
     this.find = new SacksFind(player);
     this.interactions = [...this.bodies.interactions, ...this.hiding.interactions];

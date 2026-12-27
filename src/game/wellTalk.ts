@@ -31,6 +31,8 @@ const RELIEF_CLOSE: Post = { at: { x: -94.7, y: 0, z: -10.2 }, face: -EAST, deaf
 /** The relief has taken over, and looks out over the south ward. */
 const ON_WATCH: Post = { at: RELIEF_CLOSE.at, face: Math.PI };
 
+const atPost = ({ position }: Guard, { at }: Post): boolean => Math.hypot(position.x - at.x, position.z - at.z) < 1;
+
 export class WellTalk {
   private readonly speech = new Speech();
   private told = 0;
@@ -57,7 +59,8 @@ export class WellTalk {
     const away = at.y < ABOVE ? Math.hypot(at.x - WELL.x, at.z - WELL.z) : Infinity;
     if (!this.talking) {
       this.pause = Math.max(0, this.pause - dt);
-      if (calm && this.pause === 0 && away <= BEGIN) this.begin();
+      // Not with one of them still on his way back from somewhere.
+      if (calm && this.pause === 0 && away <= BEGIN && atPost(this.watch, WATCH) && atPost(this.relief, RELIEF_WAITS)) this.begin();
       return false;
     }
     if (!calm) {

@@ -37,7 +37,7 @@ export class Carrying {
   ) {
     this.interactions = guards.map((guard, i): Interaction => ({
       id: `body-${i}`, at: () => guard.limp?.hips ?? guard.position, label: 'Take up the body', reach: 1.8, discoverAt: -1,
-      available: () => this.body === null && guard.limp !== null && free(),
+      available: () => guard.limp !== null && free(),
       perform: () => this.take(guard),
     }));
   }

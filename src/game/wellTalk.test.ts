@@ -8,7 +8,14 @@ const near = { x: -88, y: 0, z: 1.4 };
 const far = { x: -70, y: 0, z: 1.4 };
 
 function setup() {
-  const man = () => ({ idle: true, posts: [] as (Post | null)[], stand(post: Post | null) { this.posts.push(post); } });
+  /** A man who is at his post the moment he is given it. */
+  const man = () => ({
+    idle: true, position: { x: 0, z: 0 } as { x: number; z: number }, posts: [] as (Post | null)[],
+    stand(post: Post | null) {
+      this.posts.push(post);
+      if (post) this.position = post.at;
+    },
+  });
   const [watch, relief] = [man(), man()];
   const talk = new WellTalk(watch as unknown as Guard, relief as unknown as Guard);
   talk.reset();
