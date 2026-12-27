@@ -72,6 +72,9 @@ export interface DoubleDeps {
   readonly done: ReadonlySet<Optional>;
 }
 
+/** After letting him go no strike is offered on him for this long, s. */
+const SPARED = 2.5;
+
 /** `value` (0..1) moved `by` toward one or nothing. */
 const toward = (value: number, up: boolean, by: number): number => Math.min(1, Math.max(0, value + (up ? by : -by)));
 
@@ -121,9 +124,10 @@ export class Double {
     return this.after && saidAt(this.after.time, this.after.talk);
   }
 
-  /** A blade can reach him, unless it is at his throat already. */
+  /** A blade can reach him, unless it is at his throat already, or has only just been taken from it: one E too many is no killing. */
   get victim(): Target | null {
-    return this.phase !== 'held' && this.nathu.alive && this.nathu.present ? this.nathu : null;
+    const justLetGo = this.phase === 'hiding' && this.after !== null && this.after.time < SPARED;
+    return this.phase !== 'held' && !justLetGo && this.nathu.alive && this.nathu.present ? this.nathu : null;
   }
 
   /**

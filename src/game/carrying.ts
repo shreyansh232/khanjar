@@ -39,7 +39,8 @@ export class Carrying {
   ) {
     this.interactions = guards.map((guard, i): Interaction => ({
       id: `body-${i}`, at: () => guard.limp?.hips ?? guard.position, label: 'Take up the body', reach: 1.8, discoverAt: -1,
-      available: () => guard.limp !== null && !this.stowed.has(guard) && free(),
+      // The havildar's key comes first: both lie within reach, and his hips may be the nearer.
+      available: () => guard.limp !== null && !guard.hasKey && !this.stowed.has(guard) && free(),
       perform: () => this.take(guard),
     }));
   }

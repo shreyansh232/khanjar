@@ -330,7 +330,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && flow.home) dispatch('reachedSafehouse');
-      const strikeReady = bladeFree() && combat.foeAtHand();
+      const strikeReady = bladeFree() && !interactions.prompt && combat.foeAtHand();
       if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: suspicion(), inFight: combat.inFight, strikeReady });
       updateOverlay(realDt);
       timeWarp.tick(realDt);
