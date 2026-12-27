@@ -1,4 +1,4 @@
-// E hammered on the way over the roofs is for the runner and for armed men: never a drop on a passer-by.
+// E hammered during the chase is for the runner and for armed men: never a blow for Kesho, nor a drop on a passer-by.
 import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Victim } from '../combat/arena';
@@ -23,7 +23,7 @@ function atTheEdge() {
   return { chase, player, runner, below };
 }
 
-describe('E on the roofs during the chase', () => {
+describe('E during the chase', () => {
   it('finds no passer-by to drop onto, but an armed man still', () => {
     const { chase, below } = atTheEdge();
     const passerBy = man(true);
@@ -42,17 +42,15 @@ describe('E on the roofs during the chase', () => {
     expect(chase.spares(runner)).toBe(false);
   });
 
-  it('holds in mid-air and for as long as a press made there is remembered, then lets the street be', () => {
+  it('spares them on the ground as well, Kesho in his yard among them, and lets the street be when it is over', () => {
     const { chase, player } = atTheEdge();
-    const passerBy = man(true);
+    const kesho = man(true);
+    Object.assign(player, { onRoof: false });
+    expect(chase.spares(kesho)).toBe(false);
     chase.begin(true);
-    Object.assign(player, { onRoof: false, mode: 'air' });
     chase.update(0.02, false);
-    expect(chase.spares(passerBy)).toBe(true);
-    player.mode = 'ground';
-    chase.update(0.3, false);
-    expect(chase.spares(passerBy)).toBe(true);
-    chase.update(0.3, false);
-    expect(chase.spares(passerBy)).toBe(false);
+    expect(chase.spares(kesho)).toBe(true);
+    chase.reset();
+    expect(chase.spares(kesho)).toBe(false);
   });
 });

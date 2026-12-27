@@ -206,8 +206,8 @@ Code: `ai/runner.ts` (his pace and jumps), `game/chase.ts`, `game/bearDown.ts` (
 - **His colours**: marigold turban, shoulders and sash, so that he is not taken for Arman (indigo) or Kesho (red and white), nor lost against a red wall.
 - **The cry** turns the view up to him for about a second (the eyes only: the lens stays where it is). The keys do not turn, and a move of the mouse ends it.
   He is up by then: he climbs as the talk ends, before the pass is lifted, so he is seen on top of the wall and going off, not climbing it.
-- **E on a roof or in the air** is, while the chase is on, for him and for armed men: no passer-by is offered or leapt on, and a knife thrown from up there
-  goes past them too.
+- **E** is, while the chase is on, for him and for armed men: Kesho is not cut down in the yard by a second press, no passer-by is offered or leapt on, and
+  a thrown knife goes past them too.
 - **E** from a roof over him drops Arman on him. A blade or a knife still kills: he lies there, E takes the letter, and nobody is warned. **A knife does not
   slow him**: what a knife does to a civilian is the fights' code.
 - **The catch**: both go down, the view comes round to one side of them, and the letter is read once Arman is up. People are not solid to Arman, so he can

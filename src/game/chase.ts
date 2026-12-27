@@ -7,7 +7,6 @@ import { distanceXZ, headingTo } from '../ai/geometry';
 import { Runner, type RunnerEvent } from '../ai/runner';
 import { GROUND_CLIPS } from '../characters/motion/groundClips';
 import type { Victim } from '../combat/arena';
-import { COMBO } from '../combat/tuning';
 import { events } from '../core/events';
 import type { GameContext, Player } from '../core/types';
 import { LEAP } from '../player/actions';
@@ -60,8 +59,6 @@ export class Chase {
   private phase: Phase = 'waiting';
   private time = 0;
   private noteLeft = 0;
-  /** Above 0 while Arman is off the ground, and after for as long as a press made up there is remembered, s. */
-  private aloft = 0;
   private cried = false;
   private readonly road = new Runner(RUNNER_ROAD, RUNNER_FROM);
   /** Back the way he came, once the letter has been read. */
@@ -105,9 +102,9 @@ export class Chase {
   get note(): string | null { return this.noteLeft > 0 && this.phase !== 'crying' && this.phase !== 'caught' ? LETTER : null; }
   get position(): Vector3 { return this.body.position; }
 
-  /** No blade for a passer-by: E hammered on the way over the roofs must not drop Arman on a stranger. */
+  /** No blade for a bystander: E hammered after him must not cut Kesho down in the yard, nor drop Arman on a stranger. */
   spares(who: Victim): boolean {
-    return this.on && this.aloft > 0 && !!who.bystander && who !== this.body;
+    return this.on && !!who.bystander && who !== this.body;
   }
 
   /** He has seen it from his roof. `cry`: there is a Kesho to cry it to. */
@@ -121,8 +118,6 @@ export class Chase {
   }
 
   update(dt: number, watching: boolean): void {
-    const { onRoof, mode } = this.player;
-    this.aloft = onRoof || mode === 'air' || mode === 'climb' ? COMBO.remembers : this.aloft - dt;
     if (watching && this.note !== null) this.noteLeft -= dt;
     if (this.phase === 'waiting' || this.phase === 'over') return this.rest(dt);
     if (watching) {
@@ -137,7 +132,7 @@ export class Chase {
   reset(): void {
     this.phase = 'waiting';
     this.letter = this.warned = false;
-    this.noteLeft = this.aloft = 0;
+    this.noteLeft = 0;
     this.road.reset();
     this.back = null;
   }
