@@ -4,6 +4,7 @@
 import type { CollisionWorld } from '../core/collision';
 import type { Vec2 } from '../world/layout';
 import type { Body } from './body';
+import { Errand } from './errand';
 import { FiringSpot } from './firingSpot';
 import { closestOnRoute, headingTo, type P2 } from './geometry';
 import { GUARD_TUNING } from './guardBrain';
@@ -37,6 +38,8 @@ export interface Beat {
 export class GuardDuty {
   /** Set while the player is somewhere this guard cannot walk to. */
   readonly standoff: Standoff;
+  /** A noise to look at, or somewhere the level stands him. */
+  readonly errand: Errand;
   /** The man he has stopped on his round to speak to. */
   addressed: P2 | null = null;
   /** Wall archers only: where to shoot from. */
@@ -54,7 +57,11 @@ export class GuardDuty {
     this.route = new RouteCursor(beat.points, 'pingpong');
     this.standoff = new Standoff(beat.posse);
     this.firing = new FiringSpot(beat.posse.firing);
+    this.errand = new Errand(collision, body, () => this.rejoin());
   }
+
+  /** Taken up already: stopped to speak, drawn off, or held where no noise reaches him. */
+  get busy(): boolean { return this.addressed !== null || this.lureAt !== null || this.errand.deaf; }
 
   /** Back to the start of the round. */
   reset(): void {
@@ -62,6 +69,7 @@ export class GuardDuty {
     this.route.reset();
     this.lureAt = null;
     this.addressed = null;
+    this.errand.reset();
     this.standoff.lift();
     this.firing.release();
     this.sweeping = null;
@@ -93,7 +101,7 @@ export class GuardDuty {
       this.body.turnTo(headingTo(this.body.position, this.addressed), dt);
       return;
     }
-    if (this.lured(dt)) return;
+    if (this.lured(dt) || this.errand.update(dt)) return;
     const { postFacing } = this.beat;
     const there = this.walk({ ...this.route.point, y: this.beat.level }, WALK_SPEED, dt);
     if (postFacing === null) {
@@ -110,6 +118,7 @@ export class GuardDuty {
   /** Runs for where the player was last seen. */
   chase(at: Goal, dt: number): void {
     this.lureAt = null;
+    this.errand.drop();
     if (this.onWall) return this.manWall(at, GUARD_TUNING.chaseSpeed, dt);
     if (this.standoff.holds(at, this.body.position)) return this.watchFrom(at, dt);
     this.standoff.lift();
@@ -120,6 +129,7 @@ export class GuardDuty {
 
   /** Looks for a lost player where he was last seen, or round the building he was on. */
   search(at: Goal, dt: number): void {
+    this.errand.drop();
     if (this.onWall) return this.manWall(at, SEARCH_SPEED, dt);
     if (this.standoff.quarry) return this.sweep(at, dt);
     if (this.walk(this.ownSpot(at), SEARCH_SPEED, dt)) this.lookAbout(dt);
