@@ -62,6 +62,13 @@ describe('a man under a load, inside', () => {
     expect(offTheWay({ x: -90, z: 1.5 }, FORT_PLAN.porterRoute)).toBeLessThan(0.5);
     expect(offTheWay({ x: -90, z: -9 }, FORT_PLAN.porterRoute)).toBeGreaterThan(PORTER.fromWay);
   });
+
+  it('lets him go on to the inner gate, round the hall on either side, and lets him look into it', () => {
+    const { porterGround } = FORT_PLAN;
+    for (const [x, z] of [[-118.5, 7], [-121, 4.5], [-120.5, 0], [-120.5, -4], [-112, -7], [-102, -4], [-110, 0.8]]) expect(offTheWay({ x, z }, porterGround), `${x},${z}`).toBeLessThan(PORTER.warnWay);
+    expect(offTheWay({ x: -112, z: -13 }, porterGround)).toBeGreaterThan(PORTER.fromWay);
+    expect(offTheWay({ x: -130, z: 0 }, porterGround)).toBeGreaterThan(PORTER.fromWay);
+  });
 });
 
 describe('where he is by the main gate', () => {

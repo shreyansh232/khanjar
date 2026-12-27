@@ -51,6 +51,8 @@ export interface PorteringDeps {
   readonly guards: readonly Guard[];
   /** The clerk's pass is in Arman's sash. */
   readonly hasPass: () => boolean;
+  /** One of the two at the inner gate, waiting for him to come up and give the word: he may stand close to them. */
+  readonly expected: (guard: Guard) => boolean;
 }
 
 export class Portering {
@@ -104,6 +106,12 @@ export class Portering {
     if (guard !== this.deps.sentry) return this.passing;
     // The sentry who has told him to keep back gives him his moment to do it; a load alone does not get by him.
     return this.gate.waiting || (this.passing && this.deps.hasPass());
+  }
+
+  /** How he gets to the inner gate with the word, if the fort knows him for a porter; null otherwise. */
+  objective(step: Step, word: boolean): string | null {
+    if (step.id !== 'palace' || !word || !this.byGate) return null;
+    return this.load.carried ? 'Walk up to the inner gate and give the word.' : 'You have the word. Go to the inner gate as a porter, under a load.';
   }
 
   /** Where the step of the load points: a sack, then the gate. Null on any other step. */
@@ -200,7 +208,7 @@ export class Portering {
   private warning(): LoadCard['warning'] {
     const at = this.deps.player.position;
     if (!this.load.carried || !insideWalls(at)) return null;
-    if (inPalace(at)) return { text: 'No porter comes in here.', left: null };
+    if (inPalace(at)) return { text: 'No porter comes in here. Put it down.', left: null };
     if (!this.byGate) return { text: 'No porter came in this way.', left: null };
     if (this.porter === 'porter') return null;
     if (this.porter === 'found') return { text: 'Not taken for a porter.', left: null };
@@ -223,7 +231,7 @@ export class Portering {
       this.disguise.reset();
       this.porter = 'porter';
     } else {
-      this.porter = this.disguise.update(dt, offTheWay(at, FORT_PLAN.porterRoute), this.nearestGuard());
+      this.porter = this.disguise.update(dt, offTheWay(at, FORT_PLAN.porterGround), this.nearestGuard());
     }
     this.passing = counts && this.porter !== 'found';
   }
@@ -232,7 +240,7 @@ export class Portering {
     const at = this.deps.player.position;
     let nearest = Infinity;
     for (const g of this.deps.guards) {
-      if (g.alive && Math.abs(g.position.y - at.y) < SAME_FLOOR) nearest = Math.min(nearest, distanceXZ(g.position, at));
+      if (g.alive && !this.deps.expected(g) && Math.abs(g.position.y - at.y) < SAME_FLOOR) nearest = Math.min(nearest, distanceXZ(g.position, at));
     }
     return nearest;
   }

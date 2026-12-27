@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { FORT_PLAN } from '../world/fortPlan';
 import { type Approach, CHALLENGE, LET_BY, WORD, WORD_TALK, WordAtGate } from './wordRules';
 
 const DT = 1 / 30;
-const coming: Approach = { known: true, calm: true, away: 7, before: true, seen: true };
+const coming: Approach = { known: true, calm: true, away: 5, before: true, seen: true };
 
 /** A gate, and `stand`: so long as `change` has him. */
 function gate() {
@@ -36,6 +37,12 @@ describe('the word at the inner gate', () => {
     }
     expect(said).toEqual(WORD_TALK.map((l) => l.text));
     expect(rules.phase).toBe('passed');
+  });
+
+  it('is not asked of a porter putting his load down at the magazine', () => {
+    const [x, z] = FORT_PLAN.porterRoute.at(-1)!;
+    const beat = FORT_PLAN.patrols.find((p) => p.inner)!.points;
+    for (const [bx, bz] of beat) expect(Math.hypot(x - bx, z - bz)).toBeGreaterThan(WORD.hail + 1);
   });
 
   it('cannot be given unasked', () => {

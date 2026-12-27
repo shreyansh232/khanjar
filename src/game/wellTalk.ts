@@ -24,7 +24,7 @@ const TIMES = 2;
 const AGAIN_AFTER = 6;
 
 const EAST = Math.PI / 2;
-const WELL: Place = { x: -95, y: 0, z: -10.2 };
+export const WELL: Place = { x: -95, y: 0, z: -10.2 };
 const WATCH: Post = { at: { x: -96.3, y: 0, z: -10.2 }, face: EAST, deaf: true };
 const RELIEF_WAITS: Post = { at: { x: -93.2, y: 0, z: -10.6 }, face: -EAST, deaf: true };
 const RELIEF_CLOSE: Post = { at: { x: -94.7, y: 0, z: -10.2 }, face: -EAST, deaf: true };
@@ -43,6 +43,8 @@ export class WellTalk {
   constructor(private readonly watch: Guard, private readonly relief: Guard) {}
 
   get saying(): Spoken | null { return this.speech.saying; }
+  /** They will not say it again. */
+  get spent(): boolean { return this.over; }
 
   reset(): void {
     this.speech.hush();

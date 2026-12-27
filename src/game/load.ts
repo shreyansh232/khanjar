@@ -39,7 +39,7 @@ export class Load {
     this.sacks = HEAP.map(() => sackProp());
     scene.add(...this.sacks);
     this.interactions = this.sacks.map((sack, i): Interaction => ({
-      id: `sack${i}`, at: () => sack.position, label: 'Take up a load', reach: REACH, discoverAt: -1,
+      id: `sack${i}`, at: () => sack.position, label: 'Take up a load', reach: REACH, discoverAt: -1, last: true,
       available: () => !this.carried && !this.busy && this.falling?.sack !== sack, perform: () => this.take(i),
     }));
     this.reset();

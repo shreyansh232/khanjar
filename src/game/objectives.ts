@@ -36,7 +36,7 @@ export const STEPS: Record<StepId, Step> = {
   cart: { id: 'cart', title: 'The forty-first cart', text: 'One cart too many. See what came in on it.', goal: { at: MAGAZINE_DOOR, label: 'The magazine' } },
   palace: { id: 'palace', title: 'The second wall', text: 'The palace is behind the second wall. Get in.', goal: null },
   strike: { id: 'strike', title: 'The man at the desk', text: 'Rai Mukund is at his desk. Get to him.', goal: null },
-  hall: { id: 'hall', title: 'Rai Mukund', text: 'He is in the hall with no lamps.', goal: { at: HALL_DOOR, label: 'The dark hall' } },
+  hall: { id: 'hall', title: 'Rai Mukund', text: 'He is in the hall with no lamps. Go in to him, or bring him out.', goal: { at: HALL_DOOR, label: 'The dark hall' } },
   getOut: { id: 'getOut', title: 'Out', text: 'He is dead. Get out.', goal: null },
   home: { id: 'home', title: 'Lose them', text: 'Lose them. Do not lead them home.', goal: { at: LOFT, label: 'Safehouse' } },
 };
