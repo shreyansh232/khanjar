@@ -4,7 +4,7 @@
 // by the combat system, which also sets the fighting stance.
 import { Vector3 } from 'three';
 import { events, type Surface } from '../core/events';
-import type { Character, Gait, GameContext, Player, PlayerAction, PlayerMode, Stance } from '../core/types';
+import type { Character, Gait, GameContext, Player, PlayerAction, PlayerMode, Stance, Shot } from '../core/types';
 import { timeWarp } from '../combat/timeWarp';
 import { PLAYER } from '../combat/tuning';
 import { leapStrike } from './actions';
@@ -142,9 +142,12 @@ class PlayerController implements Player {
     this.camera.reseat(this.position, this.body.yaw);
   }
 
-  glance(seconds: number, at?: Vector3): void {
-    this.camera.glance(seconds, at);
+  glance(seconds: number, at?: Vector3, shot?: Shot): void {
+    this.camera.glance(seconds, at, shot);
   }
+
+  get attending(): Vector3 | null { return this.figure.eyes; }
+  set attending(at: Vector3 | null) { this.figure.eyes = at; }
 
   readScenery(dt: number): void {
     this.scenery?.readOn(this.position.x, this.position.z, dt);
@@ -202,14 +205,15 @@ class PlayerController implements Player {
     // Shift + C: free-run down (lower over a roof edge into a hang, or hop down with a roll). A tap counts for both.
     const freeDown = running && !freeRun && (input.isDown('KeyC') || input.wasPressed('KeyC'));
     const fighting = this.stance !== null && !running;
-    // In a fight he keeps his front to the man he fights and steps round him.
-    const circling = fighting && !!this.stance?.face;
+    // He keeps his front to the man he fights, and to one he is attending to, and steps round him.
+    const front = this.attending ?? (fighting ? this.stance?.face : null);
+    const circling = !!front;
     const body = this.body;
     // With Shift, C is free-running down.
     this.sneak.update(input.wasPressed('KeyC') && !shift && this.pace === null, body.mode === 'ground' && !running && !fighting);
     const planting = body.mode === 'ground' && this.momentum.plants(body.velocity, dir);
     const turnRate = planting ? MOVE.plantTurnRate : turnRateAt(body.groundSpeed);
-    if (circling) this.faceStanceTarget(dt);
+    if (front) this.face(front, dt);
     else if (moving) body.yaw = turnToward(body.yaw, yawOf(dir.x, dir.z), turnRate * dt);
 
     // Mid-fight a dodge toward a facade must not latch onto it (an escape exploit): free-running still can.
@@ -292,11 +296,9 @@ class PlayerController implements Player {
   }
 
   /** In a fight: turn to face the locked enemy. */
-  private faceStanceTarget(dt: number): void {
-    const face = this.stance?.face;
-    if (!face) return;
+  private face(at: { x: number; z: number }, dt: number): void {
     const p = this.position;
-    this.body.yaw = turnToward(this.body.yaw, yawOf(face.x - p.x, face.z - p.z), MOVE.turnRate * dt);
+    this.body.yaw = turnToward(this.body.yaw, yawOf(at.x - p.x, at.z - p.z), MOVE.turnRate * dt);
   }
 
   private updateClimb(dt: number): void {

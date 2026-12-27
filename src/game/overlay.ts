@@ -73,7 +73,8 @@ export class Overlay {
     const mark = m.showMark && this.target.alive;
     this.hud.update({
       state: m.state, objective: m.objective, detection: m.detection, hunted: this.guards.some((g) => g.state === 'alert'),
-      blended: m.blended, strikeReady: m.strikeReady, combat: this.combat, restricted: live && m.restricted && !m.load, action: m.action, notes: m.notes,
+      // A porter is a porter: neither blended nor on forbidden ground besides.
+      blended: m.blended && !m.load, strikeReady: m.strikeReady, combat: this.combat, restricted: live && m.restricted && !m.load?.porter, action: m.action, notes: m.notes,
       load: live ? m.load : null,
       creeping: m.creeping,
       pad: this.ctx.input.usingPad,

@@ -1,7 +1,8 @@
 // The porters' sacks by the carts on the maidan: Arman takes one up, and one let go lies where it fell until it is taken
 // again. portering.ts says what makes him let go.
-import { type Group, type Scene, Vector3 } from 'three';
-import { SACK_REST, sackProp } from '../characters/shouldered';
+import { type Mesh, type Scene, Vector3 } from 'three';
+import { SACK_REST, sackProp } from '../characters/sack';
+import { LOAD } from '../characters/shouldered';
 import type { CollisionWorld } from '../core/collision';
 import { events } from '../core/events';
 import type { Player, PlayerAction } from '../core/types';
@@ -13,9 +14,9 @@ const REACH = 1.6;
 /** His hand is on it this long after E, and he has it up this long after, s. */
 const GRIP_AT = 0.45;
 const UP_AT = 0.9;
-/** It leaves his shoulder this high and lands this far to his right, m; it falls this fast, m/s². */
-const SHOULDER = 1.55;
+/** It lands this far to his right, m, having turned this far round, rad; it falls this fast, m/s². */
 const ASIDE = 0.55;
+const TURNED = 0.5;
 const GRAVITY = 9.8;
 
 export type SackPlaces = readonly (readonly [x: number, y: number, z: number, yaw: number])[];
@@ -28,10 +29,11 @@ export interface LoadState {
 export class Load {
   /** E over any sack that lies on the ground. */
   readonly interactions: readonly Interaction[];
-  private readonly sacks: Group[];
+  private readonly sacks: Mesh[];
   private held: number | null = null;
   private lifting = 0;
-  private falling: { sack: Group; floor: number; speed: number } | null = null;
+  private lowering = 0;
+  private falling: { sack: Mesh; floor: number; speed: number; over: Vector3 } | null = null;
 
   constructor(scene: Scene, private readonly collision: CollisionWorld, private readonly player: Player) {
     this.sacks = HEAP.map(() => sackProp());
@@ -44,8 +46,8 @@ export class Load {
   }
 
   get carried(): boolean { return this.held !== null; }
-  /** Bent over one, getting it up. */
-  get busy(): boolean { return this.lifting > 0; }
+  /** Bent over one, getting it up or setting it down. */
+  get busy(): boolean { return this.lifting > 0 || this.lowering > 0; }
 
   /** The sack lying nearest `from`. */
   nearest(from: Vector3): Vector3 {
@@ -55,30 +57,44 @@ export class Load {
 
   update(dt: number): void {
     this.lifting = Math.max(0, this.lifting - dt);
+    if (this.lowering > 0) {
+      this.lowering = Math.max(0, this.lowering - dt);
+      if (this.lowering === 0) this.drop();
+    }
     const fall = this.falling;
     if (!fall) return;
     fall.speed += GRAVITY * dt;
+    fall.sack.position.addScaledVector(fall.over, dt);
     fall.sack.position.y = Math.max(fall.floor, fall.sack.position.y - fall.speed * dt);
     if (fall.sack.position.y > fall.floor) return;
     this.falling = null;
     events.emit('sceneCue', { sound: 'cloth', at: fall.sack.position });
   }
 
-  /** Off his shoulder, to lie at his right side. */
+  /** A dip of the knees and the shoulder, both hands to it, and it is off. */
+  putDown(): void {
+    if (this.held === null || this.busy) return;
+    this.lowering = LOAD.lower;
+    this.player.character.lowerLoad();
+  }
+
+  /** Off his shoulder from where it is, to fall at his right side. */
   drop(): void {
+    this.lowering = 0;
     if (this.held === null) return;
     const sack = this.sacks[this.held];
     this.held = null;
-    this.player.character.shoulder(false);
     const { x, y, z } = this.player.position;
-    const yaw = this.player.yaw;
-    let [toX, toZ] = [x - Math.cos(yaw) * ASIDE, z + Math.sin(yaw) * ASIDE];
+    if (!this.player.character.loadAt(sack.position)) sack.position.set(x, y + 1.5, z);
+    this.player.character.shoulder(false);
+    let [toX, toZ] = [x - Math.cos(this.player.yaw) * ASIDE, z + Math.sin(this.player.yaw) * ASIDE];
     // With a wall at his side it comes down at his feet instead.
     if (!this.collision.lineOfSight(new Vector3(x, y + 0.5, z), new Vector3(toX, y + 0.5, toZ))) [toX, toZ] = [x, z];
-    sack.position.set(toX, y + SHOULDER, toZ);
-    sack.rotation.set(0, yaw + 0.5, 0);
+    sack.rotation.set(0, this.player.yaw + TURNED, 0);
     sack.visible = true;
-    this.falling = { sack, floor: this.collision.groundAt(toX, toZ, y + 0.4, 0.2) + SACK_REST, speed: 0 };
+    const floor = this.collision.groundAt(toX, toZ, y + 0.4, 0.2) + SACK_REST;
+    const lasts = Math.sqrt((2 * Math.max(0.1, sack.position.y - floor)) / GRAVITY);
+    this.falling = { sack, floor, speed: 0, over: new Vector3((toX - sack.position.x) / lasts, 0, (toZ - sack.position.z) / lasts) };
   }
 
   reset(): void {
@@ -96,7 +112,7 @@ export class Load {
       this.sacks[i].visible = i !== held;
     });
     this.held = held;
-    this.lifting = 0;
+    this.lifting = this.lowering = 0;
     this.falling = null;
     this.player.character.shoulder(false);
     if (held !== null) this.player.character.shoulder(true);

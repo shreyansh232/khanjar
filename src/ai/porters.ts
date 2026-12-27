@@ -3,7 +3,7 @@
 // Each porter walks to his place in the group through the world, gives way to whoever is there, and the
 // group waits for him; from violence they can see, they turn back along their road.
 import { Vector3 } from 'three';
-import { SACK_REST } from '../characters/shouldered';
+import { SACK_REST } from '../characters/sack';
 import type { GameContext } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Body } from './body';
@@ -74,6 +74,9 @@ export function turnBack(w: Walker, route: readonly Vec2[]): void {
   w.direction = w.direction === 1 ? -1 : 1;
   w.waiting = 0;
 }
+
+/** A step from `from` to `to` that is not to be taken for now. */
+export type Barred = (from: P2, to: P2) => boolean;
 
 interface Group {
   walker: Walker;
@@ -151,9 +154,9 @@ export class Porters {
     else walker.waiting = 0;
   }
 
-  /** `others` are whom porters walk round: the player, the guards. */
-  update(dt: number, others: readonly Fixed[]): void {
-    for (const group of this.groups) this.walk(group, dt);
+  /** `others` are whom porters walk round: the player, the guards. A group waits rather than take a `barred` step. */
+  update(dt: number, others: readonly Fixed[], barred: Barred | null = null): void {
+    for (const group of this.groups) this.walk(group, dt, barred);
     keepApart(this.living, others, dt);
     for (const group of this.groups) this.carry(group, dt);
   }
@@ -169,7 +172,7 @@ export class Porters {
     }
   }
 
-  private walk(group: Group, dt: number): void {
+  private walk(group: Group, dt: number, barred: Barred | null): void {
     group.panic = Math.max(0, group.panic - dt);
     const speed = group.panic > 0 ? PANIC_SPEED : SPEED;
     const straggler = group.members.some((m) => m.body.alive && distanceXZ(m.body.position, this.slot(group, m)) > STRAGGLE);
@@ -177,12 +180,20 @@ export class Porters {
     const waiting = straggler && group.halted < LONGEST_HALT;
     // Having fled to the end of the road, they stop there until the fright has worn off.
     const cowering = group.panic > 0 && group.walker.waiting > 0;
-    const walking = !waiting && !cowering && walkAlong(group.walker, this.route, speed, WAIT, dt);
+    const { at, heading } = group.walker;
+    const held = barred !== null && this.stoppedShort(at, { x: at.x + Math.sin(heading), z: at.z + Math.cos(heading) }, barred);
+    const walking = !waiting && !cowering && !held && walkAlong(group.walker, this.route, speed, WAIT, dt);
     for (const m of group.members) {
       if (!m.body.alive) continue;
-      const moving = this.follow(group, m, speed, dt) || walking;
+      const waits = barred !== null && this.stoppedShort(m.body.position, this.slot(group, m), barred);
+      const moving = !waits && (this.follow(group, m, speed, dt) || walking);
       m.body.animate(!moving ? 'idle' : group.panic > 0 ? 'run' : 'walk');
     }
+  }
+
+  /** The next metre from `from` toward `to` is not to be taken. */
+  private stoppedShort(from: P2, to: P2, barred: Barred): boolean {
+    return distanceXZ(from, to) > BEHIND && barred(from, stepToward(from, to, 1));
   }
 
   private slot(group: Group, m: Group['members'][number]): P2 {

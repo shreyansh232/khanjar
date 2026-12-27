@@ -92,6 +92,12 @@ export interface Character {
   matchSpeed(metersPerSecond: number): void;
   /** Puts a sack on his right shoulder, swung up from `from` on the ground when given, or takes it off him. */
   shoulder(carrying: boolean, from?: Vector3): void;
+  /** Bends to set the sack on his shoulder down at his right side; it is the caller's to take it off him after. */
+  lowerLoad(): void;
+  /** Where the sack on his shoulder is in the world, into `out`; false when he has none. */
+  loadAt(out: Vector3): boolean;
+  /** His left hand put out to `at`, palm forward, or holding a paper whose face looks along `paper`; null: it goes back. */
+  holdOut(at: { x: number; y: number; z: number } | null, paper?: { x: number; y: number; z: number }): void;
   /** Pins hands/feet to world points on top of the animation (null releases them). */
   setLimbTargets(targets: LimbTargets | null): void;
   /**
@@ -167,6 +173,9 @@ export interface PlayerAction {
 /** `sneak` is creeping, still or on the move. */
 export type Gait = 'idle' | 'walk' | 'run' | 'sneak';
 
+/** A view set up for a moment: where the lens stands and what it looks at. */
+export interface Shot { readonly eye: Vector3; readonly at: Vector3 }
+
 export interface Player {
   readonly character: Character;
   /** Feet position, world space. */
@@ -207,8 +216,13 @@ export interface Player {
    * smoothing lag (call when a cutscene hands control back).
    */
   resetCamera(): void;
-  /** The view turns for `seconds` to `at`, or to him from one side; the keys stay as they are, and the mouse ends it. */
-  glance(seconds: number, at?: Vector3): void;
+  /**
+   * The view turns for `seconds` to `at`, or to him from one side, or as `shot` has it; the keys stay as they are, and
+   * the mouse ends it.
+   */
+  glance(seconds: number, at?: Vector3, shot?: Shot): void;
+  /** Whom he attends to: he turns to face him and looks at him, whatever the keys and the camera do. */
+  attending: Vector3 | null;
   /** Tells the camera a little more of the scenery round him: call every frame, on the title and in cutscenes too. */
   readScenery(dt: number): void;
   update(dt: number): void;

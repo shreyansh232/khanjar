@@ -104,6 +104,14 @@
   background: var(--lapis); border: 1px solid var(--gold-bright); padding: 2px 12px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
 }
 
+/* What is amiss under a load, and the time left to put it right running out under it. */
+.kh-warning {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 300px; box-sizing: border-box; padding: 6px 22px 8px;
+  text-align: center; font-family: var(--caps); font-size: 22px; letter-spacing: 0.06em; color: var(--paper);
+  background: var(--vermilion); border: 2px solid var(--gold-bright); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.kh-warning i { display: block; height: 5px; align-self: flex-start; background: var(--paper); }
+
 .kh-porter-hint {
   max-width: min(520px, 60vw); padding: 2px 16px 3px; text-align: center; font-size: 17px; line-height: 1.3; color: var(--paper);
   background: rgba(18, 12, 8, 0.72);
@@ -252,5 +260,6 @@
   .kh-objective { max-width: min(300px, calc(100vw - 210px)); }
   .kh-gaze { left: auto; right: 16px; top: 166px; transform: none; width: 141px; }
   .kh-gaze-bar { width: 128px; }
+  .kh-warning { min-width: 0; width: 100%; padding: 4px 6px 6px; font-size: 15px; }
   .kh-toast { top: auto; bottom: 27%; max-width: 86vw; width: max-content; }
 }

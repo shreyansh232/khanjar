@@ -3,10 +3,12 @@
 // The rules themselves are porterRules.ts; the sacks, load.ts.
 import { distanceXZ } from '../ai/geometry';
 import type { Guard } from '../ai/guards';
+import type { Barred } from '../ai/porters';
 import { events } from '../core/events';
 import type { GameContext, MissionState, Player } from '../core/types';
 import { inputDirection } from '../player/locomotion';
 import { FORT_PLAN } from '../world/fortPlan';
+import { GateMoment } from './gateMoment';
 import type { Interaction } from './interactions';
 import { Load, type LoadState } from './load';
 import type { Step } from './objectives';
@@ -24,14 +26,14 @@ const SAME_FLOOR = 2;
 /** What is under the porter's badge is said this long after he takes a sack up, s. */
 const HINT_SECONDS = 14;
 const HINT = 'Walk. Running, jumping, climbing or a fight drops it. E puts it down.';
-const BADGES: Record<Porter, string> = {
-  porter: 'Porter', straying: 'Porter · keep with the others', crowding: 'Porter · give him room', found: 'Not taken for a porter',
-};
+/** What he is told while there is still time to put it right. */
+const WARNINGS = { straying: 'Keep to the porters’ way.', crowding: 'Too near the guard.' } as const;
 
 export interface LoadCard {
-  readonly badge: string;
-  /** Something is amiss. */
-  readonly alarm: boolean;
+  /** He passes for a porter as he stands. */
+  readonly porter: boolean;
+  /** What is amiss, and the share left of the time to put it right (null: none is running). */
+  readonly warning: { readonly text: string; readonly left: number | null } | null;
   readonly hint: string | null;
 }
 
@@ -51,6 +53,9 @@ export class Portering {
   private readonly load: Load;
   private readonly gate = new GateTalk();
   private readonly disguise = new Disguise();
+  private readonly moment: GateMoment;
+  /** The warning that is up. */
+  private warned: string | null = null;
   private porter: Porter = 'porter';
   /** He came in by the gate under a load: inside, that is what makes him a porter. */
   private byGate = false;
@@ -64,6 +69,7 @@ export class Portering {
 
   constructor(private readonly deps: PorteringDeps) {
     this.load = new Load(deps.ctx.scene, deps.ctx.collision, deps.player);
+    this.moment = new GateMoment(deps.player, deps.sentry, deps.ctx.collision);
     events.on('playerHurt', () => { this.hurt = true; });
   }
 
@@ -75,13 +81,17 @@ export class Portering {
 
   get card(): LoadCard | null {
     if (!this.load.carried) return null;
-    const at = this.deps.player.position;
-    const hint = this.hintFor > 0 ? HINT : null;
-    if (!insideWalls(at)) return { badge: BADGES.porter, alarm: false, hint };
-    if (inPalace(at)) return { badge: 'No porter comes in here', alarm: true, hint };
-    if (!this.byGate) return { badge: 'No porter came in this way', alarm: true, hint };
-    return { badge: BADGES[this.porter], alarm: this.porter !== 'porter', hint };
+    const warning = this.warning();
+    const hint = this.hintFor > 0 && !warning && !this.gate.holding ? HINT : null;
+    return { porter: !warning || warning.left !== null, warning, hint };
   }
+
+  /** Under a sack no blade answers to E, nor shows a ring round anyone; a click still strikes. */
+  get bladeAway(): boolean { return this.load.carried && !this.deps.ctx.input.wasPressed('Mouse0'); }
+  /** The sentry is reading the pass, and the view is on the two of them. */
+  get staged(): boolean { return this.moment.staged; }
+  /** How porters keep off while he walks up to the sentry and is read. */
+  get keepClear(): Barred | null { return this.moment.keepClear; }
 
   /** True when `guard` sees nothing in him to look at twice. */
   passes(guard: Guard): boolean {
@@ -104,6 +114,7 @@ export class Portering {
     this.cross();
     this.watchGate(dt, state);
     this.judge(dt);
+    this.sound();
     this.deps.player.pace = this.load.carried || this.load.busy ? this.pace() : null;
   }
 
@@ -115,20 +126,21 @@ export class Portering {
     const { input } = this.deps.ctx;
     if (busy || !this.load.carried || !input.wasPressed('KeyE')) return;
     input.consume('KeyE');
-    if (!this.gate.holding) this.load.drop();
+    if (!this.gate.holding) this.load.putDown();
   }
 
   reset(): void {
     this.load.reset();
     this.gate.reset();
+    this.moment.reset();
     this.disguise.reset();
+    this.warned = null;
     this.porter = 'porter';
     this.byGate = this.beenIn = this.passing = this.hurt = false;
     this.wasInside = insideWalls(this.deps.player.position);
     this.aloft = 0;
     this.hintFor = HINT_SECONDS;
     this.deps.player.pace = null;
-    this.deps.sentry.address(null);
   }
 
   snapshot(): PorteringState {
@@ -167,11 +179,29 @@ export class Portering {
     const { player, sentry } = this.deps;
     if (state !== 'stalk' || this.beenIn || !sentry.idle) {
       this.gate.reset();
-      sentry.address(null);
+      this.moment.reset();
       return;
     }
     if (this.gate.update(dt, gateSpot(player.position), this.load.carried) === 'alarm') sentry.alert(player.position);
-    sentry.address(this.gate.holding || this.gate.waiting || this.gate.line !== null ? player.position : null);
+    this.moment.update(dt, this.gate, this.load.carried);
+  }
+
+  /** What is amiss under the sack, if anything. */
+  private warning(): LoadCard['warning'] {
+    const at = this.deps.player.position;
+    if (!this.load.carried || !insideWalls(at)) return null;
+    if (inPalace(at)) return { text: 'No porter comes in here.', left: null };
+    if (!this.byGate) return { text: 'No porter came in this way.', left: null };
+    if (this.porter === 'porter') return null;
+    if (this.porter === 'found') return { text: 'Not taken for a porter.', left: null };
+    return { text: WARNINGS[this.porter], left: this.disguise.left };
+  }
+
+  /** A guard clears his throat as a warning comes up. */
+  private sound(): void {
+    const text = this.warning()?.text ?? null;
+    if (text && text !== this.warned) events.emit('sceneCue', { sound: 'guard_hmm', at: this.deps.player.position });
+    this.warned = text;
   }
 
   /** Whether he passes this frame: under a load on the maidan always, inside only as a porter keeps. */
@@ -199,6 +229,8 @@ export class Portering {
 
   /** The porters' pace; stopped by the sentry, no step past him, though he may back away. */
   private pace(): number {
+    // Setting it down, he stands.
+    if (this.load.busy) return 0;
     if (!this.gate.holding) return CARRY_SPEED;
     const { player, ctx: { input } } = this.deps;
     const { forward, strafe } = input.moveAxes();

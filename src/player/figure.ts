@@ -27,6 +27,8 @@ export class PlayerFigure {
   private held: ActionStep['limbs'];
   /** A move of his has a hand on stone. */
   gripping = false;
+  /** What holds his eyes, whatever the camera does. */
+  eyes: Vector3 | null = null;
 
   constructor(private readonly ctx: GameContext, private readonly body: PlayerBody) {
     this.character = ctx.characters.create('player', 0);
@@ -110,9 +112,13 @@ export class PlayerFigure {
     root.rotation.set(0, this.body.yaw, 0);
   }
 
-  /** Eyes on the enemy he fights, else on what the player is looking at; running, on where he runs. */
+  /** Eyes on what holds them, else on the enemy he fights, else on what the player is looking at; running, on where he runs. */
   private look(stance: Stance | null, running: boolean): void {
     const { position } = this.body;
+    if (this.eyes) {
+      this.character.lookAt(this.eyes);
+      return;
+    }
     if (stance?.face) {
       this.character.lookAt(GAZE.set(stance.face.x, position.y + ENEMY_FACE, stance.face.z));
       return;

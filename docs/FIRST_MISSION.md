@@ -216,3 +216,31 @@ Code: `ai/runner.ts` (his pace and jumps), `game/chase.ts`, `game/bearDown.ts` (
 - **The high roof** (step 1): standing on it, the objective is to let the pigeon go and the mark is on its basket. He may still walk on without it.
 - **Dying in it** goes on from the middle of the yard, with his cry again.
 - **Warned**: two more men in the audience hall, and the fort's sentries read a stranger a third faster. The way of the letter (10b) is slice D's to close.
+
+## Built: slice C (2026-12-27)
+Step 6: `game/porterRules.ts` (pure: the sentry's talk, who passes), `game/portering.ts`, `game/load.ts`, `game/gateMoment.ts` (the talk as it is seen),
+`characters/shouldered.ts`, `characters/sack.ts`, `characters/handOut.ts`. Where the build differs from step 6, or decides what it does not say:
+- **E** sets the load down. Under a load E is never a blade and no ring is drawn; a click still strikes, and the load falls.
+- **The sentry** sees a loaded man from 7 m, walks into his way and stops him in the mouth of the gate. The talk lasts 8 s, with a second of nothing before the
+  last line. The view comes down beside the two; a move of the mouse takes it back. Walking off breaks it off, and it begins afresh.
+- **Without a load** he is told "Keep back.", has 3 s to turn round, then the alarm. The north sentry stands at the jamb now: both used to walk beats well off
+  the road, and a man in the crowd went in past them.
+- **Inside**, warned at 3.5 m off the porters' way and 2.5 m from a guard ("Keep to the porters' way." / "Too near the guard.", with a bar); found out after 2 s
+  past 5 m or within 1.5 m, and found he stays until clear of both warnings. In the palace, or having come in any other way, he is no porter.
+
+### To test at the end
+No browser suite has been written or run for step 6 (there is no `e2e/load.e2e.mjs`). One case a line: what to do, what must happen.
+- Take a load on the maidan and walk in behind the porters: the sentry steps into the way, "Pass.", the paper is held up, the other two lines, "Go on.", no porter crosses the picture, step 7 begins.
+- The same with no porter near, and again stopped at the far left and far right of the gate: stopped the same, both men in the picture, the lens in no wall.
+- Move the mouse during the talk: the view is his at once and the talk goes on.
+- Walk backwards out of the talk: it breaks off and the view comes back; come again: it begins afresh.
+- Press E during the talk: nothing happens. Click on the sentry: a strike, the load falls, the alarm.
+- Before the gate drop the load by E, running, jumping and climbing, and take it or another again: the mark points to a sack, then to the gate.
+- Walk to the gate without a load: "Keep back."; turn round in time: nothing; walk on: the alarm.
+- Inside under a load, leave the porters' way, then stand in a guard's path: warning, bar and cough; go back in time: it clears; stay: "Not taken for a porter." and "Restricted".
+- Come in over the wall, by the drain and by the postern with the step open: the step ends, and a load taken there hides nobody.
+- Chase the runner and let him through, then go in by the gate: the pass still serves; the sentries are quicker to know a stranger.
+- Die under a load, before and after the gate: he goes on from the checkpoint with the load up and every sack in its place.
+- Look at him under the load from all sides, standing and walking: the hand is on the cloth and nothing cuts in; E sets it down with a dip.
+- Old suites to bring up to date: `flow` (the step `enter` now asks for a load), `mission` (the gate sentry found by `x > -72` now stands at -72.6; anyone walking
+  in without a load is stopped), `fort` (its walk through the gate has no load and raises the alarm; it expects both gate sentries to pace).

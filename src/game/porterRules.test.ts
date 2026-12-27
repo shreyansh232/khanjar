@@ -33,6 +33,24 @@ describe('a man under a load, inside', () => {
     }
   });
 
+  it('names what is running his time out, and says how much of it is left', () => {
+    const disguise = new Disguise();
+    expect(disguise.update(DT, PORTER.fromWay + 1, PORTER.warnGuard - 0.1)).toBe('straying');
+    keep(PORTER.grace / 2, () => disguise.update(DT, PORTER.fromWay + 1, FAR));
+    expect(disguise.left).toBeGreaterThan(0.3);
+    expect(disguise.left).toBeLessThan(0.6);
+    disguise.update(DT, 0, FAR);
+    expect(disguise.left).toBe(1);
+  });
+
+  it('once found out stays so until he is clear of the warnings', () => {
+    const disguise = new Disguise();
+    keep(PORTER.grace + 0.3, () => disguise.update(DT, 0, PORTER.fromGuard - 0.2));
+    expect(disguise.update(DT, 0, PORTER.fromGuard + 0.2)).toBe('found');
+    expect(disguise.update(DT, PORTER.warnWay + 0.1, FAR)).toBe('found');
+    expect(disguise.update(DT, 0, PORTER.warnGuard)).toBe('porter');
+  });
+
   it('does not add up two short strayings', () => {
     const disguise = new Disguise();
     keep(1.5, () => disguise.update(DT, PORTER.fromWay + 1, FAR));
@@ -79,6 +97,27 @@ describe('the sentry and a porter', () => {
     expect([talk.holding, talk.passed]).toEqual([false, true]);
   });
 
+  it('puts his hand out first, is then shown the pass, looks down to read it and up again', () => {
+    const { talk, stand } = sentry();
+    const moment = (seconds: number) => {
+      stand(seconds, 'mouth', true);
+      return talk.beat;
+    };
+    expect(moment(0.5)).toEqual({ halt: true, offer: false, eyes: 'face' });
+    expect(moment(1.5)).toEqual({ halt: true, offer: true, eyes: 'face' });
+    expect(moment(2)).toEqual({ halt: false, offer: true, eyes: 'pass' });
+    expect(moment(3)).toEqual({ halt: false, offer: true, eyes: 'face' });
+    expect(moment(2)).toBeNull();
+  });
+
+  it('keeps a breath in which nothing is said before the last line', () => {
+    const { talk, stand } = sentry();
+    stand(6.1, 'mouth', true);
+    expect([talk.line, talk.holding]).toEqual([null, true]);
+    stand(1, 'mouth', true);
+    expect(talk.line).toBe(PASS_TALK[2].text);
+  });
+
   it('is left mid-sentence by a man who walks off, and begins again when he comes back', () => {
     const { talk, said, stand } = sentry();
     stand(3, 'mouth', true);
@@ -90,7 +129,7 @@ describe('the sentry and a porter', () => {
 
   it('does not trouble a man he has passed while the load is on him, and forgets it once it is off', () => {
     const { talk, said, stand } = sentry();
-    stand(8, 'mouth', true);
+    stand(9, 'mouth', true);
     said.length = 0;
     stand(3, 'passage', true);
     expect([talk.holding, talk.passed]).toEqual([false, true]);

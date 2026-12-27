@@ -146,8 +146,8 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);
   const combat = new Combat(ctx, player, {
     combatants: guards,
-    victims: () => [...(target.present ? [target] : []), ...guards, ...crowd.living, ...porters.living, munshi, trail.kesho.body, ...(chase.victim ? [chase.victim] : [])]
-      .filter((v) => v.alive && !(trail.sparing && v === trail.kesho.body) && !chase.spares(v)),
+    victims: () => (portering.bladeAway ? [] : [...(target.present ? [target] : []), ...guards, ...crowd.living, ...porters.living, munshi, trail.kesho.body, ...(chase.victim ? [chase.victim] : [])]
+      .filter((v) => v.alive && !(trail.sparing && v === trail.kesho.body) && !chase.spares(v))),
     kindOf: (v: Victim) => (v === target ? 'target' : guards.includes(v as never) ? 'guard' : 'civilian'),
     onKill: (v: Victim) => {
       if (v === target) targetDown();
@@ -278,7 +278,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       { position: player.position, space: PLAYER_SPACE },
       { position: kesho, space: BODY_SPACE },
       ...guards.filter((g) => g.alive).map((g) => ({ position: g.position, space: BODY_SPACE })),
-    ]);
+    ], portering.keepClear);
     prisoners.update(dt);
     doors.update(dt);
     const rateScale = suspicionScale(restricted);
@@ -306,9 +306,9 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const places = flow.marks(); // what he knows of a place names it better than finding it did
     const known = places.filter((m) => !found.some((f) => f.id === m.id));
     overlay.update(realDt, {
-      state, objective: flow.objective, goal: flow.goal, doubters, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
+      state, objective: flow.objective, goal: portering.staged ? null : flow.goal, doubters, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
       creeping: player.gait === 'sneak',
-      marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
+      marks: portering.staged ? [] : [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
       detection: suspicion(), strikeReady: isLive(state) && bladeFree() && combat.strikeReady(),
       action: trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card,
     });

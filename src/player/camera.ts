@@ -1,6 +1,6 @@
 // Third-person spring-arm camera: mouse orbit, shoulder offset, smoothing, pull-in when something blocks the arm,
 // and a wider framing in a fight that keeps the threats in view. Where the lens may go is worked out in lensPath.ts.
-import { type PerspectiveCamera, Vector3 } from 'three';
+import { Matrix4, type PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import type { Collider } from '../core/collision';
 import type { Input } from '../core/input';
 import { settings } from '../core/settings';
@@ -8,6 +8,7 @@ import { CAMERA } from './cameraTuning';
 import { DUEL_VIEW, DuelView } from './duelView';
 import type { LensGrid } from './lensGrid';
 import { type ArmChoice, LensPath, PLAIN_ARM, type WallPlane } from './lensPath';
+import type { Shot } from '../core/types';
 import { smoothing, turnToward, wrapAngle, yawOf } from './locomotion';
 
 export { CAMERA } from './cameraTuning';
@@ -38,6 +39,7 @@ const LENS = new Vector3();
 const VIEW = new Vector3();
 const AIM = new Vector3();
 const OFF = new Vector3();
+const LOOKING = new Matrix4();
 
 export class SpringArmCamera {
   yaw: number;
@@ -60,6 +62,11 @@ export class SpringArmCamera {
   /** A glance: seconds left of it and what it watches (nothing: the man from his side). */
   private glanceFor = 0;
   private glanceAt: Vector3 | null = null;
+  /** A shot set up for the glance: where the lens goes, how it is turned, and how far it has gone over to it, 0..1. */
+  private framing = false;
+  private readonly shotEye = new Vector3();
+  private readonly shotTurn = new Quaternion();
+  private framed = 0;
   /** How far round the glance has brought the view, rad, and how far up off him the eyes have gone, 0..1. */
   private aside = 0;
   private up = 0;
@@ -103,19 +110,25 @@ export class SpringArmCamera {
   }
 
   /**
-   * Turns for `seconds` to watch `at`, or without it to see him from one side, then back. A move of the mouse ends it,
-   * and the keys go by `yaw` all along.
+   * Turns for `seconds` to watch `at`, or goes to stand as `shot` has it, or without either sees him from one side, then
+   * comes back. A move of the mouse ends it, and the keys go by `yaw` all along.
    */
-  glance(seconds: number, at: Vector3 | null = null): void {
+  glance(seconds: number, at: Vector3 | null = null, shot: Shot | null = null): void {
     this.glanceFor = seconds;
     this.glanceAt = at;
+    this.framing = shot !== null;
+    if (shot) {
+      this.shotEye.copy(shot.eye);
+      this.shotTurn.setFromRotationMatrix(LOOKING.lookAt(shot.eye, shot.at, this.camera.up));
+    }
     this.takenBack = false;
   }
 
   /** Jumps straight to the target with no smoothing (spawn, teleport). */
   snap(feet: Vector3): void {
-    this.glanceFor = this.aside = this.up = 0;
+    this.glanceFor = this.aside = this.up = this.framed = 0;
     this.glanceAt = null;
+    this.framing = false;
     this.feet.copy(feet);
     this.pivot.copy(feet).setY(feet.y + CAMERA.pivotHeight);
     this.lean.set(0, 0, 0);
@@ -156,6 +169,16 @@ export class SpringArmCamera {
     if (wall) this.standOff();
     this.unseenFor = this.path.chestHidden(this.camera.position) ? this.unseenFor + dt : 0;
     this.path.unseen(this.unseenFor);
+    this.frame(dt);
+  }
+
+  /** Takes the lens over to a shot that is set up, and back to the arm's end after it. */
+  private frame(dt: number): void {
+    const to = this.framing && this.glanceFor > 0 ? 1 : 0;
+    this.framed += (to - this.framed) * smoothing(this.takenBack ? CAMERA.takeBackRate : CAMERA.asideRate, dt);
+    if (this.framed < 1e-3) return;
+    this.camera.position.lerp(this.shotEye, this.framed);
+    this.camera.quaternion.slerp(this.shotTurn, this.framed);
   }
 
   /** Share of the arm that would be free, with him in sight, if the view looked along `yaw`. */
@@ -195,7 +218,7 @@ export class SpringArmCamera {
   private turnToGlance(dt: number): void {
     this.glanceFor = Math.max(0, this.glanceFor - dt);
     const at = this.glanceFor > 0 ? this.glanceAt : null;
-    let round = this.glanceFor > 0 ? CAMERA.aside : 0;
+    let round = this.glanceFor > 0 && !this.framing ? CAMERA.aside : 0;
     if (at) round = wrapAngle(yawOf(at.x - this.pivot.x, at.z - this.pivot.z) - (this.view - this.aside));
     const blend = smoothing(this.takenBack ? CAMERA.takeBackRate : CAMERA.asideRate, dt);
     this.aside += (round - this.aside) * blend;

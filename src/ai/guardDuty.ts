@@ -2,10 +2,11 @@
 // runs the player down, stands off from one he cannot reach, and searches. Perception and weapons are the
 // guard's own (guards.ts).
 import type { CollisionWorld } from '../core/collision';
+import type { Point } from '../core/events';
 import type { Vec2 } from '../world/layout';
 import type { Body } from './body';
 import { FiringSpot } from './firingSpot';
-import { closestOnRoute, headingTo, type P2 } from './geometry';
+import { closestOnRoute, distanceXZ, headingTo, type P2 } from './geometry';
 import { GUARD_TUNING } from './guardBrain';
 import type { NavPoint } from './navGrid';
 import { RouteCursor } from './path';
@@ -34,11 +35,19 @@ export interface Beat {
   readonly posse: Posse;
 }
 
+/** Somebody he has stopped on his round: whom he faces, where he steps to, what he looks at, where his free hand is held. */
+export interface Address {
+  readonly face: P2;
+  readonly stand?: P2;
+  readonly eyes?: Point;
+  readonly hand?: Point | null;
+}
+
 export class GuardDuty {
   /** Set while the player is somewhere this guard cannot walk to. */
   readonly standoff: Standoff;
   /** The man he has stopped on his round to speak to. */
-  addressed: P2 | null = null;
+  addressed: Address | null = null;
   /** Wall archers only: where to shoot from. */
   private readonly firing: FiringSpot;
   private readonly route: RouteCursor;
@@ -88,11 +97,7 @@ export class GuardDuty {
     this.lookTime = 0;
     this.standoff.lift();
     this.firing.release();
-    if (this.addressed) {
-      this.body.animate('idle');
-      this.body.turnTo(headingTo(this.body.position, this.addressed), dt);
-      return;
-    }
+    if (this.addressed) return this.attend(this.addressed, dt);
     if (this.lured(dt)) return;
     const { postFacing } = this.beat;
     const there = this.walk({ ...this.route.point, y: this.beat.level }, WALK_SPEED, dt);
@@ -105,6 +110,14 @@ export class GuardDuty {
     } else {
       this.body.animate('walk');
     }
+  }
+
+  /** Facing the man, stepping first to where he has to stand. */
+  private attend({ face, stand }: Address, dt: number): void {
+    const stepping = !!stand && distanceXZ(this.body.position, stand) > 0.1;
+    if (stepping) this.body.dash(this.collision, stand, WALK_SPEED, dt, face);
+    else this.body.turnTo(headingTo(this.body.position, face), dt);
+    this.body.animate(stepping ? 'walk' : 'idle');
   }
 
   /** Runs for where the player was last seen. */

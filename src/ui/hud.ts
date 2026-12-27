@@ -24,8 +24,11 @@ export interface HudModel {
   action: string | null;
   /** Optional objectives finished so far, listed under the contract. */
   notes: readonly string[];
-  /** Under a porter's load: how he passes (`alarm`: something is amiss), and for a while what drops it. */
-  load: { badge: string; alarm: boolean; hint: string | null } | null;
+  /**
+   * Under a porter's load: whether he passes, what is amiss (with the share left of the time to put it right), and for a
+   * while what drops it.
+   */
+  load: { porter: boolean; warning: { text: string; left: number | null } | null; hint: string | null } | null;
   /** The controller was used last: prompts show its buttons. */
   pad: boolean;
 }
@@ -73,8 +76,11 @@ export class Hud {
   private readonly blended = element('div', 'kh-badge kh-hidden', 'Blended');
   private readonly creeping = element('div', 'kh-badge kh-hidden', 'Creeping · harder to see');
   private readonly restricted = element('div', 'kh-badge kh-restricted kh-hidden', 'Restricted');
-  private readonly porter = element('div', 'kh-badge kh-porter kh-hidden');
+  private readonly porter = element('div', 'kh-badge kh-porter kh-hidden', 'Porter');
   private readonly porterHint = element('div', 'kh-porter-hint kh-hidden');
+  private readonly warning = element('div', 'kh-warning kh-hidden');
+  private readonly warningText = element('span', '');
+  private readonly warningTime = element('i', '');
   private readonly action = element('div', 'kh-prompt kh-action kh-hidden');
   private readonly toastEl = element('div', 'kh-toast kh-hidden');
   private readonly notes = element('ul', 'kh-notes');
@@ -98,7 +104,8 @@ export class Hud {
     card.append(this.objective, this.notes);
     const bar = element('div', 'kh-gaze-bar');
     bar.append(this.gazeFill);
-    this.gaze.append(this.gazeLabel, bar, this.blended, this.creeping, this.restricted, this.porter, this.porterHint);
+    this.warning.append(this.warningText, this.warningTime);
+    this.gaze.append(this.gazeLabel, bar, this.blended, this.creeping, this.restricted, this.porter, this.porterHint, this.warning);
     const vigourBar = element('div', 'kh-vigour-bar');
     vigourBar.append(this.vigourFill);
     for (let i = 0; i < RANGED.knife.max; i++) this.pips.push(element('i', 'kh-pip'));
@@ -150,17 +157,24 @@ export class Hud {
   }
 
   private updateLoad(load: HudModel['load']): void {
-    const badge = load?.badge ?? '';
-    if (this.changed('porter', badge)) {
-      this.porter.classList.toggle('kh-hidden', !load);
-      this.porter.textContent = badge;
-    }
-    const alarm = load?.alarm ?? false;
-    if (this.changed('porterAlarm', alarm)) this.porter.classList.toggle('kh-restricted', alarm);
+    const porter = load?.porter ?? false;
+    if (this.changed('porter', porter)) this.porter.classList.toggle('kh-hidden', !porter);
     const hint = load?.hint ?? '';
     if (this.changed('porterHint', hint)) {
       this.porterHint.classList.toggle('kh-hidden', !hint);
       this.porterHint.textContent = hint;
+    }
+    const warning = load?.warning ?? null;
+    const text = warning?.text ?? '';
+    if (this.changed('warning', text)) {
+      this.warning.classList.toggle('kh-hidden', !text);
+      this.warningText.textContent = text;
+    }
+    const left = warning?.left ?? null;
+    const width = left === null ? '' : `${Math.round(left * 100)}%`;
+    if (this.changed('warningTime', width)) {
+      this.warningTime.classList.toggle('kh-hidden', !width);
+      this.warningTime.style.width = width;
     }
   }
 

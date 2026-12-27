@@ -15,7 +15,7 @@ import { REPORT_WITHIN_SECONDS, type Watchman } from './corpses';
 import { chestHeight, detectionRate, inViewCone, sightRamp } from './detection';
 import { headingTo, type P2, wrapAngle } from './geometry';
 import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
-import { GuardDuty } from './guardDuty';
+import { type Address, GuardDuty } from './guardDuty';
 import type { Goal } from './pathSearch';
 import { Posse } from './standoff';
 import type { Trail } from './trail';
@@ -160,8 +160,11 @@ export class Guard implements GuardView, Combatant, Watchman {
     this.duty.lure(at, seconds);
   }
 
-  /** Stops on his round and turns to `to` for as long as it is given. */
-  address(to: P2 | null): void { this.duty.addressed = to; }
+  /** Stops on his round to attend to someone for as long as it is given. */
+  address(to: Address | null): void {
+    this.duty.addressed = to;
+    this.body.character.holdOut(to?.hand ?? null);
+  }
 
   /** Walks over to a body he has made out. */
   investigate(body: Vector3): void {
@@ -230,7 +233,7 @@ export class Guard implements GuardView, Combatant, Watchman {
     const archery = this.fighting || !this.archery ? 'idle' : this.archery.update(dt, sighting.player, this.hunting(sighting));
     if (!this.fighting && archery === 'idle') this.act(intent, dt);
     this.armory.show(this.grip());
-    this.body.character.lookAt(this.idle ? null : eyesOf(sighting.player));
+    this.body.character.lookAt(this.idle ? this.duty.addressed?.eyes ?? null : eyesOf(sighting.player));
     if (this.fighting) {
       this.unposed = dt;
       return;

@@ -14,6 +14,7 @@ import { Pose, Skeleton } from './motion/pose';
 import { Posture } from './motion/posture';
 import { Reel } from './motion/reel';
 import { partOf } from './parts';
+import { HandOut } from './handOut';
 import { LimbPins } from './pins';
 import { LOAD, Shouldered } from './shouldered';
 
@@ -71,6 +72,8 @@ export class AnimatedCharacter implements Character {
   private footfall: ((foot: 'left' | 'right', speed: number) => void) | null = null;
   /** The sack he carries, made the first time he takes one up. */
   private load: Shouldered | null = null;
+  /** His hand put out to someone, likewise. */
+  private offered: HandOut | null = null;
   /** Metres in one unit of his pose's pelvis position. */
   private readonly unit: number;
 
@@ -104,6 +107,19 @@ export class AnimatedCharacter implements Character {
   shoulder(carrying: boolean, from?: Vector3): void {
     if (!carrying && !this.load) return;
     (this.load ??= new Shouldered(this.root)).set(carrying, from);
+  }
+
+  lowerLoad(): void {
+    this.load?.lower();
+  }
+
+  loadAt(out: Vector3): boolean {
+    return this.load?.at(out) ?? false;
+  }
+
+  holdOut(at: { x: number; y: number; z: number } | null, paper?: { x: number; y: number; z: number }): void {
+    if (!at && !this.offered) return;
+    (this.offered ??= new HandOut(this.root)).set(at, paper);
   }
 
   setLimbTargets(targets: LimbTargets | null): void {
@@ -187,7 +203,8 @@ export class AnimatedCharacter implements Character {
     if (this.ground && this.feet) this.feet.plant(dt, this.ground, this.solid, this.beforePosture(), standing, this.speed, this.lunging, animator.fighting);
     this.lunging = null;
     this.pins.apply(dt, animator.atEase, animator.striding);
-    this.load?.apply(dt);
+    this.load?.apply(dt, this.speed);
+    this.offered?.apply(dt);
     if (this.ground && DEATHS.has(animator.name)) this.collapse.watch(dt, root, this.ground, this.solid);
   }
 
