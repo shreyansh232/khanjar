@@ -216,3 +216,59 @@ Code: `ai/runner.ts` (his pace and jumps), `game/chase.ts`, `game/bearDown.ts` (
 - **The high roof** (step 1): standing on it, the objective is to let the pigeon go and the mark is on its basket. He may still walk on without it.
 - **Dying in it** goes on from the middle of the yard, with his cry again.
 - **Warned**: two more men in the audience hall, and the fort's sentries read a stranger a third faster. The way of the letter (10b) is slice D's to close.
+
+## Built: step 7
+Code: `ai/hearing.ts`, `ai/errand.ts` (a guard going to look, or standing where the level has him), `game/ward.ts` (what holds it
+together), `game/wellTalk.ts`, `game/sacksFind.ts`, `game/magazine.ts`, `game/noises.ts`, `game/hiding.ts`, `game/carrying.ts`,
+`game/speech.ts`, `ui/noiseRing.ts`. The spoken lines are section 7 of the lead's later rewrite, not the older ones above.
+Where the build differs from step 7, or decides what it does not say:
+- **The step** `cart` sits between `enter` and `palace`: inside the walls with the sacks unseen. Seen, it is `palace`; in the palace
+  first, it is `strike` and the sacks stay to be looked into. The mark goes to the magazine door, then to the sacks.
+- **The find** holds Arman 7.2 s: down on his heels, a hand in the sack, "Salt …", the hand to his mouth, 1.7 s with nothing on screen,
+  the second line, and he is up as the third begins. The view comes round to his side. A fight cuts it off; the sacks count as seen.
+  The old toast ("Saltpetre, sack upon sack") is gone.
+- **The word**: `word` is true as "Marble." is said within 18 m of him; a toast says he has it. The two begin when he is within 15 m; the
+  relief walks up and is challenged. Missed, they say it once more when he comes near again, and never a third time. After it the
+  man who had the watch goes on his round and the relief stays, looking south. A checkpoint keeps the word, and he never forgets it
+  within an attempt.
+- **Hearing**: running 7 m, a knife on stone or wall 6 m, a landing 5 m (10 m from a hard one), the whistle 16 m, all halved by anything
+  solid between. Walking and creeping are silent, so the stealth kills, the havildar's key and the strike play as before. The two
+  nearest go. Only the fort's men on foot hear: not the streets' watch, the sentry at the gate, the bowmen, or the two while they talk.
+  A man turns (0.9 s), walks there, looks about (3.5 s) and goes back. He stays "unaware" all the while: he can be struck unseen.
+- **Whistle**: X (D-pad left), in any state but dead, hidden in straw too.
+- **Three men in the magazine**, new figures: two walk east and west across it, one sits on his heels by the table. They are the
+  garrison's (22 guards now). The two at the well are the men of the two rounds that already passed it.
+- **Straw**: five heaps (two new: one outside the magazine's east wall, one in its south-west corner) and the hay cart by the gate yard.
+  E gets in, E or a step gets out. Men who had him in sight within 14 m as he got in still see him; nobody else can. A man who comes
+  within reach unawares is offered as "Take him" and is struck as Arman comes out. Not with a porter's sack on his shoulder.
+- **The dead**: E beside a body takes it by the shoulders; he goes backwards at 0.75 m/s; E puts it down, and by a heap puts it in,
+  where it is never found. Fort's men only (not the bazaar's, not civilians).
+- **A living man within 2.4 m** comes before straw and body: E is for him.
+
+### To test at the end
+- Come in by the gate with a load, walk west: the two at the well talk, four lines; "You have the word for tonight" after "Marble.".
+- Run past the well before the talk is over, out of earshot by "Marble.": no word; come back: they say it once more; miss it again: never.
+- Kill or alarm one of the two mid-talk: the talk stops; alarmed only, it starts over once both are back at their places.
+- Walk the road into the magazine with no load: the walkers and the sitter see a stranger there as anywhere in the fort.
+- Stay unseen: get past the two walkers to the north wall, E "Look in the sacks": the scene plays once, the objective turns to the second wall.
+- Be seen while kneeling: the fight breaks it off; no lines left hanging; the step is done.
+- Press F while kneeling: he comes up to block; the lines run on.
+- Open the sacks before hearing the word, then pass the well: the word can still be learned.
+- Go to the palace first: step "strike"; go back: the sacks can still be opened.
+- Die at the sacks, or after them, and go on from the checkpoint: sacks still seen, no second scene, the word still had.
+- Restart: sacks unopened, word forgotten, every man at his place.
+- Whistle near one guard, then near three: one or two come, plainly, look, and go back; "Who is there?" and "Nothing. I am too old for this.".
+- Whistle under a porter's sack: they come; near the porters' road they find only a porter.
+- Run behind a guard's back within 7 m: he turns and comes; walk the same way: nothing.
+- Throw a knife at a wall behind a sentry on a round: he goes to it.
+- Get into each of the six hiding places and out again, by E and by walking: never stuck in the straw or on top of it.
+- Get in while a guard is watching: he comes and fights; get in unseen with another hunting: he loses Arman.
+- Whistle from the straw, "Take him": one blow, silent; if it is offered and the blow misses, note where the man stood.
+- Die in the straw (a witness): Arman shows again after going on.
+- Drag a body to a heap, "Put him in the hay": gone, and no search rises for it; drag one into the open and leave it: it is found as before.
+- Be seen while dragging: the body drops, the fight is as usual.
+
+### Old suites to change
+- `flow.e2e.mjs` "coming in by the drain … the palace is next": the step inside the walls is `cart` now (the checkpoint's words are unchanged).
+- `mission.e2e.mjs`: the garrison is 22, the top of its 14–22. Its sacks check still holds (the deed is done at the press).
+- Blind guards still hear. A suite that runs or drops beside the fort's men with `setInvulnerable` may now draw them off their rounds.
