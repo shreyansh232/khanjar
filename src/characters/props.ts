@@ -1,7 +1,7 @@
 // Weapons people carry: spear, khanjar, talwar (sheathed and drawn). Geometry and materials are shared.
 // Every prop is built in its own frame: +Y runs along the blade or shaft,
 // and the origin is the grip.
-import { Group, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { ConeGeometry, Group, Mesh, MeshStandardMaterial, OctahedronGeometry, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { arm } from './arms';
 
@@ -84,3 +84,17 @@ export function drawnTalwarProp(length: number): Group {
 
 /** Where every blade leaves its hilt, m above the grip. */
 const BLADE_ROOT = 0.06;
+
+/** A kalgi: a gilt jewel at the front of the turban and three red heron's feathers standing from it. */
+export function plumeProp(): Group {
+  const jewel = shared('plume-jewel', () => new OctahedronGeometry(0.045));
+  const feather = shared('plume-feather', () => new ConeGeometry(0.035, 0.34, 6).translate(0, 0.17, 0));
+  const red = material(0xd0361c);
+  const g = new Group().add(part(jewel, material(0xf0c25a, 0.8, 0.35), 0, [1, 1.4, 0.6]));
+  for (const lean of [-0.3, 0, 0.3]) {
+    const one = part(feather, red, 0.03, [1, lean ? 0.75 : 1, 0.45]);
+    one.rotation.z = lean;
+    g.add(one);
+  }
+  return fuse(g);
+}

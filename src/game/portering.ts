@@ -80,6 +80,8 @@ export class Portering {
   /** E over a sack on the ground. */
   get interactions(): readonly Interaction[] { return this.load.interactions; }
   get carrying(): boolean { return this.load.carried; }
+  /** The sentry has read the pass to the end and let him by. */
+  get readAtGate(): boolean { return this.gate.heard; }
   /** What has just been said at the gate. */
   get saying(): { readonly who: string; readonly text: string } | null { return this.gate.line; }
 

@@ -31,7 +31,7 @@ export type StoryAnim = 'kneel' | 'talk';
 export type CombatAnim = 'guard' | 'block' | 'slash1' | 'slash2' | 'slash3' | 'jab' | 'cross' | 'heavy' | 'counter'
   | 'answer' | 'finisher' | 'shove' | 'hitChest' | 'hitHead' | 'knockback' | 'stagger' | 'dodge';
 /** `brute`, `agile` and `archer` are guard archetypes with their own look and fighting style. */
-export type CharacterRole = 'player' | 'civilian' | 'guard' | 'brute' | 'agile' | 'archer' | 'target';
+export type CharacterRole = 'player' | 'civilian' | 'guard' | 'brute' | 'captain' | 'agile' | 'archer' | 'target';
 
 /** Where a cut has to cross, in the world, and how far the arm is turned that way (0..1: all the way at contact). */
 export interface Cut { at: Vector3; weight: number }

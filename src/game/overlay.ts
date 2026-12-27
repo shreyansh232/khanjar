@@ -7,6 +7,7 @@ import { huntTrail } from '../ai/trail';
 import type { CombatView } from '../combat/director';
 import type { GameContext, MissionState, Player } from '../core/types';
 import { Hud } from '../ui/hud';
+import type { LostModel } from '../ui/lostMeter';
 import { type GuardMarkerModel, Markers } from '../ui/markers';
 import { type MapFrame, type MapMarker, Minimap } from '../ui/minimap';
 import { footprintsOf } from '../ui/minimapMath';
@@ -43,6 +44,8 @@ export interface OverlayModel {
   readonly notes: readonly string[];
   /** What he is under a load, or null. */
   readonly load: LoadCard | null;
+  /** How near he is to having lost the hunt, while there is one. */
+  readonly lost: LostModel | null;
 }
 
 export class Overlay {
@@ -75,7 +78,7 @@ export class Overlay {
       state: m.state, objective: m.objective, detection: m.detection, hunted: this.guards.some((g) => g.state === 'alert'),
       // A porter is a porter: neither blended nor on forbidden ground besides.
       blended: m.blended && !m.load, strikeReady: m.strikeReady, combat: this.combat, restricted: live && m.restricted && !m.load?.porter, action: m.action, notes: m.notes,
-      load: live ? m.load : null,
+      load: live ? m.load : null, lost: live ? m.lost : null,
       creeping: m.creeping,
       pad: this.ctx.input.usingPad,
     });

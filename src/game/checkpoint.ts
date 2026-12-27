@@ -1,6 +1,7 @@
 // Where a fallen man starts again: the last quiet moment worth keeping, with what he had done by then. Held in memory
 // only; a new visit starts at the beginning.
 import type { MissionState } from '../core/types';
+import type { CaptainState } from './captain';
 import { CHASE_FROM, COURT_DOOR } from './clerkRoad';
 import type { TrailState } from './clerkTrail';
 import type { DoubleState } from './double';
@@ -25,6 +26,8 @@ export interface Checkpoint extends DoubleState {
   readonly load: PorteringState;
   /** Whether he had heard the word for the inner gate. */
   readonly word: boolean;
+  /** Whether the captain of the gate lived, and where he was. */
+  readonly captain: CaptainState;
 }
 
 const LABELS: Partial<Record<StepId, string>> = {
@@ -43,7 +46,11 @@ const FIXED: Partial<Record<StepId, Spot>> = {
   chase: CHASE_FROM,
   hall: { at: { x: -154, y: 0, z: 17 }, yaw: Math.PI / 2 },
   enter: { at: MAIDAN, yaw: Math.atan2(GATE_FRONT.x - MAIDAN.x, GATE_FRONT.z - MAIDAN.z) },
+  // On the road home, out of the sentry's sight, however he came out.
+  home: { at: { x: -44, y: 0, z: 0 }, yaw: Math.PI / 2 },
 };
+/** The way out, the road home, a chase and the word of where he sits are kept from their first moment: there is no quiet to wait for. */
+const AT_ONCE: ReadonlySet<StepId> = new Set(['getOut', 'home', 'chase', 'hall']);
 export const spotFor = (step: StepId, standing: Spot): Spot => FIXED[step] ?? standing;
 
 /** Quiet for this long before a moment is worth keeping, s: nobody restarts into a fight. */
@@ -68,8 +75,9 @@ export class Checkpoints {
     const mark = stop?.count ?? 0;
     const label = mark > 0 ? stop!.label : LABELS[step];
     if (!label || (this.last?.step === step && mark <= this.lastMark)) return;
-    // The way out, a chase and the word of where he sits are kept from their first moment: there is no quiet to wait for.
-    if (step !== 'getOut' && step !== 'chase' && step !== 'hall' && this.quietFor < QUIET_SECONDS) return;
+    // Back over the wall gives up nothing: once out he is gone on from outside.
+    if (step === 'getOut' && this.last?.step === 'home') return;
+    if (!AT_ONCE.has(step) && this.quietFor < QUIET_SECONDS) return;
     this.last = make(label);
     this.lastMark = mark;
   }

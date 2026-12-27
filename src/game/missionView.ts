@@ -12,6 +12,7 @@ import type { StepId } from './objectives';
 import type { Portering } from './portering';
 import type { Prisoners } from './prisoners';
 import type { Tally } from './record';
+import type { ReportFacts } from './reportFacts';
 
 /** Mission plus read-only handles for the HUD and e2e tests. */
 export interface KhanjarMission extends Mission {
@@ -42,6 +43,10 @@ export interface KhanjarMission extends Mission {
   /** The porters' load and the gate. */
   readonly portering: Portering;
   readonly hasPass: boolean;
+  /** On the loft roof with nobody behind him. */
+  readonly home: boolean;
+  /** What the report and the last page turn on. */
+  readonly facts: ReportFacts;
   /** Arman has heard the word for the inner gate. */
   word: boolean;
   /** The step of the contract he is at. */

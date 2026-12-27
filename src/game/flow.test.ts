@@ -270,7 +270,8 @@ describe('the record', () => {
     book.died();
     book.restore(kept);
     expect(book.now).toMatchObject({ guards: 0, deaths: 1, seconds: 65 });
-    expect(rows(book.now)).toContainEqual({ label: 'Time', value: '1:05' });
-    expect(rows(book.now)[0]).toEqual({ label: 'Seen', value: 'never' });
+    expect(rows(book.now, { nathuDead: false })).toContainEqual({ label: 'Time', value: '1:05' });
+    expect(rows(book.now, { nathuDead: false })[0]).toEqual({ label: 'Seen', value: 'never' });
+    expect(rows(book.now, { nathuDead: true })).toContainEqual({ label: 'Nathu, who sold sherbet', value: 'dead' });
   });
 });

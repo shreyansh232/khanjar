@@ -17,6 +17,8 @@ export interface FortPatrol {
   readonly sentry?: number;
   /** A man of the inner gate, who lets by whoever gives the word. */
   readonly inner?: true;
+  /** Zorawar, captain of the gate (game/captain.ts). */
+  readonly captain?: boolean;
 }
 
 export interface ArcherPost {
@@ -68,7 +70,7 @@ export const FORT_PLAN = {
     { points: [[-100, WALK_S], [-146, WALK_S]], level: RAMPART, role: 'agile' },
     // Before the inner gate, then behind it: these two take the word.
     { points: [[-122, -3.4], [-122, 3.4]], level: 0, role: 'guard', inner: true },
-    { points: [[-131, -3.4], [-131, 3.4]], level: 0, role: 'brute', inner: true },
+    { points: [[-131, -3.4], [-131, 3.4]], level: 0, role: 'brute', inner: true, captain: true },
     { points: [[-140, 6.5], [-140, -6.5], [-150, -6.5], [-150, 6.5]], level: 0, role: 'brute' },
     { points: [[-146, 12.9], [-134, 12.9]], level: 0, role: 'guard' },
     { points: [[-98.5, -9.5], [-106, -9.5]], level: 0, role: 'guard' },

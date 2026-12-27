@@ -36,8 +36,8 @@ import { buildOpportunities } from './opportunities';
 import { Overlay } from './overlay';
 import { Portering } from './portering';
 import { Prisoners } from './prisoners';
-import { closing, rows } from './record';
-import { isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEvent } from './rules';
+import { closing } from './record';
+import { isLive, KILL_WITNESS_RANGE, transition, type MissionEvent } from './rules';
 import { WarnedFort } from './warnedFort';
 
 export type { KhanjarMission } from './missionView';
@@ -68,7 +68,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, [FORT_PLAN.hall.seat], FORT_PLAN.targetRefuge, new Set(), 0); // by the window of the dark hall
   const munshi = new Body(ctx, 'civilian', CLERK);
-  const { guards: garrison, watch, havildar, streetCount, hall, sentry, inner } = buildGarrison(ctx, ctx.collision);
+  const { guards: garrison, watch, havildar, streetCount, hall, sentry, inner, captain } = buildGarrison(ctx, ctx.collision);
   /** Everyone of the fort's own, the men a warned fort adds among them. */
   const inTheFort = [...garrison, ...hall];
   const fort = new WarnedFort(inTheFort.slice(streetCount), hall);
@@ -86,7 +86,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const clerk = new Bystander(ctx, munshi, 'talk');
   const double = new Double({ ctx, player, guards: inTheFort, free: () => bladeFree(), munshi: clerk, slay: (v) => combat.slay(v), toast: (text) => overlay.toast(text), mukund: target, letter: () => trail.chase.letter, done });
   const flow = new Flow({
-    ctx, player, guards: inTheFort, watch, havildar, inner, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
+    ctx, player, guards: inTheFort, watch, havildar, inner, captain, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
     trail, portering, double,
   });
   const { chase } = trail;
@@ -154,7 +154,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       if (state === 'failed') flow.book.died();
       const complete = state === 'complete';
       endScreen.show(state, {
-        text: closing(complete, flow.book.now, done), done: optionalLines(done), rows: complete ? rows(flow.book.now) : [],
+        text: closing(complete, flow.book.now, done), done: optionalLines(done), rows: complete ? flow.lastPage : [],
         from: flow.checkpoint?.label ?? null,
       });
     } else {
@@ -263,7 +263,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       creeping: player.gait === 'sneak',
       marks: portering.staged ? [] : [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
       detection: suspicion(), strikeReady: isLive(state) && bladeFree() && combat.strikeReady(),
-      action: trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card,
+      action: trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card, lost: flow.lost,
     });
   }
 
@@ -293,6 +293,8 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     combat,
     minimap: overlay.minimap,
     get step() { return flow.step.id; },
+    get home() { return flow.home; },
+    get facts() { return flow.facts; },
     get overlooked() { return flow.overlooked; },
     get record() { return flow.book.now; },
     deeds: done,
@@ -323,7 +325,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       double.update(dt, combat.inFight);
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
-      if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');
+      if (state === 'escape' && flow.home) dispatch('reachedSafehouse');
       const strikeReady = bladeFree() && combat.foeAtHand();
       if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: suspicion(), inFight: combat.inFight, strikeReady });
       updateOverlay(realDt);

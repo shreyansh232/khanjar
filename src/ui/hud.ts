@@ -4,6 +4,7 @@ import type { CombatView } from '../combat/director';
 import { RANGED } from '../combat/tuning';
 import { type AlertReason, events } from '../core/events';
 import type { MissionState } from '../core/types';
+import { LostMeter, type LostModel } from './lostMeter';
 import { element } from './theme';
 
 export interface HudModel {
@@ -29,6 +30,8 @@ export interface HudModel {
    * while what drops it.
    */
   load: { porter: boolean; warning: { text: string; left: number | null } | null; hint: string | null } | null;
+  /** How near he is to having lost the hunt, while there is one. */
+  lost: LostModel | null;
   /** The controller was used last: prompts show its buttons. */
   pad: boolean;
 }
@@ -73,6 +76,7 @@ export class Hud {
   private readonly gaze = element('div', 'kh-gaze');
   private readonly gazeLabel = element('div', 'kh-gaze-label');
   private readonly gazeFill = element('div', 'kh-gaze-fill');
+  private readonly lost = new LostMeter();
   private readonly blended = element('div', 'kh-badge kh-hidden', 'Blended');
   private readonly creeping = element('div', 'kh-badge kh-hidden', 'Creeping · harder to see');
   private readonly restricted = element('div', 'kh-badge kh-restricted kh-hidden', 'Restricted');
@@ -105,7 +109,7 @@ export class Hud {
     const bar = element('div', 'kh-gaze-bar');
     bar.append(this.gazeFill);
     this.warning.append(this.warningText, this.warningTime);
-    this.gaze.append(this.gazeLabel, bar, this.blended, this.creeping, this.restricted, this.porter, this.porterHint, this.warning);
+    this.gaze.append(this.gazeLabel, bar, this.lost.root, this.blended, this.creeping, this.restricted, this.porter, this.porterHint, this.warning);
     const vigourBar = element('div', 'kh-vigour-bar');
     vigourBar.append(this.vigourFill);
     for (let i = 0; i < RANGED.knife.max; i++) this.pips.push(element('i', 'kh-pip'));
@@ -139,6 +143,7 @@ export class Hud {
     }
     const width = `${Math.round(m.detection * 100)}%`;
     if (this.changed('width', width)) this.gazeFill.style.width = width;
+    this.lost.show(m.lost);
     if (this.changed('blended', m.blended)) this.blended.classList.toggle('kh-hidden', !m.blended);
     if (this.changed('creeping', m.creeping)) this.creeping.classList.toggle('kh-hidden', !m.creeping);
     if (this.changed('restricted', m.restricted)) this.restricted.classList.toggle('kh-hidden', !m.restricted);

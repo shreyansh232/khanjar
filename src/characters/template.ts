@@ -8,7 +8,7 @@ import type { AnimName } from '../core/types';
 import { arm } from './arms';
 import { dyed } from './dye';
 import type { Library } from './library';
-import { drawnTalwarProp, khanjarProp, sheathedKhanjarProp, sheathedTalwarProp, spearProp } from './props';
+import { drawnTalwarProp, khanjarProp, plumeProp, sheathedKhanjarProp, sheathedTalwarProp, spearProp } from './props';
 import { attachAtWorld, worldPosition } from './rig';
 import type { Variant } from './variants';
 
@@ -29,6 +29,9 @@ export const FAR_MESH = 'far';
 const UP = new Vector3(0, 1, 0);
 /** Clip time (s) at which the stab clip's fist is furthest forward. */
 const STAB_CONTACT_TIME = 0.28;
+/** Where a plume rises from the front of the turban, from the head bone, and which way it leans. */
+const PLUME_AT = new Vector3(0, 0.19, 0.08);
+const PLUME_LEAN = new Vector3(0, 1, -0.25);
 /** Blade direction at the stab contact frame: forward and slightly down. */
 const STAB_BLADE_DIRECTION = new Vector3(0, -0.25, 1).normalize();
 /** Average colour of the painted skins, for stand-ins that have no picture (linear). */
@@ -49,6 +52,7 @@ export function buildTemplate(lib: Library, v: Variant, clips: Readonly<Record<A
       new Vector3(0.15, -1, -0.45));
   }
   if (v.shield) attachShield(rig);
+  if (v.plume) attachToBone(rig, 'Head', plumeProp(), PLUME_AT, PLUME_LEAN);
   if (v.swordLength > 0) attachInGrip(rig, named(drawnTalwarProp(v.swordLength), TALWAR_IN_HAND, false));
   root.traverse((o) => { if ((o as Mesh).isMesh) o.castShadow = true; });
   root.scale.set(v.girth, 1, v.girth);

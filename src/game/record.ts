@@ -2,6 +2,7 @@
 // step to the safehouse roof, for the last page. Pure.
 import type { KillKind } from '../core/events';
 import type { Optional } from './fortRules';
+import type { ReportFacts } from './reportFacts';
 import type { WayIn } from './places';
 
 export interface Tally {
@@ -51,12 +52,13 @@ export class Ledgerbook {
 export interface Row { readonly label: string; readonly value: string }
 
 /** The last page's lines, best news first. */
-export function rows(t: Tally): Row[] {
+export function rows(t: Tally, { nathuDead }: Pick<ReportFacts, 'nathuDead'>): Row[] {
   const times = (n: number): string => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
   return [
     { label: 'Seen', value: t.seen === 0 ? 'never' : times(t.seen) },
     { label: 'Guards killed', value: t.guards === 0 ? 'none' : String(t.guards) },
     ...(t.bystanders > 0 ? [{ label: 'Bystanders killed', value: String(t.bystanders) }] : []),
+    ...(nathuDead ? [{ label: 'Nathu, who sold sherbet', value: 'dead' }] : []),
     ...(t.wayIn ? [{ label: 'In by', value: WAYS[t.wayIn] }] : []),
     ...(t.wayOut ? [{ label: 'Out by', value: WAYS[t.wayOut] }] : []),
     { label: 'Leads overheard', value: `${t.leads} of 4` },
@@ -72,7 +74,7 @@ export function closing(complete: boolean, { seen }: Tally, brought: ReadonlySet
   if (!complete) return FALLEN;
   const left = 'Tonight Ghazanfar, naib-kotwal of Agra, reads the book you left, and finds his own name in it.';
   const next = brought.has('ledger')
-    ? 'Rai Mukund is dead, and you have his book. The next name in it is Ghazanfar, naib-kotwal of Agra: two hundred rupees, for a katar.'
+    ? 'Rai Mukund is dead, and you have his book. The next name in it is Ghazanfar, naib-kotwal of Agra: two hundred rupees, for a lie.'
     : `Rai Mukund is dead. ${left}${brought.has('page') ? ' He does not know that you have it too, in the clerk’s hand.' : ''}`;
   return seen > 0 ? `${next} By morning the watch will have your face.` : next;
 }

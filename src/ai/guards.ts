@@ -15,10 +15,13 @@ import { REPORT_WITHIN_SECONDS, type Watchman } from './corpses';
 import { chestHeight, detectionRate, inViewCone, seenAt, sightRamp } from './detection';
 import { headingTo, type P2, wrapAngle } from './geometry';
 import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
-import { type Address, GuardDuty } from './guardDuty';
+import { type Address, GuardDuty, type Post } from './guardDuty';
+import type { GuardOptions, GuardView, PlayerSighting } from './guardTypes';
 import type { Goal } from './pathSearch';
 import { Posse } from './standoff';
 import type { Trail } from './trail';
+
+export type { GuardView } from './guardTypes';
 
 const EYE_HEIGHT = 1.6;
 /** How long men search round a building for someone last seen up on it, or round a body, s. */
@@ -29,48 +32,6 @@ const DISENGAGE = 12;
 const ENGAGE_HEIGHT = 1.2;
 /** Archers melee only at arm's length (they would rather shoot) and break off a little beyond it. */
 const ARCHER_DISENGAGE = RANGED.archer.meleeRange + 2;
-
-/** Read-only snapshot for the HUD and e2e tests. */
-export interface GuardView {
-  readonly position: Vector3;
-  readonly facing: number;
-  readonly state: GuardState;
-  readonly detection: number;
-  readonly alive: boolean;
-  readonly archetype: Archetype;
-  readonly engaged: boolean;
-  readonly fighter: EnemyFighter;
-  /** What he knows of the player while hunting him, or null. */
-  readonly trail: Trail | null;
-}
-
-export interface PlayerSighting {
-  player: Player;
-  blended: boolean;
-  /** False outside stalk/escape: guards keep walking but ignore the player. */
-  watching: boolean;
-  /** A scene is playing: whoever is hunting stands, clocks and all, until it is over. */
-  scene?: boolean;
-  /** Multiplies how fast suspicion fills (trespassers in the fort are read more sharply); 1 when absent. */
-  rateScale?: number;
-  /** He is where he must not be, or the mark is dead and every man looks for him: to nobody is he a passer-by. */
-  suspect?: boolean;
-  /** He passes for one of their own: nothing about him is worth a look, to any man not already hunting him. */
-  passes?: boolean;
-  /** This man or the one he looks for is where no lamp burns. */
-  dark?: boolean;
-}
-
-/** Optional extras: a post guard stands still facing `facing`; archers share a `volley`, hunters a `posse`. */
-export interface GuardOptions {
-  facing?: number;
-  volley?: Volley;
-  posse?: Posse;
-  /** Carries the postern key (the havildar); `Guard.takeKey` lifts it. */
-  keyHolder?: boolean;
-  /** Of the watch in the public streets: whoever walks there is a passer-by to him until he has cause to hunt him. */
-  ofTheStreet?: boolean;
-}
 
 /** Scratch points for the per-frame sight checks (each use finishes before the next begins). */
 const EYE = new Vector3();
@@ -111,7 +72,7 @@ export class Guard implements GuardView, Combatant, Watchman {
     level = 0,
     options: GuardOptions = {},
   ) {
-    this.body = new Body(ctx, archetype === 'regular' ? 'guard' : archetype, 20 + id);
+    this.body = new Body(ctx, options.figure ?? (archetype === 'regular' ? 'guard' : archetype), 20 + id);
     this.armory = new Armory(this.body.character.root);
     this.fighter = new EnemyFighter(archetype);
     this.duty = new GuardDuty(ctx.collision, this.body, {
@@ -135,6 +96,8 @@ export class Guard implements GuardView, Combatant, Watchman {
   get idle(): boolean { return this.alive && this.brain.state === 'patrol'; }
   get engaged(): boolean { return this.fighting && this.body.alive; }
   get hasKey(): boolean { return this.holdsKey; }
+  /** He is hunting and has the player in sight. */
+  get seesHim(): boolean { return this.sees && this.alive && (this.brain.state === 'alert' || this.brain.state === 'search'); }
   /** Stood back from a player he cannot reach, with eyes on him: he can call the others. */
   get watchingAbove(): boolean { return this.alive && this.aware && this.sees && this.duty.standoff.quarry !== null; }
 
@@ -161,6 +124,9 @@ export class Guard implements GuardView, Combatant, Watchman {
   lure(at: Goal, seconds: number): void {
     this.duty.lure(at, seconds);
   }
+
+  /** Keeps him by one spot until told otherwise (null). */
+  hold(post: Post | null): void { this.duty.post = post; }
 
   /** Stops on his round to attend to someone for as long as it is given. */
   address(to: Address | null): void {
