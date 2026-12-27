@@ -4,20 +4,20 @@ Repo `/Users/shreyanshpandey/assassins-creed-india` (GitHub `shreyansh232/khanja
 (pushed to origin, not merged; `main` holds the old Godot prototype). `attempt/other-ai` = a rejected attempt, reference only.
 Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genre mechanics, no Assassin's Creed names/look.
 
-## START HERE — the whole first mission, being tested before its push (2026-12-27, 16:00)
-The one task is the first mission ("Forty-one carts", `docs/FIRST_MISSION.md`), in full. The user asked for: one task at a time; parts built and code-reviewed, then
-**everything tested once at the end by a separate subagent**; four builders at most; stronger dialogue (`docs/DIALOGUE.md`). Nothing untested goes to `v1-browser`:
-until the push it stays at the rooftop chase (44bd9a9).
-- **Where it is**: branch `agent/fixes` (tree `khanjar-worktrees/climb-wall`) is the joined mission with every fix since; `agent/tests` (tree `test`) holds the suites'
-  repairs and is merged into it; `agent/forty-first-cart` (tree `ward`) makes the magazine fair. `agent/whole` is older than all three.
-- **Tested**: all 25 browser suites ran once on 2026-12-27, the mission from the pigeon to the last page among them (`e2e/whole.e2e.mjs`, 17 of 17). Known and left:
-  wading into the river (fort), trunks beside him that hide him from the lens (camera, two places). Timed suites fail when the Mac's load is above about 40: run those again alone.
-- **Before the push**: the magazine's guards, a second Haiku game from the inner gate to the last page, the suites touched by the last fixes, all unit tests, 60 fps in Brave
-  alone on the machine (`browser-turn.sh --alone`). Then push to `v1-browser` and fast-forward the user's folder once port 5173 is free.
+## START HERE — the whole first mission is built (2026-12-27, evening)
+The mission "Forty-one carts" (`docs/FIRST_MISSION.md`) can be played from the first roof to its last page. Branch `agent/fixes` (tree `khanjar-worktrees/climb-wall`) is
+the joined version; `git log origin/v1-browser` says whether it has been pushed yet.
+- **How the user wants it**: one task at a time; parts built and code-reviewed, everything tested once at the end by a separate subagent; at most four builders; stronger
+  dialogue (`docs/DIALOGUE.md`). They play in Brave at 60 fps; nothing runs while they play.
+- **Tested**: all browser suites, `e2e/whole.e2e.mjs` (the mission in one go) among them, all unit tests, and two Haiku games of the last third, the second to the last page.
+  Known and left: wading into the river (`fort`), trunks between lens and man in two places (`camera`), some shots of the last words (`cameras`).
+- **Not known yet, ask them**: is following Kesho tense or boring; is the chase too easy or too hard; do the guards feel fair; what annoyed them most.
+- **Next**: what they say after playing it. Then what was put off for the mission: killing blows (branch `agent/fights`), longer and more readable fights, four small
+  wall moves, lighter fights in the fort.
+- **Learnt**: the suites put him where a scene begins and passed, while on foot he was refused at the inner gate, seen by a man who never looked away, and led by the mark into
+  an alley without holds. Whatever a player must walk is to be walked once by keys, with the guards seeing him, and by the mark alone.
 - `sources-backup/browser-turn.sh`: suites take two places, films and play sessions a third; `--alone` takes all three. Never run a browser beside it.
-- **Learnt**: the suites put him before the inner gate and passed, while no player could get there on foot (a step down counted as a jump, and he was refused). Whatever a
-  player must walk is to be walked once by keys with the guards seeing him.
-- Paused until then: killing blows (branch `agent/fights`), longer fights, four small wall moves.
+  Timed suites fail when the Mac's load is above about 40: run those again alone.
 
 ## Earlier — round 5: natural movement, then a real first mission (written 2026-12-24, 19:30)
 The user played the merged version (531547d) and said: "there are still so many bugs, how the protagonist moves, fights, climbs, not natural at all.
