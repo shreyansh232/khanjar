@@ -321,7 +321,7 @@ export class Flow {
       ...this.tally, climbing: player.mode === 'climb', onRoof: player.onRoof, inFight: now.inFight, watched: now.detection > NOTICED, hunted,
       doubted: this.deps.trail.kesho.doubt > NOTICED, overhearing: this.eavesdrop.moreToCome,
       whistleHelps: this.deps.ward.whistleHelps(this.current), whistled: this.deps.ward.whistled,
-      creeping: player.gait === 'sneak',
+      creeping: player.gait === 'sneak', fleeing: now.state === 'escape',
       strikeReady: now.strikeReady, opening: now.state === 'stalk' && !this.flown && !onTheRoad(player.position),
     };
   }

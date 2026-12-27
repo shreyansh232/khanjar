@@ -1,7 +1,7 @@
 // What the player is taught, and when: one short prompt at the moment it is useful, gone as soon as he has done it, and
 // never again once learned (kept between visits). Pure apart from the store it is given.
 
-export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide' | 'shadow' | 'sneak' | 'listen' | 'whistle';
+export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'flee' | 'block' | 'hide' | 'shadow' | 'sneak' | 'listen' | 'whistle';
 
 /** What the lessons need to know about this moment. */
 export interface Moment {
@@ -15,6 +15,8 @@ export interface Moment {
   readonly onRoof: boolean;
   readonly inFight: boolean;
   readonly blocked: boolean;
+  /** Rai Mukund is dead, and Arman is not home yet. */
+  readonly fleeing: boolean;
   /** A guard is making up his mind; hunters have lost the trail. */
   readonly watched: boolean;
   readonly hunted: boolean;
@@ -50,7 +52,11 @@ const FREE_RUN = 9;
 export const LESSONS: readonly Lesson[] = [
   {
     id: 'block', keys: ['F'], text: 'Raise your blade as he swings. Then strike.',
-    when: (m) => m.inFight, learned: (m) => m.blocked,
+    when: (m) => m.inFight && !m.fleeing, learned: (m) => m.blocked,
+  },
+  {
+    id: 'flee', keys: ['Shift'], text: 'Run. Nobody can stand and fight them all.',
+    when: (m) => m.fleeing && m.inFight, learned: (m) => m.fleeing && !m.hunted && !m.inFight, onlyOnceShown: true,
   },
   {
     id: 'hide', keys: [], text: 'Break his line of sight and keep walking. He goes to where he last saw you.',

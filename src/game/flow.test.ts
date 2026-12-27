@@ -135,7 +135,7 @@ describe('lessons', () => {
   const moment: Moment = {
     walked: 0, roofRun: 0, blendedFor: 0, climbing: false, onRoof: false, inFight: false, blocked: false, watched: false,
     hunted: false, doubted: false, overhearing: false, whistleHelps: false, whistled: false, strikeReady: false, struck: false, opening: true,
-    creeping: false,
+    creeping: false, fleeing: false,
   };
   const store = (known: string[] = []) => ({ load: () => known, save: (ids: readonly string[]) => { known = [...ids]; }, get known() { return known; } });
 
@@ -159,6 +159,17 @@ describe('lessons', () => {
   });
   it('put the fight first when blades are out', () => {
     expect(new Lessons(store()).update({ ...moment, inFight: true })?.id).toBe('block');
+  });
+  it('tell him to run, not to fight, once Rai Mukund is dead, until he has shaken them off', () => {
+    const lessons = new Lessons(store(['walk', 'blend', 'climb', 'freerun']));
+    const away = { ...moment, opening: false, fleeing: true };
+    expect(lessons.update(away)).toBeNull();
+    expect(lessons.update({ ...away, hunted: true, inFight: true })?.id).toBe('flee');
+    // Falling to them teaches nothing: he is told again.
+    expect(lessons.update({ ...away, fleeing: false })).toBeNull();
+    expect(lessons.update({ ...away, hunted: true, inFight: true })?.id).toBe('flee');
+    lessons.update(away);
+    expect(lessons.knows('flee')).toBe(true);
   });
   it('do not count what he never had to do', () => {
     const kept = store();
