@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARRY, footfallReach, hearers, Inquiry, INQUIRY, landingReach } from './hearing';
+import { CARRY, footfallReach, hearers, Inquiry, INQUIRY, landingReach, WHISTLE_LOOKERS } from './hearing';
 
 const at = { x: 0, y: 0, z: 0 };
 const ear = (x: number, y = 0) => ({ position: { x, y, z: 0 } });
@@ -25,6 +25,11 @@ describe('who hears it', () => {
     const [near, mid, far, out] = [ear(2), ear(-4), ear(6), ear(9)];
     expect(hearers([out, far, mid, near], at, 7, open)).toEqual([near, mid]);
     expect(hearers([out], at, 7, open)).toEqual([]);
+  });
+
+  it('is only the nearest when he whistles', () => {
+    const [near, mid] = [ear(2), ear(-4)];
+    expect(hearers([mid, near], at, CARRY.whistle, open, WHISTLE_LOOKERS)).toEqual([near]);
   });
 
   it('is half as many metres through a wall', () => {

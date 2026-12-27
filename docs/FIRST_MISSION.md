@@ -407,3 +407,12 @@ Where the build differs from step 7, or decides what it does not say:
 - `flow.e2e.mjs` "coming in by the drain … the palace is next": the step inside the walls is `cart` now (the checkpoint's words are unchanged).
 - `mission.e2e.mjs`: the garrison is 22, the top of its 14–22. Its sacks check still holds (the deed is done at the press).
 - Blind guards still hear. A suite that runs or drops beside the fort's men with `setInvulnerable` may now draw them off their rounds.
+
+### The magazine's rounds (made easier after the first playing)
+
+- One walker: 7 s at the west end of his line (z 19 to 18.4) facing the wall, 8 s at the east end facing the load. The other, a little south of him: 11 s at the east end facing the wall, 2 s at the west end. The sitter is as before. A round is about 21 s.
+- Measured with the real guards at every half second of a round (magazine.test.ts): door to straw, never found; straw to sacks by x -115.2 then east, unseen with 2 s for the key in 27 %; upright straight in, alarm in 77 %; whistle from the straw, the nearest man comes every time and the others see him taken in 16 %. Short of what was asked: a third for the creeper, nearly always for the upright man.
+- A whistle now draws one man only; other noises still draw two.
+- The guards see nothing while the find plays (8 s in which he cannot move).
+- The western shot pile moved against the kegs: a man drawn to the straw walked into it and stopped 3 m short.
+- To test at the end: get in at the door creeping, get into the straw, wait until both walkers have turned from the east side, creep up between the table and the guns to the sacks: nobody stirs. Walk straight up the room: somebody usually does. Whistle from the straw: one man comes all the way, Take him is offered.

@@ -11,6 +11,8 @@ const LANDING = { heard: 6, hard: 11.5 };
 const MUFFLED = 0.5;
 /** No more than this many go to look at one noise. */
 export const LOOKERS = 2;
+/** A whistle is soft and meant for one: the nearest goes, and the rest think it was for him. */
+export const WHISTLE_LOOKERS = 1;
 
 export const footfallReach = (speed: number): number => (speed >= RUNNING ? CARRY.running : 0);
 
@@ -22,12 +24,14 @@ export function landingReach(speed: number, soft: boolean): number {
 export interface Point { readonly x: number; readonly y: number; readonly z: number }
 
 /** Those who hear a noise at `at` carrying `reach`, nearest first; `clear`: nothing solid stands between. */
-export function hearers<E extends { readonly position: Point }>(ears: readonly E[], at: Point, reach: number, clear: (ear: E) => boolean): E[] {
+export function hearers<E extends { readonly position: Point }>(
+  ears: readonly E[], at: Point, reach: number, clear: (ear: E) => boolean, lookers: number = LOOKERS,
+): E[] {
   return ears
     .map((ear) => ({ ear, away: Math.hypot(ear.position.x - at.x, ear.position.y - at.y, ear.position.z - at.z) }))
     .filter(({ ear, away }) => away <= reach * MUFFLED || (away <= reach && clear(ear)))
     .sort((a, b) => a.away - b.away)
-    .slice(0, LOOKERS)
+    .slice(0, lookers)
     .map(({ ear }) => ear);
 }
 

@@ -2,7 +2,7 @@
 // nearest who hear it turn, go to look, and come back. A noise never raises the alarm by itself.
 import { Vector3 } from 'three';
 import type { Guard } from '../ai/guards';
-import { CARRY, footfallReach, hearers, landingReach, type Point } from '../ai/hearing';
+import { CARRY, footfallReach, hearers, landingReach, LOOKERS, type Point, WHISTLE_LOOKERS } from '../ai/hearing';
 import { events } from '../core/events';
 import type { GameContext, Player } from '../core/types';
 import { NoiseRing } from '../ui/noiseRing';
@@ -59,16 +59,16 @@ export class Noises {
     this.whistled = true;
     events.emit('sceneCue', { sound: 'whistle', at: { x: from.x, y: from.y + 1.5, z: from.z } });
     this.ring.show(from, CARRY.whistle);
-    this.make(from, CARRY.whistle);
+    this.make(from, CARRY.whistle, WHISTLE_LOOKERS);
   }
 
-  private make(at: Point, reach: number): void {
+  private make(at: Point, reach: number, lookers = LOOKERS): void {
     if (!this.live || reach === 0) return;
     const ears = this.guards.filter((g) => g.listening);
     if (!ears.some((g) => this.within(g, COMPANY))) return;
     this.ring.show(at, reach);
     this.spot.set(at.x, at.y, at.z);
-    for (const guard of hearers(ears, at, reach, (g) => g.canSee(this.spot, 0.4))) {
+    for (const guard of hearers(ears, at, reach, (g) => g.canSee(this.spot, 0.4), lookers)) {
       guard.hear({ x: at.x, y: at.y, z: at.z });
       if (!this.seeking.has(guard)) this.mutter(guard, WHO);
       this.seeking.add(guard);
