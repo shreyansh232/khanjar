@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chestHeight, DETECTION, countWithin, detectionRate, inViewCone, isBlended, stepMeter, type PlayerExposure } from './detection';
+import { chestHeight, DETECTION, countWithin, detectionRate, inViewCone, isBlended, seenAt, stepMeter, type PlayerExposure } from './detection';
 
 const origin = { x: 0, z: 0 };
 const exposure = (over: Partial<PlayerExposure>): PlayerExposure => ({
@@ -96,5 +96,14 @@ describe('a man who creeps', () => {
     expect(rate('sneak')).toBeLessThan(rate('idle'));
     expect(rate('sneak')).toBeLessThan(rate('walk'));
     expect(chestHeight('sneak')).toBeLessThan(chestHeight('walk') - 0.25);
+  });
+});
+
+describe('the dark hall', () => {
+  it('lets a man be made out only half as far', () => {
+    const rate = (distance: number, dark: boolean): number => detectionRate(exposure({ distance: seenAt(distance, dark) }));
+    expect(rate(DETECTION.range / 2 + 1, true)).toBe(0);
+    expect(rate(DETECTION.range / 2 + 1, false)).toBeGreaterThan(0);
+    expect(rate(4, true)).toBe(rate(8, false));
   });
 });

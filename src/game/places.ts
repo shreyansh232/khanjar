@@ -24,6 +24,13 @@ export const INNER_GATE_FRONT: Place = { x: INNER_WALL.x1 + 1.5, y: 0, z: 0 };
 /** Sacks against the north wall of the magazine, that came in as part of a load of marble. */
 export const SACKS: Place = { x: -113, y: 0, z: 25.2 };
 export const LOFT: Place = { x: SAFEHOUSE.x, y: SAFEHOUSE.y, z: SAFEHOUSE.z };
+/** Before the dark hall's east door. */
+export const HALL_DOOR: Place = { x: -130.8, y: 0, z: -20 };
+/** Under the roof of the hall without a lamp. */
+export const inDarkHall = (p: Place): boolean => {
+  const [x0, , z0, x1, y1, z1] = FORT_PLAN.hall.room;
+  return p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < y1;
+};
 
 /** What a bird over the qila would pick out: the ways in, and the light over Mukund's desk. */
 export const WAYS_IN = {

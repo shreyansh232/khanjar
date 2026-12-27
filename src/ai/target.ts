@@ -1,7 +1,7 @@
-// Rai Mukund, the mark: strolls his round, pausing where he has business, and bolts for a refuge if he sees a
-// chase. Someone standing in his way gets a look, then he steps round.
+// Rai Mukund, the mark, and the man who wears his coat: strolls his round (or sits at his one place), pausing where he
+// has business, and bolts for a refuge if he sees a chase. Someone standing in his way gets a look, then he steps round.
 import { Vector3 } from 'three';
-import type { Character, GameContext, Player } from '../core/types';
+import type { AnimName, Character, GameContext, Player } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Body } from './body';
 import { Flight } from './flee';
@@ -11,6 +11,8 @@ import { RouteCursor } from './path';
 import { BODY_SPACE, type Fixed, keepApart, PLAYER_SPACE, type Shovable } from './separation';
 
 const STROLL_SPEED = 1.1;
+/** He has business, and steps out for it, m/s. */
+const ERRAND_SPEED = 1.5;
 const FLEE_SPEED = 3.8;
 const PAUSE_SECONDS = 3;
 /** How far he notices a chase. */
@@ -19,6 +21,11 @@ const EYE_HEIGHT = 1.6;
 /** Someone this close on the way to his next waypoint is in it, m; he looks at him this long first, s. */
 const IN_WAY = 1.3;
 const LOOK_SECONDS = 1.5;
+/** This near his one place, he is at it, m. */
+const AT_REST = 0.4;
+
+/** Business off his round: he goes to `to`, stays there `stay` seconds as `pose`, facing `facing`, and comes back. */
+export interface Errand { readonly to: Vec2; readonly stay: number; readonly facing: number; readonly pose: AnimName }
 
 /** Read-only snapshot for the HUD and e2e tests. */
 export interface TargetView {
@@ -49,13 +56,26 @@ export class Target implements TargetView {
   private balked = 0;
   private readonly shoved: Shovable;
   private here = true;
+  /** He has one place and keeps it, in place of a round. */
+  private readonly keeps: boolean;
+  private errand: Errand | null = null;
+  /** Seconds he has still to stay there, once there; and whether he is there. */
+  private staying = 0;
+  private there = false;
+  /** Somebody has hold of him: he goes nowhere. */
+  private held = false;
 
-  /** `loop` is his rounds; `refuge` the places he runs to when he sees a fight; he pauses at `pauseAt` waypoints. */
+  /**
+   * `loop` is his rounds, or the one place he keeps, facing `rest`; `refuge` the places he runs to when he sees a fight;
+   * he pauses at `pauseAt` waypoints.
+   */
   constructor(
     private readonly ctx: GameContext, private readonly loop: readonly Vec2[], refuge: readonly Vec2[],
-    private readonly pauseAt: ReadonlySet<number>,
+    private readonly pauseAt: ReadonlySet<number>, private readonly rest = Math.PI,
   ) {
-    this.route = new RouteCursor(loop, 'loop');
+    this.keeps = loop.length === 1;
+    // A route has two ends: a man who keeps one place goes from it to itself.
+    this.route = new RouteCursor(this.keeps ? [loop[0], loop[0]] : loop, 'loop');
     this.flight = new Flight(refuge);
     this.body = new Body(ctx, 'target', 0);
     this.body.priority = true;
@@ -66,6 +86,13 @@ export class Target implements TargetView {
   get position(): Vector3 { return this.body.position; }
   get alive(): boolean { return this.body.alive; }
   get fleeing(): boolean { return this.flight.goal !== null; }
+  /** He has come where he was sent and is staying there. */
+  get arrived(): boolean { return this.there; }
+  /** At the one place he keeps, about nothing else. */
+  get atRest(): boolean {
+    return this.keeps && !this.fleeing && !this.errand && this.alive
+      && distanceXZ(this.position, this.route.point) < AT_REST;
+  }
   get character(): Character { return this.body.character; }
   get present(): boolean { return this.here; }
   set present(here: boolean) {
@@ -77,6 +104,23 @@ export class Target implements TargetView {
   /** Struck down: plays the death and stays where he fell. */
   kill(): void {
     this.body.kill();
+  }
+
+  /** Taken hold of (he stands as he is), or let go. */
+  hold(held: boolean): void {
+    this.held = held;
+    if (held) this.body.animate('idle');
+  }
+
+  send(errand: Errand): void {
+    this.errand = errand;
+    this.staying = errand.stay;
+    this.there = false;
+  }
+
+  /** Stood where he is put, as a checkpoint left him. */
+  put(x: number, z: number, facing: number): void {
+    this.body.place(x, z, facing);
   }
 
   flinch(push: { x: number; z: number }, force: number): void {
@@ -94,7 +138,7 @@ export class Target implements TargetView {
 
   update(dt: number, guards: readonly Guard[], player: Player): void {
     if (!this.present) return;
-    if (this.body.alive) {
+    if (this.body.alive && !this.held) {
       const wasFleeing = this.flight.goal !== null;
       this.flight.update(dt, this.fleeArrived, this.seesChase(guards, player), player.position);
       const goal = this.flight.goal;
@@ -102,7 +146,8 @@ export class Target implements TargetView {
         { position: player.position, space: PLAYER_SPACE },
         ...guards.filter((g) => g.alive).map((g) => ({ position: g.position, space: BODY_SPACE })),
       ];
-      if (goal) this.flee(goal, dt, others);
+      if (goal) this.abandon(goal, dt, others);
+      else if (this.errand) this.run(this.errand, dt);
       else if (wasFleeing || this.returning) this.returnToRoute(dt);
       else this.stroll(dt, others);
       keepApart([this.shoved], others, dt);
@@ -116,10 +161,34 @@ export class Target implements TargetView {
     this.returning = false;
     this.pause = 0;
     this.balked = 0;
+    this.errand = null;
+    this.there = this.held = false;
     this.route.reset();
     const [x, z] = this.loop[0];
-    this.body.place(x, z, Math.PI);
+    this.body.place(x, z, this.rest);
     this.route.next();
+  }
+
+  /** A fright ends whatever he was about. */
+  private abandon(goal: P2, dt: number, others: readonly Fixed[]): void {
+    this.errand = null;
+    this.there = false;
+    this.flee(goal, dt, others);
+  }
+
+  private run({ to: [x, z], facing, pose }: Errand, dt: number): void {
+    if (!this.there) {
+      this.body.animate('walk');
+      this.there = this.body.navigate(this.ctx.collision, { x, y: 0, z }, ERRAND_SPEED, dt);
+      return;
+    }
+    this.body.animate(pose);
+    this.body.turnTo(facing, dt);
+    this.staying -= dt;
+    if (this.staying > 0) return;
+    this.errand = null;
+    this.there = false;
+    this.returning = true;
   }
 
   private stroll(dt: number, others: readonly Fixed[]): void {
@@ -129,6 +198,11 @@ export class Target implements TargetView {
       return;
     }
     const waypoint = this.route.point;
+    if (this.keeps && distanceXZ(this.position, waypoint) < AT_REST) {
+      this.body.animate('idle');
+      this.body.turnTo(this.rest, dt);
+      return;
+    }
     const blocker = this.inWay(waypoint, others);
     this.balked = blocker ? this.balked + dt : 0;
     if (blocker && this.balked < LOOK_SECONDS) {

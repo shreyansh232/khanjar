@@ -2,9 +2,9 @@
 // turning back for something never unsays what was reached. The clerk's pass is a thing done, not a place reached:
 // without it the contract stays with the clerk, wherever Arman walks. Pure: the mission feeds it facts.
 import type { MissionState } from '../core/types';
-import { GATE_FRONT, INNER_GATE_FRONT, inPalace, insideWalls, LOFT, MAIDAN, onTheHighRoof, onTheMaidan, onTheRoad, OVERLOOK, PIGEON_BASKET, WAY_UP, type Place } from './places';
+import { GATE_FRONT, HALL_DOOR, inDarkHall, INNER_GATE_FRONT, inPalace, insideWalls, LOFT, MAIDAN, onTheHighRoof, onTheMaidan, onTheRoad, OVERLOOK, PIGEON_BASKET, WAY_UP, type Place } from './places';
 
-export type StepId = 'overlook' | 'pigeon' | 'clerk' | 'follow' | 'courtyard' | 'chase' | 'approach' | 'enter' | 'palace' | 'strike' | 'getOut' | 'home';
+export type StepId = 'overlook' | 'pigeon' | 'clerk' | 'follow' | 'courtyard' | 'chase' | 'approach' | 'enter' | 'palace' | 'strike' | 'hall' | 'getOut' | 'home';
 
 export interface Step {
   readonly id: StepId;
@@ -34,7 +34,8 @@ export const STEPS: Record<StepId, Step> = {
   approach: { id: 'approach', title: 'The west road', text: 'Rai Mukund is in the qila until dark. Follow the west road to its walls.', goal: { at: MAIDAN, label: 'The qila' } },
   enter: { id: 'enter', title: 'Father’s word', text: 'Take up a load and go in with the porters.', goal: { at: GATE_FRONT, label: 'The gate' } },
   palace: { id: 'palace', title: 'The second wall', text: 'The palace is behind the second wall. Get in.', goal: null },
-  strike: { id: 'strike', title: 'Rai Mukund', text: 'Rai Mukund is at his desk. Get to him.', goal: null },
+  strike: { id: 'strike', title: 'The man at the desk', text: 'Rai Mukund is at his desk. Get to him.', goal: null },
+  hall: { id: 'hall', title: 'Rai Mukund', text: 'He is in the hall with no lamps.', goal: { at: HALL_DOOR, label: 'The dark hall' } },
   getOut: { id: 'getOut', title: 'Out', text: 'He is dead. Get out.', goal: null },
   home: { id: 'home', title: 'Lose them', text: 'Lose them. Do not lead them home.', goal: { at: LOFT, label: 'Safehouse' } },
 };
@@ -47,12 +48,13 @@ const UP = 3;
 
 /** Where to go for `step` from `at`: a roof begins at the wall that can be climbed. */
 export function goalOf(step: Step, at: Place): Step['goal'] {
+  if (step.id === 'hall' && inDarkHall(at)) return null; // in there he has his own eyes
   return (step.id === 'overlook' || step.id === 'pigeon') && at.y < UP ? { at: WAY_UP, label: 'Climb here' } : step.goal;
 }
 
-const BEFORE: readonly StepId[] = ['overlook', 'pigeon', 'clerk', 'follow', 'courtyard', 'approach', 'enter', 'palace', 'strike'];
+const BEFORE: readonly StepId[] = ['overlook', 'pigeon', 'clerk', 'follow', 'courtyard', 'approach', 'enter', 'palace', 'strike', 'hall'];
 /** The mark is shown from the moment Arman is inside with him. */
-const MARK_KNOWN: ReadonlySet<StepId> = new Set(['palace', 'strike']);
+const MARK_KNOWN: ReadonlySet<StepId> = new Set(['palace', 'strike', 'hall']);
 
 export interface Facts {
   readonly state: MissionState;
@@ -69,6 +71,8 @@ export interface Facts {
   readonly chasing: boolean;
   /** Arman has heard the word for the inner gate. */
   readonly word: boolean;
+  /** The man at the desk has been let go, or struck down. */
+  readonly deskDone: boolean;
 }
 
 export class Steps {
@@ -98,13 +102,15 @@ export class Steps {
   }
 }
 
-function stepAt({ at, overlooked, marked, atCourt, hasPass }: Facts): StepId {
+function stepAt({ at, overlooked, marked, atCourt, hasPass, deskDone }: Facts): StepId {
   if (!hasPass) {
     if (atCourt) return 'courtyard';
     if (marked) return 'follow';
     if (overlooked || onTheRoad(at)) return 'clerk';
     return onTheHighRoof(at) ? 'pigeon' : 'overlook';
   }
+  // Whoever finds the hall first has no more business at the desk.
+  if (deskDone || inDarkHall(at)) return 'hall';
   if (inPalace(at)) return 'strike';
   if (insideWalls(at)) return 'palace';
   return onTheMaidan(at) ? 'enter' : 'approach';

@@ -64,6 +64,8 @@ export interface Block extends Rect {
   /** Holes in the upper floor (stair wells, double-height rooms) and in the roof (skylights). */
   floorVoids?: Rect[];
   roofVoids?: Rect[];
+  /** No windows and no lamps inside. */
+  unlit?: boolean;
 }
 
 export const PART_THICK = 0.4;

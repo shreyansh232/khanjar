@@ -10,15 +10,14 @@ import { countWithin, DETECTION, isBlended } from '../ai/detection';
 import { p2 } from '../ai/geometry';
 import type { GuardView } from '../ai/guards';
 import { Porters } from '../ai/porters';
-import { Target, type TargetView } from '../ai/target';
+import { Target } from '../ai/target';
 import type { Victim } from '../combat/arena';
-import { Combat, type CombatView } from '../combat/director';
+import { Combat } from '../combat/director';
 import { timeWarp } from '../combat/timeWarp';
 import { events } from '../core/events';
-import type { GameContext, Mission, MissionState, Player } from '../core/types';
+import type { GameContext, MissionState, Player } from '../core/types';
 import { FORT_PLAN } from '../world/fortPlan';
 import { PLAYER_SPAWN } from '../world/layout';
-import type { Minimap } from '../ui/minimap';
 import { HoldToRestart } from '../ui/restartHold';
 import { EndScreen } from '../ui/screens';
 import type { TitlePage } from '../ui/titlePage';
@@ -26,73 +25,22 @@ import { Alarms } from './alarms';
 import { CLERK } from './cast';
 import { ClerkTrail } from './clerkTrail';
 import { Doors } from './doors';
+import { Double, inTheDark } from './double';
 import { Flow } from './flow';
 import { buildGarrison } from './garrison';
 import { blendCrowd, inBox, inRestricted, optionalLines, type Optional, suspicionScale } from './fortRules';
 import { Interactions } from './interactions';
+import type { KhanjarMission } from './missionView';
 import { KNIFE_CACHES } from './outposts';
-import type { StepId } from './objectives';
 import { buildOpportunities } from './opportunities';
 import { Overlay } from './overlay';
 import { Portering } from './portering';
 import { Prisoners } from './prisoners';
-import { closing, rows, type Tally } from './record';
+import { closing, rows } from './record';
 import { isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEvent } from './rules';
 import { WarnedFort } from './warnedFort';
 
-/** Mission plus read-only handles for the HUD and e2e tests. */
-export interface KhanjarMission extends Mission {
-  readonly target: TargetView;
-  /** The bazaar's street guards and the fort's garrison. */
-  readonly guards: readonly GuardView[];
-  /** The men a warned fort stands in its audience hall; out of the world until then. */
-  readonly hall: readonly GuardView[];
-  /** Guards of the other quarters. */
-  readonly watch: readonly GuardView[];
-  readonly combat: CombatView;
-  /** The mini-map, so the mission (and tests) can set objective markers and read redraws. */
-  readonly minimap: Minimap;
-  /** Civilians currently running from a scare. */
-  readonly fleeing: number;
-  /** Standing in the fort's restricted ground. */
-  readonly restricted: boolean;
-  /** Mukund's ledger has been taken. */
-  readonly ledger: boolean;
-  /** Optional objectives finished so far, as sentences. */
-  readonly done: readonly string[];
-  /** Live positions of the gate porters. */
-  readonly porters: readonly Vector3[];
-  /** Live position of the clerk at Mukund's desk. */
-  readonly clerk: Vector3;
-  /** The business of the clerk of the passes, and whether his pass is in Arman's sash. */
-  readonly trail: ClerkTrail;
-  /** The porters' load and the gate. */
-  readonly portering: Portering;
-  readonly hasPass: boolean;
-  /** Arman has heard the word for the inner gate. */
-  word: boolean;
-  /** The step of the contract he is at. */
-  readonly step: StepId;
-  /** The pigeon has been let go on this attempt. */
-  readonly overlooked: boolean;
-  /** How it is being done, so far. */
-  readonly record: Tally;
-  /** The opportunities taken, for the story. */
-  readonly deeds: ReadonlySet<Optional>;
-  /** Where a fallen man would go on from, or null. */
-  readonly checkpoint: string | null;
-  /** The cell prisoners (breakout state, for tests). */
-  readonly prisoners: Prisoners;
-  /**
-   * Cutscene time: the crowd, patrols and the mark keep moving at `dt`, but nobody watches the player and no
-   * rule fires; guards stay blind for a moment after the scene too. `markHeld`: the scene has borrowed the mark.
-   */
-  ambient(dt: number, markHeld?: boolean): void;
-  /** Fewer people in the streets, for a machine that cannot keep up. */
-  thinCrowd(on: boolean): void;
-  /** Starts the contract over. */
-  restart(): void;
-}
+export type { KhanjarMission } from './missionView';
 
 /** Seconds an end screen shows before Space / Enter / A can restart. */
 const SCREEN_CONFIRM_DELAY = 1;
@@ -106,12 +54,10 @@ const FEEDBACK: Record<string, string> = {
   postern: 'Postern unlocked',
   cells: 'Cells unlocked — the guards rush the gate',
   backDoor: 'Back door unbarred — a quiet way out',
-  ledger: 'Ledger taken',
+  ledger: 'The book is yours',
   sacks: 'Saltpetre, sack upon sack. Enough for a war',
-  page: 'He writes: two men, a hundred rupees. Ghazanfar, for the katar, two hundred',
+  page: 'He writes: two men, a hundred rupees. Ghazanfar, two hundred, for a lie',
 };
-/** The desk waypoint and the fountain waypoint of his loop, where he stops. */
-const PAUSE_AT: ReadonlySet<number> = new Set([0, 5]);
 /** How high on a fallen man a witness must see, m. */
 const BODY_HEIGHT = 0.5;
 /** The munshi stands at his desk, this far to the side, m. */
@@ -120,7 +66,7 @@ const MUNSHI_OFFSET = 1.1;
 export function createMission(ctx: GameContext, player: Player, titlePage: TitlePage): KhanjarMission {
   const crowd = new Crowd(ctx);
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
-  const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
+  const target = new Target(ctx, [FORT_PLAN.hall.seat], FORT_PLAN.targetRefuge, new Set(), 0); // by the window of the dark hall
   const munshi = new Body(ctx, 'civilian', CLERK);
   const { guards: garrison, watch, havildar, streetCount, hall, sentry, inner } = buildGarrison(ctx, ctx.collision);
   /** Everyone of the fort's own, the men a warned fort adds among them. */
@@ -134,30 +80,32 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     ctx, player, around: [...guards, ...porters.living, ...crowd.living], streetGuards: garrison.slice(0, streetCount), armed: guards, toast: (text) => overlay.toast(text),
   });
   const opportunities = buildOpportunities({
-    collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive,
+    collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive, markAt: () => target.position,
   });
   const portering = new Portering({ ctx, player, sentry, guards, hasPass: () => trail.hasPass });
+  const clerk = new Bystander(ctx, munshi, 'talk');
+  const double = new Double({ ctx, player, guards: inTheFort, free: () => bladeFree(), munshi: clerk, slay: (v) => combat.slay(v), toast: (text) => overlay.toast(text), mukund: target, letter: () => trail.chase.letter, done });
   const flow = new Flow({
     ctx, player, guards: inTheFort, watch, havildar, inner, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
-    trail, portering,
+    trail, portering, double,
   });
   const { chase } = trail;
-  const interactions = new Interactions([flow.interaction, flow.innerGate.interaction, trail.interaction, chase.grab, chase.search, ...portering.interactions, ...opportunities.interactions]);
+  const interactions = new Interactions([flow.interaction, flow.innerGate.interaction, trail.interaction, chase.grab, chase.search, ...double.interactions, ...portering.interactions, ...opportunities.interactions]);
   const doubters = [trail.kesho.ring];
-  const clerk = new Bystander(ctx, munshi, 'talk');
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);
   const combat = new Combat(ctx, player, {
     combatants: guards,
-    victims: () => (portering.bladeAway ? [] : [...(target.present ? [target] : []), ...guards, ...crowd.living, ...porters.living, munshi, trail.kesho.body, ...(chase.victim ? [chase.victim] : [])]
+    victims: () => (portering.bladeAway ? [] : [...(target.present ? [target] : []), ...guards, ...crowd.living, ...porters.living, munshi, trail.kesho.body, ...(chase.victim ? [chase.victim] : []), ...(double.victim ? [double.victim] : [])]
       .filter((v) => v.alive && !(trail.sparing && v === trail.kesho.body) && !chase.spares(v))),
     kindOf: (v: Victim) => (v === target ? 'target' : guards.includes(v as never) ? 'guard' : 'civilian'),
     onKill: (v: Victim) => {
       if (v === target) targetDown();
       alarms.killed(v.position);
+      if (v === double.nathu) double.struck();
     },
   });
   for (const [x, y, z] of KNIFE_CACHES) combat.addKnifeCache(new Vector3(x, y, z));
-  const overlay = new Overlay(ctx, player, guards, target, combat);
+  const overlay = new Overlay(ctx, player, guards, double.mark, combat);
   const endScreen = new EndScreen({ again: restart, resume: () => (flow.checkpoint ? resume() : restart()) });
   let state: MissionState = 'title';
   let blended = false;
@@ -241,6 +189,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     if (from.state === 'stalk') target.reset();
     resetWorld();
     opportunities.replay(from.performed);
+    double.restore(from);
     blindTime = WATCH_GRACE;
     flow.resume(from);
     dispatch(from.state === 'escape' ? 'resumeEscape' : 'resume');
@@ -254,6 +203,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     doors.reset();
     portering.reset();
     opportunities.reset();
+    double.reset();
     interactions.reset();
     done.clear();
     placeMunshi();
@@ -273,6 +223,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   function updateActors(dt: number, watching: boolean, scene?: { markHeld: boolean }): void {
     // Mukund is not at his desk for a man who has not yet taken the clerk's pass.
     target.present = trail.hasPass;
+    double.walk(dt, guards, trail.hasPass);
     const kesho = trail.kesho.position;
     const obstacles = [player.position, kesho, ...flow.standing, ...(target.present ? [target.position] : []), ...guards.map((g) => g.position)];
     crowd.update(dt, obstacles);
@@ -286,7 +237,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const rateScale = suspicionScale(restricted);
     const suspect = restricted || state === 'escape';
     fort.update(chase.warned);
-    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect, passes: portering.passes(guard) || flow.innerGate.passes(guard) });
+    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect, passes: portering.passes(guard) || flow.innerGate.passes(guard), dark: inTheDark(guard.position, player.position) });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }, { position: kesho, space: BODY_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
     if (!scene?.markHeld) target.update(dt, guards, player);
@@ -318,7 +269,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
 
   /** Neither on top of the man he has caught nor under a load: E may be a blade, and is offered as one. */
   function bladeFree(): boolean {
-    return !chase.holding && !portering.carrying && !flow.innerGate.asking;
+    return !chase.holding && !portering.carrying && !double.holding && !flow.innerGate.asking;
   }
 
   /** How near anyone is to being sure of him: a guard, or the man he is following. */
@@ -345,6 +296,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     get overlooked() { return flow.overlooked; },
     get record() { return flow.book.now; },
     deeds: done,
+    get nathuDead() { return double.nathuDead; }, double,
     get checkpoint() { return flow.checkpoint?.label ?? null; },
     get porters() { return porters.positions; },
     clerk: munshi.position,
@@ -364,9 +316,11 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       updateActors(dt, isLive(state) && blindTime === 0);
       if (isLive(state)) portering.update(dt, state, combat.inFight);
       trail.holdBlade(dt, ctx.input);
+      double.holdKeys(ctx.input);
       updateInteractions();
       combat.update(dt, isLive(state));
       for (const guard of guards) guard.pose();
+      double.update(dt, combat.inFight);
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
       if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');

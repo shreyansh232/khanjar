@@ -143,6 +143,7 @@ function dressInside(batch: Batcher, b: Block, side: SideKey, pal: FacadePalette
   for (const d of doors) doorFrame(p, d.u, d.w ?? DOOR.w, d.y0 ?? 0, pal.trim, false, thickOf(b));
   const taken = doors.map((d) => d.u);
   const levels = b.storeys === 2 ? [1.3, UPPER_FLOOR + 1.0] : [1.3];
+  if (b.unlit) return;
   for (const u of bayCentres(face.width)) {
     if (taken.some((t) => Math.abs(t - u) < 1.6)) continue;
     for (const y of levels) lightWindow(p, u, y, pal);

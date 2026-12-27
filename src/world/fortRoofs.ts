@@ -3,6 +3,7 @@
 import { cs, type Kit } from './fortKit';
 import { pavilion } from './fortDetail';
 import { charpai, jar, rug } from './fortFurnish';
+import { brokenLattice } from './fortDarkHall';
 import { DAFTAR } from './fortPalaceRooms';
 
 const BUFF = '#d9b48a';
@@ -29,6 +30,7 @@ export function addRoofLife(kit: Kit): void {
   });
   roofGear(kit);
   skylight(kit);
+  brokenLattice(kit, 6);
 }
 
 /** Palace roof: a water tank on a brick stand, a pigeon cote and carpets airing on racks. */

@@ -3,12 +3,13 @@
 import type { MissionState } from '../core/types';
 import { CHASE_FROM, COURT_DOOR } from './clerkRoad';
 import type { TrailState } from './clerkTrail';
+import type { DoubleState } from './double';
 import type { StepId } from './objectives';
 import type { PorteringState } from './portering';
 import { GATE_FRONT, MAIDAN, type Place } from './places';
 import type { Tally } from './record';
 
-export interface Checkpoint {
+export interface Checkpoint extends DoubleState {
   readonly step: StepId;
   /** Finishes the sentence "Go on from …". */
   readonly label: string;
@@ -27,19 +28,20 @@ export interface Checkpoint {
 }
 
 const LABELS: Partial<Record<StepId, string>> = {
-  clerk: 'the high roof', follow: 'the sarai gate', courtyard: 'the courtyard door', chase: 'the runner’s cry', approach: 'the stolen pass', enter: 'the maidan', palace: 'inside the walls', strike: 'the palace', getOut: 'Mukund’s side', home: 'outside the walls',
+  clerk: 'the high roof', follow: 'the sarai gate', courtyard: 'the courtyard door', chase: 'the runner’s cry', approach: 'the stolen pass', enter: 'the maidan', palace: 'inside the walls', strike: 'the palace', hall: 'the man at the desk', getOut: 'Mukund’s side', home: 'outside the walls',
 };
 export type Spot = Pick<Checkpoint, 'at' | 'yaw'>;
 
 /**
  * The maidan is gone on from at one open spot facing the gate: taken wherever he happened to stand as he walked on to
  * it, the view could open behind a pier or a tree trunk. In the courtyard Kesho may be looking at where he stood, so he
- * goes on from outside its door, and a chase from the middle of the yard, facing the runner. Elsewhere he goes on from
- * where he stood.
+ * goes on from outside its door, and a chase from the middle of the yard, facing the runner. After the man at the desk
+ * he goes on from inside the daftar, wherever the talk was broken off. Elsewhere he goes on from where he stood.
  */
 const FIXED: Partial<Record<StepId, Spot>> = {
   courtyard: COURT_DOOR,
   chase: CHASE_FROM,
+  hall: { at: { x: -154, y: 0, z: 17 }, yaw: Math.PI / 2 },
   enter: { at: MAIDAN, yaw: Math.atan2(GATE_FRONT.x - MAIDAN.x, GATE_FRONT.z - MAIDAN.z) },
 };
 export const spotFor = (step: StepId, standing: Spot): Spot => FIXED[step] ?? standing;
@@ -66,8 +68,8 @@ export class Checkpoints {
     const mark = stop?.count ?? 0;
     const label = mark > 0 ? stop!.label : LABELS[step];
     if (!label || (this.last?.step === step && mark <= this.lastMark)) return;
-    // The way out and a chase are kept from their first moment: there is no quiet to wait for.
-    if (step !== 'getOut' && step !== 'chase' && this.quietFor < QUIET_SECONDS) return;
+    // The way out, a chase and the word of where he sits are kept from their first moment: there is no quiet to wait for.
+    if (step !== 'getOut' && step !== 'chase' && step !== 'hall' && this.quietFor < QUIET_SECONDS) return;
     this.last = make(label);
     this.lastMark = mark;
   }

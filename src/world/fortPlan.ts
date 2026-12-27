@@ -1,7 +1,7 @@
 // What the mission reads about the fort: restricted ground, the ways in (gate, postern, culvert), the cells,
 // the daftar, the target's route, the garrison's posts and walks, throwing-knife caches, the porters' route and
 // the exits to run for. Positions are derived from the layout, so they cannot drift from the buildings.
-import { DAFTAR } from './fortPalaceRooms';
+import { DAFTAR, HALL } from './fortPalaceRooms';
 import { CELL_DOOR, KNIFE_CACHE } from './fortWardRooms';
 import { CULVERT, FORT_BOUNDS, GATE, POSTERN, RAMPART, THICK, type BoxSpec } from './fortLayout';
 import type { Vec2 } from './layout';
@@ -53,7 +53,8 @@ export const FORT_PLAN = {
     backDoor: DAFTAR.backDoor as Vec2,
     skylight: DAFTAR.skylight as Vec3,
   },
-  /** Mukund's loop, at ground level in the palace: the desk, the arcade, round the fountain and back to the arcade. */
+  hall: { room: HALL.room as BoxSpec, seat: HALL.seat as Vec2 },
+  /** Mukund's loop, at ground level in the palace (walked now by the man in his coat): the desk, the arcade, round the fountain and back. */
   targetRoute: [[-156, 21], [-152, 17], [-152, 12.8], [-146, 12.8], [-140, 8], [-143.5, 4], [-150, 8], [-152, 12.8]] as readonly Vec2[],
   /** Where Mukund runs when he sees a fight, whichever is farther from it: the inner gate, or back to his desk. */
   targetRefuge: [[-127, 0], [-156, 21]] as readonly Vec2[],

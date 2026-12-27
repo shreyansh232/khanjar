@@ -24,8 +24,14 @@ const STREET: readonly { route: number; archetype: Archetype; reversed?: boolean
   { route: 0, archetype: 'regular', reversed: true },
 ];
 
-/** Where the two extra men of a warned fort stand, in the audience hall, facing its open front. */
-const HALL_POSTS: readonly Vec2[] = [[-137.5, -19], [-144.5, -19]];
+/** A man who stands where he is put and faces one way. */
+interface Post { readonly at: Vec2; readonly facing: number }
+const EAST = Math.PI / 2;
+
+/** The two who keep the doors of the dark hall, outside them, looking away from it. */
+const HALL_DOORS: readonly Post[] = [{ at: [-130.9, -20], facing: EAST }, { at: [-151.2, -20], facing: -EAST }];
+/** Where the two extra men of a warned fort stand, inside it, each watching a door. */
+const HALL_POSTS: readonly Post[] = [{ at: [-143.8, -18.8], facing: EAST }, { at: [-134.4, -18.8], facing: -EAST }];
 
 /** How far above a post's nominal level its floor may be (a pavilion deck), and the footprint probed, m. */
 const POST_REACH = 0.6;
@@ -78,7 +84,8 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
   if (!sentry) throw new Error('FORT_PLAN has no sentry at the gate');
   const [front, behind] = inner;
   if (!front || !behind) throw new Error('FORT_PLAN has no two men at the inner gate');
-  const hall = HALL_POSTS.map((spot, i) => new Guard(ctx, [spot, spot], guards.length + i, 'regular', 0, { facing: 0 }));
+  for (const { at, facing } of HALL_DOORS) guards.push(new Guard(ctx, [at, at], guards.length, 'regular', 0, { facing }));
+  const hall = HALL_POSTS.map(({ at, facing }, i) => new Guard(ctx, [at, at], guards.length + i, 'regular', 0, { facing }));
   const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level, { ofTheStreet: true }));
   return { guards, watch, havildar, streetCount, hall, sentry, inner: [front, behind] };
 }

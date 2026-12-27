@@ -2,6 +2,7 @@
 // fortBuild.ts turns each into masonry; fortFurnish.ts fills the rooms. All stand inside the curtain walls
 // (see fortLayout.ts) and are climbable to their roofs by the string courses on their `climb` sides.
 import type { Block, Door, Side } from './fortBuild';
+import { HALL } from './fortPalaceRooms';
 import { POSTERN } from './fortLayout';
 
 const RED = '#a9553a';
@@ -94,6 +95,9 @@ export const SOUTH_HALL: Block = {
   ...PALACE, id: 'fp-hall', storeys: 1, h: 6, x0: -150, x1: -132, z0: -26, z1: -14,
   n: CLOSED, e: wall(at(-20), 'lane'), s: BACKED, w: { ...BACKED, doors: at(-20) },
   floors: [{ x0: -150, x1: -132, z0: -26, z1: -14, mat: 'marble', color: '#efe6d4' }],
+  // No lamp and no window of its own: what is stacked in it must not meet a flame.
+  unlit: true,
+  roofVoids: [HALL.lattice],
 };
 
 export const BLOCKS: readonly Block[] = [
