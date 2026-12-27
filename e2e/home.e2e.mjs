@@ -98,7 +98,11 @@ async function gate(t) {
   const before = await captain();
   const toast = await untilHeSetsOut();
   check('at the drum the screen says he makes for the gate', /Zorawar.*makes for the gate/.test(toast ?? ''), toast);
-  check('and his name stands over him', await named());
+  // A name is shown only for what is in view: turn to him, a little to one side of Arman's own back.
+  const him = await captain();
+  await at(...BY_THE_GATE, Math.atan2(him.x - BY_THE_GATE[0], him.z - BY_THE_GATE[2]) + 0.35);
+  await game.waitGame(0.3);
+  check('and his name stands over him', await named(), await captain());
   const there = await atDoor('gate');
   await game.waitGame(6);
   const line = await lineOf(false);
