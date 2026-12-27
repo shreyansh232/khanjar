@@ -51,9 +51,9 @@ async function hold(t) {
   const moments = await table('/src/game/holdTalk.ts', 'MOMENTS');
   const daftar = await table('/src/world/fortPalaceRooms.ts', 'DAFTAR');
 
-  await fresh();
   const seen = [];
   for (const [side, turn] of [['front', 0], ['side', Math.PI / 2], ['behind', Math.PI]]) {
+    await fresh(); // he turns to whoever stood before him a moment ago
     await beside(turn);
     await game.waitGame(0.1);
     seen.push([side, await offered(TAKE)]);

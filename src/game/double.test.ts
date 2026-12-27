@@ -57,7 +57,7 @@ describe('the man at the desk', () => {
     const { x, z } = double.nathu.position;
     const yaw = double.nathu.character.root.rotation.y;
     const at = (turn: number) => ({ x: x + Math.sin(yaw + turn) * 1.8, y: 0, z: z + Math.cos(yaw + turn) * 1.8 });
-    expect([0, 0.7, Math.PI / 2, -Math.PI / 2, Math.PI].map((turn) => take.available(at(turn)))).toEqual([false, false, true, true, true]);
+    expect([0, 0.5, 0.8, Math.PI / 2, -Math.PI / 2, Math.PI].map((turn) => take.available(at(turn)))).toEqual([false, false, true, true, true, true]);
     expect(take.reach).toBeGreaterThan(STRIKE_RANGE);
   });
 

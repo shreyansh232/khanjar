@@ -37,10 +37,13 @@ export function beside(from: Point, facing: number, [ahead, left, up]: Offset, o
 export const wayOf = (facing: number, offset: Offset, out = new Vector3()): Vector3 =>
   beside({ x: 0, y: 0, z: 0 }, facing, offset, out).normalize();
 
+/** Half of what counts as to a man's face: narrow, for he half turns to whoever steps up beside him. */
+const TO_HIS_FACE = Math.PI / 5;
+
 /** `from` is before the eyes of a man who faces `facing`; from anywhere else an arm can be got round him. */
 export function facesHim(man: Point, facing: number, from: Point): boolean {
   const off = Math.atan2(from.x - man.x, from.z - man.z) - facing;
-  return Math.cos(off) > Math.cos(Math.PI / 3.6);
+  return Math.cos(off) > Math.cos(TO_HIS_FACE);
 }
 
 /** `from` is behind a man who faces `facing`: out of the sight he has without turning his head. */
