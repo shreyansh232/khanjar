@@ -50,11 +50,13 @@ describe('ending', () => {
     expect(said({ nathuMet: true, nathuDead: true })).toMatch(/was called Nathu.*wearing Mukund’s coat.*enough for you/);
   });
 
-  it('asks after two of the man, the gate and the letter at most, in that order', () => {
+  it('speaks of one thing only, the first of the man, the gate and the letter', () => {
     const all = said({ nathuMet: true, pass: true, letter: true });
-    expect(all).toMatch(/four daughters.*front gate/);
-    expect(all).not.toMatch(/runner carried/);
-    expect(said({ pass: true, letter: true })).toMatch(/front gate.*runner carried/);
+    expect(all).toMatch(/four daughters/);
+    expect(all).not.toMatch(/front gate|runner carried/);
+    const unmet = said({ pass: true, letter: true });
+    expect(unmet).toMatch(/front gate/);
+    expect(unmet).not.toMatch(/runner carried/);
     expect(said({ letter: true })).toMatch(/I know this hand/);
   });
 
