@@ -19,8 +19,8 @@ const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = 0;
  * the load, so that the straw by the door is never looked at and the way up to the sacks opens once a round.
  */
 const ROUNDS: readonly Round[] = [
-  round(stand(-118, 19, WEST, 7), stand(-112.4, 18.4, NORTH, 8)),
-  round(stand(-113.6, 17.6, EAST, 11), stand(-119, 18.2, WEST, 2.25)),
+  round(stand(-118, 19, WEST, 7), stand(-112.4, 18.4, NORTH, 6)),
+  round(stand(-113.6, 17.6, EAST, 11), stand(-119, 18.2, WEST, 2.3)),
 ];
 /** The walking pace of a guard on his round (ai/guardDuty.ts), m/s. */
 const PACE = 1.4;

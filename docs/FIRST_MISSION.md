@@ -410,8 +410,8 @@ Where the build differs from step 7, or decides what it does not say:
 
 ### The magazine's rounds (made easier after the first playing)
 
-- One walker: 7 s at the west end of his line (z 19 to 18.4) facing the wall, 8 s at the east end facing the load. The other, a little south of him: 11 s at the east end facing the wall, 2 s at the west end. The sitter is as before. A round is about 21 s.
-- Measured with the real guards at every half second of a round (magazine.test.ts): door to straw, never found; straw to sacks by x -115.2 then east, unseen with 2 s for the key in 27 %; upright straight in, alarm in 77 %; whistle from the straw, the nearest man comes every time and the others see him taken in 16 %. Short of what was asked: a third for the creeper, nearly always for the upright man.
+- One walker: 7 s at the west end of his line (z 19 to 18.4) facing the wall, 6 s at the east end facing the load. The other, a little south of him: 11 s at the east end facing the wall, 2 s at the west end. The sitter is as before. A round is 20 s for both.
+- Measured with the real guards at every half second of a round (magazine.test.ts): door to straw, never found; straw to sacks by x -115.2 then east, unseen with 2 s for the key in 30 % (no alarm in 37 %); upright straight in, alarm in 65 %; whistle from the straw, the nearest man comes every time and the others see him taken in about 15 %. Short of what was asked: a third for the creeper, nearly always for the upright man.
 - A whistle now draws one man only; other noises still draw two.
 - The guards see nothing while the find plays (8 s in which he cannot move).
 - The western shot pile moved against the kegs: a man drawn to the straw walked into it and stopped 3 m short.
