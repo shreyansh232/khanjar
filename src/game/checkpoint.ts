@@ -1,6 +1,7 @@
 // Where a fallen man starts again: the last quiet moment worth keeping, with what he had done by then. Held in memory
 // only; a new visit starts at the beginning.
 import type { MissionState } from '../core/types';
+import type { CaptainState } from './captain';
 import { CHASE_FROM, COURT_DOOR } from './clerkRoad';
 import type { TrailState } from './clerkTrail';
 import type { StepId } from './objectives';
@@ -22,6 +23,8 @@ export interface Checkpoint {
   readonly trail: TrailState;
   /** Where the sacks lay, and whether one was on his shoulder. */
   readonly load: PorteringState;
+  /** Whether the captain of the gate lived, and where he was. */
+  readonly captain: CaptainState;
 }
 
 const LABELS: Partial<Record<StepId, string>> = {
@@ -39,6 +42,8 @@ const FIXED: Partial<Record<StepId, Spot>> = {
   courtyard: COURT_DOOR,
   chase: CHASE_FROM,
   enter: { at: MAIDAN, yaw: Math.atan2(GATE_FRONT.x - MAIDAN.x, GATE_FRONT.z - MAIDAN.z) },
+  // On the road home, out of the sentry's sight, however he came out.
+  home: { at: { x: -44, y: 0, z: 0 }, yaw: Math.PI / 2 },
 };
 export const spotFor = (step: StepId, standing: Spot): Spot => FIXED[step] ?? standing;
 
@@ -64,8 +69,10 @@ export class Checkpoints {
     const mark = stop?.count ?? 0;
     const label = mark > 0 ? stop!.label : LABELS[step];
     if (!label || (this.last?.step === step && mark <= this.lastMark)) return;
-    // The way out and a chase are kept from their first moment: there is no quiet to wait for.
-    if (step !== 'getOut' && step !== 'chase' && this.quietFor < QUIET_SECONDS) return;
+    // Back over the wall gives up nothing: once out he is gone on from outside.
+    if (step === 'getOut' && this.last?.step === 'home') return;
+    // The way out, the road home and a chase are kept from their first moment: there is no quiet to wait for.
+    if (step !== 'getOut' && step !== 'home' && step !== 'chase' && this.quietFor < QUIET_SECONDS) return;
     this.last = make(label);
     this.lastMark = mark;
   }

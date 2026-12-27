@@ -43,6 +43,8 @@ export interface Garrison {
   readonly hall: readonly Guard[];
   /** The man at the main gate. */
   readonly sentry: Guard;
+  /** Zorawar, captain of the gate: one of the brutes, with a look of his own. */
+  readonly captain: Guard;
 }
 
 export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garrison {
@@ -55,11 +57,13 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
   const streetCount = guards.length;
   let havildar: Guard | null = null;
   let sentry: Guard | null = null;
-  for (const { points, level, role, sentry: facing } of FORT_PLAN.patrols) {
+  let captain: Guard | null = null;
+  for (const { points, level, role, sentry: facing, captain: isCaptain } of FORT_PLAN.patrols) {
     // The sentry looks out on a public road: a man walking by is nothing to him.
     const guard = new Guard(ctx, points, guards.length, ARCHETYPE[role], level, {
-      volley, posse, keyHolder: role === 'havildar', facing, ofTheStreet: facing !== undefined,
+      volley, posse, keyHolder: role === 'havildar', facing, ofTheStreet: facing !== undefined, figure: isCaptain ? 'captain' : undefined,
     });
+    if (isCaptain) captain = guard;
     if (role === 'havildar') havildar = guard;
     if (facing !== undefined) sentry = guard;
     guards.push(guard);
@@ -72,7 +76,8 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
   }
   if (!havildar) throw new Error('FORT_PLAN has no havildar patrol');
   if (!sentry) throw new Error('FORT_PLAN has no sentry at the gate');
+  if (!captain) throw new Error('FORT_PLAN has no captain of the gate');
   const hall = HALL_POSTS.map((spot, i) => new Guard(ctx, [spot, spot], guards.length + i, 'regular', 0, { facing: 0 }));
   const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level, { ofTheStreet: true }));
-  return { guards, watch, havildar, streetCount, hall, sentry };
+  return { guards, watch, havildar, streetCount, hall, sentry, captain };
 }

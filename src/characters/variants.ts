@@ -42,6 +42,8 @@ export interface Variant {
   readonly clips: Readonly<Record<AnimName, ClipName>>;
   /** How fast he shifts about on guard, as a share of another man's; missing: as they do. */
   readonly stancePace?: number;
+  /** Wears a tall plume on his turban: a man of rank, known across a yard. */
+  readonly plume?: boolean;
 }
 
 /** Period dyes: saffron, indigo, madder, undyed cotton, turmeric, henna green, safflower rose, lac purple, walnut. */
@@ -85,6 +87,7 @@ export function pickVariant(role: CharacterRole, seed: number): Variant {
     case 'player': return playerVariant();
     case 'guard': return guardVariant(seed);
     case 'brute': return bruteVariant(seed);
+    case 'captain': return captainVariant(seed);
     case 'agile': return agileVariant(seed);
     case 'archer': return archerVariant(seed);
     case 'target': return targetVariant();
@@ -118,6 +121,17 @@ function bruteVariant(seed: number): Variant {
   return {
     ...guardVariant(seed), person: 'brute', shield: true, dyes: { main: 0x4a1714, second: 0x2a1c1a, sash: 0x1f1a1c, turban: 0x4a1714, trim: 0xc09a4a },
     swordLength: 0.95, girth: 1.12, height: 1.95, stancePace: 0.6,
+  };
+}
+
+/**
+ * Zorawar, captain of the gate: the heavy grown a head taller, in black with gilt plates and a vermilion plume, so that
+ * nobody takes him for one more of the garrison.
+ */
+function captainVariant(seed: number): Variant {
+  return {
+    ...bruteVariant(seed), height: 2.06, girth: 1.2, plume: true,
+    dyes: { main: 0x17141a, second: 0x7d1a12, sash: 0xc23b1f, turban: 0xece3cc, trim: 0xf0c25a, steel: 0xe2bd62, mail: 0xa8843c },
   };
 }
 
@@ -172,5 +186,5 @@ function civilianVariant(seed: number): Variant {
 
 /** Stable cache key — characters sharing a key share geometry and materials. */
 export function variantKey(v: Variant): string {
-  return [v.person, Object.entries(v.dyes).flat().join(), v.skin, v.weapon, v.talwar, v.swordLength, v.girth, v.height].join('|');
+  return [v.person, Object.entries(v.dyes).flat().join(), v.skin, v.weapon, v.talwar, v.swordLength, v.girth, v.height, v.plume].join('|');
 }

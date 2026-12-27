@@ -5,7 +5,7 @@ import type { CollisionWorld } from '../core/collision';
 import type { Vec2 } from '../world/layout';
 import type { Body } from './body';
 import { FiringSpot } from './firingSpot';
-import { closestOnRoute, headingTo, type P2 } from './geometry';
+import { closestOnRoute, distanceXZ, headingTo, type P2 } from './geometry';
 import { GUARD_TUNING } from './guardBrain';
 import type { NavPoint } from './navGrid';
 import { RouteCursor } from './path';
@@ -34,7 +34,20 @@ export interface Beat {
   readonly posse: Posse;
 }
 
+/** A spot he has been told to hold, and the way he looks while he stands there. */
+export interface Post {
+  readonly at: Goal;
+  facing: number;
+}
+
+/** Holding a spot he still goes for a man who comes this near it, m. */
+const LEAVES_IT_FOR = 9;
+/** Farther from it than this he runs, m. */
+const HURRIES_BEYOND = 4;
+
 export class GuardDuty {
+  /** Set while he must stay by one spot: round, chase and search all give way to it. */
+  post: Post | null = null;
   /** Set while the player is somewhere this guard cannot walk to. */
   readonly standoff: Standoff;
   /** The man he has stopped on his round to speak to. */
@@ -62,6 +75,7 @@ export class GuardDuty {
     this.route.reset();
     this.lureAt = null;
     this.addressed = null;
+    this.post = null;
     this.standoff.lift();
     this.firing.release();
     this.sweeping = null;
@@ -88,6 +102,7 @@ export class GuardDuty {
     this.lookTime = 0;
     this.standoff.lift();
     this.firing.release();
+    if (this.post) return this.hold(this.post, dt);
     if (this.addressed) {
       this.body.animate('idle');
       this.body.turnTo(headingTo(this.body.position, this.addressed), dt);
@@ -110,6 +125,7 @@ export class GuardDuty {
   /** Runs for where the player was last seen. */
   chase(at: Goal, dt: number): void {
     this.lureAt = null;
+    if (this.post && distanceXZ(at, this.post.at) > LEAVES_IT_FOR) return this.hold(this.post, dt);
     if (this.onWall) return this.manWall(at, GUARD_TUNING.chaseSpeed, dt);
     if (this.standoff.holds(at, this.body.position)) return this.watchFrom(at, dt);
     this.standoff.lift();
@@ -120,10 +136,21 @@ export class GuardDuty {
 
   /** Looks for a lost player where he was last seen, or round the building he was on. */
   search(at: Goal, dt: number): void {
+    if (this.post) return this.hold(this.post, dt);
     if (this.onWall) return this.manWall(at, SEARCH_SPEED, dt);
     if (this.standoff.quarry) return this.sweep(at, dt);
     if (this.walk(this.ownSpot(at), SEARCH_SPEED, dt)) this.lookAbout(dt);
     else this.body.animate('walk');
+  }
+
+  private hold({ at, facing }: Post, dt: number): void {
+    const far = distanceXZ(this.body.position, at) > HURRIES_BEYOND;
+    if (this.walk(at, far ? GUARD_TUNING.chaseSpeed : WALK_SPEED, dt)) {
+      this.body.animate('idle');
+      this.body.turnTo(facing, dt);
+    } else {
+      this.body.animate(far ? 'run' : 'walk');
+    }
   }
 
   /** Posted up and still up there: an archer knocked or placed on the ground hunts like anyone else. */

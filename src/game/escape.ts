@@ -46,6 +46,9 @@ export class Escape {
     });
   }
 
+  /** The alarm drum has sounded. */
+  get drumming(): boolean { return this.drums > 0; }
+
   /** The way out she says is quietest, or null. */
   get quiet(): WayIn | null { return this.wheel.over; }
 
@@ -69,6 +72,7 @@ export class Escape {
   reset(): void {
     this.stop();
     this.death = null;
+    this.drums = 0;
   }
 
   stop(): void {
@@ -84,7 +88,7 @@ export class Escape {
     for (const guard of hearers) {
       if (guard.alive && !guard.aware) tell(guard, () => guard.searchAround(searchesAt(death, guard.position)));
     }
-    if (drum) this.drum();
+    if (drum) this.drum(outside);
     if (outside) this.wheel.stop();
     else this.wheel.update(dt, this.waysOut(), this.deps.guards);
   }
@@ -98,14 +102,15 @@ export class Escape {
     if (help) this.deps.toast(help);
   }
 
-  private drum(): void {
+  /** `outside`: the hunt in the city finds its own way (hunt.ts), with no word of where he is. */
+  private drum(outside: boolean): void {
     events.emit('sceneCue', { sound: 'drum', at: { x: GATE_FRONT.x, y: 14, z: 0 } });
     this.drums++;
     if (this.drums === 1 && this.deps.flown()) {
       this.wheel.start(GATE_FRONT);
       this.deps.toast('The pigeon is up over the walls. She keeps to where it is quiet');
     }
-    if (this.drums % DRUMS_PER_HINT === 0) this.drawIn(Math.min(MOST_HINTED, this.drums / DRUMS_PER_HINT));
+    if (!outside && this.drums % DRUMS_PER_HINT === 0) this.drawIn(Math.min(MOST_HINTED, this.drums / DRUMS_PER_HINT));
   }
 
   /** Sends the nearest `men` who have lost him the right way. */

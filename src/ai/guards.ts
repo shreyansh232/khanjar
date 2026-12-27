@@ -15,7 +15,7 @@ import { REPORT_WITHIN_SECONDS, type Watchman } from './corpses';
 import { chestHeight, detectionRate, inViewCone, sightRamp } from './detection';
 import { headingTo, type P2, wrapAngle } from './geometry';
 import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
-import { GuardDuty } from './guardDuty';
+import { GuardDuty, type Post } from './guardDuty';
 import type { Goal } from './pathSearch';
 import { Posse } from './standoff';
 import type { Trail } from './trail';
@@ -68,6 +68,8 @@ export interface GuardOptions {
   keyHolder?: boolean;
   /** Of the watch in the public streets: whoever walks there is a passer-by to him until he has cause to hunt him. */
   ofTheStreet?: boolean;
+  /** How he looks, when not as his archetype does. */
+  figure?: 'captain';
 }
 
 /** Scratch points for the per-frame sight checks (each use finishes before the next begins). */
@@ -109,7 +111,7 @@ export class Guard implements GuardView, Combatant, Watchman {
     level = 0,
     options: GuardOptions = {},
   ) {
-    this.body = new Body(ctx, archetype === 'regular' ? 'guard' : archetype, 20 + id);
+    this.body = new Body(ctx, options.figure ?? (archetype === 'regular' ? 'guard' : archetype), 20 + id);
     this.armory = new Armory(this.body.character.root);
     this.fighter = new EnemyFighter(archetype);
     this.duty = new GuardDuty(ctx.collision, this.body, {
@@ -133,6 +135,8 @@ export class Guard implements GuardView, Combatant, Watchman {
   get idle(): boolean { return this.alive && this.brain.state === 'patrol'; }
   get engaged(): boolean { return this.fighting && this.body.alive; }
   get hasKey(): boolean { return this.holdsKey; }
+  /** He is hunting and has the player in sight. */
+  get seesHim(): boolean { return this.sees && this.alive && (this.brain.state === 'alert' || this.brain.state === 'search'); }
   /** Stood back from a player he cannot reach, with eyes on him: he can call the others. */
   get watchingAbove(): boolean { return this.alive && this.aware && this.sees && this.duty.standoff.quarry !== null; }
 
@@ -159,6 +163,9 @@ export class Guard implements GuardView, Combatant, Watchman {
   lure(at: Goal, seconds: number): void {
     this.duty.lure(at, seconds);
   }
+
+  /** Keeps him by one spot until told otherwise (null). */
+  hold(post: Post | null): void { this.duty.post = post; }
 
   /** Stops on his round and turns to `to` for as long as it is given. */
   address(to: P2 | null): void { this.duty.addressed = to; }

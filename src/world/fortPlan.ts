@@ -15,6 +15,8 @@ export interface FortPatrol {
   readonly role: PatrolRole;
   /** The man who stands at the main gate and stops who comes: he does not walk, and faces this way. */
   readonly sentry?: number;
+  /** Zorawar, captain of the gate (game/captain.ts). */
+  readonly captain?: boolean;
 }
 
 export interface ArcherPost {
@@ -64,7 +66,7 @@ export const FORT_PLAN = {
     { points: [[-94, -9], [-94, 9], [-122, 9], [-122, -9]], level: 0, role: 'guard' },
     { points: [[-100, WALK_S], [-146, WALK_S]], level: RAMPART, role: 'agile' },
     { points: [[-122, -3.4], [-122, 3.4]], level: 0, role: 'guard' },
-    { points: [[-131, -3.4], [-131, 3.4]], level: 0, role: 'brute' },
+    { points: [[-131, -3.4], [-131, 3.4]], level: 0, role: 'brute', captain: true },
     { points: [[-140, 6.5], [-140, -6.5], [-150, -6.5], [-150, 6.5]], level: 0, role: 'brute' },
     { points: [[-146, 12.9], [-134, 12.9]], level: 0, role: 'guard' },
     { points: [[-98.5, -9.5], [-106, -9.5]], level: 0, role: 'guard' },

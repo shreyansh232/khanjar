@@ -6,7 +6,6 @@ import { timeWarp } from '../combat/timeWarp';
 import { events, type CutsceneId } from '../core/events';
 import type { GameContext, Player } from '../core/types';
 import type { KhanjarMission } from '../game/mission';
-import { onSafehouseRoof } from '../game/rules';
 import { areHung } from '../loading/pictures';
 import { PLAYER_SPAWN } from '../world/layout';
 import { Director } from './director';
@@ -84,7 +83,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
     if (!seen.includes('pigeon') && mission.overlooked) return 'pigeon';
     if (!seen.includes('seal') && mission.state === 'stalk' && mission.hasPass && calm()) return 'seal';
     if (!seen.includes('target') && mission.state === 'stalk' && markInView()) return 'target';
-    if (!thisRun.has('ending') && mission.state === 'escape' && onSafehouseRoof(player.position)) return 'ending';
+    if (!thisRun.has('ending') && mission.state === 'escape' && mission.home) return 'ending';
     return null;
   }
 

@@ -37,7 +37,7 @@ import { Overlay } from './overlay';
 import { Portering } from './portering';
 import { Prisoners } from './prisoners';
 import { closing, rows, type Tally } from './record';
-import { isLive, KILL_WITNESS_RANGE, onSafehouseRoof, transition, type MissionEvent } from './rules';
+import { isLive, KILL_WITNESS_RANGE, transition, type MissionEvent } from './rules';
 import { WarnedFort } from './warnedFort';
 
 /** Mission plus read-only handles for the HUD and e2e tests. */
@@ -69,6 +69,8 @@ export interface KhanjarMission extends Mission {
   /** The porters' load and the gate. */
   readonly portering: Portering;
   readonly hasPass: boolean;
+  /** On the loft roof with nobody behind him. */
+  readonly home: boolean;
   /** The step of the contract he is at. */
   readonly step: StepId;
   /** The pigeon has been let go on this attempt. */
@@ -120,7 +122,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, FORT_PLAN.targetRoute, FORT_PLAN.targetRefuge, PAUSE_AT);
   const munshi = new Body(ctx, 'civilian', CLERK);
-  const { guards: garrison, watch, havildar, streetCount, hall, sentry } = buildGarrison(ctx, ctx.collision);
+  const { guards: garrison, watch, havildar, streetCount, hall, sentry, captain } = buildGarrison(ctx, ctx.collision);
   /** Everyone of the fort's own, the men a warned fort adds among them. */
   const inTheFort = [...garrison, ...hall];
   const fort = new WarnedFort(inTheFort.slice(streetCount), hall);
@@ -136,7 +138,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   });
   const portering = new Portering({ ctx, player, sentry, guards });
   const flow = new Flow({
-    ctx, player, guards: inTheFort, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
+    ctx, player, guards: inTheFort, watch, havildar, captain, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
     trail, portering,
   });
   const { chase } = trail;
@@ -310,7 +312,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       creeping: player.gait === 'sneak',
       marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
       detection: suspicion(), strikeReady: isLive(state) && bladeFree() && combat.strikeReady(),
-      action: trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card,
+      action: trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card, lost: flow.lost,
     });
   }
 
@@ -340,6 +342,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     combat,
     minimap: overlay.minimap,
     get step() { return flow.step.id; },
+    get home() { return flow.home; },
     get overlooked() { return flow.overlooked; },
     get record() { return flow.book.now; },
     deeds: done,
@@ -365,7 +368,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       for (const guard of guards) guard.pose();
       alarms.duringFight(dt, combat.inFight);
       if (player.mode === 'dead' && isLive(state)) dispatch('died');
-      if (state === 'escape' && onSafehouseRoof(player.position)) dispatch('reachedSafehouse');
+      if (state === 'escape' && flow.home) dispatch('reachedSafehouse');
       const strikeReady = bladeFree() && combat.foeAtHand();
       if (isLive(state)) flow.update(dt, realDt, { state, blended, detection: suspicion(), inFight: combat.inFight, strikeReady });
       updateOverlay(realDt);
