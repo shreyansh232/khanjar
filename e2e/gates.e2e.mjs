@@ -55,7 +55,8 @@ async function mainGate(t) {
   await fresh();
   await comeTo();
   await listen();
-  await walkIn(() => false, 3);
+  // Only until he is told: a few metres on is the gateway itself, and there is no turning round from there.
+  await walkIn((s) => s.x < stopsAt - 0.3, 3);
   const told = await heard();
   await holdKey('KeyS', (s) => s.x > stopsAt + 1, 3);
   await game.waitGame(4);
