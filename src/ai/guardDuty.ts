@@ -34,6 +34,14 @@ export interface Beat {
   readonly id: number;
   /** Shares vantage points among hunters. */
   readonly posse: Posse;
+  /** Where on his round he stands a while, point by point; he walks straight on from a point with none. */
+  readonly halts?: readonly (Halt | null)[];
+}
+
+/** A stand on a round: which way he looks, and for how long, s. */
+export interface Halt {
+  readonly face: number;
+  readonly seconds: number;
 }
 
 /** Somebody he has stopped on his round: whom he faces, where he steps to, what he looks at, where his free hand is held. */
@@ -68,6 +76,8 @@ export class GuardDuty {
   private readonly firing: FiringSpot;
   private readonly route: RouteCursor;
   private lookTime = 0;
+  /** How long he has stood at the halt he is at, s. */
+  private halted = 0;
   /** Drawn away from his round (prisoners breaking out): where, and for how long yet. */
   private lureAt: Goal | null = null;
   private lureFace: P2 = { x: 0, z: 0 };
@@ -97,6 +107,7 @@ export class GuardDuty {
     this.firing.release();
     this.sweeping = null;
     this.leg = 0;
+    this.halted = 0;
     const [x, z] = points[0];
     const [nx, nz] = points[1];
     this.body.place(x, z, postFacing ?? Math.atan2(nx - x, nz - z), level);
@@ -112,6 +123,7 @@ export class GuardDuty {
 
   /** After a search he may be far from his round; heads for the nearest waypoint. */
   rejoin(): void {
+    this.halted = 0;
     this.route.rejoinAt(this.route.nearestIndex(this.body.position));
   }
 
@@ -125,7 +137,17 @@ export class GuardDuty {
     const { postFacing } = this.beat;
     const there = this.walk({ ...this.route.point, y: this.beat.level }, WALK_SPEED, dt);
     if (postFacing === null) {
-      if (there) this.route.next();
+      const halt = there ? this.beat.halts?.[this.route.index] : null;
+      if (halt && this.halted < halt.seconds) {
+        this.halted += dt;
+        this.body.animate('idle');
+        this.body.turnTo(halt.face, dt);
+        return;
+      }
+      if (there) {
+        this.halted = 0;
+        this.route.next();
+      }
       this.body.animate('walk');
     } else if (there) {
       this.body.animate('idle');

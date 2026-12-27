@@ -48,7 +48,7 @@ function magazine(kit: Kit): void {
     kit.deco((batch) => batch.add('brass', TUBE, place(x, 0.6, 20.6, 0, 0.5, 2.4, 0.5), { color: colour('#7a6a3e') }));
   }
   kit.skin(cs(-112.4, 0.0, 22.8, 1.4, 0.02, 1.2), 'cloth', '#7a6a4a');
-  cannonballs(kit, -118.7, 16.4);
+  cannonballs(kit, -120.4, 16.4);
   cannonballs(kit, -113.4, 16.4);
   ropeCoil(kit, -117.2, 23.2);
   ropeCoil(kit, -114.4, 22.4);

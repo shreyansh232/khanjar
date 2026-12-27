@@ -5,6 +5,7 @@ import type { Archetype } from '../combat/tuning';
 import type { Player } from '../core/types';
 import type { Volley } from './bowman';
 import type { GuardState } from './guardBrain';
+import type { Halt } from './guardDuty';
 import type { Posse } from './standoff';
 import type { Trail } from './trail';
 
@@ -48,6 +49,8 @@ export interface GuardOptions {
   keyHolder?: boolean;
   /** Of the watch in the public streets: whoever walks there is a passer-by to him until he has cause to hunt him. */
   ofTheStreet?: boolean;
+  /** Stands on his round, point by point. */
+  halts?: readonly (Halt | null)[];
   /** How he looks, when not as his archetype does. */
   figure?: 'captain';
 }
