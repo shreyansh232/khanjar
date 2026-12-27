@@ -1,4 +1,4 @@
-// The opening (~2 min). A seal comes down on a pass; the city it governed; the night its owner sent his palki home and
+// The opening (~100 s). A seal comes down on a pass; the city it governed; the night its owner sent his palki home and
 // walked with his son, and what the watch wrote about it (nightWalk.ts); then a pigeon loft, a name, and the qila.
 import type { Scene, Shot, ShotSource, Vec2 } from '../types';
 import { SIZE } from '../operator';
@@ -15,7 +15,7 @@ const ARMAN: Vec2 = [22.1, 33.6];
 
 function sealed(refs: StoryRefs): Shot {
   return {
-    ...talk(0.5, [[SPEAKER.arman, 'My father’s seal opened every gate in Agra. For eleven years, this city moved at his word.']], 0.3),
+    ...talk(0.5, [[SPEAKER.arman, 'For eleven years, my father’s seal opened every gate in Agra.']], 0.2),
     waitFor: refs.cityDrawn, // the paper covers the city until then
     fadeIn: 0.8,
     camera: [{ t: 0, pos: [42, 26, -14], look: [-30, 4, 4], fov: 50 }],
@@ -25,7 +25,7 @@ function sealed(refs: StoryRefs): Shot {
 }
 
 function city(): Shot {
-  const said = talk(0.5, [[SPEAKER.arman, 'Then one night he sent his men home, and asked me to walk with him.']], 0.3);
+  const said = talk(0.5, [[SPEAKER.arman, 'Then one night he sent his men home, and asked me to walk with him.']], 0.2);
   return {
     ...said,
     card: { title: 'Agra', subtitle: 'The year 1656' },
@@ -37,7 +37,7 @@ function city(): Shot {
 }
 
 const title: Shot = {
-  duration: 2.5,
+  duration: 2,
   black: true,
   clearCast: true,
   card: { title: 'Khanjar' },
@@ -57,7 +57,7 @@ const elderListens = [{ id: 'elder', anims: [{ t: 0, anim: 'idle' as const }] }]
 
 /** The loft, three months on. Every setup is found by the operator, on the roof as it stands. */
 function loft(): ShotSource[] {
-  const accused = talk(0.8, [[SPEAKER.arman, 'Three months, Dayaram. My father’s killers sleep in soft beds, and you feed pigeons.']], 0.3);
+  const accused = talk(0.6, [[SPEAKER.arman, 'Three months, Dayaram. My father’s killers sleep in soft beds, and you feed pigeons.']], 0.3);
   const together: Shot = {
     ...accused,
     fadeIn: 0.7,
@@ -71,7 +71,7 @@ function loft(): ShotSource[] {
   };
   return [
     together,
-    { ...face('elder', 0.3, [[SPEAKER.elder, 'If I had given you a name that night, you would have walked in by their front door and died there.']], 0.2), cast: elderSpeaks },
+    { ...face('elder', 0.3, [[SPEAKER.elder, 'That night you would have walked in by their front door, and died there.']], 0.2), cast: elderSpeaks },
     { ...face('arman', 0.3, [[SPEAKER.arman, 'And now?']], 0.6), cast: elderListens },
     {
       ...face('elder', 0.2, [
@@ -80,17 +80,14 @@ function loft(): ShotSource[] {
       ]),
       cast: elderSpeaks,
     },
-    { ...face('arman', 0.4, [[SPEAKER.arman, 'He ate at our table.']]), cast: elderListens },
-    { ...face('elder', 0.2, [[SPEAKER.elder, 'He writes down every coin, even that one. Bring me his book.']]), cast: elderSpeaks },
+    { ...face('arman', 0.2, [[SPEAKER.arman, 'He ate at our table.']]), cast: elderListens },
+    { ...face('elder', 0.2, [[SPEAKER.elder, 'He writes down every coin, even that one. Bring me his book.']], 0.2), cast: elderSpeaks },
   ];
 }
 
 /** From a bazaar rooftop, west along the fort road to the qila, while they finish. */
 function qila(): Shot {
-  const said = talk(0.3, [
-    [SPEAKER.elder, 'He is in the qila until dark. Nobody goes in without his paper.'],
-    [SPEAKER.arman, 'And Mukund himself?'],
-  ], 0.2);
+  const said = talk(0.3, [[SPEAKER.elder, 'He is in the qila until dark. Nobody goes in without his paper.']], 0.2);
   return {
     ...said,
     clearCast: true,
@@ -106,7 +103,7 @@ function qila(): Shot {
 function intoPlay(refs: StoryRefs): Shot {
   const { pos, look } = refs.followView;
   const spawn = flat(refs.player.position);
-  const answer = talk(0.1, [[SPEAKER.elder, 'I asked for the book. The man is between you and your father.']], 0.1);
+  const answer = talk(0.1, [[SPEAKER.elder, 'I want the book. The man is between you and your father.']], 0.1);
   return {
     ...answer,
     release: 1.4,

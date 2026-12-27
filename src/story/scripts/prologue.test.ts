@@ -21,7 +21,8 @@ describe('prologue', () => {
   });
 
   it('has no shot too short to take in', () => {
-    for (const { duration } of shots) expect(duration).toBeGreaterThanOrEqual(2.5);
+    // The black card with the game’s name is read at a glance.
+    for (const { duration, black } of shots) expect(duration).toBeGreaterThanOrEqual(black ? 2 : 2.5);
   });
 
   it('keeps a second of silence after “I am right behind you”', () => {
@@ -41,7 +42,7 @@ describe('prologue', () => {
     }
   });
 
-  it('is over in under two minutes', () => {
-    expect(shots.reduce((sum, s) => sum + s.duration, 0)).toBeLessThan(120);
+  it('is over in about a hundred seconds', () => {
+    expect(shots.reduce((sum, s) => sum + s.duration, 0)).toBeLessThan(101);
   });
 });

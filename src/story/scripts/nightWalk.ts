@@ -38,7 +38,7 @@ const ahead = (z: number, seconds: number, eye: Vec3, look: Vec3, fov: number): 
 };
 
 function outOfTheGate(): Shot {
-  const said = talk(2.2, [[SPEAKER.arman, 'You never walk without your men.']], 0.3);
+  const said = talk(1.4, [[SPEAKER.father, 'Eight men carry my palki, Arman. One of them is paid to listen.']], 0.3);
   return {
     ...said,
     lit: 'father',
@@ -51,15 +51,6 @@ function outOfTheGate(): Shot {
     ],
     sounds: [{ t: 0, sound: 'world', gain: 0.12 }],
   };
-}
-
-function theBearers(): Shot {
-  const said = talk(0.1, [
-    [SPEAKER.father, 'Eight men carry my palki, Arman. One of them is paid to listen.'],
-    [SPEAKER.arman, 'Paid by whom?'],
-    [SPEAKER.father, 'By men I called my friends.'],
-  ], 0.2);
-  return { ...said, lit: 'father', cast: strolling(49.6, said.duration), ...ahead(49.6, said.duration, [0.5, 1.58, -2.5], [0.02, 1.5, 0], 38) };
 }
 
 /** The stroll ends where they stop for good. */
@@ -82,14 +73,14 @@ const standing: ActorCue[] = [
 
 /** The question he cannot ask outright. */
 const askedAndAnswered = (): Shot[] => [
-  { ...single('arman', 0.2, [[SPEAKER.arman, 'Then stop them. You govern this city.']], 0.3), cast: standing },
-  single('father', 0.4, [[SPEAKER.father, 'If a man has put his seal to something wicked … can he take it back?']], 0.3),
+  { ...single('arman', 0.2, [[SPEAKER.arman, 'Then stop them. You govern this city.']], 0.2), cast: standing },
+  single('father', 0.4, [[SPEAKER.father, 'If a man has put his seal to something wicked … can he take it back?']], 0.2),
   single('arman', 0.2, [[SPEAKER.arman, 'He should never have sealed it.']], 0.2),
   single('father', 0, [[SPEAKER.father, 'No. He should not.', 1]], 0.4),
 ];
 
 /** Seconds of goAhead: the last thing his father says, a silence, and two men coming out of the gate behind. */
-const AHEAD_SECONDS = 4.6;
+const AHEAD_SECONDS = 4;
 
 /** Arman comes toward us, pleased to be trusted with nothing. Behind him two men walk out of the gate. */
 const goAhead: Shot = {
@@ -98,8 +89,8 @@ const goAhead: Shot = {
   cast: [
     { id: 'arman', at: [AHEAD[0], 41.6], walkTo: AHEAD, walkTime: AHEAD_SECONDS, look: null, anims: [{ t: 0, anim: 'walk' }] },
     { id: 'father', at: BODY, facing: SOUTH, look: null, anims: [{ t: 0, anim: 'idle' }] },
-    { id: 'killerA', role: 'agile', seed: SEED.killerA, at: [-0.9, 53], walkTo: [0.4, 45], walkFrom: 1, walkTime: 3.6, anims: [{ t: 0, anim: 'idle' }, { t: 1, anim: 'walk' }], grip: 'talwar' },
-    { id: 'killerB', role: 'agile', seed: SEED.killerB, at: [2, 53], walkTo: [1.6, 45.6], walkFrom: 1.3, walkTime: 3.3, anims: [{ t: 0, anim: 'idle' }, { t: 1.3, anim: 'walk' }], grip: 'talwar' },
+    { id: 'killerA', role: 'agile', seed: SEED.killerA, at: [-0.9, 53], walkTo: [0.4, 45], walkFrom: 1, walkTime: 3, anims: [{ t: 0, anim: 'idle' }, { t: 1, anim: 'walk' }], grip: 'talwar' },
+    { id: 'killerB', role: 'agile', seed: SEED.killerB, at: [2, 53], walkTo: [1.6, 45.6], walkFrom: 1.2, walkTime: 2.8, anims: [{ t: 0, anim: 'idle' }, { t: 1.2, anim: 'walk' }], grip: 'talwar' },
   ],
   camera: [
     { t: 0, pos: [0.9, 1.45, 32.4], look: [0.1, 1.35, 44], fov: 27 },
@@ -118,18 +109,6 @@ const heard: Shot = {
     { t: 0.5, sound: 'hit_cloth', at: [BODY[0], 1, BODY[1]], gain: 1.6 }, { t: 0.62, sound: 'guard_pain', at: [BODY[0], 1.4, BODY[1]] },
     { t: 1.3, sound: 'body_fall', at: [BODY[0], 0, BODY[1]], gain: 1.6 },
   ],
-};
-
-const run: Shot = {
-  lit: 'arman',
-  duration: 2.5,
-  cast: [
-    { id: 'father', at: BODY, facing: SOUTH, held: 'die' },
-    { id: 'arman', at: AHEAD, walkTo: [BESIDE[0], BESIDE[1] - 0.6], walkTime: 1.9, anims: [{ t: 0, anim: 'run' }, { t: 1.9, anim: 'idle' }] },
-    { id: 'killerA', at: [-0.4, 46], walkTo: [-0.6, 51.3], walkTime: 1.5, anims: [{ t: 0, anim: 'run' }] },
-    { id: 'killerB', at: [1.8, 46.6], walkTo: [1.4, 51.3], walkTime: 1.4, anims: [{ t: 0, anim: 'run' }] },
-  ],
-  camera: [{ t: 0, pos: [-1.7, 1, 34.6], look: [0.3, 0.9, 43], fov: 42 }, { t: 2.5, pos: [-1.6, 1, 36.4], look: [0.4, 0.8, 43], fov: 42 }],
 };
 
 const kneels: Shot = {
@@ -154,8 +133,8 @@ function report(id: 'deputy' | 'watchman', from: number, said: readonly Said[], 
 }
 
 function theWatch(): Shot[] {
-  const found = talk(0.8, [[SPEAKER.watchman, 'His purse is still here, huzoor. Only the seal is gone.']], 0.3);
-  const written = talk(0.6, [[SPEAKER.deputy, 'There is now.']], 1.4);
+  const found = talk(0.6, [[SPEAKER.watchman, 'His purse is still here, huzoor. Only the seal is gone.']], 0.2);
+  const written = talk(0.4, [[SPEAKER.deputy, 'There is now.']], 0.8);
   return [
     {
       ...found, fadeIn: 0.7, lit: 'watchman',
@@ -169,7 +148,7 @@ function theWatch(): Shot[] {
       ],
     },
     {
-      ...report('deputy', 0.2, [[SPEAKER.deputy, 'Write: one Rajput dagger, beside the body.']], 0.3),
+      ...report('deputy', 0.2, [[SPEAKER.deputy, 'Write: one Rajput dagger, beside the body.']], 0.2),
       cast: [{ id: 'watchman', facing: facingToward(WATCHMAN, DEPUTY), look: 'deputy' }],
     },
     report('watchman', 0.1, [[SPEAKER.watchman, 'There is no dagger, huzoor.']], 0.2),
@@ -194,6 +173,6 @@ function nightAir({ duration, cast = [], sounds = [] }: Shot): SoundCue[] {
 
 /** The street is theirs that night: today's crowd is kept off it. */
 export function nightWalk(): Shot[] {
-  const shots = [outOfTheGate(), theBearers(), fourSons(), ...askedAndAnswered(), goAhead, heard, run, kneels, ...theWatch()];
+  const shots = [outOfTheGate(), fourSons(), ...askedAndAnswered(), goAhead, heard, kneels, ...theWatch()];
   return shots.map((shot) => ({ ...shot, grade: 'night', emptyStreets: true, sounds: nightAir(shot) }));
 }
