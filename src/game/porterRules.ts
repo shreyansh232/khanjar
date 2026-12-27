@@ -112,11 +112,14 @@ export class GateTalk {
     return { halt: at < reads.at, offer: at >= OFFERED, eyes: at >= reads.at && at < last.at ? 'pass' : 'face' };
   }
 
-  /** One frame by the gate. 'alarm': told to keep back, he came on. */
-  update(dt: number, spot: GateSpot, loaded: boolean): 'alarm' | null {
+  /**
+   * One frame by the gate. A load with no pass to show is no better than none: the sentry is never read a seal Arman does
+   * not have. 'alarm': told to keep back, he came on.
+   */
+  update(dt: number, spot: GateSpot, loaded: boolean, hasPass: boolean): 'alarm' | null {
     this.saidFor -= dt;
     const at = spot === 'mouth' || spot === 'passage';
-    if (!loaded) {
+    if (!loaded || !hasPass) {
       this.passed = false;
       this.reading = null;
       return this.keepBack(dt, spot, at);

@@ -134,7 +134,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const opportunities = buildOpportunities({
     collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive,
   });
-  const portering = new Portering({ ctx, player, sentry, guards });
+  const portering = new Portering({ ctx, player, sentry, guards, hasPass: () => trail.hasPass });
   const flow = new Flow({
     ctx, player, guards: inTheFort, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
     trail, portering,

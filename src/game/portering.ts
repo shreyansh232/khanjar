@@ -47,6 +47,8 @@ export interface PorteringDeps {
   /** The man who stops porters at the main gate. */
   readonly sentry: Guard;
   readonly guards: readonly Guard[];
+  /** The clerk's pass is in Arman's sash. */
+  readonly hasPass: () => boolean;
 }
 
 export class Portering {
@@ -95,8 +97,9 @@ export class Portering {
 
   /** True when `guard` sees nothing in him to look at twice. */
   passes(guard: Guard): boolean {
-    // The sentry who has told him to keep back gives him his moment to do it.
-    return this.passing || (guard === this.deps.sentry && this.gate.waiting);
+    if (guard !== this.deps.sentry) return this.passing;
+    // The sentry who has told him to keep back gives him his moment to do it; a load alone does not get by him.
+    return this.gate.waiting || (this.passing && this.deps.hasPass());
   }
 
   /** Where the step of the load points: a sack, then the gate. Null on any other step. */
@@ -168,7 +171,7 @@ export class Portering {
   private cross(): void {
     const at = this.deps.player.position;
     const inside = insideWalls(at);
-    if (inside && !this.wasInside && this.load.carried && wayInAt(at) === 'gate') this.byGate = true;
+    if (inside && !this.wasInside && this.load.carried && this.deps.hasPass() && wayInAt(at) === 'gate') this.byGate = true;
     if (!inside) this.byGate = false;
     this.wasInside = inside;
     if (inside && at.x < WARD) this.beenIn = true;
@@ -182,8 +185,9 @@ export class Portering {
       this.moment.reset();
       return;
     }
-    if (this.gate.update(dt, gateSpot(player.position), this.load.carried) === 'alarm') sentry.alert(player.position);
-    this.moment.update(dt, this.gate, this.load.carried);
+    const hasPass = this.deps.hasPass();
+    if (this.gate.update(dt, gateSpot(player.position), this.load.carried, hasPass) === 'alarm') sentry.alert(player.position);
+    this.moment.update(dt, this.gate, this.load.carried && hasPass);
   }
 
   /** What is amiss under the sack, if anything. */

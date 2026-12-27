@@ -81,7 +81,7 @@ describe('the sentry and a porter', () => {
     const talk = new GateTalk();
     const said: string[] = [];
     const stand = (seconds: number, spot: GateSpot, loaded: boolean) => keep(seconds, () => {
-      const made = talk.update(DT, spot, loaded);
+      const made = talk.update(DT, spot, loaded, true);
       if (talk.line && said.at(-1) !== talk.line) said.push(talk.line);
       return made;
     });
@@ -143,30 +143,39 @@ describe('the sentry and a man without a load', () => {
 
   it('tells him once to keep back and gives him time to turn round', () => {
     const gate = talk();
-    expect(keep(2, () => gate.update(DT, 'mouth', false))).toBeNull();
+    expect(keep(2, () => gate.update(DT, 'mouth', false, true))).toBeNull();
     expect([gate.line, gate.waiting]).toEqual([KEEP_BACK, true]);
-    keep(1, () => gate.update(DT, 'near', false));
+    keep(1, () => gate.update(DT, 'near', false, true));
     expect(gate.waiting).toBe(true);
   });
 
   it('raises the cry, once, over one who stays', () => {
     const gate = talk();
     const made: (string | null)[] = [];
-    keep(6, () => made.push(gate.update(DT, 'mouth', false)));
+    keep(6, () => made.push(gate.update(DT, 'mouth', false, true)));
     expect(made.filter(Boolean)).toEqual(['alarm']);
     expect(made.indexOf('alarm') * DT).toBeGreaterThan(2.9);
   });
 
   it('raises it at once over one who walks on past him after being told', () => {
     const gate = talk();
-    gate.update(DT, 'mouth', false);
-    expect(gate.update(DT, 'passage', false)).toBe('alarm');
+    gate.update(DT, 'mouth', false, true);
+    expect(gate.update(DT, 'passage', false, true)).toBe('alarm');
+  });
+
+  it('reads nothing off a man with a load and no pass: he is told to keep back like any other', () => {
+    const gate = talk();
+    const made: (string | null)[] = [];
+    keep(1, () => made.push(gate.update(DT, 'mouth', true, false)));
+    expect([gate.line, gate.holding, gate.passed]).toEqual([KEEP_BACK, false, false]);
+    keep(5, () => made.push(gate.update(DT, 'mouth', true, false)));
+    expect(made.filter(Boolean)).toEqual(['alarm']);
   });
 
   it('warns him afresh when he has been right away and comes again', () => {
     const gate = talk();
-    keep(2, () => gate.update(DT, 'mouth', false));
-    gate.update(DT, 'away', false);
-    expect(keep(2, () => gate.update(DT, 'mouth', false))).toBeNull();
+    keep(2, () => gate.update(DT, 'mouth', false, true));
+    gate.update(DT, 'away', false, true);
+    expect(keep(2, () => gate.update(DT, 'mouth', false, true))).toBeNull();
   });
 });

@@ -237,6 +237,7 @@ No browser suite has been written or run for step 6 (there is no `e2e/load.e2e.m
 - Press E during the talk: nothing happens. Click on the sentry: a strike, the load falls, the alarm.
 - Before the gate drop the load by E, running, jumping and climbing, and take it or another again: the mark points to a sack, then to the gate.
 - Walk to the gate without a load: "Keep back."; turn round in time: nothing; walk on: the alarm.
+- Go to the qila before lifting the pass, take a sack and walk into the gate: "Keep back.", then the alarm; no pass is shown and no seal is read.
 - Inside under a load, leave the porters' way, then stand in a guard's path: warning, bar and cough; go back in time: it clears; stay: "Not taken for a porter." and "Restricted".
 - Come in over the wall, by the drain and by the postern with the step open: the step ends, and a load taken there hides nobody.
 - Chase the runner and let him through, then go in by the gate: the pass still serves; the sentries are quicker to know a stranger.
