@@ -2,6 +2,7 @@
 import type { AnimationClip, Group } from 'three';
 import { loadModel } from '../loading/models';
 import { stockArms } from './arms';
+import { fitDhoti } from './dhoti';
 import { loadFabric, type Fabric } from './fabric';
 import { PERSON_IDS, type ClipName, type PersonId } from './variants';
 
@@ -19,6 +20,7 @@ export async function loadLibrary(): Promise<Library> {
     ...PERSON_IDS.map(async (id) => [id, (await loadModel(`characters/${id}.glb`)).scene] as const),
   ]);
   stockArms(arms.scene, fabric.arms);
+  for (const [, person] of people) fitDhoti(person);
   const clips = new Map(anims.animations.map((c) => [c.name as ClipName, c]));
   return { people: new Map(people), fabric, clips, animRig: anims.scene };
 }
