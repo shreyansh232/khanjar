@@ -36,7 +36,7 @@ import { buildOpportunities } from './opportunities';
 import { Overlay } from './overlay';
 import { Portering } from './portering';
 import { Prisoners } from './prisoners';
-import { closing, rows, type Tally } from './record';
+import { closing, type Tally } from './record';
 import { isLive, KILL_WITNESS_RANGE, transition, type MissionEvent } from './rules';
 import { WarnedFort } from './warnedFort';
 
@@ -108,7 +108,7 @@ const FEEDBACK: Record<string, string> = {
   backDoor: 'Back door unbarred — a quiet way out',
   ledger: 'Ledger taken',
   sacks: 'Saltpetre, sack upon sack. Enough for a war',
-  page: 'He writes: two men, a hundred rupees. Ghazanfar, for the katar, two hundred',
+  page: 'He writes: two men, a hundred rupees. Ghazanfar, for a lie, two hundred',
 };
 /** The desk waypoint and the fountain waypoint of his loop, where he stops. */
 const PAUSE_AT: ReadonlySet<number> = new Set([0, 5]);
@@ -206,7 +206,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       if (state === 'failed') flow.book.died();
       const complete = state === 'complete';
       endScreen.show(state, {
-        text: closing(complete, flow.book.now, done), done: optionalLines(done), rows: complete ? rows(flow.book.now) : [],
+        text: closing(complete, flow.book.now, done), done: optionalLines(done), rows: complete ? flow.lastPage : [],
         from: flow.checkpoint?.label ?? null,
       });
     } else {

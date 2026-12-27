@@ -19,7 +19,7 @@ import { Steps, STEPS, type Step, type StepId } from './objectives';
 import { PigeonBasket } from './pigeon';
 import type { Portering } from './portering';
 import { insideWalls, onTheRoad, PIGEON_BASKET, wayInAt, WAYS_IN, type Place, type WayIn } from './places';
-import { Ledgerbook } from './record';
+import { Ledgerbook, rows, type Row } from './record';
 import { reportFacts } from './reportFacts';
 import type { Death } from './rouse';
 import { Talkers } from './talkers';
@@ -117,6 +117,7 @@ export class Flow {
   get home(): boolean { return this.way.home; }
   /** How near he is to having lost the hunt, while there is one. */
   get lost(): { share: number; seen: boolean } | null { return this.way.bar; }
+  get lastPage(): Row[] { return rows(this.book.now, reportFacts(this.deps.trail)); }
   /** Whoever stands about talking. */
   get standing(): readonly Vector3[] { return this.talkers.standing; }
   get objective(): string { return this.deps.trail.objective(this.current); }
