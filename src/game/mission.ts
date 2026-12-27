@@ -97,7 +97,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const combat = new Combat(ctx, player, {
     combatants: guards,
     victims: () => (portering.bladeAway ? [] : [...(target.present ? [target] : []), ...guards, ...crowd.living, ...porters.living, munshi, trail.kesho.body, ...(chase.victim ? [chase.victim] : []), ...(double.victim ? [double.victim] : [])]
-      .filter((v) => v.alive && !(trail.sparing && v === trail.kesho.body) && !chase.spares(v))),
+      .filter((v) => v.alive && !(trail.sparing && v === trail.kesho.body) && !chase.spares(v) && !flow.innerGate.spares(v))),
     kindOf: (v: Victim) => (v === target ? 'target' : guards.includes(v as never) ? 'guard' : 'civilian'),
     onKill: (v: Victim) => {
       if (v === target) targetDown();

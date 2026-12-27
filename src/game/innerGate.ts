@@ -57,6 +57,12 @@ export class InnerGate {
   /** He is being asked or answering: E is for the word, not the blade. */
   get asking(): boolean { return this.rules.asking; }
 
+  /** He has just stood aside: one E too many is no killing. */
+  spares(who: unknown): boolean {
+    const [front] = this.deps.guards;
+    return who === front && front.idle && this.rules.phase === 'passed' && this.asideFor > 0;
+  }
+
   passes(guard: Guard): boolean {
     return this.deps.guards.includes(guard) && this.rules.waits(this.approach);
   }
