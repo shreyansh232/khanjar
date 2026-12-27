@@ -6,11 +6,12 @@ Read `README.md` (controls), `DESIGN.md`, `AGENTS.md`. Original IP only — genr
 
 ## START HERE — the whole first mission is built (2026-12-27, evening)
 The mission "Forty-one carts" (`docs/FIRST_MISSION.md`) can be played from the first roof to its last page. Branch `agent/fixes` (tree `khanjar-worktrees/climb-wall`) is
-the joined version; `git log origin/v1-browser` says whether it has been pushed yet.
+the joined version, pushed to `v1-browser` on 2026-12-27 at 18:00.
 - **How the user wants it**: one task at a time; parts built and code-reviewed, everything tested once at the end by a separate subagent; at most four builders; stronger
   dialogue (`docs/DIALOGUE.md`). They play in Brave at 60 fps; nothing runs while they play.
 - **Tested**: all browser suites, `e2e/whole.e2e.mjs` (the mission in one go) among them, all unit tests, and two Haiku games of the last third, the second to the last page.
-  Known and left: wading into the river (`fort`), trunks between lens and man in two places (`camera`), some shots of the last words (`cameras`).
+  Known and left: wading into the river (`fort`), trunks between lens and man in two places (`camera`), some shots of the last words (`cameras`), the marble yard's
+  first gathering, whose ring of 2.7 m is wider than `blendRadius` and hides nobody (`map`). 60 fps in Brave at 27 places, the chase and the fort fights among them.
 - **Not known yet, ask them**: is following Kesho tense or boring; is the chase too easy or too hard; do the guards feel fair; what annoyed them most.
 - **Next**: what they say after playing it. Then what was put off for the mission: killing blows (branch `agent/fights`), longer and more readable fights, four small
   wall moves, lighter fights in the fort.
