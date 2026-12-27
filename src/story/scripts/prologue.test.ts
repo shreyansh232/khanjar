@@ -22,7 +22,7 @@ describe('prologue', () => {
 
   it('has no shot too short to take in', () => {
     // The black card with the game’s name is read at a glance.
-    for (const { duration, black } of shots) expect(duration).toBeGreaterThanOrEqual(black ? 2 : 2.5);
+    for (const { duration, black, lines } of shots) expect(duration, lines?.[0]?.text).toBeGreaterThanOrEqual(black ? 2 : 2.5);
   });
 
   it('keeps a second of silence after “I am right behind you”', () => {

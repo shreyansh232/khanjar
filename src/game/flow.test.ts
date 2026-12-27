@@ -43,7 +43,7 @@ describe('the steps of the contract', () => {
   });
   it('point to the inner gate once he has the word for it', () => {
     steps.reset();
-    const goal = (word: boolean) => steps.update({ state: 'stalk', at: inWard, ...done, word }).goal?.label ?? null;
+    const goal = (word: boolean) => steps.update({ state: 'stalk', at: inWard, ...done, sacksSeen: true, word }).goal?.label ?? null;
     expect([goal(false), goal(true)]).toEqual([null, 'The inner gate']);
   });
   it('leave the sacks as a thing he may still do once he is in the palace', () => {

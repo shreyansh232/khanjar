@@ -80,7 +80,7 @@ function loft(): ShotSource[] {
       ]),
       cast: elderSpeaks,
     },
-    { ...face('arman', 0.2, [[SPEAKER.arman, 'He ate at our table.']]), cast: elderListens },
+    { ...face('arman', 0.4, [[SPEAKER.arman, 'He ate at our table.']]), cast: elderListens },
     { ...face('elder', 0.2, [[SPEAKER.elder, 'He writes down every coin, even that one. Bring me his book.']], 0.2), cast: elderSpeaks },
   ];
 }

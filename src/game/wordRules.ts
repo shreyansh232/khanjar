@@ -37,6 +37,8 @@ export class WordAtGate {
   phase: WordPhase = 'none';
   private refused = false;
   private clock = 0;
+  /** He walked off in the middle of the talk: he is asked again only once he comes back nearer than that. */
+  private leftOff = false;
 
   update(dt: number, { known, calm, away, before, seen }: Approach): void {
     this.clock += dt;
@@ -47,13 +49,13 @@ export class WordAtGate {
     // The man at the gate is called away, or falls: whatever he had begun is over.
     if (!known && this.asking) this.enter('none');
     else if (this.phase === 'none') {
-      if (known && calm && before && seen && away <= WORD.hail) this.enter('hailed');
+      if (known && calm && before && seen && away <= (this.leftOff ? WORD.breakOff : WORD.hail)) this.enter('hailed');
     } else if (this.phase === 'hailed') {
       if (!calm || this.clock > WORD.patience) this.refuse();
       else if (away > WORD.hail + 2) this.enter('none');
     } else if (this.phase === 'saying') {
       if (!calm) this.refuse();
-      else if (away > WORD.breakOff) this.enter('none');
+      else if (away > WORD.breakOff) this.leave();
       else if (this.clock >= LET_BY) this.phase = 'passed';
     } else if (!calm && away < WORD.forget) {
       this.refuse();
@@ -90,13 +92,19 @@ export class WordAtGate {
 
   reset(): void {
     this.phase = 'none';
-    this.refused = false;
+    this.refused = this.leftOff = false;
     this.clock = 0;
   }
 
   private enter(phase: WordPhase): void {
     this.phase = phase;
     this.clock = 0;
+    this.leftOff = false;
+  }
+
+  private leave(): void {
+    this.enter('none');
+    this.leftOff = true;
   }
 
   private refuse(): void {

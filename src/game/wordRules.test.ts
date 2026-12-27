@@ -79,6 +79,7 @@ describe('the word at the inner gate', () => {
     stand(1);
     rules.give();
     expect(stand(0.2, { away: WORD.breakOff + 0.5 })).toBe('none');
-    expect(stand(0.5)).toBe('hailed');
+    expect(stand(0.5, { away: WORD.breakOff + 0.5 })).toBe('none');
+    expect(stand(0.5, { away: WORD.breakOff - 1 })).toBe('hailed');
   });
 });
