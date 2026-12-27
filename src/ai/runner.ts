@@ -84,9 +84,8 @@ export class Runner {
   /** A road from where he is back the way he came, as far as he can jump. */
   wayBack(): Runner {
     const { x, y, z } = this.position;
-    const legs: Leg[] = [];
     // Back to the start of the leg he is on, then over each one he has done.
-    if (this.move !== 'there') legs.push({ to: this.from });
+    const legs: Leg[] = [{ to: this.from }];
     for (let i = this.index - 1; i >= 0; i--) {
       const leg = this.road[i];
       const start = i === 0 ? this.start : this.road[i - 1].to;
