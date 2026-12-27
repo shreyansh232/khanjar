@@ -126,11 +126,11 @@ export class GateMoment {
   private show({ halt, offer, up, near }: Beat): void {
     const me = this.player.position;
     const toward = this.toward.set(this.sentry.position.x - me.x, 0, this.sentry.position.z - me.z).normalize();
-    // The wrist: a little before his left breast, so that the elbow stays by his side and the forearm comes up.
-    this.pass.copy(me).addScaledVector(toward, 0.18);
-    this.pass.x += toward.z * 0.13;
-    this.pass.z -= toward.x * 0.13;
-    this.pass.y += 1.31;
+    // The wrist: held out to the man at the height of the breast, the elbow bent, the sheet below both faces and between them.
+    this.pass.copy(me).addScaledVector(toward, 0.4);
+    this.pass.x += toward.z * 0.1;
+    this.pass.z -= toward.x * 0.1;
+    this.pass.y += 1.15;
     this.player.character.holdOut(offer ? this.pass : null, this.paper);
     this.theirs.copy(this.sentry.position).y += 1.62;
     this.player.attending = this.theirs;

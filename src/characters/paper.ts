@@ -57,7 +57,7 @@ function written(): HTMLCanvasElement {
   // Lines of a running hand, right to left, with their dots.
   draw.strokeStyle = draw.fillStyle = 'rgba(46, 28, 14, 0.85)';
   draw.lineCap = 'round';
-  for (let y = h * 0.14; y < h * 0.5; y += h * 0.075) {
+  for (let y = h * 0.56; y < h * 0.92; y += h * 0.075) {
     const end = w * (0.12 + random() * 0.18);
     for (let x = w * 0.88; x > end;) {
       const long = 7 + random() * 18;
@@ -70,7 +70,8 @@ function written(): HTMLCanvasElement {
       x -= long + 3 + random() * 4;
     }
   }
-  seal(draw, w * 0.5, h * 0.67, w * 0.19);
+  // At the head of the sheet, clear of the thumb that holds it by the foot.
+  seal(draw, w * 0.5, h * 0.27, w * 0.24);
   return canvas;
 }
 
