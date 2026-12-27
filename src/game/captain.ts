@@ -13,10 +13,9 @@ import { insideWalls, type WayIn } from './places';
 export const CAPTAIN = 'Zorawar';
 /** He thinks again about where to stand this often, s. */
 const THINKS_EVERY = 1;
-/** He turns to watch a man he can see within this, m, and speaks once that near: from his door, or sooner face to face, m. */
+/** He turns to watch a man he can see within this, m, and speaks once that near, m. */
 const WATCHES = 20;
 const HAILS = 14;
-const FACE_TO_FACE = 9;
 /** At his door within this, m. */
 const THERE = 1.5;
 const CHEST = 1.2;
@@ -116,8 +115,9 @@ export class Captain {
 
   private hail(distance: number): void {
     if (this.said || distance > HAILS) return;
+    // Said standing in his door, or over his blade to a man who has come at him: never to one he is running past.
     const atDoor = this.way !== null && distanceXZ(this.deps.guard.position, this.post.at) < THERE;
-    if (!atDoor && distance > FACE_TO_FACE) return;
+    if (!atDoor && !this.deps.guard.engaged) return;
     this.said = true;
     this.line = { who: CAPTAIN, text: captainLine(this.deps.pass()) };
     this.left = readingSeconds(this.line.text);
