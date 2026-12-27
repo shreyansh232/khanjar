@@ -201,8 +201,13 @@ for (let t = 0; t < 10; t++) {
   last = now;
 }
 const after = last;
-const [paced, stood] = [moved.filter((_, i) => i + 4 !== FORT.sentry), moved[FORT.sentry - 4]];
+// The sentry holds the gate, and the courtyard man waits at the well for a man to come near enough to hear the word.
+const kept = [FORT.sentry, FORT.courtyard];
+const paced = moved.filter((_, i) => !kept.includes(i + 4));
+const stood = moved[FORT.sentry - 4];
 check('fort guards patrol', paced.every((m) => m > 3), moved.map((m) => m.toFixed(1)));
+const relief = after[FORT.courtyard - 4];
+check('the courtyard man waits by the well', Math.hypot(relief.x + 93.2, relief.z + 10.6) < 1.5, relief);
 check('the sentry keeps his post at the gate', stood < 1, stood.toFixed(2));
 check('rampart guards walk the wall walk', [FORT.rampartEast, FORT.rampartNorth].every((i) => Math.abs(after[i - 4].y - RAMPART) < 0.05),
   after.map((g) => g.y.toFixed(2)));
