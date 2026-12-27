@@ -82,7 +82,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const opportunities = buildOpportunities({
     collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive, markAt: () => target.position,
   });
-  const portering = new Portering({ ctx, player, sentry, guards, hasPass: () => trail.hasPass });
+  const portering: Portering = new Portering({ ctx, player, sentry, guards, hasPass: () => trail.hasPass, expected: (guard) => flow.innerGate.passes(guard) });
   const clerk = new Bystander(ctx, munshi, 'talk');
   const double = new Double({ ctx, player, guards: inTheFort, free: () => bladeFree(), munshi: clerk, slay: (v) => combat.slay(v), toast: (text) => overlay.toast(text), mukund: target, letter: () => trail.chase.letter, done });
   const ward = new Ward({ ctx, player, guards: inTheFort.slice(streetCount), magazine, well, done, toast: (text) => overlay.toast(text), carrying: () => portering.carrying, hidden: (body) => alarms.hidden(body) });
@@ -253,7 +253,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const active = isLive(state) && player.mode === 'ground' && !combat.inFight && !double.holding;
     const did = interactions.update(player.position, ctx.input, active);
     if (did && FEEDBACK[did.id]) overlay.toast(FEEDBACK[did.id]);
-    if (active) portering.putDownOnE(!!interactions.prompt);
+    if (active) portering.putDownOnE(!!interactions.prompt || flow.innerGate.asking);
   }
 
   function updateOverlay(realDt: number): void {
@@ -264,7 +264,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       state, objective: flow.objective, goal: portering.staged ? null : flow.goal, doubters, showMark: state === 'stalk' && flow.showsMark, blended, restricted,
       creeping: player.gait === 'sneak',
       marks: portering.staged ? [] : [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
-      detection: suspicion(), strikeReady: isLive(state) && bladeFree() && combat.strikeReady(),
+      detection: suspicion(), strikeReady: isLive(state) && bladeFree() && !interactions.prompt && combat.strikeReady(),
       action: ward.prompt ?? trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card, lost: flow.lost,
     });
   }

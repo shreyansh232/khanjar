@@ -18,6 +18,8 @@ export interface Interaction {
   /** Whether it can be done right now from `from` (key conditions, door state...). */
   available(from: Point3): boolean;
   perform(): void;
+  /** Offered only where nothing else is in reach. */
+  readonly last?: boolean;
   /** Marker shown only while `available` once the player has been within this many metres. */
   readonly discoverAt?: number;
 }
@@ -25,6 +27,8 @@ export interface Interaction {
 const DEFAULT_DISCOVER = 22;
 /** Height difference beyond which something is out of reach (another storey). */
 const SAME_LEVEL = 2.2;
+/** Puts what is offered last behind anything else in reach. */
+const LAST = 100;
 
 export class Interactions {
   private readonly found = new Set<string>();
@@ -50,8 +54,9 @@ export class Interactions {
       const d = Math.hypot(at.x - from.x, at.z - from.z);
       if (Math.abs(at.y - from.y) > (i.height ?? SAME_LEVEL)) continue;
       if (d <= (i.discoverAt ?? DEFAULT_DISCOVER)) this.found.add(i.id);
-      if (d <= i.reach && d < best && i.available(from)) {
-        best = d;
+      const rank = i.last ? d + LAST : d;
+      if (d <= i.reach && rank < best && i.available(from)) {
+        best = rank;
         this.near = i;
       }
     }

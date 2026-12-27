@@ -134,7 +134,11 @@ export class Flow {
   get lastPage(): Row[] { return rows(this.book.now, this.facts); }
   /** Whoever stands about talking. */
   get standing(): readonly Vector3[] { return this.talkers.standing; }
-  get objective(): string { return this.deps.ward.objective(this.current) ?? this.deps.trail.objective(this.current, this.talkers.present(PORTERS_TALK)); }
+  get objective(): string {
+    const { ward, portering, trail } = this.deps;
+    return this.innerGate.objective ?? ward.objective(this.current) ?? portering.objective(this.current, this.word)
+      ?? trail.objective(this.current, this.talkers.present(PORTERS_TALK));
+  }
   get goal(): Step['goal'] {
     if (this.innerGate.talking || this.deps.ward.finding) return null;
     return this.deps.ward.goal(this.current) ?? this.deps.portering.goal(this.current) ?? this.deps.trail.goal(this.current, this.deps.player.position, this.talkers.present(PORTERS_TALK));

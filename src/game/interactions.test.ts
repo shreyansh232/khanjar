@@ -43,6 +43,16 @@ describe('Interactions', () => {
     expect(far.update(near, input(true), false)).toBeNull();
   });
 
+  it('offers what comes last only where there is nothing else', () => {
+    const load = door({ id: 'load', at: () => ({ x: 9, y: 0, z: 0 }), last: true });
+    const sacks = door({ id: 'sacks' });
+    const i = new Interactions([load, sacks]);
+    i.update(near, input(false), true);
+    expect(i.prompt).toBe(sacks);
+    i.update({ x: 7.5, y: 0, z: 0 }, input(false), true);
+    expect(i.prompt).toBe(load);
+  });
+
   it('picks the nearest of two', () => {
     const a = door({ id: 'a', at: () => ({ x: 10.8, y: 0, z: 0 }) });
     const b = door({ id: 'b', at: () => ({ x: 10, y: 0, z: 0 }) });

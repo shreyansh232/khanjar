@@ -2,8 +2,11 @@
 // heard the word gets the challenge and his moment to answer it; one who runs, draws or keeps silent is a stranger. Pure.
 import { lineAt, type SceneLine, timed } from './sceneLines';
 
-/** From the man at the gate, m: he challenges; the talk is broken off; a man refused is forgotten. Patience, s. */
-export const WORD = { hail: 8, breakOff: 6, patience: 7, forget: 14 } as const;
+/**
+ * From the man at the gate, m: he challenges; the talk is broken off; a man refused is forgotten. Patience, s. All of it
+ * well short of the magazine's door: a porter putting his load down there is not being asked anything.
+ */
+export const WORD = { hail: 6, breakOff: 5, patience: 12, forget: 9 } as const;
 
 /** What the guard calls out as he steps into the gateway. The lines are the story's. */
 export const CHALLENGE = timed(0, [{ who: 'Guard', text: 'Nobody passes here without the word.' }]);
