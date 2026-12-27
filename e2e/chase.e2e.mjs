@@ -28,7 +28,8 @@ async function caughtOnTheRun(game) {
   const { check } = game;
   await lift(game);
   const cry = await chaseUntil(game, (s) => s.saying !== null, 3);
-  check('lifting the pass, he cries out and the thing to do is catch him', cry.saying === 'Kesho-ji! Your bag!' && cry.step === 'chase', cry);
+  const { text } = await game.table('/src/game/runnerLines.ts', 'CRY');
+  check('lifting the pass, he cries out and the thing to do is catch him', cry.saying === text && cry.step === 'chase', cry);
   const kept = await chaseUntil(game, (s) => s.checkpoint !== null, 3);
   check('the chase is kept to go on from at once', /runner/.test(kept.checkpoint ?? ''), kept.checkpoint);
   const from = await game.gameTime();
@@ -37,11 +38,12 @@ async function caughtOnTheRun(game) {
   const seconds = (await game.gameTime()) - from;
   console.log(`TIME caught after ${seconds.toFixed(0)} s, corner ${run.leg} of ${ROAD.length}, at ${caught.runner}`);
   check('a man who free-runs after him catches him and has the letter', caught.letter && !caught.warned, { run, caught });
-  const slip = await chaseUntil(game, (s) => !s.on, 6);
-  check('then the contract goes on with the west road', slip.step === 'approach', slip);
+  const held = (await game.table('/src/game/runnerLines.ts', 'CATCH_TALK')).at(-1).until;
+  const slip = await chaseUntil(game, (s) => !s.on, held + 3);
+  check('then the contract goes on toward the qila', ['approach', 'enter'].includes(slip.step), slip); // 'enter' if caught out on the maidan
   await game.waitGame(0.5);
   const note = await game.run(() => document.querySelector('.kh-slip:not(.kh-hidden)')?.textContent ?? null);
-  check('the letter is there to read', /Do not sit where you are looked for/.test(note ?? ''), note);
+  check('the letter is there to read', note === await game.table('/src/game/runnerLines.ts', 'LETTER'), note);
   await putTheLetterAway(game);
   await game.waitGame(6);
   const gone = await chaseNow(game);

@@ -144,6 +144,8 @@ export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
       for (const k of [...keys].reverse()) await page.keyboard.up(k);
       return s;
     },
+    /** A value out of the game's own tables, so that no suite keeps a copy of it. */
+    table: (module, name) => run(async ([module, name]) => (await import(module))[name], [module, name]),
     /** The clerk done with and his pass in Arman's sash: for checks about what comes after (clerk.e2e plays how). */
     givePass: () => run(() => {
       const { trail } = window.__khanjar.mission;
@@ -169,15 +171,16 @@ export async function bootGame({ cutscenes = false, limit = 0 } = {}) {
     },
     /**
      * Guards can't end movement checks early while this is on: the player can't die and (unless `blind` is
-     * false, e.g. to film a fight) guards ignore him.
+     * false, e.g. to film a fight) guards neither see nor hear him.
      */
     setInvulnerable: (on, { blind = on } = {}) => run(({ on, blind }) => {
       const { player: p, mission } = window.__khanjar;
       // Switching it off before it was ever on leaves the player as he is: there is nothing to give back.
       if (on) { window.__realKill ??= p.kill.bind(p); p.kill = () => undefined; } else if (window.__realKill) p.kill = window.__realKill;
-      for (const g of [...mission.guards, ...mission.watch]) {
+      for (const g of [...mission.guards, ...mission.hall, ...mission.watch]) {
         g.__update ??= g.update.bind(g);
         g.update = blind ? (dt, sighting) => g.__update(dt, { ...sighting, watching: false }) : g.__update;
+        if (blind) g.hear = () => undefined; else delete g.hear;
       }
     }, { on, blind }),
     async finish() {

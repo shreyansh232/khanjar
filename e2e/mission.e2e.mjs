@@ -1,6 +1,6 @@
 // Mission 1 in the fort, end to end: garrison, the mark in the palace, restricted ground, porters and blending,
-// the four ways in (gate crowd, wall, postern with the havildar's key, culvert), the three opportunities, the
-// ledger, the kill and the roused fort, escape to the safehouse, and death. Run: node e2e/mission.e2e.mjs
+// the ways in (wall, postern with the havildar's key, culvert; the gate is gates.e2e's), the three opportunities, the
+// book, the kill and the roused fort, escape to the safehouse, and death. Run: node e2e/mission.e2e.mjs
 import { createServer } from 'vite';
 import { bootGame } from './harness.mjs';
 import { onTheFrame } from './onTheFrame.mjs';
@@ -15,11 +15,30 @@ const vite = await createServer({ server: { middlewareMode: true }, appType: 'cu
 const { FORT_PLAN } = await vite.ssrLoadModule('/src/world/fortPlan.ts');
 const { CULVERT, POSTERN, FORT_BOUNDS } = await vite.ssrLoadModule('/src/world/fortLayout.ts');
 const { SAFEHOUSE } = await vite.ssrLoadModule('/src/world/layout.ts');
+const { ARCHER_POSTS } = await vite.ssrLoadModule('/src/game/outposts.ts');
+/** Besides the plan's patrols and posts: the street guards, the hall's door men and the magazine's three (garrison.ts). */
+const GARRISON = 4 + FORT_PLAN.patrols.length + ARCHER_POSTS.length + 2 + 3;
 const NORTH = 0;
 const SOUTH = Math.PI;
 const WEST = -Math.PI / 2;
 
 const { at, done, action, hasCollider, fresh, still, strikeMukund, havildarIndex } = fortHelpers(game);
+
+/** Puts him an arm and a half behind guard `i`. */
+const behind = (i) => run((i) => {
+  const g = window.__khanjar.mission.guards[i];
+  const back = g.facing + Math.PI;
+  window.__khanjar.player.teleport(g.position.x + Math.sin(back) * 1.2, g.position.y, g.position.z + Math.cos(back) * 1.2, g.facing);
+}, i);
+
+/** On the safehouse roof, at four times the pace, until the hunt has lost him (huntRules.ts) and the contract is done. */
+async function goHome() {
+  await at(SAFEHOUSE.x, SAFEHOUSE.y + 0.2, SAFEHOUSE.z, NORTH);
+  await run(() => { window.__khanjar.timeScale = 4; });
+  const complete = await game.waitState('complete', 30_000);
+  await run(() => { window.__khanjar.timeScale = 1; });
+  return complete;
+}
 
 try {
   await game.begin();
@@ -35,7 +54,7 @@ try {
       text: document.querySelector('.kh-objective p')?.textContent ?? '',
     };
   });
-  check('the garrison is 14-22 strong: archers, brutes, one havildar with the key', roster.total >= 14 && roster.total <= 22 && roster.archers >= 5 && roster.brutes >= 2 && roster.keys === 1, roster);
+  check('the garrison is all there: archers, brutes, one havildar with the key', roster.total === GARRISON && roster.archers >= 5 && roster.brutes >= 2 && roster.keys === 1, { ...roster, expected: GARRISON });
   check('Rai Mukund starts in the palace, and the contract says he is inside the qila', roster.target.x < -125 && /qila/.test(roster.text), roster);
 
   // --- Restricted ground ------------------------------------------------------------------------------------------------
@@ -138,11 +157,7 @@ try {
   check('the postern is locked without the key', sealed.z > FORT_BOUNDS.north - 0.5 && (await hasCollider('fort-postern')), sealed);
   const hi = await havildarIndex();
   await still(hi);
-  await run((hi) => {
-    const g = window.__khanjar.mission.guards[hi];
-    const back = g.facing + Math.PI;
-    window.__khanjar.player.teleport(g.position.x + Math.sin(back) * 1.2, g.position.y, g.position.z + Math.cos(back) * 1.2, g.facing);
-  }, hi);
+  await behind(hi);
   await game.waitGame(0.3);
   const prompt = await action();
   await game.shot('m03-key-prompt.png');
@@ -222,21 +237,22 @@ try {
   const out = await game.holdUntil(['KeyW'], (s) => s.x < room[0] - 0.8 || s.x > room[3] + 0.8 || s.z < room[2] - 0.8 || s.z > room[5] + 0.8, 4);
   check('O3: from inside the record room E unbars the back door, a quiet way out', /Unbar the back door/.test(backPrompt ?? '') && !(await hasCollider('fort-daftar-back')) && (await done()).length === 1, { backPrompt, out });
 
-  // --- The ledger ----------------------------------------------------------------------------------------------------------------------------
+  // --- The book: on him, and his to lose only once he is dead --------------------------------------------------------------------------------
   await fresh();
-  const [lx, ly, lz] = FORT_PLAN.daftar.chest;
-  await at(lx + 1.2, room[1], lz, WEST);
-  await game.waitGame(0.3);
-  const ledgerPrompt = await action();
+  const living = await action();
+  await strikeMukund();
+  await game.waitState('escape', 4000);
+  await game.waitGame(0.5);
+  const bookPrompt = await action();
   await page.keyboard.press('KeyE');
   await game.waitGame(0.3);
-  check('E at the daftar chest takes the ledger', /ledger/i.test(ledgerPrompt ?? '') && (await run(() => window.__khanjar.mission.ledger)), ledgerPrompt);
+  check('E takes the book from his body', !/book/.test(living ?? '') && /Take the book/.test(bookPrompt ?? '') && (await run(() => window.__khanjar.mission.ledger)), { living, bookPrompt });
 
   // --- Under the marble, and the clerk's word (game/evidence.ts) -----------------------------------------------------------------------------
   await fresh();
   const { sacks, clerkWrites } = await gather(game);
   check('E in the magazine shows what is under the marble', /sacks/.test(sacks.prompt ?? '') && sacks.done, sacks);
-  check('the clerk writes once his master is dead, not before', clerkWrites.before === null && /clerk/.test(clerkWrites.after ?? '') && clerkWrites.done, clerkWrites);
+  check('the clerk writes once his master is dead, not before', !/clerk/.test(clerkWrites.before ?? '') && /clerk/.test(clerkWrites.after ?? '') && clerkWrites.done, clerkWrites);
 
   // --- Mukund runs from a fight: to the inner gate or back to his desk --------------------------------------------------------------------
   await fresh();
@@ -244,7 +260,7 @@ try {
     const { mission } = window.__khanjar;
     const t = mission.target;
     const g = mission.guards[0];
-    g.position.set(t.position.x + 3, t.position.y, t.position.z);
+    g.position.set(t.position.x - 3, t.position.y, t.position.z); // toward the open side of the dark hall
     g.alert({ x: t.position.x, z: t.position.z });
   });
   await game.waitGame(0.8);
@@ -256,7 +272,7 @@ try {
   await fresh();
   await strikeMukund();
   await game.waitState('escape', 4000);
-  // Word has to travel: the men nearest the palace first, the far side of the bazaar last.
+  // Word has to travel: the men nearest the hall first, the far side of the bazaar last.
   await run(() => { window.__khanjar.timeScale = 4; });
   await page.waitForFunction(() => {
     const woken = (window.__woken ??= new Set());
@@ -271,23 +287,21 @@ try {
   });
   await game.shot('m08-roused.png');
   check('the kill rouses the whole fort and sets the escape', roused.state === 'escape' && roused.hunting === roused.live && /He is dead\. Get out\./.test(roused.objective), roused);
-  await at(SAFEHOUSE.x, SAFEHOUSE.y + 0.2, SAFEHOUSE.z, NORTH);
-  await game.waitGame(0.5);
-  const complete = await game.waitState('complete', 4000);
+  const complete = await goHome();
   const endText = await run(() => document.querySelector('.kh-screen[data-ending] .kh-end-title')?.textContent);
   check('reaching the safehouse roof completes the contract', complete && endText === 'The First Name', endText);
 
   // The complete screen lists the optional objectives done.
   await fresh();
   const hk = await havildarIndex();
-  await run((hk) => { const g = window.__khanjar.mission.guards[hk]; g.kill(); window.__khanjar.player.teleport(g.position.x + 0.8, g.position.y, g.position.z, 0); }, hk);
+  await still(hk);
+  await behind(hk);
   await game.waitGame(0.4);
   await page.keyboard.press('KeyE');
   await game.waitGame(0.4);
   await strikeMukund();
   await game.waitState('escape');
-  await at(SAFEHOUSE.x, SAFEHOUSE.y + 0.2, SAFEHOUSE.z, NORTH);
-  await game.waitState('complete');
+  await goHome();
   await page.waitForSelector('.kh-end-extras li', { timeout: 5000 }).catch(() => {});
   const extras = await run(() => [...document.querySelectorAll('.kh-end-extras li')].map((l) => l.textContent));
   await game.shot('m09-complete.png');

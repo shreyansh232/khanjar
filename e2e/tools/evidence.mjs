@@ -28,8 +28,10 @@ export async function gather({ page, run, waitGame, waitState }) {
   await byTheClerk();
   const before = await offered();
   await run(() => {
-    const { player, mission: { target: { position } } } = window.__khanjar;
-    player.teleport(position.x - 1, position.y, position.z, Math.PI / 2);
+    const { player, mission: { target } } = window.__khanjar;
+    const { x, y, z } = target.position;
+    const yaw = target.character.root.rotation.y;
+    player.teleport(x - Math.sin(yaw), y, z - Math.cos(yaw), yaw);
   });
   await waitGame(0.2);
   await page.keyboard.press('KeyE');

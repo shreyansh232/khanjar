@@ -67,19 +67,20 @@ async function holdRestart() {
   await advance(1);
   await page.keyboard.up('KeyR');
 }
-/** Guards can't end the movement checks early while this is on: the player can't die and guards ignore him. */
 /** Blows land but cost him nothing; guards still see him, unlike with `setInvulnerable`. */
 const setPainless = (on) => run((on) => {
   const { vitals } = window.__khanjar.mission.combat.arena;
   if (on) vitals.hurt = () => vitals.health;
   else delete vitals.hurt;
 }, on);
+/** Guards can't end the movement checks early while this is on: he can't die, and they neither see nor hear him. */
 const setInvulnerable = (on) => run((on) => {
   const { player: p, mission } = window.__khanjar;
   if (on) { window.__realKill = p.kill.bind(p); p.kill = () => undefined; } else p.kill = window.__realKill;
   for (const g of mission.guards) {
     g.__update ??= g.update.bind(g);
     g.update = on ? (dt, sighting) => g.__update(dt, { ...sighting, watching: false }) : g.__update;
+    if (on) g.hear = () => undefined; else delete g.hear;
   }
 }, on);
 
@@ -133,7 +134,7 @@ try {
   check('running jump clears the alley', landed.onRoof && Math.abs(landed.y - 8) < 0.05, landed);
   await setInvulnerable(false);
 
-  // Strike: stand behind the target and press E. He is at his desk for a man with the clerk's pass.
+  // Strike: stand behind the target and press E. He sits in the dark hall, for a man with the clerk's pass.
   await run(() => {
     const { trail } = window.__khanjar.mission;
     trail.restore({ ...trail.snapshot(), taken: true });
@@ -142,7 +143,7 @@ try {
   await run(() => {
     const { player, mission } = window.__khanjar;
     const t = mission.target.position;
-    player.teleport(t.x, 0, t.z - 1, 0); // facing him (+Z)
+    player.teleport(t.x, 0, t.z - 1, 0); // behind him: he faces north (+Z)
   });
   await advance(0.05);
   // The prompt refreshes at 10 Hz, so wait for it rather than reading one instant.
@@ -160,9 +161,12 @@ try {
   await page.waitForTimeout(600);
   await shot('05-after-strike.png');
 
-  // Escape to the safehouse roof.
+  // Escape to the safehouse roof: it counts once nobody has seen him for as long as the hunt asks.
+  await setInvulnerable(true);
   await teleport(22, 7.2, 34);
+  await advance(1 + await run(async () => (await import('/src/game/huntRules.ts')).LOSE_SECONDS));
   const reached = await waitState('complete');
+  await setInvulnerable(false);
   check('safehouse roof completes the mission', reached, reached ? '' : { state: await missionState(), at: await player() });
   await page.waitForTimeout(700);
   check('complete screen shown', await page.locator('#restart').isVisible());

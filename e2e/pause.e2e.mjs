@@ -126,7 +126,7 @@ try {
   await run(() => {
     const { story } = window.__khanjar;
     window.__playing = Object.getOwnPropertyDescriptor(story, 'playing');
-    Object.defineProperty(story, 'playing', { configurable: true, get: () => 'target' });
+    Object.defineProperty(story, 'playing', { configurable: true, get: () => 'kill' });
   });
   await page.keyboard.press('KeyP');
   await page.waitForTimeout(200);

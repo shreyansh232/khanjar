@@ -6,6 +6,7 @@ import { leaveFor } from './tools/leave.mjs';
 
 const game = await bootGame();
 const { check, page, run } = game;
+const LOSE_SECONDS = await game.table('/src/game/huntRules.ts', 'LOSE_SECONDS');
 const NORTH = 0;
 const SOUTH = Math.PI;
 const WEST = -Math.PI / 2;
@@ -34,6 +35,13 @@ const speed = (n) => run((n) => { window.__khanjar.timeScale = n; }, n);
 const alerted = () => run(() => {
   const live = window.__khanjar.mission.guards.filter((g) => g.alive);
   return { live: live.length, awake: live.filter((g) => g.state !== 'patrol').length };
+});
+
+const removeCaptain = () => run(async () => {
+  const { FORT_PLAN } = await import('/src/world/fortPlan.ts');
+  const [x, z] = FORT_PLAN.patrols.find((p) => p.captain).points[0];
+  const away = (g) => Math.hypot(g.position.x - x, g.position.z - z);
+  [...window.__khanjar.mission.guards].sort((a, b) => away(a) - away(b))[0].kill();
 });
 
 try {
@@ -108,16 +116,16 @@ try {
   await at(-103.5, 0, -33, NORTH);
   await game.waitGame(0.3);
   await game.holdUntil(['KeyW'], (s) => s.z > -24.5, 9);
-  const inside = await hear((s) => s.step === 'palace', 2);
-  check('coming in by the drain is noticed, and the palace is next', inside.step === 'palace' && inside.record.wayIn === 'drain', inside);
+  const inside = await hear((s) => s.step === 'cart', 2);
+  check('coming in by the drain is noticed, and the cart is next', inside.step === 'cart' && /cart/.test(inside.objective ?? '') && inside.record.wayIn === 'drain', inside);
   await game.waitGame(2.6);
   check('inside the walls is kept as a checkpoint', (await said()).checkpoint === 'inside the walls', await said());
 
   // --- The kill: the qila wakes outward from the body -----------------------------------------------------------------
   await run(() => {
     window.__drums = 0;
-    const t = window.__khanjar.mission.target;
-    window.__khanjar.player.teleport(t.position.x - 1, t.position.y, t.position.z, Math.PI / 2);
+    const { x, y, z } = window.__khanjar.mission.target.position;
+    window.__khanjar.player.teleport(x, y, z - 1, 0); // behind him: he sits in the dark hall, facing north
     return import('/src/core/events.ts').then(({ events }) => events.on('sceneCue', ({ sound }) => { if (sound === 'drum') window.__drums++; }));
   });
   await game.waitGame(0.2);
@@ -178,6 +186,11 @@ try {
   const outside = await hear((s) => s.step === 'home', 2);
   check('outside the walls, the way home is what is left', outside.step === 'home' && /Lose them\. Do not lead them home\./.test(outside.objective ?? ''), outside.objective);
   await at(22, 7.2, 34, NORTH);
+  const early = await hear((s) => /Not yet/.test(s.toast ?? ''), 2);
+  check('the loft does not count while they may still be behind him', /Not yet\. Do not lead them home\./.test(early.toast ?? '') && (await game.missionState()) === 'escape', early.toast);
+  await speed(4);
+  await game.waitGame(LOSE_SECONDS + 1);
+  await speed(1);
   await game.waitState('complete', 4000);
   await game.waitGame(0.3);
   const page1 = await run(() => ({ title: document.querySelector('.kh-screen[data-ending] .kh-end-title')?.textContent, rows: document.querySelector('.kh-screen[data-ending]')?.textContent }));
@@ -196,6 +209,7 @@ try {
     await game.restart();
     await game.givePass();
     await game.setInvulnerable(true, { blind: false });
+    await removeCaptain(); // he stands in the way out: home.e2e is his
     await run((witnessed) => {
       const { mission: { target, guards }, player } = window.__khanjar;
       const { x, y, z } = target.position;

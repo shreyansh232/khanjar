@@ -5,7 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { bootGame, SHOTS } from './harness.mjs';
-import { clerkPlay, COURT_LINES, PORTER_LINES } from './tools/clerkPlay.mjs';
+import { clerkPlay } from './tools/clerkPlay.mjs';
 import { shadow } from './tools/shadow.mjs';
 import { travel } from './tools/travel.mjs';
 
@@ -16,7 +16,6 @@ mkdirSync(PICTURES, { recursive: true });
 const OVER_THE_GATE = [24, 7, 3, Math.PI / 2];
 /** Walks off the roof at the back of the passage: a run would carry him over the man's head. */
 const INTO_THE_YARD = [{ to: [-22.8, -89], gait: 'walk', until: "p.position.y < 0.5 && p.mode === 'ground'" }];
-const allHeard = (heard, lines) => lines.every((line) => heard.some((h) => line.test(h)));
 
 /** Game seconds since the last lap, printed; scenes are not played time and do not count. */
 function stopwatch(game) {
@@ -45,7 +44,7 @@ async function street(t) {
   if ((await now()).step !== 'clerk') return;
   await clock.lap('start to pigeon');
   const slip = await wait((s) => s.slip !== null, 4);
-  check('after the pigeon the thing to do is to find the clerk, and the slip says why', slip.step === 'clerk' && /clerk writes the passes/.test(slip.objective) && /gate wants a pass/.test(slip.slip ?? ''), slip);
+  check('after the pigeon the thing to do is to find the clerk, and the slip says why', slip.step === 'clerk' && /clerk writes the passes/.test(slip.objective) && /asks for passes now/.test(slip.slip ?? ''), slip);
   check('the marker is at the crossing', /The crossing/.test(slip.goal ?? ''), slip.goal);
   await picture('1-slip');
 
@@ -55,7 +54,7 @@ async function street(t) {
   await picture('2-crossing', 0.2);
   const marked = await wait((s) => s.step === 'follow', 30);
   const { lines } = await t.recorded();
-  check('the porters are heard out, every line', allHeard(lines, PORTER_LINES), lines);
+  check('the porters are heard out, every line', await t.heardOut(lines, 'clerk'), lines);
   check('then the clerk is known, and the thing to do is follow him', marked.step === 'follow' && /Follow Kesho/.test(marked.objective) && /Kesho/.test(marked.goal ?? ''), marked);
   await picture('3-first-sight', 0.1);
   await clock.lap('pigeon to the clerk marked');
@@ -85,7 +84,7 @@ async function street(t) {
   await picture('7-courtyard-door', 0.2);
   await wait((s) => s.objective?.startsWith('Lift'), 45);
   const court = (await t.recorded()).lines;
-  check('from the door the talk is heard out, every line', allHeard(court, COURT_LINES), court);
+  check('from the door the talk is heard out, every line', await t.heardOut(court, 'court'), court);
   await picture('8-runner-goes', 0.1);
   const done = await now();
   check('then the thing to do is take a pass', /Lift the pass\. Come up behind Kesho\./.test(done.objective) && !done.hasPass, done);
@@ -129,7 +128,7 @@ async function roofs(t) {
   await picture('11-porters-from-above', 0.8);
   const marked = await wait((s) => s.step === 'follow', 30);
   const { lines } = await t.recorded();
-  check('they are heard from the roof, and the clerk is known', marked.step === 'follow' && allHeard(lines, PORTER_LINES), lines);
+  check('they are heard from the roof, and the clerk is known', marked.step === 'follow' && await t.heardOut(lines, 'clerk'), lines);
   await clock.lap('pigeon to the clerk marked');
 
   let shot = false;
@@ -147,7 +146,7 @@ async function roofs(t) {
   await picture('13-courtyard-from-above', 0.95);
   await wait((s) => s.objective?.startsWith('Lift'), 45);
   const court = (await t.recorded()).lines;
-  check('the talk is heard from above too', allHeard(court, COURT_LINES), court);
+  check('the talk is heard from above too', await t.heardOut(court, 'court'), court);
   const down = await travel(page, INTO_THE_YARD, { seconds: 10 });
   await t.closeOn(1.4);
   const offered = await wait((s) => /Lift the pass/.test(s.action ?? ''), 4);
@@ -189,7 +188,7 @@ async function seenAndLost(t) {
   const before = await now();
   await at(before.kesho.x, 0, before.kesho.z - 6);
   const seen = await wait((s) => s.mode === 'aside', 8);
-  check('seen, he says so and steps aside, and the corner says what to do', seen.mode === 'aside' && /Do I owe you/.test(seen.heard ?? '') && /Get out of his sight/.test(seen.objective) && seen.state === 'stalk', seen);
+  check('seen, he says so and steps aside, and the corner says what to do', seen.mode === 'aside' && /walking in my shadow/.test(seen.heard ?? '') && /Get out of his sight/.test(seen.objective) && seen.state === 'stalk', seen);
   await speed(1);
   await picture('14-seen', 0.15);
   await speed(2);
@@ -268,7 +267,7 @@ async function fallInTheYard(t) {
   await at(-22.6, 0, -86.2, Math.PI);
   await wait((s) => s.objective?.startsWith('Lift'), 45);
   const court = (await t.recorded()).lines.slice(before);
-  check('and it is all there', allHeard(court, COURT_LINES), court);
+  check('and it is all there', await t.heardOut(court, 'court'), court);
 }
 
 async function badly(t) {

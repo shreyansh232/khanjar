@@ -10,7 +10,7 @@ const NORTH = 0;
 const EAST = Math.PI / 2;
 const RAMPART = 14;
 /** Guard indices: four in the bazaar, then the fort garrison in FORT_PATROLS order. */
-const FORT = { gateSouth: 4, gateNorth: 5, rampartEast: 6, rampartNorth: 7, courtyard: 8 };
+const FORT = { gate: 4, sentry: 5, rampartEast: 6, rampartNorth: 7, courtyard: 8 };
 
 const game = await bootGame();
 const { check, run, page } = game;
@@ -22,13 +22,16 @@ const guard = (i) => run((i) => {
   return { x: g.position.x, y: g.position.y, z: g.position.z, state: g.state };
 }, i);
 
-// The road: from the bazaar's cross lane west to the gate, and through the passage into the courtyard.
+// The road: from the bazaar's cross lane west to the gate, and through the passage into the courtyard. Who may go
+// in is gates.e2e's business: here the sentry raises no alarm at a man with no load.
+await run((i) => { window.__khanjar.mission.guards[i].alert = () => undefined; }, FORT.sentry);
 await at(-26, 0, 0, WEST);
 await game.waitGame(0.3);
 const road = await game.holdUntil(['ShiftLeft', 'KeyW'], (s) => s.x < -70, 14);
 check('the cross lane runs on west to the fort gate', road.x < -70 && road.y < 0.05, road);
 const inside = await game.holdUntil(['ShiftLeft', 'KeyW'], (s) => s.x < -84, 8);
 check('the gate passage leads into the courtyard', inside.x < -84 && inside.y < 0.05, inside);
+await run((i) => { delete window.__khanjar.mission.guards[i].alert; }, FORT.sentry);
 
 // Climb the east curtain wall from the maidan.
 await at(-72.8, 0, 16, WEST);
@@ -104,6 +107,13 @@ const { FORT_PLAN } = await vite.ssrLoadModule('/src/world/fortPlan.ts');
 const { fortKit } = await vite.ssrLoadModule('/src/world/fortModel.ts');
 const { FORT_BOUNDS, POSTERN, CULVERT } = await vite.ssrLoadModule('/src/world/fortLayout.ts');
 const yawOf = (dx, dz) => Math.atan2(dx, dz);
+
+// Nobody stands in a doorway while the doors are tried, as the men of the dark hall and the magazine would.
+await run((keep) => window.__khanjar.mission.guards.forEach((g, i) => {
+  if (i < 4 || keep.includes(i)) return;
+  g.position.set(300 + i * 3, 0, 300);
+  g.update = () => undefined; // setInvulnerable gives it back
+}), Object.values(FORT));
 
 /** Walks through every ground-level door from 2.2 m outside to 1.2 m past the wall. */
 const stuck = [];
@@ -181,7 +191,7 @@ await vite.close();
 
 // The garrison: rampart guards patrol at height and never step off; the courtyard guard walks his round.
 await at(-20, 0, 38, NORTH);
-// Distance walked (sampled), not displacement: the gate sentries pace a short beat.
+// Distance walked (sampled), not displacement: the gate guard paces a short beat.
 let last = await Promise.all(Object.values(FORT).map(guard));
 const moved = last.map(() => 0);
 for (let t = 0; t < 10; t++) {
@@ -191,7 +201,9 @@ for (let t = 0; t < 10; t++) {
   last = now;
 }
 const after = last;
-check('fort guards patrol', moved.every((m) => m > 3), moved.map((m) => m.toFixed(1)));
+const [paced, stood] = [moved.filter((_, i) => i + 4 !== FORT.sentry), moved[FORT.sentry - 4]];
+check('fort guards patrol', paced.every((m) => m > 3), moved.map((m) => m.toFixed(1)));
+check('the sentry keeps his post at the gate', stood < 1, stood.toFixed(2));
 check('rampart guards walk the wall walk', [FORT.rampartEast, FORT.rampartNorth].every((i) => Math.abs(after[i - 4].y - RAMPART) < 0.05),
   after.map((g) => g.y.toFixed(2)));
 // Sent after a point out on the maidan, he goes as far as the wall walk (bastions jut out past the wall face) and no further.

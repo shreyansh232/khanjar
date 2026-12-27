@@ -4,9 +4,6 @@ import { join } from 'node:path';
 import { leaveFor } from './leave.mjs';
 import { travel } from './travel.mjs';
 
-export const PORTER_LINES = [/carried stone/, /one too many/, /who writes the paper/, /White coat, red bag/];
-export const COURT_LINES = [/Six passes/, /You wrote salt/, /The other word/, /at his desk tonight/, /take him his letter/, /where do I take it/, /lit a lamp/];
-
 const onARoof = (above) => `p.position.y > ${above} && p.mode === 'ground'`;
 const ON_THE_GROUND = "p.position.y < 0.5 && p.mode === 'ground'";
 /** Over the wall at the end of the bazaar and two leaps across the roofs to the pigeon's basket. */
@@ -64,6 +61,11 @@ export function clerkPlay(game, pictures) {
     };
   });
   const recorded = () => run(() => window.__seen);
+  /** Whether every line of the talk `id` (game/leads.ts) is among what was heard. */
+  const heardOut = async (heard, id) => {
+    const leads = await game.table('/src/game/leads.ts', 'LEADS');
+    return leads.find((lead) => lead.id === id).lines.every(({ text }) => heard.some((line) => line.includes(text)));
+  };
 
   /** Waits (game time) until `pred(now())` holds. */
   async function wait(pred, seconds) {
@@ -208,6 +210,6 @@ export function clerkPlay(game, pictures) {
   }
 
   return {
-    now, at, speed, record, recorded, wait, picture, skipScene, walkTo, closeOn, sendThePigeon, climbAndSend, toThePorters, again, fallAndGoOn, followAbove,
+    now, at, speed, record, recorded, heardOut, wait, picture, skipScene, walkTo, closeOn, sendThePigeon, climbAndSend, toThePorters, again, fallAndGoOn, followAbove,
   };
 }
