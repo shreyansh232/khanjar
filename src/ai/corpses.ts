@@ -62,6 +62,13 @@ export class Corpses<W extends Watchman> {
     else this.unfound.push(at);
   }
 
+  /** The body at `at` has been put where nobody will come on it. */
+  remove(at: Vector3): void {
+    this.unfound = this.unfound.filter((b) => b !== at);
+    this.findings = this.findings.filter(({ body }) => body !== at);
+    this.witnessed = this.witnessed.filter(({ body }) => body !== at);
+  }
+
   /** `teller` has raised others: what he saw is common knowledge now. */
   told(teller: W): void {
     this.witnessed = this.witnessed.filter(({ witnesses }) => !witnesses.includes(teller));

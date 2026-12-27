@@ -6,7 +6,7 @@ import type { ArrowShot, Combatant } from '../combat/combatant';
 import { EnemyFighter } from '../combat/fighter';
 import { SwingCut } from '../combat/swingCut';
 import { type Archetype, RANGED } from '../combat/tuning';
-import type { AnimName, GameContext, Landing, LongStep, Player, Span } from '../core/types';
+import type { AnimName, GameContext, Landing, Limp, LongStep, Player, Span } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Archery } from './archery';
 import { Body } from './body';
@@ -100,6 +100,8 @@ export class Guard implements GuardView, Combatant, Watchman {
   /** Stood back from a player he cannot reach, with eyes on him: he can call the others. */
   get watchingAbove(): boolean { return this.alive && this.aware && this.sees && this.duty.standoff.quarry !== null; }
   get inSight(): boolean { return this.alive && this.sees; }
+  /** His body, if he is dead and lying. */
+  get limp(): Limp | null { return this.body.alive ? null : this.body.character.limp; }
   /** A noise could draw him: calm, on foot about the fort, and with nothing else he is at. */
   get listening(): boolean { return this.idle && !this.archery && !this.ofTheStreet && !this.duty.busy; }
   /** He is on his way to see what a noise was, or looking about for it. */

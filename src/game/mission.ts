@@ -137,13 +137,13 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive,
   });
   const portering = new Portering({ ctx, player, sentry, guards });
-  const ward = new Ward({ ctx, player, guards: inTheFort.slice(streetCount), magazine, well, done, toast: (text) => overlay.toast(text), carrying: () => portering.carrying });
+  const ward = new Ward({ ctx, player, guards: inTheFort.slice(streetCount), magazine, well, done, toast: (text) => overlay.toast(text), carrying: () => portering.carrying, hidden: (body) => alarms.hidden(body) });
   const flow = new Flow({
     ctx, player, guards: inTheFort, watch, havildar, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
     trail, portering, ward,
   });
   const { chase } = trail;
-  const interactions = new Interactions([flow.interaction, trail.interaction, chase.grab, chase.search, ...portering.interactions, ...ward.interactions, ...opportunities.interactions]);
+  const interactions = new Interactions([flow.interaction, trail.interaction, chase.grab, chase.search, ...portering.interactions, ...opportunities.interactions, ...ward.interactions]);
   const doubters = [trail.kesho.ring];
   const clerk = new Bystander(ctx, munshi, 'talk');
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);

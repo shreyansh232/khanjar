@@ -96,6 +96,16 @@ describe('Corpses', () => {
     expect(raised).toHaveLength(0);
   });
 
+  it('is never found once it has been put away', () => {
+    const near = new Man(at(0, 0));
+    const { corpses, run, raised } = setup(near);
+    const body = at(0, 5);
+    corpses.add(body);
+    corpses.remove(body);
+    run(12);
+    expect(raised).toHaveLength(0);
+  });
+
   it('is not found by the far, and is forgotten on restart', () => {
     const far = new Man(at(0, 40));
     const { corpses, run, raised } = setup(far);

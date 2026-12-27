@@ -1,7 +1,9 @@
 // The first ward, between the gate and the second wall: the forty-first cart. The talk at the well and its word, the
-// find in the magazine, what the guards hear and the straw to hide in.
+// find in the magazine, what the guards hear, the straw to hide in and the dead to be got out of sight.
+import type { Vector3 } from 'three';
 import type { Guard } from '../ai/guards';
 import type { GameContext, Player } from '../core/types';
+import { Carrying } from './carrying';
 import { Hiding } from './hiding';
 import type { Optional } from './fortRules';
 import type { Interaction } from './interactions';
@@ -22,8 +24,10 @@ export interface WardDeps {
   readonly well: readonly [Guard, Guard];
   readonly done: ReadonlySet<Optional>;
   readonly toast: (text: string) => void;
-  /** Under a porter's sack: no getting into hay with it. */
+  /** Under a porter's sack: no getting into hay with it, and no hands for the dead. */
   readonly carrying: () => boolean;
+  /** A body put where nobody will find it. */
+  readonly hidden: (body: Vector3) => void;
 }
 
 const TO_THE_SACKS = { at: SACKS, label: 'The sacks' };
@@ -34,6 +38,7 @@ export class Ward {
   readonly interactions: readonly Interaction[];
   private readonly noises: Noises;
   private readonly hiding: Hiding;
+  private readonly bodies: Carrying;
   private readonly talk: WellTalk;
   private readonly find: SacksFind;
   /** Whether the sacks have been looked into; null until the first frame of an attempt has said. */
@@ -42,10 +47,11 @@ export class Ward {
   constructor(private readonly deps: WardDeps) {
     const { ctx, player, guards, well, carrying } = deps;
     this.noises = new Noises(ctx, player, guards);
-    this.hiding = new Hiding(ctx, player, guards, () => !carrying());
+    this.hiding = new Hiding(ctx, player, guards, () => !carrying() && !this.bodies.busy);
+    this.bodies = new Carrying(ctx, player, guards, () => !carrying() && !this.hiding.hidden, deps.hidden);
     this.talk = new WellTalk(...well);
     this.find = new SacksFind(player);
-    this.interactions = this.hiding.interactions;
+    this.interactions = [...this.bodies.interactions, ...this.hiding.interactions];
     this.reset();
   }
 
@@ -53,7 +59,7 @@ export class Ward {
     return this.find.saying ?? this.talk.saying ?? this.noises.saying;
   }
 
-  get prompt(): string | null { return this.hiding.prompt; }
+  get prompt(): string | null { return this.hiding.prompt ?? this.bodies.prompt; }
 
   hides(guard: Guard): boolean {
     return this.hiding.hides(guard);
@@ -71,6 +77,7 @@ export class Ward {
     this.find.stop();
     this.noises.reset();
     this.hiding.reset();
+    this.bodies.reset();
     this.talk.reset();
     this.deps.magazine[0].stand(SITTING);
   }
@@ -78,6 +85,7 @@ export class Ward {
   update(dt: number, live: boolean, inFight: boolean): void {
     const { player, done, toast } = this.deps;
     this.hiding.update(inFight);
+    this.bodies.update(inFight);
     this.noises.update(dt, live, this.hiding.voice);
     if (!live) return;
     if (this.talk.update(dt, player.position, this.word) && !this.word) {

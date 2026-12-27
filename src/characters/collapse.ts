@@ -22,6 +22,9 @@ export class Collapse {
   private push: Push | null = null;
   private sinceBlow = Infinity;
 
+  /** Him as he lies, once the clip has let him go. */
+  get limp(): LimpBody | null { return this.body; }
+
   /** The blow he just took: `x`, `z` is the way it drives him (unit, world). */
   struck(push: Push): void {
     this.push = push;

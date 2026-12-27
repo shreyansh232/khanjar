@@ -65,6 +65,9 @@ export class LimpBody {
   private time = 0;
   private quiet = 0;
   private spare = 0;
+  /** Where his shoulders are held, while they are in somebody's hands. */
+  private grip: Vector3 | null = null;
+  private readonly middle = new Vector3();
 
   /** `before` holds where `jointsOf` had the joints `dt` seconds ago: he falls with the movement he had. */
   constructor(root: Object3D, before: ReadonlyMap<string, Vector3>, dt: number, push: Push,
@@ -86,7 +89,19 @@ export class LimpBody {
 
   /** Lies still: nothing about him changes any more. */
   get settled(): boolean {
-    return this.quiet > LIMP.settle || this.time > LIMP.most;
+    return !this.grip && (this.quiet > LIMP.settle || this.time > LIMP.most);
+  }
+
+  get hips(): Vector3 { return this.at[indexOf('pelvis')]; }
+  /** Between his shoulders. */
+  get shoulders(): Vector3 { return this.middle.addVectors(this.at[indexOf('upperarm_l')], this.at[indexOf('upperarm_r')]).multiplyScalar(0.5); }
+
+  /** Takes his shoulders in hand at `at`, followed as it moves, and the rest of him drags after; null lets him go. */
+  hold(at: Vector3 | null): void {
+    this.grip = at;
+    this.quiet = 0;
+    // Long dead or just down, he is dead weight from here: no limb holds its own bend.
+    this.time = LIMP.braced.arms;
   }
 
   update(dt: number): void {
@@ -108,12 +123,23 @@ export class LimpBody {
       p.y -= LIMP.gravity * LIMP.step * LIMP.step;
     });
     const firm = { arms: this.firmness('arms'), legs: this.firmness('legs') };
-    for (let pass = 0; pass < LIMP.passes; pass++) for (const link of this.links) this.pull(link, firm);
+    for (let pass = 0; pass < LIMP.passes; pass++) {
+      for (const link of this.links) this.pull(link, firm);
+      if (this.grip) this.carryShoulders(this.grip);
+    }
     this.at.forEach((p, i) => {
       this.rest(p, this.was[i], POINTS[i][1]);
       fastest = Math.max(fastest, p.distanceTo(this.was[i]) / LIMP.step);
     });
     this.quiet = fastest < LIMP.still ? this.quiet + LIMP.step : 0;
+  }
+
+  /** Both shoulders about the hands, as broad as he is. */
+  private carryShoulders(hands: Vector3): void {
+    const [left, right] = [this.at[indexOf('upperarm_l')], this.at[indexOf('upperarm_r')]];
+    GAP.subVectors(right, left).multiplyScalar(0.5);
+    left.copy(hands).sub(GAP);
+    right.copy(hands).add(GAP);
   }
 
   /** How firmly he still holds the bend of a limb: 1 at the blow, 0 when it is dead weight. */

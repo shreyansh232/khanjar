@@ -39,6 +39,28 @@ function fall(root: Object3D, push: { x: number; z: number; force: number }, gro
 }
 
 describe('LimpBody', () => {
+  it('held by the shoulders follows the hands, the rest of him dragging after, and drops when let go', () => {
+    const root = man();
+    const body = new LimpBody(root, jointsOf(root), DT, { x: 0, z: -1, force: 1 }, FLAT, OPEN);
+    for (let t = 0; t < 8; t += DT) body.update(DT);
+    const lay = body.hips.clone();
+    const hands = body.shoulders.clone().setY(0.45);
+    body.hold(hands);
+    for (let t = 0; t < 4; t += DT) {
+      hands.z += 0.7 * DT;
+      body.update(DT);
+    }
+    expect(body.settled).toBe(false);
+    expect(body.shoulders.distanceTo(hands)).toBeLessThan(0.05);
+    // Turned about by the pull, he has come nearly the whole way, hips behind.
+    expect(body.hips.z - lay.z).toBeGreaterThan(1.5);
+    expect(body.hips.z).toBeLessThan(hands.z - 0.3);
+    expect(body.hips.y).toBeLessThan(0.4);
+    body.hold(null);
+    for (let t = 0; t < 8; t += DT) body.update(DT);
+    expect(body.shoulders.y).toBeLessThan(0.3);
+    expect(body.settled).toBe(true);
+  });
   it('falls the way he was struck, lies flat and comes to rest', () => {
     for (const [x, z] of [[0, -1], [0, 1], [1, 0]]) {
       const { settled, joints } = fall(man(), { x, z, force: 1.5 });
