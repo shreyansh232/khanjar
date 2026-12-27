@@ -16,7 +16,7 @@ npm run dev        # open the printed URL
 ```
 
 **Controls:** WASD move · Mouse look · Shift run · Space jump / climb · E or left mouse strike (from above: drop
-attack) · C let go · R restart. Xbox / standard gamepads work too (A jump, B let go, RT run, X strike).
+attack) · C creep / let go · X whistle · R restart. Xbox / standard gamepads work too (A jump, B let go, RT run, X strike).
 
 **Parkour** (modelled on the genre's free-run split, mechanics only; see `docs/PARKOUR_RESEARCH.md`):
 - **Shift alone** is enough for what his hands can reach at a run: a cart, a stall by the lip of its awning, a roof up to
@@ -52,11 +52,13 @@ D-pad up switches blades — a fight draws the talwar on its own.
 | Throw a knife (soft-locks the victim nearest the camera line; E picks knives back up) | T | RB |
 | Roll away from arrows (while an archer draws or an arrow flies; Space rolls then too) | V | D-pad down |
 
-**The contract:** Rai Mukund is inside the qila. Ways in: the gate (blend into the porters), climbing the curtain wall,
-the postern (lift the havildar's key from behind with E, or from his body), the culvert under the south wall. Inside is
-restricted ground: guards read you twice as fast. Optional: unlock the cells (the prisoners' breakout draws the outer
-ward to the gate), unbar the daftar's back door from inside, take the ledger from the chest. Killing Mukund rouses the
-whole fort; escape to the safehouse roof.
+**The first contract, "Forty-one carts"** (10 to 15 minutes): send the pigeon up from the high roof, find Mukund's clerk in
+the bazaar and follow him unseen, lift the gate pass, run down the man who saw it over the roofs, and walk into the qila
+among the porters with a load on your shoulder. Inside, see what came in under the marble, get the word for the second wall,
+and find out which of two men is Rai Mukund. Then out past the captain of the gate, lose the hunt, and home. Only dying
+stops it; being seen, losing the clerk or the runner makes what follows harder. Other ways in: the curtain wall, the postern
+(the havildar's key), the culvert under the south wall. Optional: the cells, the daftar's back door, Mukund's book.
+Its steps: `docs/FIRST_MISSION.md`; every line spoken: `docs/DIALOGUE.md`.
 
 **Archers** (the fort's ramparts and gate towers) stand off once they hunt you: they draw for about a second (the bow
 comes up, a glint on the arrow, a creak) and loose a real arrow with gravity and lead — sprint sideways, roll (V),
