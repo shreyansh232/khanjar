@@ -26,7 +26,8 @@ describe('the talk in the hold', () => {
   });
 
   it('can be hurried, line by line, to the letting go and no further', () => {
-    expect(hurried(0)).toBe(startOf(1));
+    expect(hurried(startOf(0))).toBe(startOf(1));
+    expect(hurried(startOf(1) - 0.1)).toBe(startOf(1));
     expect(hurried(startOf(1) + 1)).toBe(startOf(2));
     expect(hurried(startOf(7) + 1)).toBe(MOMENTS.letsGo);
     expect(hurried(MOMENTS.letsGo)).toBe(MOMENTS.letsGo);

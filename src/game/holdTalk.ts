@@ -66,8 +66,8 @@ export const MOMENTS = {
   letsGo: startOf(8),
 } as const;
 
-/** `time` hurried on to the next line, or past the letting go. */
+/** `time` hurried on to the next line (in a silence, the one about to begin), or past the letting go. */
 export function hurried(time: number): number {
-  const next = HOLD_TALK.map((_, n) => startOf(n)).find((at) => at > time + BETWEEN_SPEAKERS);
+  const next = HOLD_TALK.map((_, n) => startOf(n)).find((at) => at > time);
   return next ?? MOMENTS.letsGo;
 }
