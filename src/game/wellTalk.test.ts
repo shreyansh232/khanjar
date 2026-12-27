@@ -89,4 +89,17 @@ describe('the talk at the well', () => {
     expect(said.filter((line) => line === 'Halt. The word?')).toHaveLength(2);
     expect(knows()).toBe(true);
   });
+
+  it('breaks up for good once Rai Mukund is dead, and leaves two men who hear an alarm', () => {
+    const { talk, said, run, knows, watch, relief } = setup();
+    run(1.5);
+    expect(talk.saying).not.toBeNull();
+    talk.breakUp();
+    expect(talk.saying).toBeNull();
+    run(60);
+    expect(said).toEqual(['Halt. The word?']);
+    expect(knows()).toBe(false);
+    expect(watch.posts.at(-1)).toBeNull();
+    expect(relief.posts.at(-1)?.deaf).toBeFalsy();
+  });
 });

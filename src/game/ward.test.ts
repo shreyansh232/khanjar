@@ -41,7 +41,7 @@ function ward(at: readonly [number, number, number], guards: ReturnType<typeof m
   /** A frame of whatever move he is making, then the ward's own. */
   const step = (dt: number) => {
     action?.update(dt);
-    made.update(dt, false, false);
+    made.update(dt, 'title', false);
   };
   return { made, offered, step, player, pressed };
 }

@@ -76,6 +76,14 @@ export class WellTalk {
     return begun === WORD && away <= HEARD;
   }
 
+  /** Rai Mukund is dead: nobody stands about over a word any more. */
+  breakUp(): void {
+    if (this.over) return;
+    this.speech.hush();
+    this.talking = false;
+    this.part();
+  }
+
   private begin(): void {
     this.talking = true;
     this.relief.stand(RELIEF_CLOSE);
@@ -85,13 +93,18 @@ export class WellTalk {
   private finish(knows: boolean): void {
     this.talking = false;
     this.told++;
-    this.over = knows || this.told >= TIMES;
-    if (this.over) {
-      this.watch.stand(null);
-      this.relief.stand(ON_WATCH);
+    if (knows || this.told >= TIMES) {
+      this.part();
       return;
     }
     this.relief.stand(RELIEF_WAITS);
     this.pause = AGAIN_AFTER;
+  }
+
+  /** The one goes on his round, the other has the watch, and both have ears again. */
+  private part(): void {
+    this.over = true;
+    this.watch.stand(null);
+    this.relief.stand(ON_WATCH);
   }
 }

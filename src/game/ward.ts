@@ -3,7 +3,7 @@
 import type { Vector3 } from 'three';
 import { distanceXZ } from '../ai/geometry';
 import type { Guard } from '../ai/guards';
-import type { GameContext, Player } from '../core/types';
+import type { GameContext, MissionState, Player } from '../core/types';
 import { Carrying } from './carrying';
 import { Hiding } from './hiding';
 import type { Optional } from './fortRules';
@@ -12,6 +12,7 @@ import { SITTING } from './magazine';
 import { Noises } from './noises';
 import { STEPS, type Step } from './objectives';
 import { inMagazine, MAGAZINE_DOOR, SACKS } from './places';
+import { isLive } from './rules';
 import { SacksFind } from './sacksFind';
 import { WELL, WellTalk } from './wellTalk';
 
@@ -88,7 +89,6 @@ export class Ward {
     return this.find.busy || this.hiding.hides(guard);
   }
 
-  /** Where the step of the forty-first cart points: the magazine's door, then the sacks. */
   /** What the contract says by the magazine and in it, and while the word is still to be heard; null anywhere else. */
   objective(step: Step): string | null {
     if (this.wordToHear(step)) return WORD_AT_THE_WELL;
@@ -107,6 +107,7 @@ export class Ward {
 
   private wordToHear(step: Step): boolean { return step.id === 'palace' && !this.word && !this.talk.spent; }
 
+  /** Where the step of the forty-first cart points: the magazine's door, then the sacks. */
   goal(step: Step): Step['goal'] {
     if (this.wordToHear(step)) return TO_THE_WELL;
     if (step.id !== 'cart') return null;
@@ -124,12 +125,14 @@ export class Ward {
     this.deps.magazine[0].stand(SITTING);
   }
 
-  update(dt: number, live: boolean, inFight: boolean): void {
+  update(dt: number, state: MissionState, inFight: boolean): void {
     const { player, done, toast } = this.deps;
+    const live = isLive(state);
     this.hiding.update(inFight);
     this.bodies.update(inFight);
     this.noises.update(dt, live, this.hiding.voice);
     if (!live) return;
+    if (state === 'escape') this.talk.breakUp();
     if (this.talk.update(dt, player.position, this.word) && !this.word) {
       this.word = true;
       toast('You have the word for tonight');

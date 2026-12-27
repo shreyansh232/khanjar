@@ -321,7 +321,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       updateActors(dt, isLive(state) && blindTime === 0);
       if (isLive(state)) portering.update(dt, state, combat.inFight);
       double.holdKeys(ctx.input);
-      ward.update(dt, isLive(state), combat.inFight);
+      ward.update(dt, state, combat.inFight);
       trail.holdBlade(dt, ctx.input);
       updateInteractions();
       flow.innerGate.keepBlade(ctx.input);
