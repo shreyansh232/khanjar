@@ -3,7 +3,7 @@
 import type { Guard } from '../ai/guards';
 import { events } from '../core/events';
 import type { GameContext, Player } from '../core/types';
-import { GATE_FRONT, WAYS_IN, type Place, type WayIn } from './places';
+import { GATE_FRONT, insideWalls, WAYS_IN, type Place, type WayIn } from './places';
 import { helped, Rouse, searchesAt, type Death } from './rouse';
 import { Wheeling, type WayOut } from './wheeling';
 
@@ -98,7 +98,8 @@ export class Escape {
     this.sighted = !death.unseen;
     const garrison = this.deps.guards.filter((g) => g.alive);
     this.rouse.start(death, garrison, (g) => g.position.x > GATE_FRONT.x - 30 && g.position.x < GATE_FRONT.x + 12);
-    const help = helped(death);
+    // Going on from outside, the hunt is up already.
+    const help = insideWalls(this.deps.player.position) ? helped(death) : null;
     if (help) this.deps.toast(help);
   }
 
