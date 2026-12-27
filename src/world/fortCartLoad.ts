@@ -1,17 +1,14 @@
 // The one cart of war, set down against the magazine's north wall: the marble slab shoved half off, and under it the
 // sacks that came in as salt, one of them open. It is as solid as a plain stack of sacks of the same size.
-import { LatheGeometry, SphereGeometry, TorusGeometry, Vector2 } from 'three';
+import { TorusGeometry } from 'three';
 import { place } from './batch';
 import { colour, cs, type Kit } from './fortKit';
+import { HEAPED, JUTE, SACK } from './sacks';
 import { UNIT_BOX } from './shapes';
 
-/** A full sack one metre across and high, standing on y = 0: broad at the foot, drawn in at the neck. */
-const SACK = new LatheGeometry([[0, 0], [0.42, 0.01], [0.5, 0.25], [0.48, 0.65], [0.4, 0.9], [0.3, 1]].map(([r, y]) => new Vector2(r, y)), 12);
-/** The rolled-back mouth of the open one, and what heaps up in a mouth, a metre across both. */
+/** The rolled-back mouth of the open one, a metre across. */
 const LIP = new TorusGeometry(0.5, 0.11, 6, 14).rotateX(Math.PI / 2);
-const HEAPED = new SphereGeometry(0.5, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2);
 
-const JUTE = ['#c2a77a', '#b39668', '#cbb288'];
 const POWDER = '#cfccc4';
 const PALLET = 0.08;
 
