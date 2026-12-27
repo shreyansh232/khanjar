@@ -17,7 +17,7 @@ import type { Optional } from './fortRules';
 import { HoldBodies, type Holding } from './holdBodies';
 import { CloseView } from './holdLook';
 import { beside, HOLD, isBehind } from './holdPose';
-import { HOLD_TALK, type HoldLine, hurried, MOMENTS, saidAt, STRUCK_TALK } from './holdTalk';
+import { HOLD_TALK, type HoldLine, hurried, MOMENTS, saidAt, struckTalk } from './holdTalk';
 import type { Interaction } from './interactions';
 import { inDarkHall, inPalace } from './places';
 
@@ -38,8 +38,8 @@ const SHIFT = 0.45;
 const DANGER = 9;
 /** A move of the mouse this big, counts, takes the view back. */
 const MOUSE_TAKES = 6;
-/** Keys that would have him do something else while both arms are full. */
-const HELD_KEYS = ['KeyE', 'KeyG', 'KeyQ', 'KeyT', 'KeyF', 'Space', 'Mouse0', 'Mouse2'] as const;
+/** Every key that would have him do something else while both arms are full: all but pause and restart. */
+export const HELD_KEYS = ['KeyE', 'KeyG', 'KeyQ', 'KeyT', 'KeyF', 'KeyV', 'KeyC', 'KeyX', 'Space', 'Mouse0', 'Mouse2'] as const;
 const EYES = 1.55;
 /** The line that tells where the other sits: blurted out if the hold is broken before it. */
 const TELLS = HOLD_TALK[7];
@@ -50,6 +50,8 @@ export interface DoubleState {
   /** The man at the desk has been dealt with: let go, or struck down. */
   readonly deskDone: boolean;
   readonly nathuDead: boolean;
+  /** Arman has stood in the dark hall with the real one in it, and knows him now. */
+  readonly hallEntered: boolean;
 }
 
 export interface DoubleDeps {
@@ -86,6 +88,8 @@ export class Double {
   /** How far on the hold and each thing seen in it are. */
   private readonly on: Holding = { weight: 0, raised: 0, looking: 0, eased: 0 };
   private facing = 0;
+  /** His action has run since we last looked: a blow or an arrow that staggers him ends it, and the hold with it. */
+  private inArms = false;
   /** A line that runs on by itself: the last word of the hold, or the munshi's, and how long it has been. */
   private after: { talk: readonly HoldLine[]; time: number } | null = null;
   private watching = true;
@@ -140,7 +144,7 @@ export class Double {
     if (this.phase === 'dead') return;
     this.phase = 'dead';
     this.nathu.hold(false);
-    this.say(STRUCK_TALK);
+    this.say(struckTalk(this.deps.mukund.alive));
     const [x, z] = DAFTAR.munshiHides;
     this.deps.munshi.repost(x, z, Math.PI, 'kneel');
     const at = this.nathu.position;
@@ -185,7 +189,7 @@ export class Double {
   }
 
   snapshot(): DoubleState {
-    return { deskDone: this.deskDone, nathuDead: this.nathuDead };
+    return { deskDone: this.deskDone, nathuDead: this.nathuDead, hallEntered: this.hall.entered };
   }
 
   reset(): void {
@@ -199,7 +203,8 @@ export class Double {
   }
 
   /** A checkpoint keeps what became of him; `reset` comes first. */
-  restore({ deskDone, nathuDead }: DoubleState): void {
+  restore({ deskDone, nathuDead, hallEntered }: DoubleState): void {
+    this.hall.entered = hallEntered;
     if (!deskDone) return;
     const [x, z] = DAFTAR.hides;
     this.nathu.put(x, z, Math.PI);
@@ -214,7 +219,8 @@ export class Double {
 
   private canTake(from: { x: number; y: number; z: number }): boolean {
     const { nathu } = this;
-    if (this.phase !== 'pacing' || !nathu.alive || !nathu.present || nathu.fleeing || !this.deps.free()) return false;
+    // With Mukund dead there is nothing left to ask him.
+    if (!this.deps.mukund.alive || this.phase !== 'pacing' || !nathu.alive || !nathu.present || nathu.fleeing || !this.deps.free()) return false;
     const yaw = nathu.character.root.rotation.y;
     const stand = beside(nathu.position, yaw, HOLD.stands);
     return isBehind(nathu.position, yaw, from) && !this.deps.ctx.collision.solidAt(stand.x, stand.y + 1, stand.z);
@@ -227,6 +233,7 @@ export class Double {
     this.since = this.talk = 0;
     Object.assign(this.on, { raised: 0, looking: 0, eased: 0 });
     this.watching = true;
+    this.inArms = true;
     this.facing = nathu.character.root.rotation.y;
     nathu.hold(true);
     this.view.choose(nathu.position.clone().setY(nathu.position.y + EYES), this.facing);
@@ -242,6 +249,7 @@ export class Double {
     let time = 0;
     return {
       update: (dt) => {
+        this.inArms = true;
         time += dt;
         position.lerpVectors(from, to, Math.min(1, time / TAKES));
         return { position, face: this.facing, anim: 'idle', done: this.phase !== 'held' };
@@ -258,8 +266,9 @@ export class Double {
     on.looking = toward(on.looking, talk >= MOMENTS.looks && talk < MOMENTS.looksAway, by);
     on.eased = toward(on.eased, talk >= MOMENTS.eases, by);
     const { player, guards } = this.deps;
-    const danger = inFight || player.mode === 'dead'
+    const danger = !this.inArms || inFight || player.mode === 'dead'
       || guards.some((g) => g.alive && g.aware && g.position.distanceTo(player.position) < DANGER);
+    this.inArms = false;
     if (talk >= MOMENTS.letsGo) this.release(HOLD_TALK.slice(-1));
     // Broken off, he blurts out where the other is as he goes.
     else if (danger) this.release(talk < MOMENTS.eases ? [TELLS] : null);

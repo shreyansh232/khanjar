@@ -1,8 +1,9 @@
 // What was done on the way that people still talk about on the last page. Pure: the ending and the last screen read it.
 import type { Optional } from '../../game/fortRules';
 import type { WayIn } from '../../game/places';
+import type { ReportFacts } from '../../game/reportFacts';
 
-export interface Deeds {
+export interface Deeds extends ReportFacts {
   /** Rai Mukund was struck from above. */
   readonly fromAbove: boolean;
   /** Which way Arman got in, if he got in on foot. */
@@ -29,8 +30,8 @@ export interface Kept {
   readonly record: { readonly wayIn: WayIn | null; readonly bystanders: number; readonly seen: number };
 }
 
-export const deedsOf = ({ overlooked, deeds, record }: Kept, fromAbove: boolean): Deeds => ({
-  fromAbove, wayIn: record.wayIn, pigeon: overlooked, keyLifted: deeds.has('key'), backDoor: deeds.has('backDoor'),
+export const deedsOf = ({ overlooked, deeds, record }: Kept, fromAbove: boolean, facts: ReportFacts): Deeds => ({
+  ...facts, fromAbove, wayIn: record.wayIn, pigeon: overlooked, keyLifted: deeds.has('key'), backDoor: deeds.has('backDoor'),
   freed: deeds.has('cells'), book: deeds.has('ledger'), sacks: deeds.has('sacks'), page: deeds.has('page'), bystanders: record.bystanders, timesSeen: record.seen,
 });
 

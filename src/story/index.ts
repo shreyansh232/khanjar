@@ -91,7 +91,7 @@ export function createStory(ctx: GameContext, player: Player, mission: KhanjarMi
     const { x, y, z } = player.position;
     const yaw = player.yaw;
     return {
-      scene: ctx.scene, player, target: mission.target, unseen: unawares, deeds: deedsOf(mission, killedFromAbove),
+      scene: ctx.scene, player, target: mission.target, unseen: unawares, deeds: deedsOf(mission, killedFromAbove, mission.facts),
       collision: ctx.collision, spaceAt: director.spaceAt, followView: currentView(ctx.camera),
       restorePlayer: () => player.teleport(x, y, z, yaw),
       cityDrawn: () => areHung(CITY),

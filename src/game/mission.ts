@@ -250,7 +250,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
 
   /** The nearest interaction in reach is offered; E performs it (instead of a strike) outside a fight. */
   function updateInteractions(): void {
-    const active = isLive(state) && player.mode === 'ground' && !combat.inFight;
+    const active = isLive(state) && player.mode === 'ground' && !combat.inFight && !double.holding;
     const did = interactions.update(player.position, ctx.input, active);
     if (did && FEEDBACK[did.id]) overlay.toast(FEEDBACK[did.id]);
     if (active) portering.putDownOnE(!!interactions.prompt);
@@ -320,9 +320,9 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       blindTime = Math.max(0, blindTime - realDt);
       updateActors(dt, isLive(state) && blindTime === 0);
       if (isLive(state)) portering.update(dt, state, combat.inFight);
+      double.holdKeys(ctx.input);
       ward.update(dt, isLive(state), combat.inFight);
       trail.holdBlade(dt, ctx.input);
-      double.holdKeys(ctx.input);
       updateInteractions();
       combat.update(dt, isLive(state));
       for (const guard of guards) guard.pose();
