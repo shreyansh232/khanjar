@@ -95,7 +95,9 @@ async function strike(t) {
   const fallen = async () => {
     const s = await wait((s) => s.nathuDead, 2);
     const toast = (await wait((s) => s.toast !== null, 2)).toast;
-    await game.waitGame(9);
+    // The munshi's lines take as long as they are to read.
+    const end = (await game.gameTime()) + 20;
+    while (!(await inOrder(struckLines)) && (await game.gameTime()) < end) await game.page.waitForTimeout(100);
     return { dead: s.nathuDead && !(await men()).nathuAlive, toast, told: await inOrder(struckLines), lines: await heard() };
   };
 
