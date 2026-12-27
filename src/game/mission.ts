@@ -126,7 +126,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const prisoners = new Prisoners(ctx, FORT_PLAN.cells.inside, FORT_PLAN.breakoutRoute.map(p2));
   const done = new Set<Optional>();
   const trail = new ClerkTrail({
-    ctx, player, around: [...guards, ...porters.living, ...crowd.living], streetGuards: garrison.slice(0, streetCount), toast: (text) => overlay.toast(text),
+    ctx, player, around: [...guards, ...porters.living, ...crowd.living], streetGuards: garrison.slice(0, streetCount), armed: guards, toast: (text) => overlay.toast(text),
   });
   const opportunities = buildOpportunities({
     collision: ctx.collision, doors, prisoners, guards: garrison, havildar, done, clerk: munshi, markDead: () => !target.alive,
@@ -304,7 +304,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       creeping: player.gait === 'sneak',
       marks: [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
       detection: suspicion(), strikeReady: isLive(state) && !chase.holding && combat.strikeReady(),
-      action: interactions.prompt?.label ?? null, notes: optionalLines(done),
+      action: trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done),
     });
   }
 
@@ -346,8 +346,8 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       blended = isLive(state) && playerBlended();
       blindTime = Math.max(0, blindTime - realDt);
       updateActors(dt, isLive(state) && blindTime === 0);
-      updateInteractions();
       trail.holdBlade(dt, ctx.input);
+      updateInteractions();
       combat.update(dt, isLive(state));
       for (const guard of guards) guard.pose();
       alarms.duringFight(dt, combat.inFight);

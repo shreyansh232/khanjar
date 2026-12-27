@@ -24,7 +24,7 @@ function character() {
 function trail() {
   const ctx = { collision, camera: new PerspectiveCamera(), scene: { add: () => undefined }, characters: { create: character } } as unknown as GameContext;
   const player = { position: new Vector3(-62, 0, 0), gait: 'idle', mode: 'ground', onRoof: false } as unknown as Player;
-  const made = new ClerkTrail({ ctx, player, around: [], streetGuards: [], toast: () => undefined });
+  const made = new ClerkTrail({ ctx, player, around: [], streetGuards: [], armed: [], toast: () => undefined });
   const run = (seconds: number, dt = DT) => {
     for (let t = 0; t < seconds; t += dt) made.update(dt, 'follow', true, false);
   };
@@ -74,10 +74,10 @@ describe('just after the lift', () => {
     const { made, player } = trail();
     player.position.copy(made.kesho.position).x += 1;
     made.interaction.perform();
-    const play = (seconds: number) => { for (let t = 0; t < seconds; t += DT) made.holdBlade(DT, { consume: () => undefined }); };
+    const play = (seconds: number) => { for (let t = 0; t < seconds; t += DT) made.holdBlade(DT, { consume: () => undefined, wasPressed: () => false }); };
     const press = () => {
       let through = true;
-      made.holdBlade(DT, { consume: (code) => { through &&= code !== 'KeyE'; } });
+      made.holdBlade(DT, { consume: (code) => { through &&= code !== 'KeyE'; }, wasPressed: () => true });
       return through;
     };
     return { made, player, play, press };

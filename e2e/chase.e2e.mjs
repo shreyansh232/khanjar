@@ -42,10 +42,28 @@ async function caughtOnTheRun(game) {
   await game.waitGame(0.5);
   const note = await game.run(() => document.querySelector('.kh-slip:not(.kh-hidden)')?.textContent ?? null);
   check('the letter is there to read', /Do not sit where you are looked for/.test(note ?? ''), note);
-  await game.waitGame(14);
+  await putTheLetterAway(game);
+  await game.waitGame(6);
   const gone = await chaseNow(game);
   const walked = Math.hypot(gone.runner[0] - slip.runner[0], gone.runner[2] - slip.runner[2]);
   check('the letter read, he gets up and goes back the way he came', walked > 5, { from: slip.runner, to: gone.runner });
+}
+
+/** Where he stands now, what the screen says E will do, and what else lies on it. */
+const screen = (game) => game.run(() => {
+  const shown = (kind) => document.querySelector(`.${kind}:not(.kh-hidden)`)?.textContent ?? null;
+  return { note: shown('kh-slip'), action: shown('kh-action'), lesson: shown('kh-lesson'), at: window.__khanjar.player.position.toArray() };
+});
+
+/** Up on the plank with people below him, the press that puts the letter away must not drop him on one of them. */
+async function putTheLetterAway(game) {
+  const up = await screen(game);
+  game.check('E is offered to put it away, and no lesson lies over it', /Put it away/.test(up.action ?? '') && up.lesson === null, up);
+  await game.page.keyboard.press('KeyE');
+  await game.waitGame(1);
+  const after = await screen(game);
+  const moved = Math.hypot(...after.at.map((v, i) => v - up.at[i]));
+  game.check('E puts it away and does nothing else', after.note === null && moved < 0.3, { after, moved });
 }
 
 async function caughtAfterALoss(game) {

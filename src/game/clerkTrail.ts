@@ -51,6 +51,8 @@ export interface TrailDeps {
   /** Those Kesho walks round. */
   readonly around: readonly { readonly position: Vector3 }[];
   readonly streetGuards: readonly Guard[];
+  /** Every guard there is: at arm’s length of one, E is a blade whatever else he is doing. */
+  readonly armed: readonly Guard[];
   readonly toast: (text: string) => void;
 }
 
@@ -80,7 +82,7 @@ export class ClerkTrail {
   constructor(private readonly deps: TrailDeps) {
     this.kesho = new Kesho(deps.ctx, deps.player, deps.around);
     this.runner = new CourtRunner(deps.ctx);
-    this.chase = new Chase(deps.ctx, deps.player, this.runner, deps.toast);
+    this.chase = new Chase(deps.ctx, deps.player, this.runner, deps.toast, deps.armed);
     const { kesho } = this;
     const trail = this;
     this.interaction = {
@@ -133,11 +135,19 @@ export class ClerkTrail {
   /** No blade finds him just now. */
   get sparing(): boolean { return this.spared > 0; }
 
+  /** What E does with what is in Arman’s hand, or null. */
+  get prompt(): string | null { return this.chase.reading ? 'Put it away' : null; }
+
   /**
-   * Play only, before the fight reads the keys. Just after the lift a second press of E must not cut the man down: beside
-   * him it is taken, and does nothing.
+   * Play only, before anything else reads the keys. While a letter is up E puts it away and does nothing else. Just
+   * after the lift a second press of E must not cut the man down: beside him it is taken, and does nothing.
    */
-  holdBlade(dt: number, input: Pick<Input, 'consume'>): void {
+  holdBlade(dt: number, input: Pick<Input, 'consume' | 'wasPressed'>): void {
+    if (this.chase.reading) {
+      if (input.wasPressed('KeyE')) this.chase.putAway();
+      STRIKE_KEYS.forEach((code) => input.consume(code));
+      return;
+    }
     if (!this.sparing) return;
     this.spared -= dt;
     if (distanceXZ(this.deps.player.position, this.kesho.position) < BESIDE_HIM) STRIKE_KEYS.forEach((code) => input.consume(code));

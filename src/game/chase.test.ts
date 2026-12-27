@@ -18,9 +18,10 @@ function atTheEdge() {
   const player = { position: new Vector3(0, 3, 0.3), yaw: 0, mode: 'ground' as PlayerMode, onRoof: true, glance: () => undefined };
   const runner = { ...man(true, 20), update: () => undefined };
   const figure = { body: runner, takeUp: () => undefined } as unknown as CourtRunner;
-  const chase = new Chase({ collision } as GameContext, player as unknown as Player, figure, () => undefined);
+  const armed: Victim[] = [];
+  const chase = new Chase({ collision } as GameContext, player as unknown as Player, figure, () => undefined, armed);
   const below = (who: Victim) => victimBelow(player as unknown as Player, [who].filter((v) => !chase.spares(v)), collision);
-  return { chase, player, runner, below };
+  return { chase, player, runner, below, armed };
 }
 
 describe('E during the chase', () => {
@@ -52,5 +53,35 @@ describe('E during the chase', () => {
     expect(chase.spares(kesho)).toBe(true);
     chase.reset();
     expect(chase.spares(kesho)).toBe(false);
+  });
+});
+
+describe('the letter in his hand', () => {
+  /** The runner dead at his feet and the letter just taken off him. */
+  function reading() {
+    const made = atTheEdge();
+    made.chase.search.perform();
+    return made;
+  }
+
+  it('is up for E to put away', () => {
+    const { chase } = reading();
+    expect(chase.note).not.toBeNull();
+    expect(chase.reading).toBe(true);
+    chase.putAway();
+    expect(chase.note).toBeNull();
+    expect(chase.reading).toBe(false);
+  });
+
+  it('leaves E to the blade with an armed man at arm’s length, and only on his own floor', () => {
+    const { chase, player, armed } = reading();
+    const guard = man(false);
+    guard.position.set(0, player.position.y, 1.6);
+    armed.push(guard);
+    expect(chase.reading).toBe(false);
+    guard.position.y = 0;
+    expect(chase.reading).toBe(true);
+    guard.position.set(8, player.position.y, 0);
+    expect(chase.reading).toBe(true);
   });
 });

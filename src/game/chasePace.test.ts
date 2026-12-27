@@ -55,7 +55,7 @@ function chaseBy({ react, free, lost }: Man) {
   player.teleport(-22.8, 0, -90.4, Math.PI);
   const camera = (player as unknown as { camera: { yaw: number } }).camera;
   const figure = new CourtRunner(ctx);
-  const chase = new Chase(ctx, player, figure, NOTHING);
+  const chase = new Chase(ctx, player, figure, NOTHING, []);
   figure.takeUp();
   chase.begin(true);
 

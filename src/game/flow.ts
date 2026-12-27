@@ -187,8 +187,8 @@ export class Flow {
     this.escape.update(dt, this.current.id === 'home');
     const heard = this.eavesdrop.hearing;
     this.hud.hear(this.deps.trail.saying ?? (heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text }));
-    this.showSlip(dt);
-    const lesson = this.lessons.update(this.moment(now, hunted));
+    // Lessons wait while there is a paper in his hand: the two would lie over each other.
+    const lesson = this.showPaper(dt) ? null : this.lessons.update(this.moment(now, hunted));
     this.hud.teach(lesson);
     if (lesson?.id === 'block') this.easeBlows();
   }
@@ -204,12 +204,15 @@ export class Flow {
     return lead.reveals === 'cells' ? !this.deps.freed() : this.talkers.present(lead);
   }
 
-  private showSlip(dt: number): void {
+  /** Shows Dayaram’s slip or the runner’s letter while either is being read; false with his hands empty. */
+  private showPaper(dt: number): boolean {
     this.slipAge += dt;
     // Put away as soon as there is somebody to listen to.
     if (this.eavesdrop.hearing) this.slipAge = Math.max(this.slipAge, SLIP.after + SLIP.seconds);
     const reading = this.current.id === 'clerk' && this.slipAge > SLIP.after && this.slipAge < SLIP.after + SLIP.seconds;
-    this.hud.note(reading ? SLIP.text : this.deps.trail.chase.note);
+    const text = reading ? SLIP.text : this.deps.trail.chase.note;
+    this.hud.note(text);
+    return text !== null;
   }
 
   private sendPigeon(): void {

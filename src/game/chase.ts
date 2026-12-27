@@ -7,6 +7,7 @@ import { distanceXZ, headingTo } from '../ai/geometry';
 import { Runner, type RunnerEvent } from '../ai/runner';
 import { GROUND_CLIPS } from '../characters/motion/groundClips';
 import type { Victim } from '../combat/arena';
+import { victimInReach } from '../combat/reach';
 import { events } from '../core/events';
 import type { GameContext, Player } from '../core/types';
 import { LEAP } from '../player/actions';
@@ -69,7 +70,7 @@ export class Chase {
 
   constructor(
     private readonly ctx: GameContext, private readonly player: Player, private readonly figure: CourtRunner,
-    private readonly toast: (text: string) => void,
+    private readonly toast: (text: string) => void, private readonly armed: readonly Victim[],
   ) {
     const chase = this;
     this.grab = {
@@ -101,6 +102,15 @@ export class Chase {
   /** The letter, to be read for a while once it is in his hand and the catch is over. */
   get note(): string | null { return this.noteLeft > 0 && this.phase !== 'crying' && this.phase !== 'caught' ? LETTER : null; }
   get position(): Vector3 { return this.body.position; }
+
+  /** The letter is before him and no armed man is at arm’s length: E puts it away, and does nothing else. */
+  get reading(): boolean {
+    return this.note !== null && !victimInReach(this.player, this.armed.filter((v) => v.alive), this.ctx.collision);
+  }
+
+  putAway(): void {
+    this.noteLeft = 0;
+  }
 
   /** No blade for a bystander: E hammered after him must not cut Kesho down in the yard, nor drop Arman on a stranger. */
   spares(who: Victim): boolean {
