@@ -9,6 +9,7 @@ import type { GameContext } from '../core/types';
 import { DISTRICTS } from '../world/agra/districts';
 import { FORT_PLAN, type PatrolRole } from '../world/fortPlan';
 import { GUARD_ROUTES, type Vec2 } from '../world/layout';
+import { magazineMen } from './magazine';
 import { ARCHER_POSTS } from './outposts';
 
 /** How a plan role fights. */
@@ -32,6 +33,8 @@ const EAST = Math.PI / 2;
 const HALL_DOORS: readonly Post[] = [{ at: [-130.9, -20], facing: EAST }, { at: [-151.2, -20], facing: -EAST }];
 /** Where the two extra men of a warned fort stand, inside it, each watching a door. */
 const HALL_POSTS: readonly Post[] = [{ at: [-143.8, -18.8], facing: EAST }, { at: [-134.4, -18.8], facing: -EAST }];
+/** The two whose rounds pass the well, by where they begin: the one who has the watch there, and his relief. */
+const AT_WELL: readonly Vec2[] = [[-98.5, -9.5], [-94, -9]];
 
 /** How far above a post's nominal level its floor may be (a pavilion deck), and the footprint probed, m. */
 const POST_REACH = 0.6;
@@ -53,6 +56,10 @@ export interface Garrison {
   readonly inner: readonly [Guard, Guard];
   /** Zorawar, captain of the gate: one of the brutes, with a look of his own. */
   readonly captain: Guard;
+  /** The three in the magazine, the sitting man first; among `guards`, at their end. */
+  readonly magazine: readonly Guard[];
+  /** The two who change over at the well. */
+  readonly well: readonly [Guard, Guard];
 }
 
 export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garrison {
@@ -92,5 +99,8 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
   for (const { at, facing } of HALL_DOORS) guards.push(new Guard(ctx, [at, at], guards.length, 'regular', 0, { facing }));
   const hall = HALL_POSTS.map(({ at, facing }, i) => new Guard(ctx, [at, at], guards.length + i, 'regular', 0, { facing }));
   const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level, { ofTheStreet: true }));
-  return { guards, watch, havildar, streetCount, hall, sentry, inner: [front, behind], captain };
+  const [onWatch, relief] = AT_WELL.map(([x, z]) => guards.find((g) => g.position.x === x && g.position.z === z)!);
+  const magazine = magazineMen(ctx, posse);
+  guards.push(...magazine);
+  return { guards, watch, havildar, streetCount, hall, sentry, inner: [front, behind], captain, magazine, well: [onWatch, relief] };
 }

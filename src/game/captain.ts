@@ -2,7 +2,7 @@
 // in it and says his piece. Outside the walls he is let loose, to lead the hunt (hunt.ts). He is one of the garrison's
 // brutes, fights as one, and is as mortal.
 import { distanceXZ, headingTo } from '../ai/geometry';
-import type { Post } from '../ai/guardDuty';
+import type { Station } from '../ai/guardDuty';
 import type { Guard } from '../ai/guards';
 import { events } from '../core/events';
 import { readingSeconds } from '../core/reading';
@@ -44,7 +44,7 @@ export class Captain {
   private said = false;
   private left = 0;
   private line = { who: CAPTAIN, text: '' };
-  private readonly post: Post = { at: { x: 0, y: 0, z: 0 }, facing: 0 };
+  private readonly post: Station = { at: { x: 0, y: 0, z: 0 }, facing: 0 };
   private readonly mark = { id: 'captain', label: `${CAPTAIN}, captain`, far: true, at: { x: 0, y: 0, z: 0 } };
   private sent = false;
 

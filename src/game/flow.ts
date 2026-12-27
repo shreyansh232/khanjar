@@ -25,6 +25,7 @@ import { Ledgerbook, rows, type Row } from './record';
 import { reportFacts, type ReportFacts } from './reportFacts';
 import type { Death } from './rouse';
 import { Talkers } from './talkers';
+import type { Ward } from './ward';
 import { WayHome } from './wayHome';
 
 /** What the mission tells the flow each frame. */
@@ -55,6 +56,7 @@ export interface FlowDeps {
   readonly trail: ClerkTrail;
   readonly portering: Portering;
   readonly double: Double;
+  readonly ward: Ward;
 }
 
 const PORTERS_TALK = LEADS.find((l) => l.reveals === 'clerk')!;
@@ -62,6 +64,7 @@ const PORTERS_TALK = LEADS.find((l) => l.reveals === 'clerk')!;
 const SEEN_FROM_ABOVE: readonly WayIn[] = ['gate', 'drain', 'wall', 'skylight'];
 const WAYS_TO_GO: Record<StepId, readonly Exclude<Revealed, 'clerk' | 'court'>[]> = {
   overlook: [], pigeon: [], clerk: [], follow: [], courtyard: [], chase: [], approach: ['gate', 'drain', 'wall', 'skylight', 'key'], enter: ['drain', 'wall', 'skylight', 'key'], // the gate is where the contract points
+  cart: [],
   palace: ['skylight', 'key', 'cells'], strike: ['skylight'], hall: [], getOut: [], home: [],
 };
 /** Suspicion above this ends any overhearing, and any quiet moment. */
@@ -75,8 +78,6 @@ export class Flow {
   readonly book = new Ledgerbook();
   /** Let the bird go: offered on the overlook. */
   readonly interaction: Interaction;
-  /** Arman has heard the word for the inner gate (step 7 tells him). */
-  word = false;
   readonly innerGate: InnerGate;
   private readonly steps = new Steps();
   private readonly lessons = new Lessons(browserStore);
@@ -124,6 +125,8 @@ export class Flow {
   get checkpoint(): Checkpoint | null { return this.checkpoints.latest; }
   /** On the loft roof with nobody behind him: the contract is done. */
   get home(): boolean { return this.way.home; }
+  /** Arman has heard the word for the inner gate. */
+  get word(): boolean { return this.deps.ward.word; }
   /** What the captain, the report and the last page turn on. */
   get facts(): ReportFacts { return reportFacts({ ...this.deps, wayIn: this.book.now.wayIn }); }
   /** How near he is to having lost the hunt, while there is one. */
@@ -134,7 +137,7 @@ export class Flow {
   get objective(): string { return this.deps.trail.objective(this.current); }
   get goal(): Step['goal'] {
     if (this.innerGate.talking) return null;
-    return this.deps.portering.goal(this.current) ?? this.deps.trail.goal(this.current, this.deps.player.position, this.talkers.present(PORTERS_TALK));
+    return this.deps.ward.goal(this.current) ?? this.deps.portering.goal(this.current) ?? this.deps.trail.goal(this.current, this.deps.player.position, this.talkers.present(PORTERS_TALK));
   }
 
   /** Places he knows of and can still use. */
@@ -168,7 +171,8 @@ export class Flow {
     this.eavesdrop.reset();
     this.book.reset();
     this.basket.home = true;
-    this.flown = this.word = false;
+    this.flown = false;
+    this.deps.ward.word = false;
     this.escape.reset();
     this.way.reset();
     this.deps.trail.reset();
@@ -183,7 +187,8 @@ export class Flow {
     this.steps.rewind(checkpoint.step);
     trail.restore(checkpoint.trail);
     this.deps.portering.restore(checkpoint.load);
-    this.word = checkpoint.word;
+    // What he has heard he does not forget by falling.
+    this.deps.ward.word ||= checkpoint.word;
     for (const lead of LEADS) if (trail.hears(lead) !== undefined) this.eavesdrop.forget(lead);
     this.settle();
     if (checkpoint.state === 'stalk') this.escape.reset();
@@ -221,8 +226,8 @@ export class Flow {
     this.escape.update(dt, this.current.id === 'home');
     if (now.state === 'escape') this.way.update(dt, { raised: this.escape.drumming, inFight: now.inFight });
     const heard = this.eavesdrop.hearing;
-    const { double, trail, portering } = this.deps;
-    this.hud.hear(double.saying ?? trail.saying ?? portering.saying ?? this.innerGate.saying ?? this.way.saying
+    const { double, trail, portering, ward } = this.deps;
+    this.hud.hear(double.saying ?? trail.saying ?? portering.saying ?? this.innerGate.saying ?? ward.saying ?? this.way.saying
       ?? (heard && { who: heard.lead.speakers[heard.line.who].name, text: heard.line.text }));
     // Lessons wait while there is a paper in his hand: the two would lie over each other.
     const lesson = this.showPaper(dt) ? null : this.lessons.update(this.moment(now, hunted));
@@ -274,7 +279,7 @@ export class Flow {
     const { trail } = this.deps;
     const step = this.steps.update({
       state, at, overlooked: this.flown || this.lessons.knows('overlook'), marked: trail.marked, atCourt: trail.atCourt, hasPass: trail.hasPass, chasing: trail.chase.on,
-      word: this.word, deskDone: this.deps.double.deskDone,
+      sacksSeen: this.deps.done.has('sacks'), word: this.word, deskDone: this.deps.double.deskDone,
     });
     if (step === this.current && this.announced) return;
     this.current = step;

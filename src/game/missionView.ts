@@ -13,6 +13,7 @@ import type { Portering } from './portering';
 import type { Prisoners } from './prisoners';
 import type { Tally } from './record';
 import type { ReportFacts } from './reportFacts';
+import type { Ward } from './ward';
 
 /** Mission plus read-only handles for the HUD and e2e tests. */
 export interface KhanjarMission extends Mission {
@@ -43,6 +44,8 @@ export interface KhanjarMission extends Mission {
   /** The porters' load and the gate. */
   readonly portering: Portering;
   readonly hasPass: boolean;
+  /** The forty-first cart: the magazine, the word at the well, noise and straw. */
+  readonly ward: Ward;
   /** On the loft roof with nobody behind him. */
   readonly home: boolean;
   /** What the report and the last page turn on. */

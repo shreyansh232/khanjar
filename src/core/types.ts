@@ -82,7 +82,17 @@ export interface Wall {
 /** A step he throws himself into: the way his body still has to go (world, ground plane) and the seconds until his front foot must be down. */
 export interface LongStep { x: number; z: number; left: number; into: AnimName }
 
+/** A man who has fallen, to be taken by the shoulders. */
+export interface Limp {
+  readonly hips: Vector3;
+  readonly shoulders: Vector3;
+  /** Holds his shoulders at `at`, followed as it moves; null lets him go. */
+  hold(at: Vector3 | null): void;
+}
+
 export interface Character {
+  /** Null while he holds himself up. */
+  readonly limp: Limp | null;
   /** Root to add to the scene. Feet at local y=0, facing local +Z. */
   readonly root: Object3D;
   /** Crossfade to an animation. `once` plays it a single time and holds the last frame. */

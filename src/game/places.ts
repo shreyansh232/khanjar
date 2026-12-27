@@ -23,6 +23,9 @@ export const GATE_FRONT: Place = { x: GATE.x + 3, y: 0, z: 0 };
 export const INNER_GATE_FRONT: Place = { x: INNER_WALL.x1 + 1.5, y: 0, z: 0 };
 /** Sacks against the north wall of the magazine, that came in as part of a load of marble. */
 export const SACKS: Place = { x: -113, y: 0, z: 25.2 };
+/** The magazine's one door, and whether a spot is inside its walls. */
+export const MAGAZINE_DOOR: Place = { x: -116, y: 0, z: 12 };
+export const inMagazine = ({ x, z }: { x: number; z: number }): boolean => x > -123 && x < -109 && z > 12 && z < 26;
 export const LOFT: Place = { x: SAFEHOUSE.x, y: SAFEHOUSE.y, z: SAFEHOUSE.z };
 /** Before the dark hall's east door. */
 export const HALL_DOOR: Place = { x: -130.8, y: 0, z: -20 };

@@ -38,6 +38,7 @@ import { Portering } from './portering';
 import { Prisoners } from './prisoners';
 import { closing } from './record';
 import { isLive, KILL_WITNESS_RANGE, transition, type MissionEvent } from './rules';
+import { Ward } from './ward';
 import { WarnedFort } from './warnedFort';
 
 export type { KhanjarMission } from './missionView';
@@ -55,7 +56,6 @@ const FEEDBACK: Record<string, string> = {
   cells: 'Cells unlocked — the guards rush the gate',
   backDoor: 'Back door unbarred — a quiet way out',
   ledger: 'The book is yours',
-  sacks: 'Saltpetre, sack upon sack. Enough for a war',
   page: 'He writes: two men, a hundred rupees. Ghazanfar, two hundred, for a lie',
 };
 /** How high on a fallen man a witness must see, m. */
@@ -68,7 +68,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const porters = new Porters(ctx, FORT_PLAN.porterRoute);
   const target = new Target(ctx, [FORT_PLAN.hall.seat], FORT_PLAN.targetRefuge, new Set(), 0); // by the window of the dark hall
   const munshi = new Body(ctx, 'civilian', CLERK);
-  const { guards: garrison, watch, havildar, streetCount, hall, sentry, inner, captain } = buildGarrison(ctx, ctx.collision);
+  const { guards: garrison, watch, havildar, streetCount, hall, sentry, inner, captain, magazine, well } = buildGarrison(ctx, ctx.collision);
   /** Everyone of the fort's own, the men a warned fort adds among them. */
   const inTheFort = [...garrison, ...hall];
   const fort = new WarnedFort(inTheFort.slice(streetCount), hall);
@@ -85,12 +85,13 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
   const portering = new Portering({ ctx, player, sentry, guards, hasPass: () => trail.hasPass });
   const clerk = new Bystander(ctx, munshi, 'talk');
   const double = new Double({ ctx, player, guards: inTheFort, free: () => bladeFree(), munshi: clerk, slay: (v) => combat.slay(v), toast: (text) => overlay.toast(text), mukund: target, letter: () => trail.chase.letter, done });
+  const ward = new Ward({ ctx, player, guards: inTheFort.slice(streetCount), magazine, well, done, toast: (text) => overlay.toast(text), carrying: () => portering.carrying, hidden: (body) => alarms.hidden(body) });
   const flow = new Flow({
     ctx, player, guards: inTheFort, watch, havildar, inner, captain, done, performed: () => opportunities.performed, freed: () => prisoners.released, toast: (text) => overlay.toast(text),
-    trail, portering, double,
+    trail, portering, double, ward,
   });
   const { chase } = trail;
-  const interactions = new Interactions([flow.interaction, flow.innerGate.interaction, trail.interaction, chase.grab, chase.search, ...double.interactions, ...portering.interactions, ...opportunities.interactions]);
+  const interactions = new Interactions([flow.interaction, flow.innerGate.interaction, trail.interaction, chase.grab, chase.search, ...double.interactions, ...portering.interactions, ...opportunities.interactions, ...ward.interactions]);
   const doubters = [trail.kesho.ring];
   const alarms = new Alarms(guards, crowd, player, [porters, prisoners, clerk, trail.kesho]);
   const combat = new Combat(ctx, player, {
@@ -202,6 +203,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     prisoners.reset();
     doors.reset();
     portering.reset();
+    ward.reset();
     opportunities.reset();
     double.reset();
     interactions.reset();
@@ -237,7 +239,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     const rateScale = suspicionScale(restricted);
     const suspect = restricted || state === 'escape';
     fort.update(chase.warned);
-    for (const guard of guards) guard.update(dt, { player, blended, watching, rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect, passes: portering.passes(guard) || flow.innerGate.passes(guard), dark: inTheDark(guard.position, player.position) });
+    for (const guard of guards) guard.update(dt, { player, blended, watching: watching && !ward.hides(guard), rateScale: rateScale * fort.sharpness(guard), scene: !!scene, suspect, passes: portering.passes(guard) || flow.innerGate.passes(guard), dark: inTheDark(guard.position, player.position) });
     keepApart(guards.filter((g) => g.alive), [{ position: player.position, space: PLAYER_SPACE }, { position: kesho, space: BODY_SPACE }], dt);
     alarms.afterGuards(dt, restricted);
     if (!scene?.markHeld) target.update(dt, guards, player);
@@ -263,13 +265,13 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       creeping: player.gait === 'sneak',
       marks: portering.staged ? [] : [...found.map((i) => ({ id: i.id, at: i.at(), label: i.label, ...places.find((m) => m.id === i.id) })), ...known],
       detection: suspicion(), strikeReady: isLive(state) && bladeFree() && combat.strikeReady(),
-      action: trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card, lost: flow.lost,
+      action: ward.prompt ?? trail.prompt ?? interactions.prompt?.label ?? null, notes: optionalLines(done), load: portering.card, lost: flow.lost,
     });
   }
 
   /** Neither on top of the man he has caught nor under a load: E may be a blade, and is offered as one. */
   function bladeFree(): boolean {
-    return !chase.holding && !portering.carrying && !double.holding && !flow.innerGate.asking;
+    return !chase.holding && !portering.carrying && !double.holding && !flow.innerGate.asking && !ward.dragging;
   }
 
   /** How near anyone is to being sure of him: a guard, or the man he is following. */
@@ -305,8 +307,9 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
     trail,
     get hasPass() { return trail.hasPass; },
     get word() { return flow.word; },
-    set word(heard: boolean) { flow.word = heard; },
+    set word(heard: boolean) { ward.word = heard; },
     portering,
+    ward,
     prisoners,
     update(realDt: number) {
       const dt = realDt * timeWarp.factor;
@@ -317,6 +320,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       blindTime = Math.max(0, blindTime - realDt);
       updateActors(dt, isLive(state) && blindTime === 0);
       if (isLive(state)) portering.update(dt, state, combat.inFight);
+      ward.update(dt, isLive(state), combat.inFight);
       trail.holdBlade(dt, ctx.input);
       double.holdKeys(ctx.input);
       updateInteractions();

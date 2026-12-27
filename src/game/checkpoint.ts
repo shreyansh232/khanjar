@@ -31,7 +31,7 @@ export interface Checkpoint extends DoubleState {
 }
 
 const LABELS: Partial<Record<StepId, string>> = {
-  clerk: 'the high roof', follow: 'the sarai gate', courtyard: 'the courtyard door', chase: 'the runner’s cry', approach: 'the stolen pass', enter: 'the maidan', palace: 'inside the walls', strike: 'the palace', hall: 'the man at the desk', getOut: 'Mukund’s side', home: 'outside the walls',
+  clerk: 'the high roof', follow: 'the sarai gate', courtyard: 'the courtyard door', chase: 'the runner’s cry', approach: 'the stolen pass', enter: 'the maidan', cart: 'inside the walls', palace: 'the magazine', strike: 'the palace', hall: 'the man at the desk', getOut: 'Mukund’s side', home: 'outside the walls',
 };
 export type Spot = Pick<Checkpoint, 'at' | 'yaw'>;
 

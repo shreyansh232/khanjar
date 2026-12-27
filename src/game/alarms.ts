@@ -87,6 +87,11 @@ export class Alarms {
     this.scare(body, BODY_PANIC_RANGE);
   }
 
+  /** The body at `at` has been hidden: it will not be found. */
+  hidden(at: Vector3): void {
+    this.corpses.remove(at);
+  }
+
   /** While blades are out, the crowd keeps clearing away from the fight. */
   duringFight(dt: number, fighting: boolean): void {
     this.sinceFightPanic += dt;

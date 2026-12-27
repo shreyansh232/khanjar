@@ -6,16 +6,17 @@ import type { ArrowShot, Combatant } from '../combat/combatant';
 import { EnemyFighter } from '../combat/fighter';
 import { SwingCut } from '../combat/swingCut';
 import { type Archetype, RANGED } from '../combat/tuning';
-import type { AnimName, GameContext, Landing, LongStep, Player, Span } from '../core/types';
+import type { AnimName, GameContext, Landing, Limp, LongStep, Player, Span } from '../core/types';
 import type { Vec2 } from '../world/layout';
 import { Archery } from './archery';
 import { Body } from './body';
 import { Volley } from './bowman';
 import { REPORT_WITHIN_SECONDS, type Watchman } from './corpses';
 import { chestHeight, detectionRate, inViewCone, seenAt, sightRamp } from './detection';
+import type { Post } from './errand';
 import { headingTo, type P2, wrapAngle } from './geometry';
 import { type BrainChange, GuardBrain, type GuardIntent, type GuardState, type Perception } from './guardBrain';
-import { type Address, GuardDuty, type Post } from './guardDuty';
+import { type Address, GuardDuty, type Station } from './guardDuty';
 import type { GuardOptions, GuardView, PlayerSighting } from './guardTypes';
 import type { Goal } from './pathSearch';
 import { Posse } from './standoff';
@@ -100,6 +101,13 @@ export class Guard implements GuardView, Combatant, Watchman {
   get seesHim(): boolean { return this.sees && this.alive && (this.brain.state === 'alert' || this.brain.state === 'search'); }
   /** Stood back from a player he cannot reach, with eyes on him: he can call the others. */
   get watchingAbove(): boolean { return this.alive && this.aware && this.sees && this.duty.standoff.quarry !== null; }
+  get inSight(): boolean { return this.alive && this.sees; }
+  /** His body, if he is dead and lying. */
+  get limp(): Limp | null { return this.body.alive ? null : this.body.character.limp; }
+  /** A noise could draw him: calm, on foot about the fort, and with nothing else he is at. */
+  get listening(): boolean { return this.idle && !this.archery && !this.ofTheStreet && !this.duty.busy; }
+  /** He is on his way to see what a noise was, or looking about for it. */
+  get heeding(): boolean { return this.duty.errand.heeding; }
 
   get trail(): Trail | null {
     const { state, lastSeen, sinceSeen, knowsHim } = this.brain;
@@ -126,12 +134,21 @@ export class Guard implements GuardView, Combatant, Watchman {
   }
 
   /** Keeps him by one spot until told otherwise (null). */
-  hold(post: Post | null): void { this.duty.post = post; }
+  hold(post: Station | null): void { this.duty.post = post; }
 
   /** Stops on his round to attend to someone for as long as it is given. */
   address(to: Address | null): void {
     this.duty.addressed = to;
     this.body.character.holdOut(to?.hand ?? null);
+  }
+
+  hear(at: Goal): void {
+    this.duty.errand.hear(at);
+  }
+
+  /** Stands him where the level has him, off his round, until it is given null. */
+  stand(post: Post | null): void {
+    this.duty.errand.stand(post);
   }
 
   /** Walks over to a body he has made out. */
@@ -319,7 +336,8 @@ export class Guard implements GuardView, Combatant, Watchman {
   /** Archers hold a bow until a blade is needed; the rest draw the talwar once hunting. */
   private grip(): Grip {
     if (this.archery) return this.fighting ? 'talwar' : 'none';
-    return this.brain.state === 'alert' || this.brain.state === 'search' ? 'talwar' : 'spear';
+    if (this.brain.state === 'alert' || this.brain.state === 'search') return 'talwar';
+    return this.duty.errand.crouched ? 'none' : 'spear';
   }
 
   private perceive({ player, blended, watching, rateScale, suspect, passes, dark = false }: PlayerSighting, dt: number): Perception {

@@ -5,6 +5,7 @@ import type { CollisionWorld } from '../core/collision';
 import type { Point } from '../core/events';
 import type { Vec2 } from '../world/layout';
 import type { Body } from './body';
+import { Errand } from './errand';
 import { FiringSpot } from './firingSpot';
 import { closestOnRoute, distanceXZ, headingTo, type P2 } from './geometry';
 import { GUARD_TUNING } from './guardBrain';
@@ -44,7 +45,7 @@ export interface Address {
 }
 
 /** A spot he has been told to hold, and the way he looks while he stands there. */
-export interface Post {
+export interface Station {
   readonly at: Goal;
   facing: number;
 }
@@ -56,9 +57,11 @@ const HURRIES_BEYOND = 4;
 
 export class GuardDuty {
   /** Set while he must stay by one spot: round, chase and search all give way to it. */
-  post: Post | null = null;
+  post: Station | null = null;
   /** Set while the player is somewhere this guard cannot walk to. */
   readonly standoff: Standoff;
+  /** A noise to look at, or somewhere the level stands him. */
+  readonly errand: Errand;
   /** The man he has stopped on his round to speak to. */
   addressed: Address | null = null;
   /** Wall archers only: where to shoot from. */
@@ -76,7 +79,11 @@ export class GuardDuty {
     this.route = new RouteCursor(beat.points, 'pingpong');
     this.standoff = new Standoff(beat.posse);
     this.firing = new FiringSpot(beat.posse.firing);
+    this.errand = new Errand(collision, body, () => this.rejoin());
   }
+
+  /** Taken up already: stopped to speak, drawn off, or held where no noise reaches him. */
+  get busy(): boolean { return this.addressed !== null || this.lureAt !== null || this.errand.deaf; }
 
   /** Back to the start of the round. */
   reset(): void {
@@ -85,6 +92,7 @@ export class GuardDuty {
     this.lureAt = null;
     this.addressed = null;
     this.post = null;
+    this.errand.reset();
     this.standoff.lift();
     this.firing.release();
     this.sweeping = null;
@@ -113,7 +121,7 @@ export class GuardDuty {
     this.firing.release();
     if (this.post) return this.hold(this.post, dt);
     if (this.addressed) return this.attend(this.addressed, dt);
-    if (this.lured(dt)) return;
+    if (this.lured(dt) || this.errand.update(dt)) return;
     const { postFacing } = this.beat;
     const there = this.walk({ ...this.route.point, y: this.beat.level }, WALK_SPEED, dt);
     if (postFacing === null) {
@@ -138,6 +146,7 @@ export class GuardDuty {
   /** Runs for where the player was last seen. */
   chase(at: Goal, dt: number): void {
     this.lureAt = null;
+    this.errand.drop();
     if (this.post && distanceXZ(at, this.post.at) > LEAVES_IT_FOR) return this.hold(this.post, dt);
     if (this.onWall) return this.manWall(at, GUARD_TUNING.chaseSpeed, dt);
     if (this.standoff.holds(at, this.body.position)) return this.watchFrom(at, dt);
@@ -149,6 +158,7 @@ export class GuardDuty {
 
   /** Looks for a lost player where he was last seen, or round the building he was on. */
   search(at: Goal, dt: number): void {
+    this.errand.drop();
     if (this.post) return this.hold(this.post, dt);
     if (this.onWall) return this.manWall(at, SEARCH_SPEED, dt);
     if (this.standoff.quarry) return this.sweep(at, dt);
@@ -156,7 +166,7 @@ export class GuardDuty {
     else this.body.animate('walk');
   }
 
-  private hold({ at, facing }: Post, dt: number): void {
+  private hold({ at, facing }: Station, dt: number): void {
     const far = distanceXZ(this.body.position, at) > HURRIES_BEYOND;
     if (this.walk(at, far ? GUARD_TUNING.chaseSpeed : WALK_SPEED, dt)) {
       this.body.animate('idle');

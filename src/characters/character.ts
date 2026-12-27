@@ -2,7 +2,7 @@
 // that stay where they are put (feet), and hands pinned to holds or a bow (pins). It works out how it travels from
 // how its root is moved, so nothing has to tell it whether to walk or run.
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
-import type { AnimName, Character, Landing, LimbTargets, LongStep, Span } from '../core/types';
+import type { AnimName, Character, Landing, LimbTargets, Limp, LongStep, Span } from '../core/types';
 import { type Build, heightScale } from './build';
 import { Collapse } from './collapse';
 import { Animator, type MoveSet, type Travel } from './motion/animator';
@@ -180,6 +180,8 @@ export class AnimatedCharacter implements Character {
   lunge({ into, ...step }: LongStep): void {
     this.lunging = { ...step, leads: PLAYBACK[into]?.leads ?? 'left' };
   }
+
+  get limp(): Limp | null { return this.collapse.limp; }
 
   lookAt(point: { x: number; y: number; z: number } | null): void {
     this.watching = point !== null;
