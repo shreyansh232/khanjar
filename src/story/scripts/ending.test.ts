@@ -50,11 +50,13 @@ describe('ending', () => {
     expect(said({ nathuMet: true, nathuDead: true })).toMatch(/was called Nathu.*wearing Mukund’s coat.*enough for you/);
   });
 
-  it('asks after two of the man, the gate and the letter at most, in that order', () => {
+  it('speaks of one thing only, the first of the man, the gate and the letter', () => {
     const all = said({ nathuMet: true, pass: true, letter: true });
-    expect(all).toMatch(/four daughters.*front gate/);
-    expect(all).not.toMatch(/runner carried/);
-    expect(said({ pass: true, letter: true })).toMatch(/front gate.*runner carried/);
+    expect(all).toMatch(/four daughters/);
+    expect(all).not.toMatch(/front gate|runner carried/);
+    const unmet = said({ pass: true, letter: true });
+    expect(unmet).toMatch(/front gate/);
+    expect(unmet).not.toMatch(/runner carried/);
     expect(said({ letter: true })).toMatch(/I know this hand/);
   });
 
@@ -78,12 +80,27 @@ describe('ending', () => {
     expect(said({ book: true })).not.toMatch(/clerk|witness/);
   });
 
-  it('asks after the others only if somebody died besides Nathu', () => {
+  it('asks after the others only if somebody died, and never on top of Nathu', () => {
     const asks = /Did you learn their names/;
     expect(said({ bystanders: 1 })).toMatch(asks);
+    expect(said({ bystanders: 1, nathuMet: true })).toMatch(asks);
     expect(said({})).not.toMatch(asks);
-    expect(said({ bystanders: 1, nathuMet: true, nathuDead: true })).not.toMatch(asks);
-    expect(said({ bystanders: 2, nathuMet: true, nathuDead: true })).toMatch(asks);
+    expect(said({ bystanders: 2, nathuMet: true, nathuDead: true })).not.toMatch(asks);
+  });
+
+  it('leaves the words about the bird out, but not the bird, when the mason or the sacks are to come', () => {
+    for (const deeds of [{ freed: true }, { sacks: true }]) {
+      expect(said({ pigeon: true, ...deeds })).not.toMatch(/The bird|She did not/);
+      expect(shots({ pigeon: true, ...deeds }).at(-1)!.each).toBeTypeOf('function');
+    }
+  });
+
+  it('leaves no more than a third of a second of air at a cut between faces', () => {
+    for (const deeds of EVERYTHING) {
+      for (const { focus, lines, duration } of shots(deeds)) {
+        if (focus && lines?.length) expect(lines[0].at + duration - lines.at(-1)!.until!).toBeCloseTo(0.35);
+      }
+    }
   });
 
   it('has the bird home, and up again at the end, only if she was sent', () => {

@@ -11,17 +11,15 @@ export const ELDER: Vec2 = [19.7, 35.3];
 export const MASON: Vec2 = [21, 34.1];
 
 export type Who = 'elder' | 'arman' | 'mason';
-/** `after`: a silence before it, s. */
-export type Words = readonly [text: string, after?: number];
 
-/** Seconds of a face before it speaks and after it has been heard, and of one with nothing to say. */
-const LEAD = 0.3;
-const TAIL = 0.4;
+/** Seconds of a face before it speaks and after it has been heard, the air at a cut, and of one with nothing to say. */
+export const LEAD = 0.2;
+export const TAIL = 0.15;
 const UNANSWERED = 2.5;
 
 /** One of them, close, saying `words` to `other`: the lens keeps to one side of those two. */
-function toward(other: Who, id: Who, words: readonly Words[], tail = TAIL): Shot {
-  const said = talk(LEAD, words.map(([text, after]) => [SPEAKER[id], text, after] as const), tail);
+function toward(other: Who, id: Who, words: readonly string[], tail = TAIL): Shot {
+  const said = talk(LEAD, words.map((text) => [SPEAKER[id], text] as const), tail);
   return {
     ...said, focus: id,
     camera: (op) => op.single(id, { size: SIZE.close, seconds: said.duration, with: other, without: id === 'mason' ? [] : ['mason'] }),
@@ -29,11 +27,11 @@ function toward(other: Who, id: Who, words: readonly Words[], tail = TAIL): Shot
 }
 
 /** Dayaram and Arman speaking to each other. */
-export const elder = (...words: readonly Words[]): Shot => toward('arman', 'elder', words);
-export const arman = (...words: readonly Words[]): Shot => toward('elder', 'arman', words);
+export const elder = (...words: readonly string[]): Shot => toward('arman', 'elder', words);
+export const arman = (...words: readonly string[]): Shot => toward('elder', 'arman', words);
 /** Arman and the mason. */
-export const mason = (...words: readonly Words[]): Shot => toward('arman', 'mason', words);
-export const armanToMason = (...words: readonly Words[]): Shot => toward('mason', 'arman', words);
+export const mason = (...words: readonly string[]): Shot => toward('arman', 'mason', words);
+export const armanToMason = (...words: readonly string[]): Shot => toward('mason', 'arman', words);
 
 /** Arman’s face while he finds nothing to say. */
 export const unanswered = (): Shot => toward('elder', 'arman', [], UNANSWERED - LEAD);
@@ -45,8 +43,8 @@ export const unanswered = (): Shot => toward('elder', 'arman', [], UNANSWERED - 
 const ACROSS_THE_ROOF = { from: [22.25, 8.65, 32.95], closer: [22.05, 8.63, 33.07], look: [19.35, 8.36, 34.6], fov: 46 } as const;
 
 /** The two of them. The operator is still told whom the picture shows, and keeps their side for what follows. */
-export function together(from: number, words: readonly (readonly [who: Who, text: string, after?: number])[], tail = TAIL): Shot {
-  const said = talk(from, words.map(([who, text, after]) => [SPEAKER[who], text, after] as const), tail);
+export function together(from: number, words: readonly (readonly [who: Who, text: string])[], tail = TAIL): Shot {
+  const said = talk(from, words.map(([who, text]) => [SPEAKER[who], text] as const), tail);
   return {
     ...said,
     camera: (op) => {
