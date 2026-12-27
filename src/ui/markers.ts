@@ -53,8 +53,8 @@ class Marker {
     parent.append(this.el);
   }
 
-  /** Positions the marker at `world`, or hides it when `world` is null. */
-  place(camera: PerspectiveCamera, world: Vector3 | null, clampToEdge: boolean, labelText?: string): void {
+  /** Positions the marker at `world`, or hides it when `world` is null; `label`: its words, with how far it is from the man himself. */
+  place(camera: PerspectiveCamera, world: Vector3 | null, clampToEdge: boolean, label?: { text: string; from: Vector3 }): void {
     this.labelAt = null;
     this.el.classList.toggle('kh-hidden', world === null);
     if (!world) return;
@@ -76,7 +76,7 @@ class Marker {
     const angle = p.onScreen ? Math.PI : Math.atan2(p.x - window.innerWidth / 2, -(p.y - window.innerHeight / 2));
     this.el.style.setProperty('--angle', `${angle.toFixed(3)}rad`);
     this.el.style.setProperty('--s', distanceScale(distance).toFixed(3));
-    if (this.label && labelText) this.label.textContent = `${labelText} · ${Math.round(distance)} m`;
+    if (this.label && label) this.label.textContent = `${label.text} · ${Math.round(label.from.distanceTo(world))} m`;
   }
 
   dropLabel(): void {
@@ -105,8 +105,8 @@ export class Markers {
 
   update(m: MarkerModel): void {
     m.camera.updateMatrixWorld(); // otherwise drawing does it, and every marker would trail a turning view by a frame
-    this.target.place(m.camera, overHead(m.target), true, 'Rai Mukund');
-    this.safehouse.place(m.camera, m.safehouse, true, m.safehouseLabel ?? 'Safehouse');
+    this.target.place(m.camera, overHead(m.target), true, { text: 'Rai Mukund', from: m.viewer });
+    this.safehouse.place(m.camera, m.safehouse, true, { text: m.safehouseLabel ?? 'Safehouse', from: m.viewer });
     m.guards.forEach((guard, i) => this.placeGuard(m.camera, guard, i));
     // Unused pool entries must be hidden, or they stay where the last guard left them.
     for (let i = m.guards.length; i < this.guards.length; i++) this.guards[i].place(m.camera, null, false);
@@ -125,7 +125,7 @@ export class Markers {
   private placeLastSeen(m: MarkerModel): void {
     const at = m.lastSeen ? new Vector3(m.lastSeen.x, m.lastSeen.y ?? 0, m.lastSeen.z) : null;
     const strength = at ? trailStrength(m.viewer, at) : 0;
-    this.lastSeen.place(m.camera, at && strength > 0 ? at.setY(at.y + 1) : null, true, 'Last seen');
+    this.lastSeen.place(m.camera, at && strength > 0 ? at.setY(at.y + 1) : null, true, { text: 'Last seen', from: m.viewer });
     this.lastSeen.el.style.opacity = strength.toFixed(2);
   }
 
@@ -136,7 +136,7 @@ export class Markers {
       .sort((a, b) => a.position.distanceToSquared(m.viewer) - b.position.distanceToSquared(m.viewer));
     near.forEach((p, i) => {
       const marker = (this.points[i] ??= new Marker(this.root, 'kh-opportunity', '<div class="kh-diamond"></div>', ''));
-      marker.place(m.camera, overHead(p.position), false, p.label);
+      marker.place(m.camera, overHead(p.position), false, { text: p.label, from: m.viewer });
       marker.el.style.opacity = p.strength.toFixed(2);
     });
     for (let i = near.length; i < this.points.length; i++) this.points[i].place(m.camera, null, false);
