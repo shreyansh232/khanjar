@@ -2,6 +2,7 @@
 // front but for one bay with a lattice, and over the tallest heap a broken lattice in the roof.
 import { cs, type Kit } from './fortKit';
 import { HALL } from './fortPalaceRooms';
+import { layCourse, laySack } from './sacks';
 
 /** Its open front: six bays between seven piers. */
 export const HALL_FRONT = { line: -14.355, from: -149.4, to: -132.295, bays: 6 } as const;
@@ -12,7 +13,10 @@ const SILL = 0.9;
 /** Under the lattice a fall ends in straw-packed sacks and hurts nobody (player/body.ts goes by the tag). */
 const SOFT_TAG = 'fort-sacks.straw';
 
-const JUTE = ['#8d7452', '#7c6547', '#957a55'];
+/** Jute in a hall with no lamps: greyed, or the light from the roof hole turns it orange. */
+const JUTE = ['#6a6254', '#5d564a', '#726a5a'];
+/** Mukund's is paler, or from behind it is a black hole in the skirt of his coat. */
+const SEAT_JUTE = '#8a867a';
 const CURTAIN = '#2a1518';
 /** Daylight as it looks through the lattice. */
 const DAY = '#b8d4ff';
@@ -28,16 +32,19 @@ export function hallStores(kit: Kit): void {
   const { x0, x1, z0, z1 } = HALL.lattice;
   heap(kit, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + 0.5, z1 - z0 + 0.5, 4, SOFT_TAG);
   // The one Mukund sits on: no collider, so that he is not stood on top of it.
-  kit.skin(cs(HALL.seat[0], 0, HALL.seat[1] - 0.08, 0.75, 0.46, 0.55), 'cloth', JUTE[0]);
+  // Small and well under him, so that the skirt of his coat falls over it from behind.
+  kit.deco((batch) => laySack(batch, [HALL.seat[0], 0, HALL.seat[1] + 0.06], 0, [0.44, 0.42, 0.3], SEAT_JUTE));
 }
 
-/** Courses of sacks, each laid a little in from the one below and not quite straight on it. */
+/** Courses of sacks, each laid a little in from the one below; what stops a man is one plain block a course. */
 function heap(kit: Kit, x: number, z: number, w: number, d: number, courses: number, tag: string): void {
   const rise = 0.4;
   for (let i = 0; i < courses; i++) {
     const [dx, dz] = [((i % 3) - 1) * 0.04, (((i + 1) % 3) - 1) * 0.04];
-    kit.solid(cs(x + dx, i * rise, z + dz, w - i * 0.06, rise, d - i * 0.06), 'cloth', JUTE[i % JUTE.length], { tag });
-    for (let u = -w / 2 + 0.55; u < w / 2 - 0.2; u += 0.55) kit.skin(cs(x + dx + u, i * rise, z + dz, 0.03, rise + 0.005, d - i * 0.06 + 0.02), 'dark', '#ffffff');
+    const at = [x + dx, i * rise, z + dz] as const;
+    const size = [w - i * 0.06, rise, d - i * 0.06] as const;
+    kit.collide(cs(...at, ...size), tag);
+    kit.deco((batch) => layCourse(batch, at, size, i, JUTE));
   }
 }
 
