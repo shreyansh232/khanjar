@@ -82,7 +82,8 @@ export class Ward {
   get dragging(): boolean { return this.bodies.busy; }
 
   hides(guard: Guard): boolean {
-    return this.hiding.hides(guard);
+    // The find takes eight seconds in which he cannot move; nobody looks in on it.
+    return this.find.busy || this.hiding.hides(guard);
   }
 
   /** Where the step of the forty-first cart points: the magazine's door, then the sacks. */
