@@ -279,6 +279,9 @@ Code: `game/double.ts` (the man at the desk), `game/holdTalk.ts`, `holdPose.ts`,
 - **The letter** is sent from the desk (**E "Send him the letter"**), once a try. He takes about 37 s to cross, reads for 40 s and goes back.
 - **He never sees who it was** if struck from above, or from behind, not fleeing, by one who came down through the lattice. Otherwise he does.
 - **The book** is on his knee; it is taken from him once he is dead (**E "Take the book"**). The chest in the daftar no longer holds it.
+- **The way to the hall** is marked through the west rooms (`wayToHall` in `game/places.ts`): out of the daftar, along the bedchamber, the diwan and the library, to the
+  hall's back door, whose man goes over to the scrolls every 25 s. Straight over the court hardly anybody gets unseen. `game/palaceWays.test.ts` walks every stretch
+  past the real men: from the inner gate to the desk, let by (the first 14 s nobody looks twice), out to the west rooms, along them, past the man at the back door.
 - **After a fall** past the desk Arman goes on from inside the daftar; the man at the desk stays as he was left.
 
 ### To test at the end

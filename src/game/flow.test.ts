@@ -39,7 +39,7 @@ describe('the steps of the contract', () => {
     steps.reset();
     expect(at(inTheHall)).toBe('hall');
     expect(goalOf(STEPS.hall, inTheHall)).toBeNull();
-    expect(goalOf(STEPS.hall, atDesk)?.label).toBe('The dark hall');
+    expect(goalOf(STEPS.hall, atDesk)?.label).toBe('The west rooms');
   });
   it('do not send him to the hall while Mukund is out of it', () => {
     steps.reset();

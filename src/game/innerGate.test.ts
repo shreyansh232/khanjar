@@ -61,7 +61,7 @@ describe('a man let by at the inner gate', () => {
     frames(inner, 0.1);
     expect(inner.passes(other)).toBe(false);
     Object.assign(player, { gait: 'walk' });
-    frames(inner, 6);
+    frames(inner, 10);
     expect(inner.passes(other)).toBe(false);
   });
 

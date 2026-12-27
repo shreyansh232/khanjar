@@ -15,6 +15,8 @@ export interface FortPatrol {
   readonly role: PatrolRole;
   /** The man who stands at the main gate and stops who comes: he does not walk, and faces this way. */
   readonly sentry?: number;
+  /** At each point, how long he stands there, s, and which way he looks; none where he walks on. */
+  readonly halts?: readonly ({ readonly face: number; readonly seconds: number } | null)[];
   /** A man of the inner gate, who lets by whoever gives the word. */
   readonly inner?: true;
   /** Zorawar, captain of the gate (game/captain.ts). */
@@ -75,7 +77,8 @@ export const FORT_PLAN = {
     { points: [[-122, -3.4], [-122, 3.4]], level: 0, role: 'guard', inner: true },
     { points: [[-131, -3.4], [-131, 3.4]], level: 0, role: 'brute', inner: true, captain: true },
     { points: [[-140, 6.5], [-140, -6.5], [-150, -6.5], [-150, 6.5]], level: 0, role: 'brute' },
-    { points: [[-146, 12.9], [-134, 12.9]], level: 0, role: 'guard' },
+    // Along the arcade before the daftar: at its east end he looks out over the court a while, his back to the daftar's door.
+    { points: [[-146, 12.9], [-134, 12.9]], level: 0, role: 'guard', halts: [null, { face: EAST, seconds: 8 }] },
     { points: [[-98.5, -9.5], [-106, -9.5]], level: 0, role: 'guard' },
     { points: [[-150, WALK_N], [-120, WALK_N]], level: RAMPART, role: 'archer' },
   ] as readonly FortPatrol[],

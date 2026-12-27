@@ -20,7 +20,7 @@ const AT_POST = 2.5;
 /** He stays stood aside this long after letting a man by, s. */
 const ASIDE_FOR = 2.5;
 /** Whom the gate has let by, nobody in the palace looks at twice for his first steps there, s; as long as he walks. */
-const WELCOME = 10;
+export const WELCOME = 14;
 
 export interface InnerGateDeps {
   readonly player: Player;

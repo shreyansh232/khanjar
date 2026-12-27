@@ -29,6 +29,19 @@ export const inMagazine = ({ x, z }: { x: number; z: number }): boolean => x > -
 export const LOFT: Place = { x: SAFEHOUSE.x, y: SAFEHOUSE.y, z: SAFEHOUSE.z };
 /** Before the dark hall's east door. */
 export const HALL_DOOR: Place = { x: -130.8, y: 0, z: -20 };
+/** Higher than this he is not among the rooms on the ground, m. */
+const SAME_FLOOR = 3;
+/** From the daftar no man need cross the court to the dark hall: the rooms along its west side lead to its back door. */
+const WEST_ROOMS = { door: { x: -155, y: 0, z: 9 }, end: { x: -157, y: 0, z: -14 }, hall: { x: -150, y: 0, z: -20 } } as const;
+
+/** Where a man at `at` is to go next on his way to the dark hall. */
+export function wayToHall({ x, y, z }: Place): { readonly at: Place; readonly label: string } {
+  if (y > SAME_FLOOR) return { at: HALL_DOOR, label: 'The dark hall' };
+  if (x < WEST_ROOMS.door.x && z < WEST_ROOMS.end.z) return { at: WEST_ROOMS.hall, label: 'The dark hall' };
+  if (x < WEST_ROOMS.door.x && z < -WEST_ROOMS.end.z) return { at: WEST_ROOMS.end, label: 'Through the west rooms' };
+  if (x < -146 && z > 6) return { at: WEST_ROOMS.door, label: 'The west rooms' };
+  return { at: HALL_DOOR, label: 'The dark hall' };
+}
 /** Under the roof of the hall without a lamp. */
 export const inDarkHall = (p: Place): boolean => {
   const [x0, , z0, x1, y1, z1] = FORT_PLAN.hall.room;

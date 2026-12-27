@@ -29,8 +29,10 @@ const STREET: readonly { route: number; archetype: Archetype; reversed?: boolean
 interface Post { readonly at: Vec2; readonly facing: number }
 const EAST = Math.PI / 2;
 
-/** The two who keep the doors of the dark hall, outside them, looking away from it. */
-const HALL_DOORS: readonly Post[] = [{ at: [-130.9, -20], facing: EAST }, { at: [-151.2, -20], facing: -EAST }];
+/** He who keeps the front door of the dark hall, outside it, looking away from it. */
+const HALL_DOOR_POST: Post = { at: [-130.9, -20], facing: EAST };
+/** He at its back door strolls over to the scrolls in that room now and then, and reads there with his back to both doors. */
+const BACK_DOOR_ROUND = { points: [[-151.4, -20], [-158.2, -23.4]], halts: [{ face: -EAST, seconds: 6 }, { face: Math.PI, seconds: 9 }] } as const;
 /** Where the two extra men of a warned fort stand, inside it, each watching a door. */
 const HALL_POSTS: readonly Post[] = [{ at: [-143.8, -18.8], facing: EAST }, { at: [-134.4, -18.8], facing: -EAST }];
 /** The two whose rounds pass the well, by where they begin: the one who has the watch there, and his relief. */
@@ -74,10 +76,10 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
   let sentry: Guard | null = null;
   let captain: Guard | null = null;
   const inner: Guard[] = [];
-  for (const { points, level, role, sentry: facing, inner: atInnerGate, captain: isCaptain } of FORT_PLAN.patrols) {
+  for (const { points, level, role, sentry: facing, inner: atInnerGate, captain: isCaptain, halts } of FORT_PLAN.patrols) {
     // The sentry looks out on a public road: a man walking by is nothing to him.
     const guard = new Guard(ctx, points, guards.length, ARCHETYPE[role], level, {
-      volley, posse, keyHolder: role === 'havildar', facing, ofTheStreet: facing !== undefined, figure: isCaptain ? 'captain' : undefined,
+      volley, posse, keyHolder: role === 'havildar', facing, ofTheStreet: facing !== undefined, halts, figure: isCaptain ? 'captain' : undefined,
     });
     if (isCaptain) captain = guard;
     if (role === 'havildar') havildar = guard;
@@ -96,7 +98,9 @@ export function buildGarrison(ctx: GameContext, collision: CollisionWorld): Garr
   if (!captain) throw new Error('FORT_PLAN has no captain of the gate');
   const [front, behind] = inner;
   if (!front || !behind) throw new Error('FORT_PLAN has no two men at the inner gate');
-  for (const { at, facing } of HALL_DOORS) guards.push(new Guard(ctx, [at, at], guards.length, 'regular', 0, { facing }));
+  const { at: door, facing: outward } = HALL_DOOR_POST;
+  guards.push(new Guard(ctx, [door, door], guards.length, 'regular', 0, { facing: outward }));
+  guards.push(new Guard(ctx, BACK_DOOR_ROUND.points, guards.length, 'regular', 0, { halts: BACK_DOOR_ROUND.halts }));
   const hall = HALL_POSTS.map(({ at, facing }, i) => new Guard(ctx, [at, at], guards.length + i, 'regular', 0, { facing }));
   const watch = DISTRICTS.flatMap((d) => d.rounds).map(({ points, level, who }, i) => new Guard(ctx, points, guards.length + i, who ?? 'regular', level, { ofTheStreet: true }));
   const [onWatch, relief] = AT_WELL.map(([x, z]) => guards.find((g) => g.position.x === x && g.position.z === z)!);
