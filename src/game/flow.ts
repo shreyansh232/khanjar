@@ -134,7 +134,7 @@ export class Flow {
   get lastPage(): Row[] { return rows(this.book.now, this.facts); }
   /** Whoever stands about talking. */
   get standing(): readonly Vector3[] { return this.talkers.standing; }
-  get objective(): string { return this.deps.trail.objective(this.current, this.talkers.present(PORTERS_TALK)); }
+  get objective(): string { return this.deps.ward.objective(this.current) ?? this.deps.trail.objective(this.current, this.talkers.present(PORTERS_TALK)); }
   get goal(): Step['goal'] {
     if (this.innerGate.talking || this.deps.ward.finding) return null;
     return this.deps.ward.goal(this.current) ?? this.deps.portering.goal(this.current) ?? this.deps.trail.goal(this.current, this.deps.player.position, this.talkers.present(PORTERS_TALK));
@@ -316,6 +316,7 @@ export class Flow {
     return {
       ...this.tally, climbing: player.mode === 'climb', onRoof: player.onRoof, inFight: now.inFight, watched: now.detection > NOTICED, hunted,
       doubted: this.deps.trail.kesho.doubt > NOTICED, overhearing: this.eavesdrop.moreToCome,
+      whistleHelps: this.deps.ward.whistleHelps(this.current), whistled: this.deps.ward.whistled,
       creeping: player.gait === 'sneak',
       strikeReady: now.strikeReady, opening: now.state === 'stalk' && !this.flown && !onTheRoad(player.position),
     };

@@ -1,7 +1,7 @@
 // What the player is taught, and when: one short prompt at the moment it is useful, gone as soon as he has done it, and
 // never again once learned (kept between visits). Pure apart from the store it is given.
 
-export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide' | 'shadow' | 'sneak' | 'listen';
+export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide' | 'shadow' | 'sneak' | 'listen' | 'whistle';
 
 /** What the lessons need to know about this moment. */
 export interface Moment {
@@ -22,6 +22,9 @@ export interface Moment {
   readonly doubted: boolean;
   /** People near him are talking, and what is worth hearing is still to come. */
   readonly overhearing: boolean;
+  /** Men are in his way whom a whistle would draw off; and he has whistled. */
+  readonly whistleHelps: boolean;
+  readonly whistled: boolean;
   /** A man worth striking is at arm's length: never a passer-by. */
   readonly strikeReady: boolean;
   readonly struck: boolean;
@@ -68,6 +71,10 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'sneak', keys: ['C'], text: 'Creep behind low things: the watch is slow to see a crouched man.',
     when: (m) => m.watched && !m.onRoof && !m.climbing && !m.inFight, learned: (m) => m.creeping,
+  },
+  {
+    id: 'whistle', keys: ['X'], text: 'Whistle: the nearest man comes to look. Hide in the hay, or be gone.',
+    when: (m) => m.whistleHelps && !m.inFight && !m.hunted, learned: (m) => m.whistled,
   },
   { id: 'walk', keys: ['W', 'A', 'S', 'D'], text: 'Walk. The mouse looks.', when: (m) => m.opening, learned: (m) => m.walked > 5 },
   {

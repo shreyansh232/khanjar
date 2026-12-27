@@ -1,6 +1,7 @@
 // The first ward, between the gate and the second wall: the forty-first cart. The talk at the well and its word, the
 // find in the magazine, what the guards hear, the straw to hide in and the dead to be got out of sight.
 import type { Vector3 } from 'three';
+import { distanceXZ } from '../ai/geometry';
 import type { Guard } from '../ai/guards';
 import type { GameContext, Player } from '../core/types';
 import { Carrying } from './carrying';
@@ -10,7 +11,7 @@ import type { Interaction } from './interactions';
 import { SITTING } from './magazine';
 import { Noises } from './noises';
 import { STEPS, type Step } from './objectives';
-import { inMagazine, SACKS } from './places';
+import { inMagazine, MAGAZINE_DOOR, SACKS } from './places';
 import { SacksFind } from './sacksFind';
 import { WellTalk } from './wellTalk';
 
@@ -30,6 +31,10 @@ export interface WardDeps {
   readonly hidden: (body: Vector3) => void;
 }
 
+/** This near the magazine's door the contract says how to get in, m. */
+const BY_THE_DOOR = 9;
+const UNDER_A_LOAD = 'No porter goes in here. Put the load down, then get in unseen.';
+const PAST_THE_MEN = 'The sacks are by the far wall. Do not let the men in there see you.';
 const TO_THE_SACKS = { at: SACKS, label: 'The sacks' };
 /** With a man of theirs this near, E is for the blade, m. */
 const BLADE_FIRST = 2.4;
@@ -81,6 +86,21 @@ export class Ward {
   }
 
   /** Where the step of the forty-first cart points: the magazine's door, then the sacks. */
+  /** What the contract says by the magazine and in it; null anywhere else. */
+  objective(step: Step): string | null {
+    if (step.id !== 'cart' || !this.byMagazine) return null;
+    return this.deps.carrying() ? UNDER_A_LOAD : PAST_THE_MEN;
+  }
+
+  /** Before the men in the magazine, with both hands free: when a whistle is worth knowing about. */
+  whistleHelps(step: Step): boolean { return step.id === 'cart' && this.byMagazine && !this.deps.carrying(); }
+  get whistled(): boolean { return this.noises.whistled; }
+
+  private get byMagazine(): boolean {
+    const at = this.deps.player.position;
+    return inMagazine(at) || distanceXZ(at, MAGAZINE_DOOR) < BY_THE_DOOR;
+  }
+
   goal(step: Step): Step['goal'] {
     if (step.id !== 'cart') return null;
     return inMagazine(this.deps.player.position) ? TO_THE_SACKS : STEPS.cart.goal;

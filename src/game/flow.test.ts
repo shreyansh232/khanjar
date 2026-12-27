@@ -134,7 +134,7 @@ describe('overheard leads', () => {
 describe('lessons', () => {
   const moment: Moment = {
     walked: 0, roofRun: 0, blendedFor: 0, climbing: false, onRoof: false, inFight: false, blocked: false, watched: false,
-    hunted: false, doubted: false, overhearing: false, strikeReady: false, struck: false, opening: true,
+    hunted: false, doubted: false, overhearing: false, whistleHelps: false, whistled: false, strikeReady: false, struck: false, opening: true,
     creeping: false,
   };
   const store = (known: string[] = []) => ({ load: () => known, save: (ids: readonly string[]) => { known = [...ids]; }, get known() { return known; } });
@@ -179,6 +179,14 @@ describe('lessons', () => {
     expect(lessons.update({ ...moment, overhearing: true })?.id).toBe('listen');
     lessons.learn('listen');
     expect(lessons.update({ ...moment, overhearing: true })).toBeNull();
+  });
+  it('tell of the whistle where men are in his way, until he has whistled', () => {
+    const lessons = new Lessons(store());
+    const inWay = { ...moment, opening: false, whistleHelps: true };
+    expect(lessons.update(inWay)?.id).toBe('whistle');
+    expect(lessons.update({ ...inWay, hunted: true })?.id).toBe('hide');
+    expect(lessons.update({ ...inWay, whistled: true })).toBeNull();
+    expect(lessons.update(inWay)).toBeNull();
   });
   it('fit on a strip', () => {
     for (const { text } of LESSONS) expect(text.length).toBeLessThan(76);

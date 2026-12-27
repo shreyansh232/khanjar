@@ -25,6 +25,8 @@ export class Noises {
   private readonly seeking = new Set<Guard>();
   private readonly spot = new Vector3();
   private live = false;
+  /** He has whistled at least once. */
+  whistled = false;
   private breath = 0;
 
   constructor(private readonly ctx: GameContext, private readonly player: Player, private readonly guards: readonly Guard[]) {
@@ -54,6 +56,7 @@ export class Noises {
 
   private whistle(from: Point): void {
     this.breath = BREATH;
+    this.whistled = true;
     events.emit('sceneCue', { sound: 'whistle', at: { x: from.x, y: from.y + 1.5, z: from.z } });
     this.ring.show(from, CARRY.whistle);
     this.make(from, CARRY.whistle);
