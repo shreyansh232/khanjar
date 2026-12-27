@@ -1,14 +1,19 @@
-// His left hand put out before him on top of whatever else he is doing: palm out, to stop a man, or with a paper held
-// up in it to be read.
-import { BoxGeometry, CylinderGeometry, Group, type Object3D, Vector3 } from 'three';
+// His left hand put out before him on top of whatever else he is doing: palm out, to stop a man, or holding up a folded
+// paper to be read, by its lower edge, the fingers behind it and the thumb on its face. The wrist stays straight and
+// the elbow by his side.
+import { type Mesh, type Object3D, Quaternion, Vector3 } from 'three';
 import { type Limb, solveTwoBone } from './ik';
 import { Palm } from './palm';
-import { fuse, material, part, shared } from './props';
+import { passProp, SHEET } from './paper';
 
 /** It goes out and comes back at this share a second. */
 const RATE = 4;
-/** The paper stands this far past the wrist and above it, m. */
-const PAPER = { past: 0.05, above: 0.04 } as const;
+/** The sheet from the wrist, m: its lower edge up the hand and its face before the palm. */
+const PAPER = { foot: 0.062, before: 0.021 } as const;
+/** The thumb comes forward under the foot of the sheet and lies up its face: up the hand from the wrist, aside and before, m. */
+const THUMB = { knee: { up: 0.042, side: 0.03, before: 0.032 }, tip: { up: 0.095, side: 0.012, before: 0.034 } } as const;
+/** The hand leans this much further up than the forearm: a wrist still straight to the eye, and a sheet that stands. */
+const LEAN = 0.45;
 
 const FORWARD = new Vector3();
 const LEFT = new Vector3();
@@ -16,11 +21,24 @@ const SHOULDER = new Vector3();
 const HAND = new Vector3();
 const POLE = new Vector3();
 const PLACE = new Vector3();
+const FINGERS = new Vector3();
+const FACE = new Vector3();
+const ACROSS = new Vector3();
+const FROM = new Vector3();
+const TO = new Vector3();
+const TURN = new Quaternion();
+const WORLD = new Quaternion();
+const PARENT = new Quaternion();
+
+/** A finger or the thumb: its joints from the knuckle out. */
+type Digit = readonly [Object3D, Object3D, Object3D];
 
 export class HandOut {
   private readonly arm: Limb | null;
   private readonly palm: Palm | null;
-  private paper: Group | null = null;
+  private readonly fingers: readonly Digit[];
+  private readonly thumb: Digit | null;
+  private paper: Mesh | null = null;
   private weight = 0;
   private wanted = false;
   private shows = false;
@@ -31,6 +49,8 @@ export class HandOut {
     const [upper, lower, hand] = ['upperarm_l', 'lowerarm_l', 'hand_l'].map((name) => root.getObjectByName(name));
     this.arm = upper && lower && hand ? { root: upper, mid: lower, end: hand } : null;
     this.palm = hand ? Palm.of(hand) : null;
+    this.thumb = digit(root, 'thumb');
+    this.fingers = ['index', 'middle', 'ring', 'pinky'].map((name) => digit(root, name)).filter((d) => d !== null);
   }
 
   /** Out to `at` (world), the wrist; with `paper`, holding one whose face looks that way. Null: back to his side. */
@@ -40,8 +60,8 @@ export class HandOut {
     this.at.set(at.x, at.y, at.z);
     this.shows = paper !== undefined;
     if (!paper) return;
-    this.facing.set(paper.x, paper.y, paper.z);
-    if (!this.paper) this.root.add((this.paper = paperProp()));
+    this.facing.set(paper.x, paper.y, paper.z).normalize();
+    if (!this.paper) this.root.add((this.paper = passProp()));
   }
 
   apply(dt: number): void {
@@ -53,35 +73,58 @@ export class HandOut {
     const share = this.weight * this.weight * (3 - 2 * this.weight);
     this.arm.root.getWorldPosition(SHOULDER);
     this.arm.end.getWorldPosition(HAND).lerp(this.at, share);
-    POLE.copy(SHOULDER).addScaledVector(left, 0.4).y -= 0.5;
+    // Holding a paper the elbow hangs by his side; holding out a hand it goes wide.
+    POLE.copy(SHOULDER).addScaledVector(left, this.shows ? 0.12 : 0.4).y -= this.shows ? 0.7 : 0.5;
+    if (this.shows) POLE.addScaledVector(forward, -0.15);
     solveTwoBone(this.arm, HAND, POLE);
     if (!this.shows) this.palm?.lay(PLACE.copy(forward).negate(), forward, share);
-    else this.lift(forward);
+    else this.hold(share);
   }
 
-  private lift(forward: Vector3): void {
-    const paper = this.paper!;
-    this.arm!.end.getWorldPosition(PLACE).addScaledVector(forward, PAPER.past).y += PAPER.above;
-    this.root.worldToLocal(paper.position.copy(PLACE));
-    paper.updateMatrixWorld(true);
-    paper.lookAt(PLACE.add(this.facing));
+  /** The hand in line with the forearm, the sheet standing on up from it. */
+  private hold(share: number): void {
+    const { arm, paper, thumb } = this;
+    arm!.end.getWorldPosition(HAND);
+    const up = FINGERS.copy(HAND).sub(arm!.mid.getWorldPosition(FROM)).normalize();
+    up.y += LEAN;
+    up.normalize();
+    const face = FACE.copy(this.facing).addScaledVector(up, -this.facing.dot(up)).normalize();
+    this.palm?.turn(up, PLACE.copy(face).negate(), share);
+    for (const [knuckle, middle, tip] of this.fingers) {
+      aim(knuckle, middle, up, share);
+      aim(middle, tip, up, share);
+    }
+    PLACE.copy(HAND).addScaledVector(up, PAPER.foot + SHEET.tall / 2).addScaledVector(face, PAPER.before);
+    this.root.worldToLocal(paper!.position.copy(PLACE));
+    // Its own up is the hand's line, so that the foot of it lies across the thumb.
+    paper!.up.copy(up);
+    paper!.updateMatrixWorld(true);
+    paper!.lookAt(PLACE.add(face));
+    if (!thumb) return;
+    const [root, joint, tip] = thumb;
+    const side = ACROSS.crossVectors(up, face).normalize();
+    if (root.getWorldPosition(PLACE).sub(HAND).dot(side) < 0) side.negate();
+    const toward = (bone: Object3D, child: Object3D, to: { up: number; side: number; before: number }): void => {
+      PLACE.copy(HAND).addScaledVector(up, to.up).addScaledVector(side, to.side).addScaledVector(face, to.before);
+      aim(bone, child, PLACE.sub(bone.getWorldPosition(SHOULDER)).normalize(), share);
+    };
+    toward(root, joint, THUMB.knee);
+    toward(joint, tip, THUMB.tip);
   }
 }
 
-/** A written sheet with a red seal at its foot, facing Z. */
-function paperProp(): Group {
-  const sheet = new Group();
-  sheet.add(part(shared('pass-sheet', () => new BoxGeometry(0.23, 0.17, 0.004)), material(0xfaf3dc, 0, 0.9)));
-  const ink = material(0x3b2c1e, 0, 0.9);
-  // A dark edge, or the sheet is lost against the pale ground.
-  sheet.add(part(shared('pass-edge', () => new BoxGeometry(0.245, 0.185, 0.002)), ink));
-  for (const [i, wide] of [0.16, 0.13, 0.15].entries()) {
-    const line = part(shared(`pass-line-${i}`, () => new BoxGeometry(wide, 0.007, 0.006)), ink);
-    line.position.y = 0.045 - i * 0.025;
-    sheet.add(line);
-  }
-  const seal = part(shared('pass-seal', () => new CylinderGeometry(0.026, 0.026, 0.008, 12).rotateX(Math.PI / 2)), material(0x9b1c12, 0, 0.6));
-  seal.position.set(0.05, -0.04, 0);
-  sheet.add(seal);
-  return fuse(sheet);
+/** Turns `bone` `share` of the way so that `child` lies along `toward` (unit) from it. */
+function aim(bone: Object3D, child: Object3D, toward: Vector3, share: number): void {
+  bone.getWorldPosition(FROM);
+  child.getWorldPosition(TO).sub(FROM).normalize();
+  TURN.setFromUnitVectors(TO, toward);
+  bone.getWorldQuaternion(WORLD).premultiply(TURN);
+  bone.parent!.getWorldQuaternion(PARENT).invert();
+  bone.quaternion.slerp(PARENT.multiply(WORLD), share);
+  bone.updateMatrixWorld(true);
+}
+
+function digit(root: Object3D, name: string): Digit | null {
+  const [a, b, c] = [1, 2, 3].map((joint) => root.getObjectByName(`${name}_0${joint}_l`));
+  return a && b && c ? [a, b, c] : null;
 }

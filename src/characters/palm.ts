@@ -36,8 +36,13 @@ export class Palm {
 
   /** Lays it `ease` (0..1) of the way onto stone facing `normal` (unit: level, or straight up); he faces `ahead`. */
   lay(normal: Vector3, ahead: Vector3, ease: number): void {
+    this.turn(FINGERS.copy(normal.y > 0.5 ? ahead : UP), normal, ease);
+  }
+
+  /** Turns it `ease` of the way so that its fingers lie along `fingers` and the back of it faces `back`. */
+  turn(fingers: Vector3, back: Vector3, ease: number): void {
     const { hand } = this;
-    frame(FINGERS.copy(normal.y > 0.5 ? ahead : UP), normal, GOAL).multiply(this.own);
+    frame(fingers, back, GOAL).multiply(this.own);
     hand.parent!.getWorldQuaternion(PARENT).invert();
     hand.quaternion.slerp(PARENT.multiply(GOAL), ease);
     hand.updateMatrixWorld(true);
