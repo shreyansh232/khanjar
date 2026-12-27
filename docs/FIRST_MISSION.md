@@ -216,3 +216,46 @@ Code: `ai/runner.ts` (his pace and jumps), `game/chase.ts`, `game/bearDown.ts` (
 - **The high roof** (step 1): standing on it, the objective is to let the pigeon go and the mark is on its basket. He may still walk on without it.
 - **Dying in it** goes on from the middle of the yard, with his cry again.
 - **Warned**: two more men in the audience hall, and the fort's sentries read a stranger a third faster. The way of the letter (10b) is slice D's to close.
+
+## Built: slice E (2026-12-27)
+Code: `game/captain.ts`, `game/hunt.ts`, their pure rules (`captainRules.ts`, `huntRules.ts`), `game/wayHome.ts` (both, and whether the loft counts),
+`game/reportFacts.ts`, `ui/lostMeter.ts`, `story/scripts/spoken.ts` (lines timed by their length, `core/reading.ts`).
+
+- **Zorawar** is the brute who walked the palace side of the inner gate: a black coat, gilt plates, a vermilion plume. No new figure.
+- **His way**: at the first drum he runs to the open way on the ground nearest Arman (gate, drain, postern once opened), and changes his mind only for one
+  12 m nearer. He leaves it for a man within 9 m; once fighting he fights as any brute. His name stands over him, and a toast says where he is making for.
+  He says his line once, within 14 m with a clear view, from his door or face to face.
+- **The hunt** is Zorawar, if alive, and the three fit men on the ground nearest where Arman was last seen (never seen: the road before the gate). They run
+  there, then comb outward to 16 m. They are never told where he is; the drum's hints stop once he is out. They call seldom, one at a time.
+- **The loft** counts after 20 s out of every hunter's sight, without a break: a sighting empties the bar. Counting starts when he is first outside the
+  walls; the bar is hidden while he is back inside. No men are sent until the drum has sounded or somebody sees him.
+- **Checkpoint** "outside the walls": on the west road, facing the city, kept the moment he is out, with whether the captain lived. Going back over the wall
+  does not replace it.
+- **Last page**: "Nathu, who sold sherbet: dead" when `nathuDead`. "For a katar" is now "for a lie".
+- **At the merge**: `reportFacts` answers `pass: false` and `nathuDead: false`. The gate (step 6) knows whether he came in on the pass and the man at the
+  desk whether he died; `reportFacts(trail)` can reach neither yet.
+- **Prologue**: shots are as long as their lines, 100 s in all.
+
+### To test at the end
+Nothing of this had been played in a browser when written.
+- Kill Mukund unseen and walk to the gate: at the drum Zorawar is seen running to it, stands in it, says "Nobody came in by my gate tonight…" once.
+- Come in by the gate on the pass, then the same: he says "You walked in under my gate with a dead man’s seal…".
+- Make for the drain, then turn back for the gate: he goes to the drain, then to the gate, without pacing between them.
+- Run past him in the gateway: it can be done; outside he comes after, at the head of the hunt.
+- Beat him: no name, no line; the hunt goes on without him.
+- Kill him before he has seen Arman: nothing breaks, the drum and the hunt go on.
+- Leave by the wall and never meet him: no line; alive, he still comes out with the hunt.
+- Be seen outside the walls: "They can see you", bar empty. Break the line of sight: it fills in 20 s, then "Lost them · go home".
+- Go straight home with them behind: on the loft "Not yet. Do not lead them home." once; the report starts only when the bar is full.
+- Hide in one spot for the whole time: either a man finds him (bar empties, a cry) or the bar fills; no man stands on top of him for good.
+- Take to the roofs when seen: "There! On the roof!"; roofs, lanes and crowds shake them off.
+- Come back over the wall and go out again: bar gone inside, back outside, the count not begun again.
+- Die inside after the kill: go on from Mukund’s side, Zorawar back on his round, or dead if the checkpoint had him dead.
+- Die outside: go on from the west road with the hunt up, the bar empty, Zorawar alive or dead as before, and reach home from there.
+- Time an ordinary escape from the gate to "Lost them": about 100 s at most, without free-running skill.
+- Restart after all of it: Zorawar back on his round, no bar, no name over anyone.
+- Prologue: every line can be read and none is cut; "I am right behind you." is followed by silence.
+- Frame rate in Brave with the hunt up.
+
+Suites that will need changing: `mission.e2e.mjs`, `play.e2e.mjs` and `story.e2e.mjs` stand him on the loft right after the kill and expect the end: they
+must now wait 20 s unseen first. `story.e2e.mjs` and `cameras.e2e.mjs` know the old prologue (its timing and shot list).
