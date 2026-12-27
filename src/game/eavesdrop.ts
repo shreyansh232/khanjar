@@ -31,6 +31,8 @@ export class Eavesdrop {
   private readonly told = new Map<Revealed, Lead>();
   private readonly talks = new Map<string, Talk>();
   private current: Overheard | null = null;
+  /** He is within earshot of a talk that has not yet given away what it can. */
+  moreToCome = false;
 
   constructor(private readonly leads: readonly Lead[], private readonly still: (lead: Lead) => boolean = () => true) {}
 
@@ -50,6 +52,7 @@ export class Eavesdrop {
   /** Moves the nearest conversation on by `dt`; returns the lead whose telling line has just been heard, or null. */
   update(dt: number, listener: Listener): Lead | null {
     const lead = listener.unnoticed ? this.nearest(listener.at) : null;
+    this.moreToCome = lead !== null && !this.told.has(lead.reveals);
     if (!lead) {
       this.current = null;
       return null;
@@ -87,6 +90,7 @@ export class Eavesdrop {
     this.told.clear();
     this.talks.clear();
     this.current = null;
+    this.moreToCome = false;
   }
 
   private nearest(at: Listener['at']): Lead | null {

@@ -134,7 +134,7 @@ export class Flow {
   get lastPage(): Row[] { return rows(this.book.now, this.facts); }
   /** Whoever stands about talking. */
   get standing(): readonly Vector3[] { return this.talkers.standing; }
-  get objective(): string { return this.deps.trail.objective(this.current); }
+  get objective(): string { return this.deps.trail.objective(this.current, this.talkers.present(PORTERS_TALK)); }
   get goal(): Step['goal'] {
     if (this.innerGate.talking) return null;
     return this.deps.ward.goal(this.current) ?? this.deps.portering.goal(this.current) ?? this.deps.trail.goal(this.current, this.deps.player.position, this.talkers.present(PORTERS_TALK));
@@ -270,6 +270,7 @@ export class Flow {
   }
 
   private learn(lead: Lead): void {
+    this.lessons.learn('listen');
     // The talk the contract needs is not counted among the leads a sharp ear picked up.
     if (!this.deps.trail.learn(lead)) this.book.overheard();
     this.deps.toast(lead.learned);
@@ -314,7 +315,7 @@ export class Flow {
     const { player } = this.deps;
     return {
       ...this.tally, climbing: player.mode === 'climb', onRoof: player.onRoof, inFight: now.inFight, watched: now.detection > NOTICED, hunted,
-      doubted: this.deps.trail.kesho.doubt > NOTICED,
+      doubted: this.deps.trail.kesho.doubt > NOTICED, overhearing: this.eavesdrop.moreToCome,
       creeping: player.gait === 'sneak',
       strikeReady: now.strikeReady, opening: now.state === 'stalk' && !this.flown && !onTheRoad(player.position),
     };

@@ -171,9 +171,10 @@ export class ClerkTrail {
   }
 
   /** What to do now: the step's own words, unless Kesho has made it something else. */
-  objective(step: Step): string {
+  objective(step: Step, porters: boolean): string {
     if (!HIS.has(step.id)) return step.text;
     if (!this.kesho.alive) return 'Search Kesho for a pass.';
+    if (step.id === 'clerk' && porters) return 'Two porters at the crossing were turned away. Stand by them and listen.';
     if (step.id !== 'clerk' && this.kesho.aside) return 'He is watching you. Get out of his sight.';
     if (step.id === 'follow' && this.kesho.lost) return 'Find Kesho again. He waits further on.';
     if (step.id === 'courtyard' && this.talked) return 'Lift the pass. Come up behind Kesho.';
@@ -186,7 +187,7 @@ export class ClerkTrail {
     if (!HIS.has(step.id)) return goalOf(step, at);
     const { kesho } = this;
     if (step.id === 'clerk' && kesho.alive) {
-      return porters ? this.mark(PORTERS_AT[0], 1.7, PORTERS_AT[1], 'The crossing') : this.mark(SARAI_GATE[0], 1.7, SARAI_GATE[1], 'Sarai gate');
+      return porters ? this.mark(PORTERS_AT[0], 1.7, PORTERS_AT[1], 'Two porters') : this.mark(SARAI_GATE[0], 1.7, SARAI_GATE[1], 'Sarai gate');
     }
     if (step.id === 'follow' && kesho.lost) return this.mark(kesho.waitsAt[0], 1.7, kesho.waitsAt[1], 'Kesho waits');
     if (kesho.alive && distanceXZ(kesho.position, this.deps.player.position) < WITHIN_REACH) return null;

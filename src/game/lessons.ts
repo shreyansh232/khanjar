@@ -1,7 +1,7 @@
 // What the player is taught, and when: one short prompt at the moment it is useful, gone as soon as he has done it, and
 // never again once learned (kept between visits). Pure apart from the store it is given.
 
-export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide' | 'shadow' | 'sneak';
+export type LessonId = 'walk' | 'blend' | 'climb' | 'freerun' | 'strike' | 'block' | 'hide' | 'shadow' | 'sneak' | 'listen';
 
 /** What the lessons need to know about this moment. */
 export interface Moment {
@@ -20,6 +20,8 @@ export interface Moment {
   readonly hunted: boolean;
   /** The man he is following is making up his mind about him. */
   readonly doubted: boolean;
+  /** People near him are talking, and what is worth hearing is still to come. */
+  readonly overhearing: boolean;
   /** A man worth striking is at arm's length: never a passer-by. */
   readonly strikeReady: boolean;
   readonly struck: boolean;
@@ -54,6 +56,10 @@ export const LESSONS: readonly Lesson[] = [
   {
     id: 'shadow', keys: [], text: 'He is looking. Get among people, behind a wall or up on a roof.',
     when: (m) => m.doubted, learned: (m) => !m.doubted, onlyOnceShown: true,
+  },
+  {
+    id: 'listen', keys: [], text: 'Stay near them and listen to the end. Walk away, and you hear no more.',
+    when: (m) => m.overhearing, learned: () => false, // flow.ts, once a talk has been heard out
   },
   {
     id: 'strike', keys: ['E'], text: 'Behind him, unseen: one strike is enough.',

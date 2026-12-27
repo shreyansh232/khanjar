@@ -45,7 +45,7 @@ async function street(t) {
   await clock.lap('start to pigeon');
   const slip = await wait((s) => s.slip !== null, 4);
   check('after the pigeon the thing to do is to find the clerk, and the slip says why', slip.step === 'clerk' && /clerk writes the passes/.test(slip.objective) && /asks for passes now/.test(slip.slip ?? ''), slip);
-  check('the marker is at the crossing', /The crossing/.test(slip.goal ?? ''), slip.goal);
+  check('the marker is at the crossing', /Two porters/.test(slip.goal ?? ''), slip.goal);
   await picture('1-slip');
 
   const walked = await t.toThePorters('street');
