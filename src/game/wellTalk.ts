@@ -66,6 +66,7 @@ export class WellTalk {
     if (!calm) {
       this.speech.hush();
       this.talking = false;
+      this.relief.stand(RELIEF_WAITS);
       return false;
     }
     const begun = this.speech.update(dt);
