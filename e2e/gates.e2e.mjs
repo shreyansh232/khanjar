@@ -141,7 +141,7 @@ async function innerGate(t) {
     await listen();
     await at(...before, WEST);
   }
-  const hailed = () => wait((s) => /Give the word/.test(s.action ?? ''), 4);
+  const hailed = (seconds = 4) => wait((s) => /Give the word/.test(s.action ?? ''), seconds);
   async function give() {
     await hailed();
     await page.keyboard.press('KeyE');
@@ -180,7 +180,8 @@ async function innerGate(t) {
   await game.waitGame(1);
   check('gone from him in the middle of the talk it breaks off, and he is not asked from there', !(await offered()), await now());
   await fromHim(word.breakOff - 2.5);
-  check('come back, he is asked again', /Give the word/.test((await hailed()).action ?? ''), await now());
+  // He is hailed only once the man sees him, and that man may be walking his beat with his back turned: give him a whole leg of it.
+  check('come back, he is asked again', /Give the word/.test((await hailed(14)).action ?? ''), await now());
 
   await run((i) => {
     const { player, mission } = window.__khanjar;
