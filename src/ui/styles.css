@@ -137,6 +137,10 @@
   background: linear-gradient(90deg, transparent, rgba(18, 12, 8, 0.86) 12%, rgba(18, 12, 8, 0.86) 88%, transparent);
   border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold);
 }
+/* Under a load the hint or the warning has its place: the news goes below them. */
+@media (min-width: 1001px) {
+  :has(> .kh-gaze > :is(.kh-porter-hint, .kh-warning):not(.kh-hidden)) > .kh-toast { top: 158px; }
+}
 .kh-toast-in { animation: kh-rise 0.25s ease-out; }
 .kh-notes { list-style: none; margin: 6px 0 0; padding: 0; font-size: 15px; font-style: italic; color: var(--ink-soft); }
 .kh-notes li::before { content: '◆ '; color: var(--gold); font-style: normal; }
