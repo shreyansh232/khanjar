@@ -59,8 +59,8 @@ export const FORT_PLAN = {
     skylight: DAFTAR.skylight as Vec3,
   },
   hall: { room: HALL.room as BoxSpec, seat: HALL.seat as Vec2 },
-  /** Mukund's loop, at ground level in the palace (walked now by the man in his coat): the desk, the arcade, round the fountain and back. */
-  targetRoute: [[-156, 21], [-152, 17], [-152, 12.8], [-146, 12.8], [-140, 8], [-143.5, 4], [-150, 8], [-152, 12.8]] as readonly Vec2[],
+  /** The round of the man in Mukund's coat, within the daftar: before the desk, the shelf of scrolls, the way to the door and back. */
+  targetRoute: [[-157.8, 20.9], [-161.9, 20.2], [-160.4, 17], [-154, 17]] as readonly Vec2[],
   /** Where Mukund runs when he sees a fight, whichever is farther from it: the inner gate, or back to his desk. */
   targetRefuge: [[-127, 0], [-156, 21]] as readonly Vec2[],
   patrols: [

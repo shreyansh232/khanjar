@@ -1,4 +1,4 @@
-// Step nine of the contract: the man at Mukund's desk is a sherbet-seller in his coat. He walks Mukund's round. From
+// Step nine of the contract: the man at Mukund's desk is a sherbet-seller in his coat. He paces the room. From
 // behind, a blade goes to his throat and he says where the other is; struck down instead, the munshi says it from
 // under the desk, and the palace has heard.
 import { Vector3 } from 'three';
@@ -21,8 +21,8 @@ import { HOLD_TALK, type HoldLine, hurried, MOMENTS, saidAt, struckTalk } from '
 import type { Interaction } from './interactions';
 import { inDarkHall, inPalace } from './places';
 
-/** The waypoints of the round where he stops: the desk and the fountain. */
-const PAUSE_AT: ReadonlySet<number> = new Set([0, 5]);
+/** The waypoints of the round where he stops: the desk and the shelf of scrolls. */
+const PAUSE_AT: ReadonlySet<number> = new Set([0, 1]);
 export { inTheDark } from './darkHall';
 const REACH = 1.7;
 /** Arman is in place, his arm round and the blade up, this long after E, s; and clear of him again this long after. */
