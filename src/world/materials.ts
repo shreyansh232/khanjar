@@ -51,6 +51,8 @@ const SURFACES = {
   turf: { texture: 'turf', tile: 2.4, level: 0.7, tint: 1, hue: 0.6, macro: 0.9 },
   bark: { texture: 'bark', tile: 1.3, level: 0.8, hue: 0.6, macro: 0.4 },
   leather: { texture: 'leather', tile: 0.6, level: 0.8, hue: 0.3, macro: 0.3, rough: [0.8, 0.1] },
+  /** Loose straw for a man to get into. It has a little light of its own (below), to read as straw in a dark corner. */
+  straw: { texture: 'thatch', tile: 0.7, level: 1.05, tint: 1, hue: 0.4, macro: 0.5, bump: 1.6 },
   foliage: { texture: 'turf', tile: 0.8, level: 0.6, hue: 0.4, macro: 0.8, bump: 1.6, rough: [0.4, 0.5] },
 } as const satisfies Record<string, Surface>;
 
@@ -73,6 +75,7 @@ export async function createMaterials(): Promise<Record<MaterialKey, Material>> 
   const surfaces = Object.fromEntries(entries) as Record<keyof typeof SURFACES, MeshStandardMaterial>;
   // Glass-smooth brass and iron reflect; painted-on tints stay metal-coloured because metal has no other colour.
   (surfaces.brass as MeshStandardMaterial).color = new Color(0xffd08a);
+  (surfaces.straw as MeshStandardMaterial).emissive = new Color(0x2e2408);
   return {
     ...surfaces,
     water,

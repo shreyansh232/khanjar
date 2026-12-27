@@ -1,7 +1,7 @@
 // Furniture and fittings, built from boxes: every solid one is a collider as well as a visual (fortKit.ts).
 // Positions are centres on the floor; `rot` 1 turns an item a quarter so its long side runs along z.
-import { ConeGeometry, CylinderGeometry, IcosahedronGeometry } from 'three';
-import { place } from './batch';
+import { ConeGeometry, CylinderGeometry, IcosahedronGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import { type Batcher, place } from './batch';
 import { NORMALS, type SideKey } from './fortBuild';
 import { colour, cs, type Kit } from './fortKit';
 
@@ -174,15 +174,43 @@ export function jar(kit: Kit, x: number, z: number, r = 0.5, h = 0.9): void {
 }
 
 const HEAP = new IcosahedronGeometry(0.5, 1);
-const STRAW = ['#c9a84a', '#d6b85a', '#b8963c'];
+/** One stalk, a metre from its foot to its point. */
+const STALK = new ConeGeometry(0.5, 1, 3).translate(0, 0.5, 0);
+const UP = new Vector3(0, 1, 0);
+const STRAW = ['#f0d684', '#e6c66c', '#f6e19c'];
+/** How many stalks bristle from a heap, and how many lie about its foot. */
+const BRISTLING = 56;
+const STREWN = 40;
+/** Turning by this each time, and taking this much more of a share, spreads things evenly and the same on every load. */
+const TURN = 2.39996;
+const SHARE = 0.61803;
 
-/** A heap of straw: a faceted mound over a box collider that holds it (`w` x `d`, `h` high). */
+function stalk(batch: Batcher, i: number, from: Vector3, way: Vector3, long: number, thick: number): void {
+  const matrix = new Matrix4().compose(from, new Quaternion().setFromUnitVectors(UP, way.normalize()), new Vector3(thick, long, thick));
+  batch.add('straw', STALK, matrix, { color: colour(STRAW[i % STRAW.length]) });
+}
+
+/**
+ * A heap of straw over a box collider that holds it (`w` x `d`, `h` high): a mound with stalks bristling out of it and
+ * more strewn about its foot, so that its outline is straw's and nobody takes it for a rock.
+ */
 export function hayHeap(kit: Kit, x: number, z: number, w: number, d: number, h = 0.9): void {
   kit.collide(cs(x, 0, z, w, h, d), 'fort-hay');
   kit.deco((batch) => {
     for (let i = 0; i < 3; i++) {
       const k = 1 - i * 0.22;
-      batch.add('foliage', HEAP, place(x + (i - 1) * w * 0.12, h * 0.3 + i * h * 0.22, z - (i - 1) * d * 0.1, i, w * k, h * 1.5 * k, d * k), { color: colour(STRAW[i]) });
+      batch.add('straw', HEAP, place(x + (i - 1) * w * 0.12, h * 0.3 + i * h * 0.22, z - (i - 1) * d * 0.1, i, w * k, h * 1.5 * k, d * k), { color: colour(STRAW[i]) });
+    }
+    for (let i = 0; i < BRISTLING; i++) {
+      const [round, rise] = [i * TURN, 0.1 + 1.25 * ((i * SHARE) % 1)];
+      const way = new Vector3(Math.cos(round) * Math.cos(rise), Math.sin(rise), Math.sin(round) * Math.cos(rise));
+      const from = new Vector3(x + way.x * w * 0.4, h * 0.3 + way.y * h * 0.62, z + way.z * d * 0.4);
+      stalk(batch, i, from, way.setY(way.y + 0.25 * ((i % 3) - 1)), 0.24 + 0.05 * (i % 4), 0.035);
+    }
+    for (let i = 0; i < STREWN; i++) {
+      const [round, out] = [i * TURN, 0.45 * ((i * SHARE) % 1)];
+      const from = new Vector3(x + Math.cos(round) * (w / 2 + out), 0.045 + 0.004 * (i % 4), z + Math.sin(round) * (d / 2 + out));
+      stalk(batch, i, from, new Vector3(Math.cos(round * 3), 0, Math.sin(round * 3)), 0.28, 0.028);
     }
   });
 }
