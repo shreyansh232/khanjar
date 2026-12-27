@@ -78,7 +78,7 @@ export class Guard implements GuardView, Combatant, Watchman {
     this.fighter = new EnemyFighter(archetype);
     this.duty = new GuardDuty(ctx.collision, this.body, {
       points, level, id, postFacing: options.facing ?? null,
-      holdsWall: archetype === 'archer' && level > 0, posse: options.posse ?? new Posse(),
+      holdsWall: archetype === 'archer' && level > 0, posse: options.posse ?? new Posse(), halts: options.halts,
     });
     this.keyHolder = options.keyHolder ?? false;
     this.ofTheStreet = options.ofTheStreet ?? false;
