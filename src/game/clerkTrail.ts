@@ -76,7 +76,7 @@ export class ClerkTrail {
   private mourned = false;
   private toldOfDesk = false;
   private spared = 0;
-  private said = { line: { who: 'Kesho', text: 'You, there. Do I owe you something?' }, left: 0 };
+  private said = { line: { who: 'Kesho', text: 'You. Why are you walking in my shadow?' }, left: 0 };
   private readonly spot = { x: 0, y: 0, z: 0 };
 
   constructor(private readonly deps: TrailDeps) {

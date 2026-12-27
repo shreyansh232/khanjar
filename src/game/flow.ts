@@ -64,7 +64,7 @@ const NOTICED = 0.35;
 /** A per-frame jump this long is a teleport, not walking, m. */
 const LONGEST_STEP = 2;
 /** Dayaram's slip is read from this long after the bird has gone, and for this long, s. */
-const SLIP = { after: 0.6, seconds: 9, text: 'The gate wants a pass today. His clerk writes them. He leaves the sarai about now.' };
+const SLIP = { after: 0.6, seconds: 9, text: 'The gate asks for passes now. Mukund’s clerk writes them. Find the clerk. D.' };
 
 export class Flow {
   readonly book = new Ledgerbook();

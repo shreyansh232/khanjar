@@ -119,7 +119,7 @@ describe('the chase', () => {
     const wait = (seconds: number): void => {
       for (let t = 0; t < seconds; t += DT) chase.update(DT, true);
     };
-    wait(11);
+    wait(14);
     expect(runner.distanceTo(taken)).toBeLessThan(0.5);
     wait(5);
     expect(runner.distanceTo(taken)).toBeGreaterThan(5);

@@ -14,13 +14,16 @@ export type Timed<T extends SceneLine> = T & { readonly at: number; readonly unt
 const READ = { lead: 0.8, perLetter: 0.055, least: 1.6 } as const;
 const GAP = { turn: 0.3, same: 0.2 } as const;
 
+/** The least a line is to be up, s. */
+export const readSeconds = (text: string): number => Math.max(READ.least, READ.lead + READ.perLetter * text.length);
+
 /** The table with each line's times, the first beginning at `start`, s. */
 export function timed<T extends SceneLine>(start: number, lines: readonly T[]): readonly Timed<T>[] {
   let until = start;
   return lines.map((line, i) => {
     const gap = i === 0 ? 0 : line.pause ?? (lines[i - 1].who === line.who ? GAP.same : GAP.turn);
     const at = until + gap;
-    until = at + Math.max(READ.least, READ.lead + READ.perLetter * line.text.length);
+    until = at + readSeconds(line.text);
     return { ...line, at, until };
   });
 }

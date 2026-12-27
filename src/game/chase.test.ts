@@ -7,6 +7,7 @@ import { CollisionWorld } from '../core/collision';
 import type { GameContext, Player, PlayerMode } from '../core/types';
 import { Chase } from './chase';
 import type { CourtRunner } from './courtRunner';
+import { CRY } from './runnerLines';
 
 const man = (bystander: boolean, x = 0): Victim => ({ position: new Vector3(x, 0, 1.6), alive: true, bystander, kill: () => undefined });
 
@@ -53,6 +54,23 @@ describe('E during the chase', () => {
     expect(chase.spares(kesho)).toBe(true);
     chase.reset();
     expect(chase.spares(kesho)).toBe(false);
+  });
+});
+
+describe('the runner’s cry', () => {
+  it('stays up long enough to be read, and comes down even if he is cut down under it', () => {
+    const { chase, runner } = atTheEdge();
+    Object.assign(runner, { animate: () => undefined, turnTo: () => undefined });
+    const wait = (seconds: number): void => {
+      for (let t = 0; t < seconds; t += 0.05) chase.update(0.05, true);
+    };
+    chase.begin(true);
+    wait(1);
+    Object.assign(runner, { alive: false });
+    wait(1);
+    expect(chase.saying).toEqual(CRY);
+    wait(1);
+    expect(chase.saying).toBeNull();
   });
 });
 

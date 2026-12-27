@@ -1,6 +1,7 @@
 // Runs the overheard leads: who is near enough to hear, which line is being said, and what has been learned so far.
 // Pure bookkeeping over data; the people themselves are placed by talkers.ts.
 import type { Lead, LeadLine, Revealed } from './leads';
+import { readSeconds } from './sceneLines';
 
 /** Near enough to make out the words, m; and how far above them still counts (a roof, a wall). */
 const EARSHOT = 7.5;
@@ -62,7 +63,7 @@ export class Eavesdrop {
       return null;
     }
     const line = lead.lines[talk.line];
-    const spoken = LINE_SECONDS.least + line.text.length * LINE_SECONDS.perLetter;
+    const spoken = Math.max(LINE_SECONDS.least + line.text.length * LINE_SECONDS.perLetter, readSeconds(line.text));
     this.current = talk.clock < spoken ? { lead, line } : null;
     if (talk.clock < spoken + GAP_SECONDS) return null;
     const news = talk.line === lead.tells && !this.told.has(lead.reveals);

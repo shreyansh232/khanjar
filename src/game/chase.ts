@@ -15,24 +15,23 @@ import { momentAt } from '../player/groundMoves';
 import { bearDown } from './bearDown';
 import type { CourtRunner } from './courtRunner';
 import type { Interaction } from './interactions';
+import { CATCH_TALK, CRY, LETTER } from './runnerLines';
+import { lineAt, readSeconds } from './sceneLines';
 import { RUNNER_FROM, RUNNER_ROAD } from './runnerRoad';
 
-const CRY = { who: 'Runner', text: 'Kesho-ji! Your bag!' };
 /** He stands and cries out this long before he turns and runs, s. */
 const CRY_SECONDS = 1.4;
 /** At the cry the view goes up to him this long, so that it is plain where he is, s. */
 const GLANCE_SECONDS = 1.2;
-const LETTER = 'The son has been seen on the roofs. Do not sit where you are looked for. G.';
 const LETTER_SECONDS = 10;
 /** Near enough to lay hold of him, and near enough to reach out for him with E, m; on the same floor, m. */
 const CAUGHT = 1.4;
 const GRAB = 2.6;
 const SAME_FLOOR = 1.2;
 const CHEST = 1.2;
-/** Both are down this long; he gives up the letter and is let go, s. */
-const DOWN_SECONDS = 2.6;
-/** He lies this long before he is up on a knee, s. */
-const LIES_SECONDS = 1.2;
+/** He lies on his back while he pleads, and both are down only as long as the two lines take, s. */
+const LIES_SECONDS = CATCH_TALK[0].until;
+const DOWN_SECONDS = CATCH_TALK[1].until;
 /** He is put away once Arman is this far off, m. */
 const LEFT_BEHIND = 25;
 const BODY_REACH = 1.7;
@@ -60,7 +59,8 @@ export class Chase {
   private phase: Phase = 'waiting';
   private time = 0;
   private noteLeft = 0;
-  private cried = false;
+  /** Seconds his cry is still to be read. */
+  private calling = 0;
   private readonly road = new Runner(RUNNER_ROAD, RUNNER_FROM);
   /** Back the way he came, once the letter has been read. */
   private back: Runner | null = null;
@@ -98,7 +98,10 @@ export class Chase {
   get holding(): boolean { return this.phase === 'caught'; }
   /** A blade or a knife can reach him. */
   get victim(): Body | null { return this.phase === 'crying' || this.phase === 'running' ? this.body : null; }
-  get saying(): { who: string; text: string } | null { return this.phase === 'crying' && this.cried ? CRY : null; }
+  get saying(): { who: string; text: string } | null {
+    if (this.phase === 'caught') return lineAt(CATCH_TALK, this.time);
+    return this.calling > 0 ? CRY : null;
+  }
   /** The letter, to be read for a while once it is in his hand and the catch is over. */
   get note(): string | null { return this.noteLeft > 0 && this.phase !== 'crying' && this.phase !== 'caught' ? LETTER : null; }
   get position(): Vector3 { return this.body.position; }
@@ -121,7 +124,7 @@ export class Chase {
   begin(cry: boolean): void {
     this.phase = 'crying';
     this.time = 0;
-    this.cried = cry;
+    this.calling = cry ? readSeconds(CRY.text) : 0;
     this.road.reset();
     this.figure.takeUp();
     if (cry) this.player.glance(GLANCE_SECONDS, this.body.position);
@@ -129,6 +132,7 @@ export class Chase {
 
   update(dt: number, watching: boolean): void {
     if (watching && this.note !== null) this.noteLeft -= dt;
+    if (watching) this.calling -= dt;
     if (this.phase === 'waiting' || this.phase === 'over') return this.rest(dt);
     if (watching) {
       if (!this.body.alive) this.fallen();
@@ -142,7 +146,7 @@ export class Chase {
   reset(): void {
     this.phase = 'waiting';
     this.letter = this.warned = false;
-    this.noteLeft = 0;
+    this.noteLeft = this.calling = 0;
     this.road.reset();
     this.back = null;
   }
