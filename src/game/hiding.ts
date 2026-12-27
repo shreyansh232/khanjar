@@ -16,6 +16,8 @@ const BLADE_ROOM = 1.1;
 const CLEAR_OF_STRAW = 0.4;
 /** A man this far past the straw's edge can be taken from inside, m. */
 const ARMS_REACH = 1.2;
+/** So can one this near where he got in: whoever a whistle draws stops there to look, m (errand.ts). */
+const AT_MOUTH = 1.5;
 /** One who has him in sight this near as he goes in knows where he is, m. */
 const SAW_HIM = 14;
 /** Keys that would mean something else to a man on his feet. */
@@ -58,6 +60,11 @@ export class Hiding {
   get prompt(): string | null {
     if (!this.hidden) return null;
     return this.victim ? 'Take him' : 'Get out';
+  }
+
+  /** Straw he could get into from `from`. */
+  near(from: Vector3): boolean {
+    return this.interactions.some((heap) => Math.hypot(heap.at().x - from.x, heap.at().z - from.z) <= heap.reach);
   }
 
   /** `guard` cannot see him for the straw. */
@@ -135,8 +142,9 @@ export class Hiding {
 
   /** A man by the straw who does not know he is in it. */
   private atHand({ at, half }: Heap): Guard | null {
-    return this.guards.find((g) => g.alive && !g.aware
-      && Math.abs(g.position.y - this.player.position.y) < 1 && Math.hypot(g.position.x - at.x, g.position.z - at.z) <= half + ARMS_REACH) ?? null;
+    const within = (g: Guard, { x, z }: Place, metres: number) => Math.hypot(g.position.x - x, g.position.z - z) <= metres;
+    return this.guards.find((g) => g.alive && !g.aware && Math.abs(g.position.y - this.player.position.y) < 1
+      && (within(g, at, half + ARMS_REACH) || within(g, this.mouth, AT_MOUTH))) ?? null;
   }
 
   /** A blade's length short of him, and clear of the straw. */

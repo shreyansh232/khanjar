@@ -136,7 +136,7 @@ export class Flow {
   get standing(): readonly Vector3[] { return this.talkers.standing; }
   get objective(): string { return this.deps.trail.objective(this.current); }
   get goal(): Step['goal'] {
-    if (this.innerGate.talking) return null;
+    if (this.innerGate.talking || this.deps.ward.finding) return null;
     return this.deps.ward.goal(this.current) ?? this.deps.portering.goal(this.current) ?? this.deps.trail.goal(this.current, this.deps.player.position, this.talkers.present(PORTERS_TALK));
   }
 
@@ -279,7 +279,7 @@ export class Flow {
     const { trail } = this.deps;
     const step = this.steps.update({
       state, at, overlooked: this.flown || this.lessons.knows('overlook'), marked: trail.marked, atCourt: trail.atCourt, hasPass: trail.hasPass, chasing: trail.chase.on,
-      sacksSeen: this.deps.done.has('sacks'), word: this.word, deskDone: this.deps.double.deskDone,
+      sacksSeen: this.deps.ward.sacksSeen, word: this.word, deskDone: this.deps.double.deskDone,
     });
     if (step === this.current && this.announced) return;
     this.current = step;

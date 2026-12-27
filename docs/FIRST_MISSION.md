@@ -352,13 +352,15 @@ must now wait 20 s unseen first. `story.e2e.mjs` and `cameras.e2e.mjs` know the 
 ## Built: step 7
 Code: `ai/hearing.ts`, `ai/errand.ts` (a guard going to look, or standing where the level has him), `game/ward.ts` (what holds it
 together), `game/wellTalk.ts`, `game/sacksFind.ts`, `game/magazine.ts`, `game/noises.ts`, `game/hiding.ts`, `game/carrying.ts`,
-`game/speech.ts`, `ui/noiseRing.ts`. The spoken lines are section 7 of the lead's later rewrite, not the older ones above.
+`game/speech.ts`, `ui/noiseRing.ts`, `world/fortCartLoad.ts` (the slab and the sacks). The spoken lines are section 7 of the lead's later rewrite, not the older ones above.
 Where the build differs from step 7, or decides what it does not say:
 - **The step** `cart` sits between `enter` and `palace`: inside the walls with the sacks unseen. Seen, it is `palace`; in the palace
-  first, it is `strike` and the sacks stay to be looked into. The mark goes to the magazine door, then to the sacks.
-- **The find** holds Arman 7.2 s: down on his heels, a hand in the sack, "Salt …", the hand to his mouth, 1.7 s with nothing on screen,
-  the second line, and he is up as the third begins. The view comes round to his side. A fight cuts it off; the sacks count as seen.
-  The old toast ("Saltpetre, sack upon sack") is gone.
+  first, it is `strike` and the sacks stay to be looked into. The mark goes to the magazine door, then to the sacks; where the step
+  points, no second mark for the same place is shown.
+- **The find**: the marble slab lies shoved half off three and more sacks, one open with grey powder in it. Arman kneels, bends, puts
+  a hand in, brings it to his mouth, and only then "Salt …"; 1.2 s more and the second line; he is up as the third begins (8.6 s).
+  The lens goes to his right side, and nothing is marked meanwhile. The step turns to the second wall when the last line is done, so
+  its title does not fall across the scene. A fight cuts it off; the sacks count as seen. The old toast is gone.
 - **The word**: `word` is true as "Marble." is said within 18 m of him; a toast says he has it. The two begin when he is within 15 m; the
   relief walks up and is challenged. Missed, they say it once more when he comes near again, and never a third time. After it the
   man who had the watch goes on his round and the relief stays, looking south. A checkpoint keeps the word, and he never forgets it
@@ -371,10 +373,13 @@ Where the build differs from step 7, or decides what it does not say:
 - **Three men in the magazine**, new figures: two walk east and west across it, one sits on his heels by the table. They are the
   garrison's (22 guards now). The two at the well are the men of the two rounds that already passed it.
 - **Straw**: five heaps (two new: one outside the magazine's east wall, one in its south-west corner) and the hay cart by the gate yard.
+  The heaps are pale straw with stalks bristling and strewn, and a little light of their own (material `straw`), with no new lamp.
   E gets in, E or a step gets out. Men who had him in sight within 14 m as he got in still see him; nobody else can. A man who comes
-  within reach unawares is offered as "Take him" and is struck as Arman comes out. Not with a porter's sack on his shoulder.
-- **The dead**: E beside a body takes it by the shoulders; he goes backwards at 0.75 m/s; E puts it down, and by a heap puts it in,
-  where it is never found. Fort's men only (not the bazaar's, not civilians).
+  within reach of the heap, or stands where Arman got in (where a whistle from inside draws him), is offered as "Take him" and is
+  struck as Arman comes out. Not with a porter's sack on his shoulder.
+- **The dead**: E within 2.4 m of a body takes it by the shoulders (he steps to its head first); he goes backwards at 0.75 m/s;
+  E puts it down, and by a heap puts it in, where it is never found. With both to hand the dead man comes before the straw, and
+  the straw before him while anybody is after Arman. Fort's men only (not the bazaar's, not civilians).
 - **A living man within 2.4 m** comes before straw and body: E is for him.
 
 ### To test at the end
@@ -382,7 +387,9 @@ Where the build differs from step 7, or decides what it does not say:
 - Run past the well before the talk is over, out of earshot by "Marble.": no word; come back: they say it once more; miss it again: never.
 - Kill or alarm one of the two mid-talk: the talk stops; alarmed only, it starts over once both are back at their places.
 - Walk the road into the magazine with no load: the walkers and the sitter see a stranger there as anywhere in the fort.
-- Stay unseen: get past the two walkers to the north wall, E "Look in the sacks": the scene plays once, the objective turns to the second wall.
+- Stay unseen: get past the two walkers to the north wall, E "Look in the sacks", from either end of the slab: the scene plays once;
+  after the third line the objective turns to the second wall.
+- Move the mouse during the scene: the view is his again; the scene goes on.
 - Be seen while kneeling: the fight breaks it off; no lines left hanging; the step is done.
 - Press F while kneeling: he comes up to block; the lines run on.
 - Open the sacks before hearing the word, then pass the well: the word can still be learned.
@@ -396,6 +403,8 @@ Where the build differs from step 7, or decides what it does not say:
 - Get into each of the six hiding places and out again, by E and by walking: never stuck in the straw or on top of it.
 - Get in while a guard is watching: he comes and fights; get in unseen with another hunting: he loses Arman.
 - Whistle from the straw, "Take him": one blow, silent; if it is offered and the blow misses, note where the man stood.
+- Strike a man beside a heap: "Take up the body" is offered, not the straw; with a man hunting him, the straw, not the body.
+- Look at the six heaps from where one comes on them, the magazine's from its door: each reads as straw.
 - Die in the straw (a witness): Arman shows again after going on.
 - Drag a body to a heap, "Put him in the hay": gone, and no search rises for it; drag one into the open and leave it: it is found as before.
 - Be seen while dragging: the body drops, the fight is as usual.

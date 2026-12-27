@@ -51,8 +51,10 @@ export class Ward {
     this.noises = new Noises(ctx, player, guards);
     const handsFree = () => !carrying() && !this.bodies.busy && !this.hiding.hidden
       && !guards.some((g) => g.alive && g.position.distanceTo(player.position) < BLADE_FIRST);
-    this.hiding = new Hiding(ctx, player, guards, handsFree);
-    this.bodies = new Carrying(ctx, player, guards, handsFree, deps.hidden);
+    // A dead man lying to hand comes before straw, unless somebody is after Arman: then the straw comes first.
+    const hunted = () => guards.some((g) => g.alive && (g.state === 'alert' || g.state === 'search'));
+    this.hiding = new Hiding(ctx, player, guards, () => handsFree() && (hunted() || !this.bodies.lies(player.position)));
+    this.bodies = new Carrying(ctx, player, guards, () => handsFree() && !(hunted() && this.hiding.near(player.position)), deps.hidden);
     this.talk = new WellTalk(...well);
     this.find = new SacksFind(player);
     this.interactions = [...this.bodies.interactions, ...this.hiding.interactions];
@@ -64,6 +66,12 @@ export class Ward {
   }
 
   get prompt(): string | null { return this.hiding.prompt ?? this.bodies.prompt; }
+
+  /** He is at the sacks: nothing is pointed out to him meanwhile. */
+  get finding(): boolean { return this.deps.done.has('sacks') && !this.sacksSeen; }
+
+  /** The sacks have been looked into, and what he found heard out: the step waits for that, not for the key. */
+  get sacksSeen(): boolean { return this.deps.done.has('sacks') && this.looked !== false && !this.find.busy; }
 
   /** Both his hands are under a dead man's shoulders. */
   get dragging(): boolean { return this.bodies.busy; }
