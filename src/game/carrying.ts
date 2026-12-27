@@ -65,6 +65,7 @@ export class Carrying {
 
   reset(): void {
     this.drop();
+    for (const guard of this.stowed) guard.station(true);
     this.stowed.clear();
   }
 
@@ -89,7 +90,8 @@ export class Carrying {
     const body = this.body!;
     this.down = true;
     if (intoStraw) {
-      body.setShown(false);
+      // Out of the world altogether: whoever only hides him is shown again by the fight's camera (combat/director.ts).
+      body.station(false);
       this.stowed.add(body);
       this.gone(body.position);
     }

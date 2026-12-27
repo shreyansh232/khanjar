@@ -173,21 +173,37 @@ export function jar(kit: Kit, x: number, z: number, r = 0.5, h = 0.9): void {
   kit.add(cs(x, h, z, r * 0.6, 0.12, r * 0.6), 'plain', '#7a3e1a', { round: true });
 }
 
-const HEAP = new IcosahedronGeometry(0.5, 1);
+/** A mound with a ragged skin: a ball with every corner pushed out or in. */
+const HEAP = ragged(new IcosahedronGeometry(0.5, 2), 0.16);
 /** One stalk, a metre from its foot to its point. */
 const STALK = new ConeGeometry(0.5, 1, 3).translate(0, 0.5, 0);
 const UP = new Vector3(0, 1, 0);
-const STRAW = ['#f0d684', '#e6c66c', '#f6e19c'];
+/** The mound is a little darker than the stalks on it, so that they show against it. */
+const STRAW = ['#f2c860', '#e6b84e', '#f8d474'];
+const STALKS = ['#ffe9a8', '#f6d77c', '#fff3c4'];
 /** How many stalks bristle from a heap, and how many lie about its foot. */
-const BRISTLING = 56;
+const BRISTLING = 90;
 const STREWN = 40;
 /** Turning by this each time, and taking this much more of a share, spreads things evenly and the same on every load. */
 const TURN = 2.39996;
 const SHARE = 0.61803;
 
+function ragged(ball: IcosahedronGeometry, by: number): IcosahedronGeometry {
+  const corners = ball.getAttribute('position');
+  const v = new Vector3();
+  for (let i = 0; i < corners.count; i++) {
+    v.fromBufferAttribute(corners, i);
+    // By where the corner is, so that the faces that share it still meet.
+    v.multiplyScalar(1 + by * Math.sin(v.x * 37 + v.y * 53 + v.z * 71));
+    corners.setXYZ(i, v.x, v.y, v.z);
+  }
+  ball.computeVertexNormals();
+  return ball;
+}
+
 function stalk(batch: Batcher, i: number, from: Vector3, way: Vector3, long: number, thick: number): void {
   const matrix = new Matrix4().compose(from, new Quaternion().setFromUnitVectors(UP, way.normalize()), new Vector3(thick, long, thick));
-  batch.add('straw', STALK, matrix, { color: colour(STRAW[i % STRAW.length]) });
+  batch.add('straw', STALK, matrix, { color: colour(STALKS[i % STALKS.length]) });
 }
 
 /**
@@ -204,13 +220,13 @@ export function hayHeap(kit: Kit, x: number, z: number, w: number, d: number, h 
     for (let i = 0; i < BRISTLING; i++) {
       const [round, rise] = [i * TURN, 0.1 + 1.25 * ((i * SHARE) % 1)];
       const way = new Vector3(Math.cos(round) * Math.cos(rise), Math.sin(rise), Math.sin(round) * Math.cos(rise));
-      const from = new Vector3(x + way.x * w * 0.4, h * 0.3 + way.y * h * 0.62, z + way.z * d * 0.4);
-      stalk(batch, i, from, way.setY(way.y + 0.25 * ((i % 3) - 1)), 0.24 + 0.05 * (i % 4), 0.035);
+      const from = new Vector3(x + way.x * w * 0.43, h * 0.3 + way.y * h * 0.66, z + way.z * d * 0.43);
+      stalk(batch, i, from, way.setY(way.y + 0.3 * ((i % 3) - 1)), 0.34 + 0.08 * (i % 4), 0.042);
     }
     for (let i = 0; i < STREWN; i++) {
       const [round, out] = [i * TURN, 0.45 * ((i * SHARE) % 1)];
       const from = new Vector3(x + Math.cos(round) * (w / 2 + out), 0.045 + 0.004 * (i % 4), z + Math.sin(round) * (d / 2 + out));
-      stalk(batch, i, from, new Vector3(Math.cos(round * 3), 0, Math.sin(round * 3)), 0.28, 0.028);
+      stalk(batch, i, from, new Vector3(Math.cos(round * 3), 0, Math.sin(round * 3)), 0.36, 0.034);
     }
   });
 }

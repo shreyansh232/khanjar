@@ -9,7 +9,11 @@ const BY_STRAW = [-118.5, 0, 14.1] as const;
 const OPEN_FLOOR = [-116, 0, 20] as const;
 
 function man(x: number, z: number) {
-  return { alive: true, aware: false, state: 'patrol', inSight: false, hasKey: false, position: new Vector3(x, 0, z), limp: null as unknown, stand: () => undefined };
+  const stationed: boolean[] = [];
+  return {
+    alive: true, aware: false, state: 'patrol', inSight: false, hasKey: false, position: new Vector3(x, 0, z), limp: null as unknown,
+    stand: () => undefined, station: (there: boolean) => { stationed.push(there); }, stationed,
+  };
 }
 
 function dead(x: number, z: number) {
@@ -39,7 +43,7 @@ function ward(at: readonly [number, number, number], guards: ReturnType<typeof m
     action?.update(dt);
     made.update(dt, false, false);
   };
-  return { made, offered, step, player };
+  return { made, offered, step, player, pressed };
 }
 
 describe('the straw and a dead man', () => {
@@ -77,5 +81,18 @@ describe('the straw and a dead man', () => {
     walker.position.set(BY_STRAW[0] + 1.3, 0, BY_STRAW[2]);
     step(1 / 30);
     expect(made.prompt).toBe('Take him');
+  });
+
+  it('takes a body put into the straw out of the world, until the attempt begins again', () => {
+    const body = dead(-117.6, 14.1);
+    const { made, offered, step, pressed } = ward(BY_STRAW, [body]);
+    offered()!.perform();
+    for (let i = 0; i < 40; i++) step(1 / 30);
+    expect(made.prompt).toBe('Put him in the hay');
+    pressed.add('KeyE');
+    step(1 / 30);
+    expect(body.stationed).toEqual([false]);
+    made.reset();
+    expect(body.stationed).toEqual([false, true]);
   });
 });
