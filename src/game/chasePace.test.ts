@@ -110,7 +110,7 @@ describe('the chase', () => {
   });
 
   it('can still be won by a man who loses six seconds on the way', () => {
-    for (const corner of [10, 18]) expect(chaseBy({ react: 1, free: true, lost: { corner, seconds: 6 } }).caught).toBe(true);
+    for (const corner of [10, 18, 26]) expect(chaseBy({ react: 1, free: true, lost: { corner, seconds: 6 } }).caught).toBe(true);
   });
 
   it('leaves the runner squatting only while the letter is read, then sends him back the way he came', () => {
