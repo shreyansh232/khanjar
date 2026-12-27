@@ -279,7 +279,7 @@ export class Flow {
     const { trail } = this.deps;
     const step = this.steps.update({
       state, at, overlooked: this.flown || this.lessons.knows('overlook'), marked: trail.marked, atCourt: trail.atCourt, hasPass: trail.hasPass, chasing: trail.chase.on,
-      sacksSeen: this.deps.done.has('sacks'), word: this.word, deskDone: this.deps.double.deskDone,
+      sacksSeen: this.deps.done.has('sacks'), word: this.word, deskDone: this.deps.double.deskDone, markOut: this.deps.double.mark.alive,
     });
     if (step === this.current && this.announced) return;
     this.current = step;

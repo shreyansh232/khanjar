@@ -44,6 +44,9 @@ export const STEPS: Record<StepId, Step> = {
 /** With the word the inner gate is the way the contract points. */
 const WITH_WORD: Step = { ...STEPS.palace, goal: { at: INNER_GATE_FRONT, label: 'The inner gate' } };
 
+/** The letter, or an alarm, has brought him out: he is marked himself, and the hall is not where to go. */
+const OUT_OF_HALL: Step = { ...STEPS.hall, text: 'He has left the dark hall. Get to him.', goal: null };
+
 /** Higher than this he is up on the houses, m. */
 const UP = 3;
 
@@ -76,6 +79,8 @@ export interface Facts {
   readonly word: boolean;
   /** The man at the desk has been let go, or struck down. */
   readonly deskDone: boolean;
+  /** Mukund is about, and not in his hall. */
+  readonly markOut: boolean;
 }
 
 export class Steps {
@@ -88,6 +93,7 @@ export class Steps {
     if (facts.chasing) return STEPS.chase;
     this.reached = Math.max(this.reached, BEFORE.indexOf(stepAt(facts)));
     const step = STEPS[BEFORE[this.reached]];
+    if (step === STEPS.hall && facts.markOut) return OUT_OF_HALL;
     return step === STEPS.palace && facts.word ? WITH_WORD : step;
   }
 

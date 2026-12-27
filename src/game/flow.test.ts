@@ -16,7 +16,7 @@ const atDesk = { x: FORT_PLAN.daftar.desk[0], y: 0, z: FORT_PLAN.daftar.desk[1] 
 
 describe('the steps of the contract', () => {
   const steps = new Steps();
-  const done = { overlooked: true, marked: true, atCourt: true, hasPass: true, chasing: false, sacksSeen: false, word: false, deskDone: false };
+  const done = { overlooked: true, marked: true, atCourt: true, hasPass: true, chasing: false, sacksSeen: false, word: false, deskDone: false, markOut: false };
   const inTheHall = { x: FORT_PLAN.hall.seat[0], y: 0, z: FORT_PLAN.hall.seat[1] };
   const at = (p: typeof spawn, facts: Partial<typeof done> = {}, state: 'stalk' | 'escape' = 'stalk') => steps.update({ state, at: p, ...done, ...facts }).id;
   const before = { marked: false, atCourt: false, hasPass: false };
@@ -40,6 +40,11 @@ describe('the steps of the contract', () => {
     expect(at(inTheHall)).toBe('hall');
     expect(goalOf(STEPS.hall, inTheHall)).toBeNull();
     expect(goalOf(STEPS.hall, atDesk)?.label).toBe('The dark hall');
+  });
+  it('do not send him to the hall while Mukund is out of it', () => {
+    steps.reset();
+    const goal = (markOut: boolean) => steps.update({ state: 'stalk', at: atDesk, ...done, deskDone: true, markOut }).goal?.label ?? null;
+    expect([goal(true), goal(false)]).toEqual([null, 'The dark hall']);
   });
   it('point to the inner gate once he has the word for it', () => {
     steps.reset();
