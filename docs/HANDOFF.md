@@ -76,7 +76,8 @@ Lengths wanted: a duel 3.5 to 6 s (2.6 now), three guards 9 to 14 s (6.8 now).
 **Written out in full in [FIRST_MISSION.md](FIRST_MISSION.md)** (2026-12-25): steps, places, lines, systems, five slices A to E.
 **Slice A is built** (2026-12-26): the porters' talk, following Kesho the clerk, lifting the pass in the merchant's yard. `ai/quarry.ts`, `game/clerkTrail.ts`, `clerkRoad.ts`,
 `kesho.ts`, `courtRunner.ts`, `story/scripts/seal.ts`; `e2e/clerk.e2e.mjs street|roofs|badly`. Played by the test: 292 s by the street, 291 s over the roofs. Weak: 3.5 minutes
-of following with little pressure; he is small at 25 m. Slice B, the runner's chase, is next.
+of following with little pressure; he is small at 25 m. Slice B, the runner's chase, is built too (2026-12-27,
+"Built: slice B" in FIRST_MISSION.md; suite `e2e/chase.e2e.mjs`, frame rate `speed/braveChase.mjs`): a clean free-run catches him after about 27 s. Slice C, the load and the gate, is next.
 **The street watch** (`STREET` in `ai/detection.ts`): the four street guards take a walking man for a passer-by, and nobody by two who talk for a suspect; on the plain ways to
 the porters he was caught in 44 of 45 tries before, in 3 of 45 now. The fort, roofs and climbing are as strict as they were. The outline it all grew from:
 Outline as the user saw it; names, places and lines are still to be written (`DESIGN.md` for the story, `docs/FORT_MISSION.md` for the fort):
