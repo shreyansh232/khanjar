@@ -9,8 +9,12 @@ import type { Interaction } from './interactions';
 
 /** How fast a man goes backwards with another in his hands, m/s. */
 const PACE = 0.75;
-/** Getting to his head and taking hold, s. */
+/** Getting to his head and taking hold takes this long at least, s, the last of it stooping; from further off he walks, m/s. */
 const TAKE_SECONDS = 0.5;
+const STOOP = 0.35;
+const GO_PACE = 2.5;
+/** A struck man falls on away from the blade: he is still to hand from here, m. */
+const BODY_REACH = 2.4;
 /** The hands are this far before him and this high off the ground, m. */
 const REACH = 0.42;
 const LIFTED = 0.45;
@@ -33,12 +37,12 @@ export class Carrying {
   private readonly hands = new Vector3();
 
   constructor(
-    private readonly ctx: GameContext, private readonly player: Player, guards: readonly Guard[], free: () => boolean,
+    private readonly ctx: GameContext, private readonly player: Player, private readonly guards: readonly Guard[], free: () => boolean,
     /** Told of a body nobody will find. */
     private readonly gone: (at: Vector3) => void,
   ) {
     this.interactions = guards.map((guard, i): Interaction => ({
-      id: `body-${i}`, at: () => guard.limp?.hips ?? guard.position, label: 'Take up the body', reach: 1.8, discoverAt: -1,
+      id: `body-${i}`, at: () => guard.limp?.hips ?? guard.position, label: 'Take up the body', reach: BODY_REACH, discoverAt: -1,
       // The havildar's key comes first: both lie within reach, and his hips may be the nearer.
       available: () => guard.limp !== null && !guard.hasKey && !this.stowed.has(guard) && free(),
       perform: () => this.take(guard),
@@ -49,6 +53,14 @@ export class Carrying {
   get prompt(): string | null {
     if (!this.body) return null;
     return this.byStraw() ? 'Put him in the hay' : 'Put him down';
+  }
+
+  /** A dead man to hand who is not under the straw yet. */
+  lies(from: Vector3): boolean {
+    return this.guards.some((g) => {
+      const hips = g.limp?.hips;
+      return !!hips && !this.stowed.has(g) && Math.abs(hips.y - from.y) < 1 && Math.hypot(hips.x - from.x, hips.z - from.z) <= BODY_REACH;
+    });
   }
 
   reset(): void {
@@ -104,6 +116,7 @@ export class Carrying {
     const limbs: LimbTargets = { handL: new Vector3(), handR: new Vector3(), pelvis: new Vector3(), chest: new Vector3() };
     const drive = { x: 0, z: 0 };
     const step: ActionStep = { position: null, drive, face: first, anim: 'kneel', done: false };
+    const taking = Math.max(TAKE_SECONDS, Math.hypot(spot.x - this.player.position.x, spot.z - this.player.position.z) / GO_PACE);
     let t = 0;
     let held = false;
     return {
@@ -111,10 +124,13 @@ export class Carrying {
         this.ran++;
         t += dt;
         const at = this.player.position;
-        if (t < TAKE_SECONDS) {
-          const left = Math.max(dt, TAKE_SECONDS - t);
+        if (t < taking) {
+          const left = Math.max(dt, taking - t);
           drive.x = (spot.x - at.x) / left;
           drive.z = (spot.z - at.z) / left;
+          const going = left > STOOP && taking > TAKE_SECONDS;
+          step.face = going ? Math.atan2(drive.x, drive.z) : first;
+          step.anim = going ? 'walk' : 'kneel';
         } else {
           if (!held) limp.hold(this.hands);
           held = true;

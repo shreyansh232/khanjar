@@ -20,6 +20,8 @@ import { isLive } from './rules';
 /** Rings show for guards this near the camera and in view; they refresh this often (s). */
 const RING_RANGE = 40;
 const RING_REFRESH = 0.1;
+/** Two marks nearer each other than this are one place, m. */
+const SAME_SPOT = 0.5;
 /** A guard whose suspicion is above this gets an edge pointer when off-screen. */
 const WATCHER_MIN = 0.05;
 
@@ -83,6 +85,8 @@ export class Overlay {
       pad: this.ctx.input.usingPad,
     });
     const goal = live ? m.goal : null;
+    // Where the step points, its mark is the only one.
+    const marks = goal ? m.marks.filter(({ at }) => Math.hypot(at.x - goal.at.x, at.z - goal.at.z) > SAME_SPOT) : m.marks;
     this.markers.update({
       camera: this.ctx.camera,
       viewer: this.player.position,
@@ -93,9 +97,9 @@ export class Overlay {
       watcher: live ? this.watcher(m.doubters) : null,
       shooters: live ? this.guards.filter((g) => g.alive && g.drawing).map((g) => g.position) : [],
       lastSeen: live ? huntTrail(this.guards.map((g) => g.trail)) : null,
-      points: m.marks.map(({ at, label, far }) => ({ position: new Vector3(at.x, at.y, at.z), label, far })),
+      points: marks.map(({ at, label, far }) => ({ position: new Vector3(at.x, at.y, at.z), label, far })),
     });
-    this.updateMinimap(realDt, live, mark, goal?.at ?? null, m.marks);
+    this.updateMinimap(realDt, live, mark, goal?.at ?? null, marks);
   }
 
   /** Guards worth a ring: near the camera and in plain view (checked ten times a second, not every frame). */

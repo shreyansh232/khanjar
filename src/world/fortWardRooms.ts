@@ -1,4 +1,5 @@
 // Furnishing of the outer ward's buildings: guardroom, cells, magazine, barracks and stable.
+import { cartLoad } from './fortCartLoad';
 import { CELL_BARS, cs, type Kit } from './fortKit';
 import {
   bench, brazier, charpai, chest, crate, hayHeap, jar, keg, rug, sacks, scrollShelf, table, weaponRack,
@@ -65,7 +66,7 @@ function magazine(kit: Kit): void {
     for (let i = 0; i < 5; i++) keg(kit, wx + (wx < -116 ? 0.15 : -0.15), 1.6, 15.4 + i * 1.0);
   }
   for (let i = 0; i < 4; i++) keg(kit, -120.0 + i * 1.5, 0, 25.4);
-  sacks(kit, -113, 25.2, 2.4, 1.0);
+  cartLoad(kit, -113, 25.2);
   sacks(kit, -120.4, 22.6, 1.0, 1.6);
   sacks(kit, -111.4, 20.5, 1.0, 1.4);
   table(kit, -116, 22.2, 1.6, 0.8);
