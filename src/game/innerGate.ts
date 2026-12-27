@@ -3,6 +3,7 @@
 import { MathUtils, Vector3 } from 'three';
 import type { Guard } from '../ai/guards';
 import type { CollisionWorld } from '../core/collision';
+import type { Input } from '../core/input';
 import type { Player } from '../core/types';
 import { INNER_GATE, INNER_WALL } from '../world/fortLayout';
 import type { Interaction } from './interactions';
@@ -61,6 +62,11 @@ export class InnerGate {
   spares(who: unknown): boolean {
     const [front] = this.deps.guards;
     return who === front && front.idle && this.rules.phase === 'passed' && this.asideFor > 0;
+  }
+
+  /** While he is asked or answering, an E that gave no word is nobody's: the blade must not take the man who is talking. */
+  keepBlade(input: Pick<Input, 'consume'>): void {
+    if (this.asking) input.consume('KeyE');
   }
 
   passes(guard: Guard): boolean {

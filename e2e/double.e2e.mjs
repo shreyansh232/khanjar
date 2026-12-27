@@ -63,6 +63,8 @@ async function hold(t) {
   await fresh();
   const held = await take();
   check('E takes him', held.holding, held);
+  // He is still stepping in against the man's back for the first moment of it.
+  await game.waitGame(0.5);
   const from = await now();
   for (const key of ['KeyQ', 'KeyG', 'KeyF', 'KeyT', 'Space']) {
     await page.keyboard.press(key);

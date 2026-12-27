@@ -324,6 +324,7 @@ export function createMission(ctx: GameContext, player: Player, titlePage: Title
       ward.update(dt, isLive(state), combat.inFight);
       trail.holdBlade(dt, ctx.input);
       updateInteractions();
+      flow.innerGate.keepBlade(ctx.input);
       combat.update(dt, isLive(state));
       for (const guard of guards) guard.pose();
       double.update(dt, combat.inFight);
