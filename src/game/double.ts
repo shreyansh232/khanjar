@@ -16,7 +16,7 @@ import { DarkHall } from './darkHall';
 import type { Optional } from './fortRules';
 import { HoldBodies, type Holding } from './holdBodies';
 import { CloseView } from './holdLook';
-import { beside, HOLD, isBehind } from './holdPose';
+import { beside, facesHim, HOLD } from './holdPose';
 import { HOLD_TALK, type HoldLine, hurried, MOMENTS, saidAt, struckTalk } from './holdTalk';
 import type { Interaction } from './interactions';
 import { inDarkHall, inPalace } from './places';
@@ -24,7 +24,8 @@ import { inDarkHall, inPalace } from './places';
 /** The waypoints of the round where he stops: the desk and the shelf of scrolls. */
 const PAUSE_AT: ReadonlySet<number> = new Set([0, 1]);
 export { inTheDark } from './darkHall';
-const REACH = 1.7;
+/** Farther than a strike reaches, m: E takes him before it could kill him. */
+const REACH = 2.2;
 /** Arman is in place, his arm round and the blade up, this long after E, s; and clear of him again this long after. */
 const TAKES = 0.3;
 const LETS_GO = 0.35;
@@ -227,7 +228,7 @@ export class Double {
     if (!this.deps.mukund.alive || this.phase !== 'pacing' || !nathu.alive || !nathu.present || nathu.fleeing || !this.deps.free()) return false;
     const yaw = nathu.character.root.rotation.y;
     const stand = beside(nathu.position, yaw, HOLD.stands);
-    return isBehind(nathu.position, yaw, from) && !this.deps.ctx.collision.solidAt(stand.x, stand.y + 1, stand.z);
+    return !facesHim(nathu.position, yaw, from) && !this.deps.ctx.collision.solidAt(stand.x, stand.y + 1, stand.z);
   }
 
   private seize(): void {

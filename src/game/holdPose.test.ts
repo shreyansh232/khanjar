@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { beside, HOLD, isBehind, mirrored, wayOf } from './holdPose';
+import { beside, facesHim, HOLD, isBehind, mirrored, wayOf } from './holdPose';
 
 const man = new Vector3(3, 0, -2);
 
@@ -33,5 +33,11 @@ describe('the hold', () => {
     expect(isBehind(man, 0, { x: 3, y: 0, z: -3 })).toBe(true);
     expect(isBehind(man, 0, { x: 4, y: 0, z: -2 })).toBe(false);
     expect(isBehind(man, 0, { x: 3, y: 0, z: -1 })).toBe(false);
+  });
+
+  it('knows before his eyes from beside him', () => {
+    expect(facesHim(man, 0, { x: 3, y: 0, z: 0 })).toBe(true);
+    expect(facesHim(man, 0, { x: 4.5, y: 0, z: -1.5 })).toBe(false);
+    expect(facesHim(man, 0, { x: 3, y: 0, z: -4 })).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import { readPad } from '../core/gamepad';
 import type { GameContext, Player, PlayerAction } from '../core/types';
 import { FORT_PLAN } from '../world/fortPlan';
 import { Double, HELD_KEYS } from './double';
+import { STRIKE_RANGE } from './rules';
 
 // The bones it bends are the browser's business.
 vi.mock('./holdBodies', () => ({ HoldBodies: class { pose(): void {} } }));
@@ -49,6 +50,15 @@ describe('the man at the desk', () => {
     expect(take.available(behind)).toBe(true);
     mukund.kill();
     expect(take.available(behind)).toBe(false);
+  });
+
+  it('can be taken from behind and from the side, farther off than a strike reaches, but not to his face', () => {
+    const { double, take } = stage();
+    const { x, z } = double.nathu.position;
+    const yaw = double.nathu.character.root.rotation.y;
+    const at = (turn: number) => ({ x: x + Math.sin(yaw + turn) * 1.8, y: 0, z: z + Math.cos(yaw + turn) * 1.8 });
+    expect([0, 0.7, Math.PI / 2, -Math.PI / 2, Math.PI].map((turn) => take.available(at(turn)))).toEqual([false, false, true, true, true]);
+    expect(take.reach).toBeGreaterThan(STRIKE_RANGE);
   });
 
   it('is let go, telling where the other sits, as soon as a blow takes Arman out of the hold', () => {

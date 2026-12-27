@@ -58,7 +58,7 @@ async function hold(t) {
     await game.waitGame(0.1);
     seen.push([side, await offered(TAKE)]);
   }
-  check('the blade is offered from behind only', String(seen.map(([, on]) => on)) === 'false,false,true', seen);
+  check('the blade is offered from behind and from the side, not to his face', String(seen.map(([, on]) => on)) === 'false,true,true', seen);
 
   await fresh();
   const held = await take();

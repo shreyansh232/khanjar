@@ -271,7 +271,7 @@ No browser suite has been written or run for steps 6 and 8 (there is no `e2e/loa
 Code: `game/double.ts` (the man at the desk), `game/holdTalk.ts`, `holdPose.ts`, `holdBodies.ts`, `holdLook.ts`, `handTurn.ts` (the hold), `game/darkHall.ts`
 (the real one), `world/fortDarkHall.ts` (the hall), `story/scripts/lastWords.ts`. The lines are those of the lead's sheet of 2026-12-27 and replace the ones under
 9 and 10 above. Where the build differs from steps 9 and 10, or decides what they do not say:
-- **The meeting scene is gone.** E "A blade to his throat" from behind. In the hold: E hurries to the next line, the left button kills him, a move of the mouse
+- **The meeting scene is gone.** E "A blade to his throat" from behind or from the side. In the hold: E hurries to the next line, the left button kills him, a move of the mouse
   takes back the view, every other key does nothing. A fight, or a guard who knows within 9 m, breaks the hold; broken off early, he still says where the other is.
 - **Two men now keep the hall's doors** (there were none), facing out; a warned fort adds two inside. In the hall, and looking into it, eyes reach half as far.
 - **The hall**: its lamps and braziers are out, its open front is curtained but for one lattice by which Mukund sits, saltpetre sacks stand among the rugs, and
@@ -285,7 +285,7 @@ Code: `game/double.ts` (the man at the desk), `game/holdTalk.ts`, `holdPose.ts`,
 - **After a fall** past the desk Arman goes on from inside the daftar; the man at the desk stays as he was left.
 
 ### To test at the end
-- With the pass, walk up behind the man at the desk: E "A blade to his throat" is offered; from in front or beside him it is not.
+- With the pass, walk up behind the man at the desk: E "A blade to his throat" is offered, and from beside him, before a strike would reach; to his face it is not.
 - Take him and wait: nine lines in turn; his hands come up at "Look at my hands", Arman looks at them, the blade drops a little at "four daughters", he is let go at
   "Then go home to them"; he ends kneeling behind the desk, alive; objective "He is in the hall with no lamps. Go in to him, or bring him out."
 - In the hold press E several times: each press goes on a line and never cuts him. Press Q, G, F, T, Space: nothing happens.
