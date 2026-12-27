@@ -32,7 +32,7 @@ const EAST = Math.PI / 2;
 /** He who keeps the front door of the dark hall, outside it, looking away from it. */
 const HALL_DOOR_POST: Post = { at: [-130.9, -20], facing: EAST };
 /** He at its back door strolls over to the scrolls in that room now and then, and reads there with his back to both doors. */
-const BACK_DOOR_ROUND = { points: [[-151.4, -20], [-158.2, -23.4]], halts: [{ face: -EAST, seconds: 6 }, { face: Math.PI, seconds: 9 }] } as const;
+const BACK_DOOR_ROUND = { points: [[-151.4, -20], [-158.2, -23.4]], halts: [{ face: -EAST, seconds: 6 }, { face: Math.PI, seconds: 13 }] } as const;
 /** Where the two extra men of a warned fort stand, inside it, each watching a door. */
 const HALL_POSTS: readonly Post[] = [{ at: [-143.8, -18.8], facing: EAST }, { at: [-134.4, -18.8], facing: -EAST }];
 /** The two whose rounds pass the well, by where they begin: the one who has the watch there, and his relief. */
