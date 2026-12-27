@@ -19,6 +19,8 @@ const CLOSE = 1.25;
 const AT_POST = 2.5;
 /** He stays stood aside this long after letting a man by, s. */
 const ASIDE_FOR = 2.5;
+/** Whom the gate has let by, nobody in the palace looks at twice for his first steps there, s; as long as he walks. */
+const WELCOME = 10;
 
 export interface InnerGateDeps {
   readonly player: Player;
@@ -40,6 +42,8 @@ export class InnerGate {
   /** The view is on the two, and whether it has come in to their faces. */
   private view: 'off' | 'wide' | 'near' = 'off';
   private asideFor = 0;
+  /** What is left of that time. */
+  private welcome = 0;
   /** The guard is being held by this, and is to be let go of. */
   private held = false;
 
@@ -70,7 +74,16 @@ export class InnerGate {
   }
 
   passes(guard: Guard): boolean {
-    return this.deps.guards.includes(guard) && this.rules.waits(this.approach);
+    return (this.deps.guards.includes(guard) && this.rules.waits(this.approach)) || this.welcomed;
+  }
+
+  /** What he is to do between the last word and his first step in the palace. */
+  get objective(): string | null {
+    return this.rules.phase === 'passed' && this.welcome === WELCOME ? 'He stands aside. Go in.' : null;
+  }
+
+  private get welcomed(): boolean {
+    return this.rules.phase === 'passed' && this.approach.calm && this.welcome > 0 && this.deps.player.position.x < INNER_WALL.x1;
   }
 
   /** One frame; `known`: he has heard the word, and this is the way in, not the way out. */
@@ -81,7 +94,8 @@ export class InnerGate {
     const at = player.position;
     const { approach } = this;
     approach.known = known && free;
-    approach.calm = !inFight && player.mode === 'ground' && player.gait !== 'run';
+    // Off the hall's steps, just before the gate, he is in the air for a moment: no reason to turn him away.
+    approach.calm = !inFight && (player.mode === 'ground' || player.mode === 'air') && player.gait !== 'run';
     approach.away = Math.hypot(at.x - front.position.x, at.z - front.position.z);
     approach.before = at.x > INNER_WALL.x1 && at.y < 1;
     approach.seen = front.canSee(at, 1.5);
@@ -90,8 +104,12 @@ export class InnerGate {
     const { phase } = this.rules;
     if (was === 'saying' && phase !== 'saying') {
       this.leaveView(phase === 'passed');
-      if (phase === 'passed') this.asideFor = ASIDE_FOR;
+      if (phase === 'passed') {
+        this.asideFor = ASIDE_FOR;
+        this.welcome = WELCOME;
+      }
     }
+    if (at.x < INNER_WALL.x0) this.welcome -= dt;
     if (!free) return this.release();
     this.asideFor -= dt;
     if (this.asking) this.hold();
@@ -102,7 +120,7 @@ export class InnerGate {
   reset(): void {
     if (this.view !== 'off') this.leaveView(false);
     this.rules.reset();
-    this.asideFor = 0;
+    this.asideFor = this.welcome = 0;
     this.release();
   }
 

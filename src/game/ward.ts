@@ -13,7 +13,7 @@ import { Noises } from './noises';
 import { STEPS, type Step } from './objectives';
 import { inMagazine, MAGAZINE_DOOR, SACKS } from './places';
 import { SacksFind } from './sacksFind';
-import { WellTalk } from './wellTalk';
+import { WELL, WellTalk } from './wellTalk';
 
 export interface WardDeps {
   readonly ctx: GameContext;
@@ -35,6 +35,8 @@ export interface WardDeps {
 const BY_THE_DOOR = 9;
 const UNDER_A_LOAD = 'No porter goes in here. Put the load down, then get in unseen.';
 const PAST_THE_MEN = 'The sacks are by the far wall. Do not let the men in there see you.';
+const WORD_AT_THE_WELL = 'The palace is behind the second wall. The men at the well have tonight’s word.';
+const TO_THE_WELL = { at: WELL, label: 'The well' };
 const TO_THE_SACKS = { at: SACKS, label: 'The sacks' };
 /** With a man of theirs this near, E is for the blade, m. */
 const BLADE_FIRST = 2.4;
@@ -86,8 +88,9 @@ export class Ward {
   }
 
   /** Where the step of the forty-first cart points: the magazine's door, then the sacks. */
-  /** What the contract says by the magazine and in it; null anywhere else. */
+  /** What the contract says by the magazine and in it, and while the word is still to be heard; null anywhere else. */
   objective(step: Step): string | null {
+    if (this.wordToHear(step)) return WORD_AT_THE_WELL;
     if (step.id !== 'cart' || !this.byMagazine) return null;
     return this.deps.carrying() ? UNDER_A_LOAD : PAST_THE_MEN;
   }
@@ -101,7 +104,10 @@ export class Ward {
     return inMagazine(at) || distanceXZ(at, MAGAZINE_DOOR) < BY_THE_DOOR;
   }
 
+  private wordToHear(step: Step): boolean { return step.id === 'palace' && !this.word && !this.talk.spent; }
+
   goal(step: Step): Step['goal'] {
+    if (this.wordToHear(step)) return TO_THE_WELL;
     if (step.id !== 'cart') return null;
     return inMagazine(this.deps.player.position) ? TO_THE_SACKS : STEPS.cart.goal;
   }

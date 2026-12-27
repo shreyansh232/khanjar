@@ -38,6 +38,9 @@ const WALK_E = E - THICK / 2;
 const WALK_N = N - THICK / 2;
 const WALK_S = S + THICK / 2;
 
+/** The porters' road: across the maidan, in by the gate, and round to the magazine's door. */
+const PORTER_ROUTE: readonly Vec2[] = [[-62, 1.4], [-76, 1.4], [-88, 1.4], [-98, 1.6], [-103, 8.3], [-116, 8.3]];
+
 export const FORT_PLAN = {
   /** Everything inside the curtain, up to the pavilions: the guards read a trespasser here more sharply. */
   restricted: [[W, 0, S, E, RAMPART + 8, N]] as readonly BoxSpec[],
@@ -93,6 +96,8 @@ export const FORT_PLAN = {
   /** Porters carry sacks from the maidan through the gate to the magazine door and back. */
   // Two abreast and a body wide: clear of the cart and the lamp post. It ends in front of the magazine, not in its door:
   // those behind a turning group stand beyond the end of the road, which the door has no room for.
-  porterRoute: [[-62, 1.4], [-76, 1.4], [-88, 1.4], [-98, 1.6], [-103, 8.3], [-116, 8.3]] as readonly Vec2[],
+  porterRoute: PORTER_ROUTE,
+  /** Where a man under a load is nothing to look at: that road, from its end on to the inner gate, and round or into the hall. */
+  porterGround: [...PORTER_ROUTE, [-119.5, 7], [-121.5, 4], [-121.5, -4], [-119.5, -7], [-104, -7], [-98, 1.6], [-116, 0]] as readonly Vec2[],
   safeExits: [[GATE.x + 8, 0], [POSTERN.x, N + 3], [CULVERT.x, S - 3], [W - 4, 10], [-100, N + 4], [-100, S - 4]] as readonly Vec2[],
 };
