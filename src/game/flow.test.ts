@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FORT_PLAN } from '../world/fortPlan';
+import { BUILDINGS } from '../world/layout';
+import { LEDGE_FACES } from '../world/ledges';
 import { Checkpoints, spotFor, type Checkpoint } from './checkpoint';
 import { Eavesdrop } from './eavesdrop';
 import type { Optional } from './fortRules';
@@ -80,6 +82,16 @@ describe('the steps of the contract', () => {
     expect(goalOf(STEPS.pigeon, OVERLOOK)).toEqual({ at: PIGEON_BASKET, label: 'Let the pigeon go' });
     expect(goalOf(STEPS.pigeon, spawn)?.label).toBe('Climb here');
     expect(at({ x: -40, y: 0, z: 0 }, unflown)).toBe('clerk');
+  });
+  it('lead home by a wall with holds, and over the roofs from there', () => {
+    const wall = goalOf(STEPS.home, { x: 15.7, y: 0, z: 34 });
+    expect(wall?.label).toBe('Climb here');
+    const front = LEDGE_FACES.filter((f) => f.buildingId === 'b25').map((f) => f.normal);
+    expect(front).toContainEqual({ x: -1, z: 0 });
+    const house = BUILDINGS.find((b) => b.id === 'b25')!;
+    expect(wall!.at.x).toBeCloseTo(house.x - house.w / 2, 0);
+    expect(Math.abs(wall!.at.z - house.z)).toBeLessThan(house.d / 2);
+    expect(goalOf(STEPS.home, { x: 9, y: 6, z: 34 })?.label).toBe('Safehouse');
   });
   it('stay with the clerk until Arman has the pass, wherever he walks', () => {
     steps.reset();

@@ -27,6 +27,8 @@ export const SACKS: Place = { x: -113, y: 0, z: 25.2 };
 export const MAGAZINE_DOOR: Place = { x: -116, y: 0, z: 12 };
 export const inMagazine = ({ x, z }: { x: number; z: number }): boolean => x > -123 && x < -109 && z > 12 && z < 26;
 export const LOFT: Place = { x: SAFEHOUSE.x, y: SAFEHOUSE.y, z: SAFEHOUSE.z };
+/** The house on the bazaar street next to the loft's: up its front and over an alley. The loft's own walls have no holds. */
+export const WAY_HOME: Place = { x: 4.2, y: 1.4, z: 30.5 };
 /** Before the dark hall's east door. */
 export const HALL_DOOR: Place = { x: -130.8, y: 0, z: -20 };
 /** Higher than this he is not among the rooms on the ground, m. */

@@ -147,7 +147,8 @@ Measured, mortal and sighted: whoever runs from the body is through the gate in 
 fight says so: "Run. Nobody can stand and fight them all." (`flee` in `game/lessons.ts`).
 
 ### 12. Lose them
-*Objective: "Lose them. Do not lead them home."* The loft counts only when nobody has seen him for 20 s; a bar shows it. Crowds, roofs, hay, lanes. Then the report as today, with new exchanges:
+*Objective: "Lose them. Do not lead them home."* The loft counts only when nobody has seen him for 20 s; a bar shows it. Crowds, roofs, hay, lanes. From the ground the marker says
+"Climb here" at the house front on the bazaar street (`WAY_HOME`): the loft stands on alley walls, which never have holds. Then the report as today, with new exchanges:
 - the pass: "You went in by the gate." / "On his word." / *(a pause)* "Then it was the last thing it was good for.";
 - the letter: Dayaram knows the hand. "Ghazanfar crosses his letters like a policeman.";
 - Nathu alive: "There is a man downstairs selling sherbet. He says it is paid for."; Nathu dead: "He had four daughters. You did not ask him that either."

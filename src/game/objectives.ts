@@ -2,7 +2,7 @@
 // turning back for something never unsays what was reached. The clerk's pass is a thing done, not a place reached:
 // without it the contract stays with the clerk, wherever Arman walks. Pure: the mission feeds it facts.
 import type { MissionState } from '../core/types';
-import { GATE_FRONT, HALL_DOOR, inDarkHall, INNER_GATE_FRONT, inPalace, insideWalls, LOFT, MAGAZINE_DOOR, MAIDAN, onTheHighRoof, onTheMaidan, onTheRoad, OVERLOOK, PIGEON_BASKET, WAY_UP, wayToHall, type Place } from './places';
+import { GATE_FRONT, HALL_DOOR, inDarkHall, INNER_GATE_FRONT, inPalace, insideWalls, LOFT, MAGAZINE_DOOR, MAIDAN, onTheHighRoof, onTheMaidan, onTheRoad, OVERLOOK, PIGEON_BASKET, WAY_HOME, WAY_UP, wayToHall, type Place } from './places';
 
 export type StepId = 'overlook' | 'pigeon' | 'clerk' | 'follow' | 'courtyard' | 'chase' | 'approach' | 'enter' | 'cart' | 'palace' | 'strike' | 'hall' | 'getOut' | 'home';
 
@@ -50,10 +50,14 @@ const OUT_OF_HALL: Step = { ...STEPS.hall, text: 'He has left the dark hall. Get
 /** Higher than this he is up on the houses, m. */
 const UP = 3;
 
+/** Steps that end on a roof, and the wall that goes up to it: most have no holds. */
+const CLIMBS: Partial<Record<StepId, Place>> = { overlook: WAY_UP, pigeon: WAY_UP, home: WAY_HOME };
+
 /** Where to go for `step` from `at`: a roof begins at the wall that can be climbed. */
 export function goalOf(step: Step, at: Place): Step['goal'] {
   if (step.id === 'hall' && step.goal) return inDarkHall(at) ? null : wayToHall(at); // in there he has his own eyes
-  return (step.id === 'overlook' || step.id === 'pigeon') && at.y < UP ? { at: WAY_UP, label: 'Climb here' } : step.goal;
+  const wall = CLIMBS[step.id];
+  return wall && at.y < UP ? { at: wall, label: 'Climb here' } : step.goal;
 }
 
 const BEFORE: readonly StepId[] = ['overlook', 'pigeon', 'clerk', 'follow', 'courtyard', 'approach', 'enter', 'cart', 'palace', 'strike', 'hall'];
