@@ -75,7 +75,7 @@ export async function createMaterials(): Promise<Record<MaterialKey, Material>> 
   const surfaces = Object.fromEntries(entries) as Record<keyof typeof SURFACES, MeshStandardMaterial>;
   // Glass-smooth brass and iron reflect; painted-on tints stay metal-coloured because metal has no other colour.
   (surfaces.brass as MeshStandardMaterial).color = new Color(0xffd08a);
-  (surfaces.straw as MeshStandardMaterial).emissive = new Color(0x2e2408);
+  (surfaces.straw as MeshStandardMaterial).emissive = new Color(0x3a2807);
   return {
     ...surfaces,
     water,
